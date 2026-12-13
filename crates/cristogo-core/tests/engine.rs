@@ -211,3 +211,79 @@ fn marche_vers_les_gares_voisines() {
     let walks = e.walks_from(chatelet);
     assert!(walks.iter().all(|&(s, m)| s != chatelet && m > 0));
 }
+
+#[test]
+fn suggestions_toutes_possibilites_bus_a_la_fin() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: 7 * 60 + 59,
+        ..Default::default()
+    };
+    let plans = e
+        .suggest(Place::Station(chatelet), Place::Station(nation), &opts)
+        .unwrap();
+    let short = |p: &cristogo_core::JourneyPlan| -> Vec<String> {
+        p.legs
+            .iter()
+            .filter_map(|l| l.line)
+            .map(|l| e.network.line(l).unwrap().short_name.clone())
+            .collect()
+    };
+    // Le RER A rapide d'abord, et le métro 1 aussi proposé.
+    assert_eq!(short(&plans[0]), ["A"]);
+    assert_eq!(plans[0].arrive, 8 * 60 + 7);
+    assert!(plans.iter().any(|p| short(p) == ["1"]));
+    // Pas de doublon exact.
+    for (i, a) in plans.iter().enumerate() {
+        for b in &plans[i + 1..] {
+            assert!(!(a.depart == b.depart && a.arrive == b.arrive && short(a) == short(b)));
+        }
+    }
+}
+
+#[test]
+fn gare_evitee_non_traversee() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let gdl = station(&e, "Gare de Lyon");
+    // À 7h59, le métro 1 et le RER A passent tous deux par Gare de Lyon.
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: 7 * 60 + 59,
+        avoid_stations: vec![gdl],
+        ..Default::default()
+    };
+    let plans = e
+        .suggest(Place::Station(chatelet), Place::Station(nation), &opts)
+        .unwrap();
+    let gdl_pos = {
+        let s = e.network.station(gdl).unwrap();
+        (s.lat, s.lon)
+    };
+    for p in &plans {
+        for l in &p.legs {
+            assert!(
+                !l.path.contains(&gdl_pos),
+                "trajet par Gare de Lyon : {p:?}"
+            );
+        }
+    }
+    // Le soir, le bus de remplacement direct (sans Gare de Lyon) reste proposé.
+    let soir = PlanOptions {
+        minutes: 21 * 60 + 50,
+        ..opts
+    };
+    let plans = e
+        .suggest(Place::Station(chatelet), Place::Station(nation), &soir)
+        .unwrap();
+    assert!(!plans.is_empty());
+    assert!(plans.iter().all(|p| {
+        p.legs
+            .iter()
+            .all(|l| l.line.is_none_or(|x| e.network.line(x).unwrap().mode == 4))
+    }));
+}

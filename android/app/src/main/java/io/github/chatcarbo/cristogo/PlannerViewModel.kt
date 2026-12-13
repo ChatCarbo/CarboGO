@@ -36,28 +36,39 @@ import java.time.ZoneId
 
 enum class Field { FROM, TO }
 
-/** Familles d'itinéraires proposées à l'utilisateur. */
-enum class Category(val label: String) {
-    RAIL("Rail"),
-    BUS("Bus"),
-    TRAM("Tramway"),
-    MIXED("Mixte"),
-    WALK("À pied"),
+/** Ordre de la liste « Suggérés » ; la liste reste la même, seul l'ordre change. */
+enum class SortMode(val label: String) {
+    CLASSIC("Classique"),
+    FEWER_TRANSFERS("Moins de correspondances"),
+    LESS_WALK("Moins de marche"),
+    NO_BUS("Sans bus"),
 }
 
-private val RAIL_MODES = setOf(0u, 1u, 2u, 6u)
+/** Minutes de marche d'un trajet. */
+fun walkMinutes(plan: PlanInfo): Int =
+    plan.legs.filter { it.kind != LegType.RIDE }.sumOf { (it.arrive - it.depart).toInt() }
 
-/** Rail = métro, RER, Transilien, TER uniquement ; Bus ou Tramway seuls ; sinon Mixte. */
-fun categoryOf(plan: PlanInfo, lines: Map<UInt, LineInfo>): Category {
-    val modes = plan.legs.filter { it.kind == LegType.RIDE }.mapNotNull { leg -> leg.line?.let { lines[it]?.mode } }.toSet()
-    return when {
-        modes.isEmpty() -> Category.WALK
-        modes.all { it in RAIL_MODES } -> Category.RAIL
-        modes == setOf(4u) -> Category.BUS
-        modes == setOf(3u) -> Category.TRAM
-        else -> Category.MIXED
+fun usesBus(plan: PlanInfo, lines: Map<UInt, LineInfo>): Boolean =
+    plan.legs.any { leg -> leg.kind == LegType.RIDE && leg.line?.let { lines[it]?.mode } == 4u }
+
+/** Ordre affiché : « Classique » garde celui du moteur (sans bus d'abord, par arrivée). */
+fun sortPlans(plans: List<PlanInfo>, mode: SortMode, lines: Map<UInt, LineInfo>): List<IndexedValue<PlanInfo>> {
+    val indexed = plans.withIndex().toList()
+    return when (mode) {
+        SortMode.CLASSIC -> indexed
+        SortMode.FEWER_TRANSFERS -> indexed.sortedWith(compareBy({ it.value.transfers }, { it.value.arrive }))
+        SortMode.LESS_WALK -> indexed.sortedWith(compareBy({ walkMinutes(it.value) }, { it.value.arrive }))
+        SortMode.NO_BUS -> indexed.sortedWith(compareBy({ usesBus(it.value, lines) }, { it.value.arrive }))
     }
 }
+
+/** Tuiles des modes sans transport en commun, estimées hors ligne. */
+data class Tiles(
+    val walk: PlanInfo?,
+    val bikeMinutes: Int,
+    val taxiMinutes: Int,
+    val taxiEuros: Int,
+)
 
 enum class Screen { HOME, SEARCH, RESULTS, DETAIL, COMPOSER, SETTINGS }
 
@@ -126,8 +137,11 @@ data class PlannerState(
     val minutes: Int? = null,
     val plans: List<PlanInfo> = emptyList(),
     val selected: Int = 0,
-    /** Famille affichée dans les résultats ; null = toutes. Gardée d'une recherche à l'autre. */
-    val category: Category? = null,
+    val sort: SortMode = SortMode.CLASSIC,
+    val tiles: Tiles? = null,
+    /** Évitements valables pour cette recherche seulement (ajoutés depuis un trajet). */
+    val tempAvoidLines: Set<UInt> = emptySet(),
+    val tempAvoidStations: Set<UInt> = emptySet(),
     val searching: Boolean = false,
     // Préférences
     val avoidModes: Set<UInt> = emptySet(),
@@ -140,8 +154,9 @@ data class PlannerState(
     // Composition manuelle
     val composer: ComposerState? = null,
 ) {
-    val avoidCount: Int get() = avoidModes.size + avoidLines.size + avoidStations.size
-    val selectedPlan: PlanInfo? get() = plans.getOrNull(selected)
+    val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
+    /** -1 = trajet à pied de la tuile. */
+    val selectedPlan: PlanInfo? get() = if (selected == PlannerViewModel.WALK_SELECTED) tiles?.walk else plans.getOrNull(selected)
 }
 
 val PARIS: ZoneId = ZoneId.of("Europe/Paris")
@@ -155,7 +170,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             avoidStations = prefs.avoidStations,
             places = prefs.places,
             trips = prefs.trips,
-            category = prefs.category?.let { name -> Category.entries.firstOrNull { it.name == name } },
+            sort = prefs.sort?.let { name -> SortMode.entries.firstOrNull { it.name == name } } ?: SortMode.CLASSIC,
         ),
     )
     val state: StateFlow<PlannerState> = _state
@@ -199,7 +214,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             Screen.HOME -> return false
             Screen.SEARCH -> Screen.HOME
             Screen.RESULTS -> Screen.SEARCH
-            Screen.DETAIL -> if (s.plans.size > 1) Screen.RESULTS else Screen.HOME
+            Screen.DETAIL -> Screen.RESULTS
             Screen.COMPOSER -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.SEARCH
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
         }
@@ -331,6 +346,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun choose(s: StationInfo) = set(_state.value.editing ?: Field.TO, Endpoint.At(s))
 
     private fun set(field: Field, e: Endpoint) {
+        _state.update { it.copy(tempAvoidLines = emptySet(), tempAvoidStations = emptySet()) }
         val label = when (e) {
             Endpoint.Here -> HERE_LABEL
             is Endpoint.At -> e.station.name
@@ -406,8 +422,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         epochDay = today(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
-        avoidLines = s.avoidLines.toList(),
-        avoidStations = s.avoidStations.toList(),
+        avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
+        avoidStations = (s.avoidStations + s.tempAvoidStations).toList(),
     )
 
     fun plan() {
@@ -424,33 +440,15 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null) }
         viewModelScope.launch {
             try {
-                val plans = withContext(Dispatchers.Default) { allPlans(c, from, to, s) }
+                val minutes = s.minutes ?: nowMinutes()
+                val tiles = tiles(from, to, minutes)
+                _state.update { it.copy(tiles = tiles) }
+                val plans = withContext(Dispatchers.Default) { c.suggest(request(from, to, minutes, s)) }
                 _state.update { it.copy(plans = plans, selected = 0, searching = false) }
             } catch (e: CristoException) {
                 _state.update { it.copy(plans = emptyList(), searching = false, error = e.message) }
             }
         }
-    }
-
-    /**
-     * Tous les itinéraires possibles : un calcul libre, puis un calcul limité à
-     * chaque famille (rail seul, bus seul, tramway seul) pour qu'aucune ne soit
-     * masquée par une autre plus rapide, plus le trajet à pied. Doublons retirés.
-     */
-    private fun allPlans(c: CristoGo, from: PlaceArg, to: PlaceArg, s: PlannerState): List<PlanInfo> {
-        val minutes = s.minutes ?: nowMinutes()
-        val all = (0u..6u).toSet()
-        val only = listOf(emptySet(), RAIL_MODES, setOf(4u), setOf(3u))
-        val found = only.flatMap { keep ->
-            val extra = if (keep.isEmpty()) emptySet() else all - keep
-            val st = s.copy(avoidModes = s.avoidModes + extra)
-            if (keep.isNotEmpty() && keep.all { it in s.avoidModes }) emptyList() else c.plan(request(from, to, minutes, st))
-        }
-        val seen = HashSet<List<Any?>>()
-        val unique = found.filter { p ->
-            seen.add(listOf(p.depart, p.arrive) + p.legs.map { it.line to it.fromStation })
-        }
-        return (unique + listOfNotNull(walkPlan(from, to, minutes))).sortedBy { it.arrive }
     }
 
     /** Trajet entièrement à pied, estimé à vol d'oiseau × 1,3 à 4,5 km/h, jusqu'à 1 h 30. */
@@ -459,7 +457,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val b = coords(to) ?: return null
         val d = distanceM(a, b)
         val walk = kotlin.math.ceil(d * 1.3 / 75.0).toInt().coerceAtLeast(1)
-        if (walk > 90) return null
         val leg = LegInfo(
             kind = LegType.WALK,
             line = null,
@@ -488,10 +485,28 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         return 2 * r * kotlin.math.asin(kotlin.math.sqrt(h))
     }
 
-    /** L'utilisateur choisit la famille affichée ; son choix est retenu. */
-    fun chooseCategory(cat: Category?) {
-        prefs.category = cat?.name
-        _state.update { it.copy(category = cat) }
+    /** Tuiles À pied (4,5 km/h), Vélo (15 km/h) et Taxi (tarif réglementé parisien). */
+    private fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int): Tiles? {
+        val a = coords(from) ?: return null
+        val b = coords(to) ?: return null
+        val km = distanceM(a, b) * 1.3 / 1000
+        val bike = kotlin.math.ceil(km / 15.0 * 60).toInt().coerceAtLeast(1)
+        // Taxi : ~22 km/h de moyenne en ville + 3 min d'approche à pied du véhicule.
+        val taxiMin = kotlin.math.ceil(km / 22.0 * 60).toInt() + 3
+        val day = LocalDate.now(PARIS).dayOfWeek.value // 1 = lundi … 7 = dimanche
+        val hour = (minutes / 60) % 24
+        // Tarif A en semaine de 10 h à 17 h, sinon B (estimation volontairement simple).
+        val perKm = if (day <= 6 && hour in 10..16) 1.30 else 1.66
+        val euros = kotlin.math.max(8.0, 3.0 + km * perKm).let { kotlin.math.round(it).toInt() }
+        return Tiles(walkPlan(from, to, minutes), bike, taxiMin, euros)
+    }
+
+    fun selectWalk() = _state.update { it.copy(selected = WALK_SELECTED, screen = Screen.DETAIL) }
+
+    /** Ordre de la liste choisi par l'utilisateur ; retenu pour les recherches suivantes. */
+    fun chooseSort(mode: SortMode) {
+        prefs.sort = mode.name
+        _state.update { it.copy(sort = mode) }
     }
 
     // ---------------------------------------------------------------- favoris
@@ -554,8 +569,42 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Éviter une ligne depuis le détail d'un trajet, puis recalculer. */
     fun avoidLineAndReplan(line: UInt) {
-        if (line !in _state.value.avoidLines) toggleLine(line)
+        _state.update { it.copy(tempAvoidLines = it.tempAvoidLines + line) }
         plan()
+    }
+
+    /** Éviter une gare pour cette recherche, puis recalculer. */
+    fun avoidStationAndReplan(station: UInt) {
+        _state.update { it.copy(tempAvoidStations = it.tempAvoidStations + station) }
+        plan()
+    }
+
+    /** Retirer un évitement rappelé au-dessus des résultats (permanent ou ponctuel). */
+    fun dropLineAvoid(line: UInt) {
+        if (line in _state.value.avoidLines) toggleLine(line)
+        _state.update { it.copy(tempAvoidLines = it.tempAvoidLines - line) }
+        plan()
+    }
+
+    fun dropStationAvoid(station: UInt) {
+        if (station in _state.value.avoidStations) toggleStation(station)
+        _state.update { it.copy(tempAvoidStations = it.tempAvoidStations - station) }
+        plan()
+    }
+
+    /** Rendre permanent un évitement ponctuel. */
+    fun keepAvoids() {
+        val s = _state.value
+        prefs.avoidLines = s.avoidLines + s.tempAvoidLines
+        prefs.avoidStations = s.avoidStations + s.tempAvoidStations
+        _state.update {
+            it.copy(
+                avoidLines = it.avoidLines + it.tempAvoidLines,
+                avoidStations = it.avoidStations + it.tempAvoidStations,
+                tempAvoidLines = emptySet(),
+                tempAvoidStations = emptySet(),
+            )
+        }
     }
 
     private fun replanIfNeeded() {
@@ -769,5 +818,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val HERE_LABEL = "Ma position"
+        const val WALK_SELECTED = -1
     }
 }

@@ -226,6 +226,33 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
     }
 }
 
+fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
+    let opts = PlanOptions {
+        epoch_day: request.epoch_day,
+        minutes: request.minutes,
+        max_transfers: request.max_transfers,
+        avoid_lines: request.avoid_lines,
+        avoid_modes: request.avoid_modes,
+        avoid_stations: request.avoid_stations,
+        walk_speed: request.walk_speed,
+        max_walk_m: request.max_walk_m,
+        departures: request.departures,
+    };
+    (place(request.from), place(request.to), opts)
+}
+
+fn plan_infos(plans: Vec<cristogo_core::JourneyPlan>) -> Vec<PlanInfo> {
+    plans
+        .into_iter()
+        .map(|p| PlanInfo {
+            depart: p.depart,
+            arrive: p.arrive,
+            transfers: p.transfers,
+            legs: p.legs.into_iter().map(leg_info).collect(),
+        })
+        .collect()
+}
+
 fn place(p: PlaceArg) -> Place {
     match p {
         PlaceArg::Station { idx } => Place::Station(idx),
@@ -316,29 +343,15 @@ impl CristoGo {
     }
 
     pub fn plan(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CristoError> {
-        let opts = PlanOptions {
-            epoch_day: request.epoch_day,
-            minutes: request.minutes,
-            max_transfers: request.max_transfers,
-            avoid_lines: request.avoid_lines,
-            avoid_modes: request.avoid_modes,
-            avoid_stations: request.avoid_stations,
-            walk_speed: request.walk_speed,
-            max_walk_m: request.max_walk_m,
-            departures: request.departures,
-        };
-        let plans = self
-            .engine
-            .plan(place(request.from), place(request.to), &opts)?;
-        Ok(plans
-            .into_iter()
-            .map(|p| PlanInfo {
-                depart: p.depart,
-                arrive: p.arrive,
-                transfers: p.transfers,
-                legs: p.legs.into_iter().map(leg_info).collect(),
-            })
-            .collect())
+        let (from, to, opts) = split(request);
+        Ok(plan_infos(self.engine.plan(from, to, &opts)?))
+    }
+
+    /// Liste « Suggérés » : toutes les possibilités, sans bus d'abord, chacune
+    /// par heure d'arrivée (voir `Engine::suggest`).
+    pub fn suggest(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CristoError> {
+        let (from, to, opts) = split(request);
+        Ok(plan_infos(self.engine.suggest(from, to, &opts)?))
     }
 
     /// Prochains départs d'une gare dans les `horizon` minutes suivantes.

@@ -29,9 +29,9 @@ class Prefs(context: Context) {
         get() = uints("avoid_stations")
         set(v) = putUints("avoid_stations", v)
 
-    var category: String?
-        get() = sp.getString("category", null)
-        set(v) = sp.edit().putString("category", v).apply()
+    var sort: String?
+        get() = sp.getString("sort", null)
+        set(v) = sp.edit().putString("sort", v).apply()
 
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }

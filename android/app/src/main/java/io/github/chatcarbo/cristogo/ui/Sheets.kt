@@ -50,8 +50,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import io.github.chatcarbo.cristogo.AvoidCandidate
-import io.github.chatcarbo.cristogo.Category
-import io.github.chatcarbo.cristogo.categoryOf
+import io.github.chatcarbo.cristogo.SortMode
+import io.github.chatcarbo.cristogo.sortPlans
+import io.github.chatcarbo.cristogo.walkMinutes
 import io.github.chatcarbo.cristogo.PlannerState
 import io.github.chatcarbo.cristogo.PlannerViewModel
 import io.github.chatcarbo.cristogo.core.LegInfo
@@ -79,40 +80,74 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     )
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         SmallChip("−15 min", false) { vm.shiftTime(-15) }
-        SmallChip(s.minutes?.let { "Départ ${formatTime(it.toUInt())}" } ?: "Maintenant", s.minutes != null) { vm.resetTime() }
+        SmallChip(s.minutes?.let { "Départ : ${formatTime(it.toUInt())}" } ?: "Départ : maintenant", s.minutes != null) { vm.resetTime() }
         SmallChip("+15 min", false) { vm.shiftTime(15) }
-        SmallChip(if (s.avoidCount > 0) "Éviter · ${s.avoidCount}" else "Éviter", s.avoidCount > 0) { vm.open(io.github.chatcarbo.cristogo.Screen.SETTINGS) }
     }
-    // Familles d'itinéraires : l'utilisateur choisit celle qu'il préfère (retenue).
-    val byCat = s.plans.withIndex().groupBy { categoryOf(it.value, s.lines) }
-    val shown = s.category?.takeIf { it in byCat } 
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        FilterChip(selected = shown == null, onClick = { vm.chooseCategory(null) }, label = { Text("Tous · ${s.plans.size}") })
-        Category.entries.filter { it in byCat }.forEach { cat ->
-            FilterChip(selected = shown == cat, onClick = { vm.chooseCategory(cat) }, label = { Text("${cat.label} · ${byCat[cat]?.size ?: 0}") })
+    // Tuiles des modes sans transport en commun.
+    s.tiles?.let { t ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), vm::selectWalk) }
+            Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), null)
+            Tile("Taxi", "~${formatDuration(t.taxiMinutes)} · ~${t.taxiEuros} €", Modifier.weight(1.3f), null)
         }
     }
+    AvoidRecall(s, vm)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+    Text("Suggérés", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(bottom = 6.dp))
     when {
-        s.searching -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Teal) }
-        s.plans.isEmpty() && s.error == null -> Hint("Aucun trajet trouvé avec ces critères.", Modifier.padding(vertical = 12.dp))
+        s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Teal) }
+        s.plans.isEmpty() && !s.searching && s.error == null -> Hint("Aucun trajet en transport en commun avec ces critères.", Modifier.padding(vertical = 12.dp))
     }
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val cats = if (shown != null) listOf(shown) else Category.entries.filter { it in byCat }
-        cats.forEach { cat ->
-            val group = byCat[cat].orEmpty()
-            if (shown == null) item { Text(cat.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 4.dp)) }
-            items(group, key = { it.index }) { (i, plan) -> PlanCard(plan, s.lines, best = plan == group.first().value) { vm.select(i) } }
+        val ordered = sortPlans(s.plans, s.sort, s.lines)
+        items(ordered, key = { it.index }) { (i, plan) -> PlanCard(plan, s.lines, best = i == 0) { vm.select(i) } }
+    }
+    // Filtres : réordonnent la même liste sans la vider.
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SortMode.entries.forEach { m ->
+            FilterChip(selected = s.sort == m, onClick = { vm.chooseSort(m) }, label = { Text(m.label) })
         }
     }
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(CristoIcons.Edit, null, tint = Navy, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Composez le trajet vous-même", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = vm::startComposer) { Text("Composer") }
+}
+
+/** Rappel des évitements actifs, retirables d'un geste. */
+@Composable
+private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
+    val lines = (s.avoidLines + s.tempAvoidLines).mapNotNull { s.lines[it] }
+    val stations = (s.avoidStations + s.tempAvoidStations).toList()
+    if (lines.isEmpty() && stations.isEmpty() && s.avoidModes.isEmpty()) return
+    FlowRow(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Évite :", fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+        s.avoidModes.forEach { m -> SmallChip("${modeName(m)} ✕", true) { vm.toggleMode(m) } }
+        lines.forEach { l -> SmallChip("${badgeText(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
+        stations.forEach { st -> SmallChip("${vm.station(st)?.name ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
+        if (s.tempAvoidLines.isNotEmpty() || s.tempAvoidStations.isNotEmpty()) {
+            SmallChip("Toujours éviter", false) { vm.keepAvoids() }
+        }
+        SmallChip("Plus…", false) { vm.open(io.github.chatcarbo.cristogo.Screen.SETTINGS) }
+    }
+}
+
+@Composable
+private fun Tile(title: String, value: String, modifier: Modifier, onClick: (() -> Unit)?) {
+    Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        shape = RoundedCornerShape(14.dp),
+        color = Mist,
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(title, fontSize = 12.sp, color = Muted)
+            Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -129,24 +164,49 @@ private fun SmallChip(text: String, active: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun PlanCard(plan: PlanInfo, lines: Map<UInt, LineInfo>, best: Boolean, onClick: () -> Unit) {
+    val firstRide = plan.legs.firstOrNull { it.kind == LegType.RIDE }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         modifier = Modifier.fillMaxWidth().border(if (best) 2.dp else 1.dp, if (best) Teal else Hairline, RoundedCornerShape(16.dp)),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${formatTime(plan.depart)} → ${formatTime(plan.arrive)}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                Text(formatDuration((plan.arrive - plan.depart).toInt()), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (best) Teal else Ink)
+                FlowRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    rideLines(plan, lines).forEachIndexed { i, l ->
+                        if (i > 0) Text("·", color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+                        LineBadge(l)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${(plan.arrive - plan.depart).toInt()} min",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (best) Teal else Ink,
+                )
             }
             PlanBar(plan, lines)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                rideLines(plan, lines).forEach { LineBadge(it) }
-                if (plan.legs.none { it.kind == LegType.RIDE }) {
-                    Icon(CristoIcons.Walk, null, tint = Muted, modifier = Modifier.size(18.dp))
-                }
-                Text(if (plan.legs.none { it.kind == LegType.RIDE }) "Entièrement à pied (estimation)" else transfersLabel(plan.transfers), fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    firstRide?.let { "Départ ${formatTime(it.depart)}" } ?: "",
+                    fontSize = 13.sp,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "${formatTime(plan.depart)} → ${formatTime(plan.arrive)} · ${transfersLabel(plan.transfers).lowercase()} · ${walkMinutes(plan)} min à pied",
+                    fontSize = 13.sp,
+                    color = Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
