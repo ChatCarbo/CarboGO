@@ -64,8 +64,6 @@ fun sortPlans(plans: List<PlanInfo>, mode: SortMode, lines: Map<UInt, LineInfo>)
 data class Tiles(
     val walk: PlanInfo?,
     val bikeMinutes: Int,
-    val taxiMinutes: Int,
-    val taxiEuros: Int,
 )
 
 enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS }
@@ -511,20 +509,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         return 2 * r * kotlin.math.asin(kotlin.math.sqrt(h))
     }
 
-    /** Tuiles À pied (4,5 km/h), Vélo (15 km/h) et Taxi (tarif réglementé parisien). */
+    /** Tuiles À pied (4,5 km/h) et Vélo (15 km/h). Pas de taxi ni de trottinette (choix du projet). */
     private fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int): Tiles? {
         val a = coords(from) ?: return null
         val b = coords(to) ?: return null
         val km = distanceM(a, b) * 1.3 / 1000
         val bike = kotlin.math.ceil(km / 15.0 * 60).toInt().coerceAtLeast(1)
-        // Taxi : ~22 km/h de moyenne en ville + 3 min d'approche à pied du véhicule.
-        val taxiMin = kotlin.math.ceil(km / 22.0 * 60).toInt() + 3
-        val day = LocalDate.now(PARIS).dayOfWeek.value // 1 = lundi … 7 = dimanche
-        val hour = (minutes / 60) % 24
-        // Tarif A en semaine de 10 h à 17 h, sinon B (estimation volontairement simple).
-        val perKm = if (day <= 6 && hour in 10..16) 1.30 else 1.66
-        val euros = kotlin.math.max(8.0, 3.0 + km * perKm).let { kotlin.math.round(it).toInt() }
-        return Tiles(walkPlan(from, to, minutes), bike, taxiMin, euros)
+        return Tiles(walkPlan(from, to, minutes), bike)
     }
 
     fun selectWalk() = _state.update { it.copy(selected = WALK_SELECTED, screen = Screen.DETAIL) }

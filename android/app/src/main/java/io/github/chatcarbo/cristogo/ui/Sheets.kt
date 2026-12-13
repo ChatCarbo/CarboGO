@@ -90,7 +90,6 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), vm::selectWalk) }
             Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), null)
-            Tile("Taxi", "~${formatDuration(t.taxiMinutes)} · ~${t.taxiEuros} €", Modifier.weight(1.3f), null)
         }
     }
     AvoidRecall(s, vm)
