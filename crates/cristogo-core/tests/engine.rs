@@ -287,3 +287,31 @@ fn gare_evitee_non_traversee() {
             .all(|l| l.line.is_none_or(|x| e.network.line(x).unwrap().mode == 4))
     }));
 }
+
+#[test]
+fn depart_depuis_les_gares_choisies_sur_la_carte() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let gdl = station(&e, "Gare de Lyon");
+    let nation = station(&e, "Nation");
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: 7 * 60,
+        ..Default::default()
+    };
+    // Adresse près de Châtelet, mais l'utilisateur ne veut monter qu'à Gare de Lyon.
+    let from = Place::Stations {
+        lat: 48.8602,
+        lon: 2.3450,
+        stations: vec![gdl],
+    };
+    let plans = e.suggest(from, Place::Station(nation), &opts).unwrap();
+    assert!(!plans.is_empty());
+    for p in &plans {
+        assert_eq!(p.legs[0].kind, LegKind::Walk);
+        assert_eq!(p.legs[0].to_station, Some(gdl));
+        let first_ride = p.legs.iter().find(|l| l.kind == LegKind::Ride).unwrap();
+        assert_eq!(first_ride.from_station, Some(gdl));
+        assert_ne!(first_ride.from_station, Some(chatelet));
+    }
+}

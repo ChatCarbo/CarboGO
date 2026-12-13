@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -14,6 +15,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.chatcarbo.cristogo.GeoPoint
+import io.github.chatcarbo.cristogo.MapLine
+import io.github.chatcarbo.cristogo.PickStation
 import io.github.chatcarbo.cristogo.core.LegType
 import io.github.chatcarbo.cristogo.core.LineInfo
 import io.github.chatcarbo.cristogo.core.PlanInfo
@@ -29,6 +32,7 @@ import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -39,6 +43,9 @@ import org.maplibre.geojson.Point
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val SOURCE = "trajet"
 private const val ME = "moi"
+private const val SHAPES = "lignes"
+private const val STATIONS = "gares"
+private const val CENTER = "centre"
 
 @Composable
 fun MapPane(
@@ -48,7 +55,16 @@ fun MapPane(
     /** Hauteur (px) cachée par le panneau du bas, pour centrer le trajet au-dessus. */
     bottomPaddingPx: Int,
     modifier: Modifier = Modifier,
+    /** Choix sur la carte : stations proposées autour de [focus]. */
+    markers: List<PickStation> = emptyList(),
+    selected: Set<UInt> = emptySet(),
+    shapes: List<MapLine> = emptyList(),
+    focus: GeoPoint? = null,
+    onMarkerTap: (UInt) -> Unit = {},
+    onLongPress: ((GeoPoint) -> Unit)? = null,
 ) {
+    val tap by rememberUpdatedState(onMarkerTap)
+    val longPress by rememberUpdatedState(onLongPress)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
@@ -80,6 +96,18 @@ fun MapPane(
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
                 style.addSource(GeoJsonSource(SOURCE))
                 style.addSource(GeoJsonSource(ME))
+                style.addSource(GeoJsonSource(SHAPES))
+                style.addSource(GeoJsonSource(STATIONS))
+                style.addSource(GeoJsonSource(CENTER))
+                style.addLayer(
+                    LineLayer("lignes-trace", SHAPES).withProperties(
+                        PropertyFactory.lineColor(Expression.get("couleur")),
+                        PropertyFactory.lineWidth(3.5f),
+                        PropertyFactory.lineOpacity(0.75f),
+                        PropertyFactory.lineCap("round"),
+                        PropertyFactory.lineJoin("round"),
+                    ),
+                )
                 style.addLayer(
                     LineLayer("trajet-ligne", SOURCE).withProperties(
                         PropertyFactory.lineColor(Expression.get("couleur")),
@@ -103,8 +131,93 @@ fun MapPane(
                         PropertyFactory.circleStrokeWidth(3f),
                     ),
                 )
+                style.addLayer(
+                    CircleLayer("gares-cercle", STATIONS).withProperties(
+                        PropertyFactory.circleRadius(Expression.switchCase(Expression.get("choisie"), Expression.literal(10f), Expression.literal(7f))),
+                        PropertyFactory.circleColor(Expression.switchCase(Expression.get("choisie"), Expression.literal("#F28C28"), Expression.literal("#FFFFFF"))),
+                        PropertyFactory.circleStrokeColor("#14315C"),
+                        PropertyFactory.circleStrokeWidth(2.5f),
+                    ),
+                )
+                style.addLayer(
+                    SymbolLayer("gares-nom", STATIONS).withProperties(
+                        PropertyFactory.textField(Expression.get("nom")),
+                        PropertyFactory.textSize(12f),
+                        PropertyFactory.textColor("#14315C"),
+                        PropertyFactory.textHaloColor("#FFFFFF"),
+                        PropertyFactory.textHaloWidth(1.5f),
+                        PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
+                        PropertyFactory.textAnchor("top"),
+                        PropertyFactory.textOptional(true),
+                    ),
+                )
+                style.addLayer(
+                    CircleLayer("centre-point", CENTER).withProperties(
+                        PropertyFactory.circleRadius(7f),
+                        PropertyFactory.circleColor("#F28C28"),
+                        PropertyFactory.circleStrokeColor("#FFFFFF"),
+                        PropertyFactory.circleStrokeWidth(3f),
+                    ),
+                )
+                m.addOnMapClickListener { at ->
+                    val px = m.projection.toScreenLocation(at)
+                    val hit = m.queryRenderedFeatures(
+                        android.graphics.RectF(px.x - 24f, px.y - 24f, px.x + 24f, px.y + 24f),
+                        "gares-cercle",
+                    ).firstOrNull()
+                    val idx = hit?.getNumberProperty("idx")?.toLong()
+                    if (idx != null) {
+                        tap(idx.toUInt())
+                        true
+                    } else {
+                        false
+                    }
+                }
+                m.addOnMapLongClickListener { at ->
+                    val cb = longPress ?: return@addOnMapLongClickListener false
+                    cb(GeoPoint(at.latitude, at.longitude))
+                    true
+                }
                 map = m
             }
+        }
+    }
+
+    LaunchedEffect(map, shapes) {
+        val style = map?.style ?: return@LaunchedEffect
+        val features = shapes.filter { it.points.size >= 2 }.map { l ->
+            Feature.fromGeometry(LineString.fromLngLats(l.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
+                addStringProperty("couleur", l.color)
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(SHAPES)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    LaunchedEffect(map, markers, selected) {
+        val style = map?.style ?: return@LaunchedEffect
+        val features = markers.map { p ->
+            Feature.fromGeometry(Point.fromLngLat(p.station.lon, p.station.lat)).apply {
+                addNumberProperty("idx", p.station.idx.toLong())
+                addStringProperty("nom", p.station.name)
+                addBooleanProperty("choisie", p.station.idx in selected)
+            }
+        }
+        style.getSourceAs<GeoJsonSource>(STATIONS)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    LaunchedEffect(map, focus, bottomPaddingPx) {
+        val m = map ?: return@LaunchedEffect
+        val style = m.style ?: return@LaunchedEffect
+        val features = listOfNotNull(focus?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
+        style.getSourceAs<GeoJsonSource>(CENTER)?.setGeoJson(FeatureCollection.fromFeatures(features))
+        if (focus != null) {
+            // Environ 800 m autour du point, au-dessus du panneau du bas.
+            val d = 0.0075
+            val bounds = LatLngBounds.Builder()
+                .include(LatLng(focus.lat + d, focus.lon + d * 1.5))
+                .include(LatLng(focus.lat - d, focus.lon - d * 1.5))
+                .build()
+            m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, 40, 160, 40, bottomPaddingPx + 20))
         }
     }
 
@@ -113,7 +226,7 @@ fun MapPane(
         val style = m.style ?: return@LaunchedEffect
         val features = listOfNotNull(location?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
         style.getSourceAs<GeoJsonSource>(ME)?.setGeoJson(FeatureCollection.fromFeatures(features))
-        if (location != null && plan == null) {
+        if (location != null && plan == null && focus == null) {
             m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), 15.0))
         }
     }
