@@ -47,7 +47,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import io.github.chatcarbo.cristogo.AvoidCandidate
+import io.github.chatcarbo.cristogo.Category
+import io.github.chatcarbo.cristogo.categoryOf
 import io.github.chatcarbo.cristogo.PlannerState
 import io.github.chatcarbo.cristogo.PlannerViewModel
 import io.github.chatcarbo.cristogo.core.LegInfo
@@ -74,10 +78,22 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
         overflow = TextOverflow.Ellipsis,
     )
     Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        SmallChip("−15", false) { vm.shiftTime(-15) }
+        SmallChip("−15 min", false) { vm.shiftTime(-15) }
         SmallChip(s.minutes?.let { "Départ ${formatTime(it.toUInt())}" } ?: "Maintenant", s.minutes != null) { vm.resetTime() }
-        SmallChip("+15", false) { vm.shiftTime(15) }
+        SmallChip("+15 min", false) { vm.shiftTime(15) }
         SmallChip(if (s.avoidCount > 0) "Éviter · ${s.avoidCount}" else "Éviter", s.avoidCount > 0) { vm.open(io.github.chatcarbo.cristogo.Screen.SETTINGS) }
+    }
+    // Familles d'itinéraires : l'utilisateur choisit celle qu'il préfère (retenue).
+    val byCat = s.plans.withIndex().groupBy { categoryOf(it.value, s.lines) }
+    val shown = s.category?.takeIf { it in byCat } 
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FilterChip(selected = shown == null, onClick = { vm.chooseCategory(null) }, label = { Text("Tous · ${s.plans.size}") })
+        Category.entries.filter { it in byCat }.forEach { cat ->
+            FilterChip(selected = shown == cat, onClick = { vm.chooseCategory(cat) }, label = { Text("${cat.label} · ${byCat[cat]?.size ?: 0}") })
+        }
     }
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
@@ -85,7 +101,12 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
         s.plans.isEmpty() && s.error == null -> Hint("Aucun trajet trouvé avec ces critères.", Modifier.padding(vertical = 12.dp))
     }
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        itemsIndexed(s.plans) { i, plan -> PlanCard(plan, s.lines, best = i == 0) { vm.select(i) } }
+        val cats = if (shown != null) listOf(shown) else Category.entries.filter { it in byCat }
+        cats.forEach { cat ->
+            val group = byCat[cat].orEmpty()
+            if (shown == null) item { Text(cat.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 4.dp)) }
+            items(group, key = { it.index }) { (i, plan) -> PlanCard(plan, s.lines, best = plan == group.first().value) { vm.select(i) } }
+        }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(CristoIcons.Edit, null, tint = Navy, modifier = Modifier.size(20.dp))
@@ -122,7 +143,10 @@ private fun PlanCard(plan: PlanInfo, lines: Map<UInt, LineInfo>, best: Boolean, 
             PlanBar(plan, lines)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 rideLines(plan, lines).forEach { LineBadge(it) }
-                Text(transfersLabel(plan.transfers), fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+                if (plan.legs.none { it.kind == LegType.RIDE }) {
+                    Icon(CristoIcons.Walk, null, tint = Muted, modifier = Modifier.size(18.dp))
+                }
+                Text(if (plan.legs.none { it.kind == LegType.RIDE }) "Entièrement à pied (estimation)" else transfersLabel(plan.transfers), fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
             }
         }
     }
@@ -180,7 +204,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                 }
                 LegType.WALK -> {
-                    Text(from?.name ?: PlannerViewModel.HERE_LABEL, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(from?.name ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CristoIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -388,6 +412,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
             HorizontalDivider(color = Mist, modifier = Modifier.padding(vertical = 8.dp))
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
+            Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
             Hint("Aucune statistique, aucun compte : favoris et réglages restent sur ce téléphone.")
         }
     }

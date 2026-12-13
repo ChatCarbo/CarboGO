@@ -200,7 +200,7 @@ private fun MapTopButtons(vm: PlannerViewModel, star: Boolean, modifier: Modifie
 private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit, modifier: Modifier) {
     Column(modifier.fillMaxWidth().statusBarsPadding().padding(16.dp)) {
         Surface(
-            onClick = { vm.startSearch() },
+            onClick = { if (s.to != null) vm.reopenSearch() else vm.startSearch() },
             shape = RoundedCornerShape(28.dp),
             color = Color.White,
             shadowElevation = 8.dp,
@@ -211,7 +211,15 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                     LogoMark(25.dp, description = "CristoGo")
                 }
                 Spacer(Modifier.width(12.dp))
-                Text("Où allez-vous ?", fontSize = 16.sp, color = Muted, modifier = Modifier.weight(1f))
+                val dest = s.to?.let { endpointName(it) }
+                Text(
+                    dest?.let { "Vers $it" } ?: "Où allez-vous ?",
+                    fontSize = 16.sp,
+                    color = if (dest != null) Ink else Muted,
+                    fontWeight = if (dest != null) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
                 IconButton(onClick = { vm.open(Screen.SETTINGS) }) {
                     Icon(CristoIcons.Tune, "Réglages et éléments évités", tint = Navy)
                 }
@@ -336,6 +344,13 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            if (s.from != null && s.to != null && s.editing == null) {
+                Button(
+                    onClick = vm::plan,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Teal),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
+                ) { Text("Voir les itinéraires", fontSize = 16.sp) }
+            }
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(onClick = vm::startComposer, label = { Text("Composer moi-même") })
                 AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) "Éviter (${s.avoidCount})" else "Éviter…") })
@@ -361,6 +376,23 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                     SuggestionRow(st, s.lines, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
                     HorizontalDivider(color = Mist)
                 }
+                if (s.addresses.isNotEmpty()) {
+                    item { Hint("Adresses", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+                    items(s.addresses) { a ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { vm.chooseAddress(a) }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Home, null, tint = Muted)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(a.label, fontWeight = FontWeight.SemiBold, color = Ink)
+                                Hint(a.context)
+                            }
+                        }
+                        HorizontalDivider(color = Mist)
+                    }
+                }
             }
         }
     }
@@ -380,7 +412,7 @@ private fun EndpointField(label: String, text: String, focused: Boolean, onFocus
             textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink),
             cursorBrush = SolidColor(Teal),
             decorationBox = { inner ->
-                if (text.isEmpty()) Text("Gare, station, arrêt…", fontSize = 16.sp, color = Muted)
+                if (text.isEmpty()) Text("Gare, station, adresse…", fontSize = 16.sp, color = Muted)
                 inner()
             },
             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).focusRequester(focus).onFocusChanged { if (it.isFocused && !focused) onFocus() },
@@ -454,6 +486,7 @@ fun endpointName(e: Endpoint?): String = when (e) {
     null -> "?"
     Endpoint.Here -> PlannerViewModel.HERE_LABEL
     is Endpoint.At -> e.station.name
+    is Endpoint.Place -> e.address.label
 }
 
 /** Lignes utilisées par un trajet, dans l'ordre. */
