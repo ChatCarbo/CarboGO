@@ -366,8 +366,8 @@ class RealtimeClient(context: Context) {
      * toutes les 2 min (bouton « Actualiser »), jamais en arrière-plan (l'app
      * ne l'appelle qu'au premier plan). Le relais la met à jour toutes les
      * 2 min : avec If-None-Match, une info inchangée ne se retélécharge pas.
-     * Chaque relecture compte comme une lecture R2 : moins on relit, plus
-     * l'offre gratuite (10 millions de lectures par mois) couvre d'utilisateurs.
+     * Chaque relecture compte comme une requête du Worker (100 000 par jour dans
+     * l'offre gratuite) : moins on relit, plus elle couvre d'utilisateurs.
      */
     fun traffic(force: Boolean = false): Traffic? {
         val now = System.currentTimeMillis()
@@ -378,9 +378,10 @@ class RealtimeClient(context: Context) {
         val fresh: Traffic? = when {
             !key.isNullOrEmpty() -> (get("$PRIM/disruptions_bulk/disruptions/v2", mapOf("apikey" to key)) as? Http.Ok)
                 ?.let { runCatching { PrimParse.bulkDisruptions(JSONObject(it.body)) }.getOrNull() }
-            BuildConfig.TRAFFIC_URL.isNotEmpty() -> {
+            relayConfigured -> {
+                // Lu par le Worker, jamais par un lien R2 public : aucun risque de facturation.
                 val headers = etag?.let { mapOf("If-None-Match" to it) }.orEmpty()
-                when (val r = get(BuildConfig.TRAFFIC_URL, headers)) {
+                when (val r = get("${BuildConfig.RELAY_URL}/traffic", headers)) {
                     is Http.Ok -> runCatching {
                         etag = r.etag
                         runCatching { etagFile.writeText(r.etag.orEmpty()) }

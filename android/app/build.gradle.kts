@@ -31,7 +31,6 @@ android {
             (System.getenv(env)?.takeIf { it.isNotBlank() } ?: findProperty(prop) as String? ?: "")
                 .trim().trimEnd('/').replace("\"", "")
         buildConfigField("String", "RELAY_URL", "\"${conf("CARBOGO_RELAY_URL", "carbogo.relayUrl")}\"")
-        buildConfigField("String", "TRAFFIC_URL", "\"${conf("CARBOGO_TRAFFIC_URL", "carbogo.trafficUrl")}\"")
     }
 
     signingConfigs {

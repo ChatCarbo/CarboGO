@@ -107,7 +107,7 @@ android/                   app Kotlin/Jetpack Compose + MapLibre Native
 .github/workflows/         tests Rust, APK Android, construction des données
 ```
 
-`relay/` : relais temps réel (Worker Cloudflare gratuit et bucket R2 public), voir
+`relay/` : relais temps réel (Worker Cloudflare gratuit et bucket R2 privé), voir
 [relay/README.md](relay/README.md).
 
 ## Construire les paquets de données

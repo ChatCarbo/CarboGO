@@ -4,7 +4,11 @@
 //   d'arrêt IDFM, cache partagé de 30 s par zone (un seul appel PRIM par zone
 //   et par 30 s, quel que soit le nombre d'utilisateurs).
 // - Tâche planifiée toutes les 2 min : info trafic globale réduite, écrite
-//   dans le bucket R2 public (traffic.json) ; l'app la lit sans passer par le Worker.
+//   dans le bucket R2 privé (traffic.json).
+// - GET /traffic : ce fichier, servi par le Worker (cache de 60 s en mémoire,
+//   ETag et If-None-Match). Le bucket n'a pas d'accès public : l'offre gratuite
+//   du Worker (100 000 requêtes par jour, jamais facturée) borne donc aussi les
+//   lectures R2, à 3 millions par mois au plus, sous les 10 millions gratuites.
 //
 // La clé PRIM est le secret PRIM_KEY (wrangler secret put PRIM_KEY) : elle
 // n'est jamais dans le dépôt. Aucune donnée personnelle n'est gardée.
@@ -75,11 +79,31 @@ async function refreshTraffic(env) {
   });
 }
 
+// Dernière info trafic lue dans R2, gardée 60 s par instance.
+let trafficMemo = null;
+
+async function traffic(request, env) {
+  const now = Date.now();
+  if (!trafficMemo || trafficMemo.until <= now) {
+    const obj = await env.TRAFFIC.get("traffic.json");
+    if (!obj) return json({ error: "info trafic pas encore disponible" }, 503);
+    trafficMemo = { body: await obj.text(), etag: obj.httpEtag, until: now + 60_000 };
+  }
+  const headers = { etag: trafficMemo.etag, "cache-control": "public, max-age=60" };
+  if (request.headers.get("if-none-match") === trafficMemo.etag) return new Response(null, { status: 304, headers });
+  return new Response(trafficMemo.body, { headers: { ...headers, "content-type": "application/json; charset=utf-8" } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method !== "GET") return json({ error: "méthode" }, 405);
     if (url.pathname === "/health") return json({ ok: true });
+    if (url.pathname === "/traffic") {
+      const ip = request.headers.get("cf-connecting-ip") ?? "?";
+      if (limited(ip)) return json({ error: "trop de requêtes" }, 429, { "retry-after": "60" });
+      return traffic(request, env);
+    }
     if (url.pathname !== "/arrivals") return json({ error: "introuvable" }, 404);
     if (!env.PRIM_KEY) return json({ error: "clé PRIM absente du relais" }, 503);
     const ip = request.headers.get("cf-connecting-ip") ?? "?";
