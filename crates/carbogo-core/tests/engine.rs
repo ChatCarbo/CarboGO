@@ -402,3 +402,29 @@ fn arriver_a_l_heure_voulue() {
         .unwrap();
     assert!(forward.iter().any(|p| p.arrive <= deadline));
 }
+
+#[test]
+fn recherche_de_gares_tolerante() {
+    let (_d, e) = engine();
+    let first = |q: &str| {
+        e.network
+            .search(q, 5)
+            .unwrap()
+            .first()
+            .map(|s| s.name.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(first("chatelet"), "Châtelet");
+    assert_eq!(first("CHÂTELET"), "Châtelet");
+    assert_eq!(first("gare de lyon"), "Gare de Lyon");
+    assert_eq!(first("lyon gare"), "Gare de Lyon");
+    assert_eq!(first("paris gare du nord"), "Gare du Nord");
+    assert_eq!(first("paris nation"), "Nation");
+    assert_eq!(first("chateau thierry"), "Château-Thierry");
+    assert_eq!(first("gare de l'est"), "Gare de l'Est");
+    assert_eq!(first("porte d orleans"), "Porte d'Orléans");
+    // À égalité, les gares du forfait Navigo d'abord.
+    assert_eq!(first("chateau"), "Versailles Château");
+    assert!(e.network.search("paris", 5).unwrap().is_empty() || first("paris").contains("Paris"));
+    assert!(e.network.search("zzz", 5).unwrap().is_empty());
+}

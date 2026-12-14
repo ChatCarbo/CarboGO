@@ -53,12 +53,15 @@ pub fn is_rail_name(short_name: &str) -> bool {
     RER.contains(&n.as_str()) || TRANSILIEN.contains(&n.as_str())
 }
 
-/// Gares hors forfait Navigo que le GTFS dote pourtant d'une zone tarifaire :
-/// branche Château-Thierry de la ligne P, au-delà de Nanteuil-Saâcy (Aisne).
-const FORCED_OUT_OF_NAVIGO: [&str; 3] = [
+/// Gares hors forfait Navigo que le GTFS dote pourtant d'une zone tarifaire,
+/// ou que le RER dessert (ce qui les ferait passer pour franciliennes) :
+/// branche Château-Thierry de la ligne P, au-delà de Nanteuil-Saâcy (Aisne),
+/// et Creil (Oise), terminus du RER D et de la ligne H, hors forfait.
+const FORCED_OUT_OF_NAVIGO: [&str; 4] = [
     "Château-Thierry",
     "Nogent-l'Artaud - Charly",
     "Chézy-sur-Marne",
+    "Creil",
 ];
 
 pub fn is_forced_out_of_navigo(station_name: &str) -> bool {
@@ -119,6 +122,8 @@ mod tests {
         assert!(is_forced_out_of_navigo("Chateau Thierry"));
         assert!(is_forced_out_of_navigo("Nogent-l’Artaud - Charly"));
         assert!(!is_forced_out_of_navigo("Nanteuil - Saâcy"));
+        assert!(is_forced_out_of_navigo("Creil"));
+        assert!(!is_forced_out_of_navigo("Orry-la-Ville - Coye"));
     }
 
     #[test]
