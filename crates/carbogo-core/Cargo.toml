@@ -1,0 +1,17 @@
+[package]
+name = "carbogo-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+carbogo-raptor = { version = "0.1.0", path = "../carbogo-raptor" }
+memmap2 = "0.9.12"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+chrono = "0.4.46"
+carbogo-builder = { path = "../carbogo-builder" }
+tempfile = "3.27.0"

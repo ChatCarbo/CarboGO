@@ -4,14 +4,14 @@ plugins {
 }
 
 val repoRoot = rootProject.projectDir.parentFile
-val abis = (findProperty("cristogo.abis") as String).split(",").map { it.trim() }.filter { it.isNotEmpty() }
-val dataDir = File(rootProject.projectDir, findProperty("cristogo.dataDir") as String)
+val abis = (findProperty("carbogo.abis") as String).split(",").map { it.trim() }.filter { it.isNotEmpty() }
+val dataDir = File(rootProject.projectDir, findProperty("carbogo.dataDir") as String)
 val jniLibsDir = layout.buildDirectory.dir("rust/jniLibs")
 val uniffiDir = layout.buildDirectory.dir("generated/uniffi/kotlin")
-val dataAssetsDir = layout.buildDirectory.dir("generated/cristogoData")
+val dataAssetsDir = layout.buildDirectory.dir("generated/carbogoData")
 
 android {
-    namespace = "io.github.chatcarbo.cristogo"
+    namespace = "io.github.chatcarbo.carbogo"
     // Compose 2026.12 exige l'API 37.1 au moins.
     compileSdk {
         version = release(37) {
@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.chatcarbo.cristogo"
+        applicationId = "io.github.chatcarbo.carbogo"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -30,11 +30,11 @@ android {
     signingConfigs {
         create("release") {
             // Clé de signature hors du dépôt (voir README) ; absente, la release n'est pas signée.
-            val ks = File(rootProject.projectDir, "cristogo-release.jks")
+            val ks = File(rootProject.projectDir, "carbogo-release.jks")
             if (ks.exists()) {
                 storeFile = ks
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = "cristogo"
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "carbogo"
                 keyPassword = System.getenv("KEYSTORE_PASSWORD")
             }
         }
@@ -45,7 +45,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (File(rootProject.projectDir, "cristogo-release.jks").exists()) {
+            if (File(rootProject.projectDir, "carbogo-release.jks").exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
@@ -92,11 +92,11 @@ android {
 // ---- Cœur Rust ---------------------------------------------------------------
 
 val cargoNdk = tasks.register<Exec>("cargoNdk") {
-    description = "Compile cristogo-ffi pour Android avec cargo-ndk"
+    description = "Compile carbogo-ffi pour Android avec cargo-ndk"
     workingDir = repoRoot
     val args = mutableListOf("cargo", "ndk")
     abis.forEach { args += listOf("-t", it) }
-    args += listOf("-o", jniLibsDir.get().asFile.path, "build", "--profile", "release-android", "-p", "cristogo-ffi")
+    args += listOf("-o", jniLibsDir.get().asFile.path, "build", "--profile", "release-android", "-p", "carbogo-ffi")
     commandLine(args)
     inputs.dir(File(repoRoot, "crates"))
     inputs.file(File(repoRoot, "Cargo.lock"))
@@ -107,27 +107,27 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
     description = "Génère les liaisons Kotlin UniFFI"
     workingDir = repoRoot
     // Bibliothèque de l'hôte, avec ses symboles : la version Android est dépouillée.
-    val hostLib = File(repoRoot, "target/debug/" + System.mapLibraryName("cristogo_ffi"))
+    val hostLib = File(repoRoot, "target/debug/" + System.mapLibraryName("carbogo_ffi"))
     commandLine(
         "sh", "-c",
-        "cargo build -p cristogo-ffi && cargo run -p cristogo-ffi --bin uniffi-bindgen -- generate " +
+        "cargo build -p carbogo-ffi && cargo run -p carbogo-ffi --bin uniffi-bindgen -- generate " +
             "--library '${hostLib.path}' --language kotlin --no-format --out-dir '${uniffiDir.get().asFile.path}'",
     )
-    inputs.dir(File(repoRoot, "crates/cristogo-ffi"))
+    inputs.dir(File(repoRoot, "crates/carbogo-ffi"))
     outputs.dir(uniffiDir)
 }
 
 // ---- Paquets de données ------------------------------------------------------
 
 val copyData = tasks.register<Copy>("copyData") {
-    description = "Embarque les paquets de données compressés (cristogo-builder)"
+    description = "Embarque les paquets de données compressés (carbogo-builder)"
     from(dataDir) {
         include("network.sqlite.zst", "timetable.bin.zst", "manifest.json")
     }
     into(dataAssetsDir.map { it.dir("data") })
     doFirst {
         if (!File(dataDir, "manifest.json").exists()) {
-            logger.warn("CristoGo : aucun paquet de données dans ${dataDir.path} ; l'app affichera « données absentes ».")
+            logger.warn("CarboGo : aucun paquet de données dans ${dataDir.path} ; l'app affichera « données absentes ».")
         }
     }
 }

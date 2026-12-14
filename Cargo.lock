@@ -249,6 +249,58 @@ dependencies = [
 ]
 
 [[package]]
+name = "carbogo-builder"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "carbogo-raptor",
+ "chrono",
+ "clap",
+ "csv",
+ "hex",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "zip",
+ "zstd",
+]
+
+[[package]]
+name = "carbogo-core"
+version = "0.1.0"
+dependencies = [
+ "carbogo-builder",
+ "carbogo-raptor",
+ "chrono",
+ "memmap2",
+ "rusqlite",
+ "tempfile",
+ "thiserror",
+]
+
+[[package]]
+name = "carbogo-ffi"
+version = "0.1.0"
+dependencies = [
+ "carbogo-core",
+ "tempfile",
+ "thiserror",
+ "uniffi",
+ "zstd",
+]
+
+[[package]]
+name = "carbogo-raptor"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "criterion",
+ "thiserror",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -458,58 +510,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
-]
-
-[[package]]
-name = "cristogo-builder"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "chrono",
- "clap",
- "cristogo-raptor",
- "csv",
- "hex",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "zip",
- "zstd",
-]
-
-[[package]]
-name = "cristogo-core"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "cristogo-builder",
- "cristogo-raptor",
- "memmap2",
- "rusqlite",
- "tempfile",
- "thiserror",
-]
-
-[[package]]
-name = "cristogo-ffi"
-version = "0.1.0"
-dependencies = [
- "cristogo-core",
- "tempfile",
- "thiserror",
- "uniffi",
- "zstd",
-]
-
-[[package]]
-name = "cristogo-raptor"
-version = "0.1.0"
-dependencies = [
- "bytemuck",
- "criterion",
- "thiserror",
 ]
 
 [[package]]

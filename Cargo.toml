@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/cristogo-raptor", "crates/cristogo-builder", "crates/cristogo-core", "crates/cristogo-ffi"]
+members = ["crates/carbogo-raptor", "crates/carbogo-builder", "crates/carbogo-core", "crates/carbogo-ffi"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/ChatCarbo/CristoGo"
+repository = "https://github.com/ChatCarbo/CarboGo"
 
 [profile.release]
 opt-level = 3
