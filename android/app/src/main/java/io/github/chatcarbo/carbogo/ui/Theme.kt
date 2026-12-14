@@ -16,6 +16,9 @@ val Muted = Color(0xFF5A6780)
 val Mist = Color(0xFFEEF3F8)
 val Hairline = Color(0xFFDCE2EA)
 val TealSoft = Color(0xFFE1F2EF)
+/** Vert du CO₂ économisé (texte 7:1 sur Co2Soft). */
+val Co2Green = Color(0xFF1F6B35)
+val Co2Soft = Color(0xFFE3F3E6)
 
 private val Light = lightColorScheme(
     primary = Navy,

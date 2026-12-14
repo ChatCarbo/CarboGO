@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 et après : le compteur de CO₂ reste sur le téléphone (ni cloud, ni transfert). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="carbogo_co2.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="carbogo_co2.xml" />
+    </device-transfer>
+</data-extraction-rules>

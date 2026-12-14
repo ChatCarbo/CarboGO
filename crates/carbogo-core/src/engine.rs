@@ -107,6 +107,18 @@ pub struct JourneyPlan {
     pub legs: Vec<JourneyLeg>,
 }
 
+/// Bilan CO₂ d'un trajet (grammes de CO₂e), voir `crate::co2`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanCo2 {
+    /// Pour chaque étape : distance parcourue (m) et émissions (g).
+    pub legs: Vec<(f64, f64)>,
+    pub trip_g: f64,
+    /// Même déplacement en voiture thermique.
+    pub car_g: f64,
+    /// Économie arrondie à 10 g, 0 si le trajet n'économise rien.
+    pub saved_g: u32,
+}
+
 /// Un départ d'une course depuis une gare (prochains départs, composition manuelle).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Departure {
@@ -506,6 +518,39 @@ impl Engine {
     fn station_pos(&self, s: u32) -> (f64, f64) {
         let st = &self.network.stations()[s as usize];
         (st.lat, st.lon)
+    }
+
+    /// CO₂ du trajet et de la voiture : distance le long des gares traversées
+    /// × facteur du mode ; la marche compte pour 0. Voiture : vol d'oiseau
+    /// entre le départ et l'arrivée × 1,3.
+    pub fn co2(&self, plan: &JourneyPlan) -> PlanCo2 {
+        let f = self.network.co2();
+        let legs: Vec<(f64, f64)> =
+            plan.legs
+                .iter()
+                .map(|l| {
+                    let m = crate::co2::path_m(&l.path);
+                    let g = match (l.kind, l.line.and_then(|i| self.network.line(i))) {
+                        (LegKind::Ride, Some(line)) => Mode::from_u32(line.mode)
+                            .map_or(0.0, |mode| m / 1000.0 * f.for_mode(mode)),
+                        _ => 0.0,
+                    };
+                    (m, g)
+                })
+                .collect();
+        let trip_g = legs.iter().map(|l| l.1).sum();
+        let first = plan.legs.first().and_then(|l| l.path.first());
+        let last = plan.legs.last().and_then(|l| l.path.last());
+        let car_g = match (first, last) {
+            (Some(&a), Some(&b)) => f.car_g(crate::distance_m(a, b)),
+            _ => 0.0,
+        };
+        PlanCo2 {
+            legs,
+            trip_g,
+            car_g,
+            saved_g: crate::co2::saved_g(car_g, trip_g),
+        }
     }
 
     fn describe(

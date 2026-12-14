@@ -37,6 +37,7 @@ pub struct Network {
     lines: Vec<Line>,
     stations: Vec<Station>,
     grid: HashMap<(i32, i32), Vec<u32>>,
+    co2: crate::co2::Co2Factors,
 }
 
 fn cell(lat: f64, lon: f64) -> (i32, i32) {
@@ -101,12 +102,27 @@ impl Network {
         for s in &stations {
             grid.entry(cell(s.lat, s.lon)).or_default().push(s.idx);
         }
+        // Facteurs CO₂ du paquet ; un paquet plus ancien n'a pas la table.
+        let rows: Vec<(String, f64)> = db
+            .prepare("SELECT key, g_per_km FROM co2_factors")
+            .and_then(|mut st| {
+                st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .unwrap_or_default();
+        let co2 = crate::co2::Co2Factors::default().with(&rows);
         Ok(Network {
             db: Mutex::new(db),
             lines,
             stations,
             grid,
+            co2,
         })
+    }
+
+    /// Facteurs d'émission (g CO₂e par voyageur-km).
+    pub fn co2(&self) -> &crate::co2::Co2Factors {
+        &self.co2
     }
 
     pub fn lines(&self) -> &[Line] {
