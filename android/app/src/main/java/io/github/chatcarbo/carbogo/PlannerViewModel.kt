@@ -17,6 +17,7 @@ import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlaceArg
+import io.github.chatcarbo.carbogo.core.Co2FactorsInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.PlanRequest
 import io.github.chatcarbo.carbogo.core.StationInfo
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
 enum class Field { FROM, TO }
 
@@ -40,6 +42,7 @@ enum class SortMode(val label: String) {
     FEWER_TRANSFERS("Moins de correspondances"),
     LESS_WALK("Moins de marche"),
     NO_BUS("Sans bus"),
+    GREENEST("Le plus sobre"),
 }
 
 /** Minutes de marche d'un trajet. */
@@ -57,6 +60,7 @@ fun sortPlans(plans: List<PlanInfo>, mode: SortMode, lines: Map<UInt, LineInfo>)
         SortMode.FEWER_TRANSFERS -> indexed.sortedWith(compareBy({ it.value.transfers }, { it.value.arrive }))
         SortMode.LESS_WALK -> indexed.sortedWith(compareBy({ walkMinutes(it.value) }, { it.value.arrive }))
         SortMode.NO_BUS -> indexed.sortedWith(compareBy({ usesBus(it.value, lines) }, { it.value.arrive }))
+        SortMode.GREENEST -> indexed.sortedWith(compareBy({ it.value.co2G }, { it.value.arrive }))
     }
 }
 
@@ -64,9 +68,12 @@ fun sortPlans(plans: List<PlanInfo>, mode: SortMode, lines: Map<UInt, LineInfo>)
 data class Tiles(
     val walk: PlanInfo?,
     val bikeMinutes: Int,
+    /** CO₂ économisé par rapport à la voiture (g). */
+    val walkSavedG: Int = 0,
+    val bikeSavedG: Int = 0,
 )
 
-enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, CO2 }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -170,6 +177,14 @@ data class PlannerState(
     /** Stations choisies pour monter (départ) et descendre (arrivée) ; vide = toutes les proches. */
     val fromStations: Set<UInt> = emptySet(),
     val toStations: Set<UInt> = emptySet(),
+    // CO₂ et suivi du trajet (« Y aller »)
+    val co2: Co2Stats? = null,
+    val co2YearView: Boolean = false,
+    val following: Boolean = false,
+    /** Message affiché pendant le suivi (« Trajet recalculé… »). */
+    val followNote: String? = null,
+    /** Grammes économisés par le trajet qui vient d'arriver, pour la carte d'arrivée. */
+    val arrivedSavedG: Int? = null,
 ) {
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
@@ -180,6 +195,8 @@ val PARIS: ZoneId = ZoneId.of("Europe/Paris")
 
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
+    private val ledger = Co2Ledger(app)
+    private var co2Factors: Co2FactorsInfo? = null
     private val _state = MutableStateFlow(
         PlannerState(
             avoidModes = prefs.avoidModes,
@@ -206,7 +223,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { it.copy(loading = false, noData = true) }
                 } else {
                     val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-                    _state.update { it.copy(loading = false, lines = lines, dataVersion = version) }
+                    co2Factors = c.co2Factors()
+                    _state.update { it.copy(loading = false, lines = lines, dataVersion = version, co2 = ledger.stats(LocalDate.now(PARIS))) }
                     _state.value.location?.let { refreshNearby(it) }
                 }
             } catch (e: Exception) {
@@ -231,7 +249,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             Screen.HOME -> return false
             Screen.SEARCH -> Screen.HOME
             Screen.RESULTS -> Screen.SEARCH
-            Screen.DETAIL -> Screen.RESULTS
+            Screen.DETAIL -> {
+                stopFollowing()
+                Screen.RESULTS
+            }
+            Screen.CO2 -> Screen.HOME
             Screen.PICK -> Screen.SEARCH
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
         }
@@ -494,8 +516,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             arrive = (minutes + walk).toUInt(),
             stops = 0u,
             path = listOf(LatLon(a.lat, a.lon), LatLon(b.lat, b.lon)),
+            distanceM = (d * 1.3).toUInt(),
+            co2G = 0u,
         )
-        return PlanInfo(leg.depart, leg.arrive, 0u, listOf(leg))
+        val car = carG(d)
+        return PlanInfo(leg.depart, leg.arrive, 0u, listOf(leg), 0u, car.toUInt(), savedG(car, 0.0).toUInt())
     }
 
     private fun coords(p: PlaceArg): GeoPoint? = when (p) {
@@ -519,8 +544,19 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val b = coords(to) ?: return null
         val km = distanceM(a, b) * 1.3 / 1000
         val bike = kotlin.math.ceil(km / 15.0 * 60).toInt().coerceAtLeast(1)
-        return Tiles(walkPlan(from, to, minutes), bike)
+        val car = carG(distanceM(a, b))
+        val bikeG = km * (co2Factors?.bike ?: 0.17)
+        return Tiles(walkPlan(from, to, minutes), bike, savedG(car, 0.0), savedG(car, bikeG))
     }
+
+    /** Voiture thermique : vol d'oiseau × 1,3 × facteur voiture (g). */
+    private fun carG(crowM: Double): Double {
+        val f = co2Factors
+        return crowM / 1000.0 * (f?.carDetour ?: 1.3) * (f?.car ?: 142.0)
+    }
+
+    private fun savedG(car: Double, trip: Double): Int =
+        if (car <= trip) 0 else (((car - trip) / 10.0).roundToInt() * 10)
 
     fun selectWalk() = _state.update { it.copy(selected = WALK_SELECTED, screen = Screen.DETAIL) }
 
@@ -656,6 +692,147 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             _state.update { it.copy(avoidCandidates = candidates) }
         }
+    }
+
+    // ---------------------------------------------------------------- suivi du trajet (« Y aller »)
+
+    private var followListener: LocationListener? = null
+    /** Le voyageur a été vu près du trajet : on peut alors détecter qu'il s'en écarte. */
+    private var onRoute = false
+    private var offRouteFixes = 0
+    private var lastReroute = 0L
+
+    /**
+     * Suit le trajet affiché tant que l'app est ouverte : si le voyageur
+     * s'écarte du trajet conseillé, le trajet est recalculé depuis sa
+     * position ; à l'arrivée, le CO₂ économisé s'ajoute au compteur.
+     */
+    @SuppressLint("MissingPermission")
+    fun startFollowing() {
+        val s = _state.value
+        if (s.selectedPlan == null) return
+        if (!s.hasLocationPermission) {
+            _state.update { it.copy(error = "Activez la localisation pour suivre le trajet.") }
+            return
+        }
+        val lm = getApplication<Application>().getSystemService(LocationManager::class.java) ?: return
+        stopFollowing()
+        onRoute = false
+        offRouteFixes = 0
+        val listener = LocationListener { onFollowFix(it) }
+        followListener = listener
+        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+            .forEach { runCatching { lm.requestLocationUpdates(it, 5_000L, 10f, listener, Looper.getMainLooper()) } }
+        _state.update { it.copy(following = true, followNote = null, arrivedSavedG = null, error = null) }
+        _state.value.location?.let { onFollowFix(GeoPoint(it.lat, it.lon)) }
+    }
+
+    fun stopFollowing() {
+        followListener?.let { l ->
+            getApplication<Application>().getSystemService(LocationManager::class.java)?.removeUpdates(l)
+        }
+        followListener = null
+        if (_state.value.following) _state.update { it.copy(following = false, followNote = null) }
+    }
+
+    fun dismissArrival() = _state.update { it.copy(arrivedSavedG = null) }
+
+    private fun onFollowFix(loc: Location) {
+        _state.update { it.copy(location = GeoPoint(loc.latitude, loc.longitude)) }
+        onFollowFix(GeoPoint(loc.latitude, loc.longitude))
+    }
+
+    private fun onFollowFix(p: GeoPoint) {
+        val s = _state.value
+        val plan = s.selectedPlan ?: return
+        val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
+        if (points.isEmpty()) return
+        // Arrivée : à moins de 150 m du point final.
+        if (distanceM(p, points.last()) < 150) {
+            val saved = plan.savedCo2G.toInt()
+            ledger.add(LocalDate.now(PARIS), saved)
+            stopFollowing()
+            _state.update { it.copy(arrivedSavedG = saved, co2 = ledger.stats(LocalDate.now(PARIS))) }
+            return
+        }
+        val off = distanceToPath(p, points)
+        if (off < 300) onRoute = true
+        offRouteFixes = if (onRoute && off > 250) offRouteFixes + 1 else 0
+        val now = System.currentTimeMillis()
+        if (offRouteFixes >= 2 && now - lastReroute > 60_000) {
+            lastReroute = now
+            offRouteFixes = 0
+            onRoute = false
+            reroute()
+        }
+    }
+
+    /** Recalcule depuis la position actuelle, même destination, et suit le meilleur trajet. */
+    private fun reroute() {
+        val c = core ?: return
+        val s = _state.value
+        val here = s.location ?: return
+        val to = s.to?.let { place(it, s.toStations) } ?: return
+        val from = PlaceArg.Point(here.lat, here.lon)
+        viewModelScope.launch {
+            try {
+                val minutes = nowMinutes()
+                val plans = withContext(Dispatchers.Default) { c.suggest(request(from, to, minutes, s)) }
+                if (plans.isEmpty()) return@launch
+                val best = sortPlans(plans, _state.value.sort, _state.value.lines).first().index
+                _state.update {
+                    it.copy(
+                        from = Endpoint.Here,
+                        fromText = HERE_LABEL,
+                        fromStations = emptySet(),
+                        minutes = null,
+                        plans = plans,
+                        selected = best,
+                        tiles = tiles(from, to, minutes),
+                        followNote = "Vous avez quitté le trajet conseillé : nouveau trajet depuis votre position.",
+                    )
+                }
+            } catch (e: CarboException) {
+                _state.update { it.copy(followNote = "Recalcul impossible : ${e.message}") }
+            }
+        }
+    }
+
+    /** Distance (m) d'un point au tracé, en projection locale équirectangulaire. */
+    private fun distanceToPath(p: GeoPoint, path: List<GeoPoint>): Double {
+        if (path.size == 1) return distanceM(p, path[0])
+        val k = kotlin.math.cos(Math.toRadians(p.lat))
+        fun xy(g: GeoPoint) = Pair((g.lon - p.lon) * k * 111_320.0, (g.lat - p.lat) * 110_540.0)
+        var best = Double.MAX_VALUE
+        for (i in 0 until path.size - 1) {
+            val (ax, ay) = xy(path[i])
+            val (bx, by) = xy(path[i + 1])
+            val dx = bx - ax
+            val dy = by - ay
+            val len = dx * dx + dy * dy
+            val t = if (len == 0.0) 0.0 else ((-ax * dx - ay * dy) / len).coerceIn(0.0, 1.0)
+            val cx = ax + t * dx
+            val cy = ay + t * dy
+            best = minOf(best, kotlin.math.sqrt(cx * cx + cy * cy))
+        }
+        return best
+    }
+
+    // ---------------------------------------------------------------- mon CO₂
+
+    fun openCo2() = _state.update { it.copy(screen = Screen.CO2, co2 = ledger.stats(LocalDate.now(PARIS))) }
+
+    fun setCo2YearView(year: Boolean) = _state.update { it.copy(co2YearView = year) }
+
+    fun resetCo2() {
+        ledger.clear()
+        _state.update { it.copy(co2 = ledger.stats(LocalDate.now(PARIS))) }
+    }
+
+    override fun onCleared() {
+        stopFollowing()
+        super.onCleared()
     }
 
     // ---------------------------------------------------------------- choix sur la carte

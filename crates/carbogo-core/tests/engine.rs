@@ -315,3 +315,47 @@ fn depart_depuis_les_gares_choisies_sur_la_carte() {
         assert_ne!(first_ride.from_station, Some(chatelet));
     }
 }
+
+#[test]
+fn co2_economise_par_rapport_a_la_voiture() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: 7 * 60 + 59,
+        ..Default::default()
+    };
+    let plans = e
+        .suggest(Place::Station(chatelet), Place::Station(nation), &opts)
+        .unwrap();
+    assert!(!plans.is_empty());
+    let f = *e.network.co2();
+    for p in &plans {
+        let c = e.co2(p);
+        assert_eq!(c.legs.len(), p.legs.len());
+        // La voiture fait Châtelet → Nation × 1,3 à 142 g/km.
+        let (a, b) = (
+            e.network.station(chatelet).unwrap(),
+            e.network.station(nation).unwrap(),
+        );
+        let crow = carbogo_core::distance_m((a.lat, a.lon), (b.lat, b.lon));
+        assert!((c.car_g - crow / 1000.0 * 1.3 * f.car).abs() < 1.0);
+        // Métro et RER émettent bien moins que la voiture.
+        let has_bus = p
+            .legs
+            .iter()
+            .any(|l| l.line.and_then(|i| e.network.line(i)).map(|l| l.mode) == Some(4));
+        if !has_bus {
+            assert!(c.saved_g > 0, "{p:?} {c:?}");
+            assert!(c.trip_g < c.car_g / 5.0);
+        }
+        for (l, &(m, g)) in p.legs.iter().zip(&c.legs) {
+            if l.kind != carbogo_core::LegKind::Ride {
+                assert_eq!(g, 0.0);
+            } else {
+                assert!(m > 0.0 && g > 0.0);
+            }
+        }
+    }
+}
