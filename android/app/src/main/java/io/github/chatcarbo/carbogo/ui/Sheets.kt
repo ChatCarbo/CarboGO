@@ -66,6 +66,7 @@ import io.github.chatcarbo.carbogo.fastestIndex
 import io.github.chatcarbo.carbogo.lateness
 import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.Achievement
+import io.github.chatcarbo.carbogo.walkKey
 import io.github.chatcarbo.carbogo.Notifier
 import android.Manifest
 import android.app.TimePickerDialog
@@ -673,6 +674,10 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         Spacer(Modifier.width(4.dp))
                         Hint("Marcher ${formatDuration((leg.arrive - leg.depart).toInt())}" + (to?.let { " jusqu'à ${it.name}" } ?: ""))
                     }
+                    if (leg.distanceM >= 60u) {
+                        val street = walkKey(leg)?.let { s.streetPaths[it] } != null
+                        Hint(if (street) "Chemin dans les rues sur la carte" else "Chemin dans les rues : en attente de réseau (ligne droite)")
+                    }
                 }
                 LegType.TRANSFER -> {
                     Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -875,6 +880,7 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
             Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
+            Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
             Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
             Spacer(Modifier.height(24.dp))
         }

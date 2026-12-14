@@ -231,10 +231,30 @@ data class PlannerState(
     val eveningHour: Int = 21,
     val today: DayTotals? = null,
     val achievements: List<AchievementState> = emptyList(),
+    /** Chemins piétons dans les rues (IGN), par marche : clé = [walkKey] du tracé d'origine. */
+    val streetPaths: Map<String, List<GeoPoint>> = emptyMap(),
 ) {
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
     val selectedPlan: PlanInfo? get() = if (selected == PlannerViewModel.WALK_SELECTED) tiles?.walk else plans.getOrNull(selected)
+    /** Trajet choisi, marches remplacées par le chemin réel dans les rues quand il est connu. */
+    val guidedPlan: PlanInfo? get() = selectedPlan?.let { withStreetPaths(it, streetPaths) }
+}
+
+/** Clé d'une marche : ses deux extrémités d'origine, arrondies à 1 m environ. */
+fun walkKey(leg: LegInfo): String? {
+    val a = leg.path.firstOrNull() ?: return null
+    val b = leg.path.lastOrNull() ?: return null
+    return String.format(java.util.Locale.ROOT, "%.5f,%.5f>%.5f,%.5f", a.lat, a.lon, b.lat, b.lon)
+}
+
+fun withStreetPaths(plan: PlanInfo, paths: Map<String, List<GeoPoint>>): PlanInfo {
+    if (paths.isEmpty()) return plan
+    val legs = plan.legs.map { leg ->
+        val street = if (leg.kind == LegType.WALK) walkKey(leg)?.let { paths[it] } else null
+        if (street == null) leg else leg.copy(path = street.map { LatLon(it.lat, it.lon) })
+    }
+    return plan.copy(legs = legs)
 }
 
 val PARIS: ZoneId = ZoneId.of("Europe/Paris")
@@ -242,6 +262,8 @@ val PARIS: ZoneId = ZoneId.of("Europe/Paris")
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val ledger = Co2Ledger(app)
+    private val walkRouter = WalkRouter(app.cacheDir)
+    private var streetJob: Job? = null
     private var co2Factors: Co2FactorsInfo? = null
     private val _state = MutableStateFlow(
         PlannerState(
@@ -578,7 +600,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         plan()
     }
 
-    fun select(i: Int) = _state.update { it.copy(selected = i, screen = Screen.DETAIL) }
+    fun select(i: Int) {
+        _state.update { it.copy(selected = i, screen = Screen.DETAIL) }
+        loadStreetPaths()
+    }
 
     private fun place(e: Endpoint, chosen: Set<UInt>): PlaceArg? {
         if (chosen.isNotEmpty()) {
@@ -613,7 +638,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null) }
+        _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap()) }
         viewModelScope.launch {
             try {
                 val minutes = s.minutes ?: nowMinutes()
@@ -694,7 +719,55 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private fun savedG(car: Double, trip: Double): Int =
         if (car <= trip) 0 else (((car - trip) / 10.0).roundToInt() * 10)
 
-    fun selectWalk() = _state.update { it.copy(selected = WALK_SELECTED, screen = Screen.DETAIL) }
+    fun selectWalk() {
+        _state.update { it.copy(selected = WALK_SELECTED, screen = Screen.DETAIL) }
+        loadStreetPaths()
+    }
+
+    // ---------------------------------------------------------------- chemins piétons (IGN)
+
+    /**
+     * Cherche le chemin réel dans les rues de chaque marche du trajet choisi
+     * (plus de 60 m) ; sans réseau, la ligne droite reste affichée.
+     */
+    private fun loadStreetPaths() {
+        val plan = _state.value.selectedPlan ?: return
+        val todo = plan.legs.filter { leg ->
+            leg.kind == LegType.WALK && leg.path.size >= 2 && leg.distanceM >= 60u &&
+                walkKey(leg)?.let { it !in _state.value.streetPaths } == true
+        }
+        if (todo.isEmpty()) return
+        streetJob?.cancel()
+        streetJob = viewModelScope.launch {
+            for (leg in todo) {
+                val key = walkKey(leg) ?: continue
+                val a = leg.path.first()
+                val b = leg.path.last()
+                val street = withContext(Dispatchers.IO) { walkRouter.route(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)) } ?: continue
+                _state.update { it.copy(streetPaths = it.streetPaths + (key to street.points)) }
+            }
+        }
+    }
+
+    private var lastWalkReroute = 0L
+    private var offWalkFixes = 0
+
+    /** Écart de plus de 40 m pendant une marche : nouveau chemin depuis la position, même point d'arrivée. */
+    private fun rerouteWalk(leg: LegInfo, here: GeoPoint) {
+        val key = walkKey(leg) ?: return
+        val end = leg.path.last()
+        viewModelScope.launch {
+            val street = withContext(Dispatchers.IO) { walkRouter.route(here, GeoPoint(end.lat, end.lon)) }
+            // Sans réponse : ligne droite depuis la position actuelle.
+            val points = street?.points ?: listOf(here, GeoPoint(end.lat, end.lon))
+            _state.update {
+                it.copy(
+                    streetPaths = it.streetPaths + (key to points),
+                    followNote = if (street != null) "Chemin à pied recalculé depuis votre position." else "Chemin à pied indisponible : direction en ligne droite.",
+                )
+            }
+        }
+    }
 
     /** Ordre de la liste choisi par l'utilisateur ; retenu pour les recherches suivantes. */
     fun chooseSort(mode: SortMode) {
@@ -856,11 +929,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         stopFollowing()
         onRoute = false
         offRouteFixes = 0
+        offWalkFixes = 0
+        loadStreetPaths()
         val listener = LocationListener { onFollowFix(it) }
         followListener = listener
         listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-            .forEach { runCatching { lm.requestLocationUpdates(it, 5_000L, 10f, listener, Looper.getMainLooper()) } }
+            .forEach { runCatching { lm.requestLocationUpdates(it, 2_000L, 3f, listener, Looper.getMainLooper()) } }
         _state.update { it.copy(following = true, followNote = null, arrivedSavedG = null, error = null) }
         _state.value.location?.let { onFollowFix(GeoPoint(it.lat, it.lon)) }
     }
@@ -882,9 +957,24 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onFollowFix(p: GeoPoint) {
         val s = _state.value
-        val plan = s.selectedPlan ?: return
+        val original = s.selectedPlan ?: return
+        val plan = s.guidedPlan ?: return
         val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
         if (points.isEmpty()) return
+        // Marche en cours : la plus proche des étapes est une marche, à moins de 300 m.
+        val nearest = plan.legs.indices.filter { plan.legs[it].path.isNotEmpty() }.minByOrNull { i ->
+            distanceToPath(p, plan.legs[i].path.map { GeoPoint(it.lat, it.lon) })
+        }
+        if (nearest != null && plan.legs[nearest].kind == LegType.WALK) {
+            val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
+            offWalkFixes = if (walkOff in 40.0..300.0) offWalkFixes + 1 else 0
+            val now = System.currentTimeMillis()
+            if (offWalkFixes >= 2 && now - lastWalkReroute > 15_000) {
+                lastWalkReroute = now
+                offWalkFixes = 0
+                rerouteWalk(original.legs[nearest], p)
+            }
+        }
         // Arrivée : à moins de 150 m du point final.
         if (distanceM(p, points.last()) < 150) {
             arrived(plan)
@@ -926,6 +1016,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         )
         val unlocked = ledger.add(record)
         stopFollowing()
+        // Les chemins de ce trajet ne servent plus (ils restent dans le cache local).
+        _state.update { it.copy(streetPaths = emptyMap()) }
         unlocked.forEach { Notifier.achievement(app, it) }
         Notifier.scheduleEvening(app)
         _state.update {
@@ -971,6 +1063,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                         followNote = "Vous avez quitté le trajet conseillé : nouveau trajet depuis votre position.",
                     )
                 }
+                loadStreetPaths()
             } catch (e: CarboException) {
                 _state.update { it.copy(followNote = "Recalcul impossible : ${e.message}") }
             }

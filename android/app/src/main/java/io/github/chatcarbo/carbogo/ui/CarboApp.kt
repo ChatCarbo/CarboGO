@@ -129,7 +129,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             val density = LocalDensity.current
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
             val mapPlan = when (s.screen) {
-                Screen.RESULTS, Screen.DETAIL -> s.selectedPlan
+                Screen.RESULTS, Screen.DETAIL -> s.guidedPlan
                 else -> null
             }
             val picking = s.screen == Screen.PICK
@@ -146,6 +146,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 onMarkerTap = vm::togglePickStation,
                 onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
                 recenterKey = s.recenter,
+                follow = s.following,
             )
 
             when (s.screen) {
