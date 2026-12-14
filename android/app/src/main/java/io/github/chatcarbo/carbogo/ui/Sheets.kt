@@ -56,6 +56,25 @@ import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.sortPlans
+import io.github.chatcarbo.carbogo.fastestIndex
+import io.github.chatcarbo.carbogo.lateness
+import io.github.chatcarbo.carbogo.formatCowHours
+import io.github.chatcarbo.carbogo.Achievement
+import io.github.chatcarbo.carbogo.Notifier
+import android.Manifest
+import android.app.TimePickerDialog
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 import io.github.chatcarbo.carbogo.walkMinutes
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
@@ -74,6 +93,7 @@ private fun transfersLabel(n: UInt): String = when (n.toInt()) {
 
 @Composable
 fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
+    val context = LocalContext.current
     Text(
         "${endpointName(s.from)} → ${endpointName(s.to)}",
         fontSize = 18.sp,
@@ -82,37 +102,127 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // « Partir à / Arriver à » puis l'heure, modifiable d'un toucher.
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.background(Mist, RoundedCornerShape(18.dp)).padding(3.dp)) {
+            Segment("Partir à", !s.arriveBy) { vm.setArriveBy(false) }
+            Segment("Arriver à", s.arriveBy) { vm.setArriveBy(true) }
+        }
+        val shown = s.minutes ?: vm.nowMinutes()
+        SmallChip(if (s.minutes == null) "Maintenant ✎" else "${formatTime(shown.toUInt())} ✎", s.minutes != null) {
+            TimePickerDialog(context, { _, h, m -> vm.setTime(h * 60 + m) }, shown / 60 % 24, shown % 60, true).show()
+        }
         SmallChip("−15 min", false) { vm.shiftTime(-15) }
-        SmallChip(s.minutes?.let { "Départ : ${formatTime(it.toUInt())}" } ?: "Départ : maintenant", s.minutes != null) { vm.resetTime() }
         SmallChip("+15 min", false) { vm.shiftTime(15) }
+        if (s.minutes != null) SmallChip("Maintenant", false) { vm.resetTime() }
     }
+    // Modes de recherche en onglets : réordonnent la même liste sans la vider.
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SortMode.entries.forEach { m -> ModeTab(m, s.sort == m, Modifier.weight(1f)) { vm.chooseSort(m) } }
+    }
+    Hint(
+        when (s.sort) {
+            SortMode.RAPIDE -> "Le plus rapide d'abord, trajets avec bus à la fin."
+            SortMode.CONFORT -> "Moins de correspondances, puis moins de marche."
+            SortMode.ECOLO -> "Le moins de CO₂ parmi les trajets à ${s.ecoSlack} min ou moins du plus rapide."
+            SortMode.SOBRE -> "Le moins de CO₂, quel que soit le temps."
+        },
+        Modifier.padding(bottom = 8.dp),
+    )
     // Tuiles des modes sans transport en commun.
     s.tiles?.let { t ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), t.walkSavedG, vm::selectWalk) }
-            Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), t.bikeSavedG, null)
+            t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), t.walkSavedG, s, vm::selectWalk) }
+            Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), t.bikeSavedG, s, null)
         }
     }
     AvoidRecall(s, vm)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-    Text("Suggérés", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(bottom = 6.dp))
     when {
-        s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Teal) }
-        s.plans.isEmpty() && !s.searching && s.error == null -> Hint("Aucun trajet en transport en commun avec ces critères.", Modifier.padding(vertical = 12.dp))
+        s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
+        s.plans.isEmpty() && !s.searching && s.error == null -> Hint(
+            if (s.arriveBy) "Aucun trajet n'arrive à temps avec ces critères." else "Aucun trajet en transport en commun avec ces critères.",
+            Modifier.padding(vertical = 12.dp),
+        )
     }
+    val fastest = fastestIndex(s.plans, s.arriveBy)
+    val worstG = s.plans.maxOfOrNull { it.co2G } ?: 0u
+    val worstUnique = s.plans.count { it.co2G == worstG } == 1 && s.plans.size > 1
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val ordered = sortPlans(s.plans, s.sort, s.lines)
-        items(ordered, key = { it.index }) { (i, plan) -> PlanCard(plan, s.lines, best = i == 0) { vm.select(i) } }
-    }
-    // Filtres : réordonnent la même liste sans la vider.
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        SortMode.entries.forEach { m ->
-            FilterChip(selected = s.sort == m, onClick = { vm.chooseSort(m) }, label = { Text(m.label) })
+        val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy)
+        items(ordered, key = { it.index }) { (i, plan) ->
+            PlanCard(
+                plan,
+                s,
+                best = i == ordered.first().index,
+                fastest = fastest?.let { s.plans[it] }?.takeIf { i != fastest },
+                isFastest = i == fastest,
+                isWorst = worstUnique && plan.co2G == worstG,
+            ) { vm.select(i) }
         }
+    }
+}
+
+@Composable
+private fun Segment(text: String, on: Boolean, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(15.dp), color = if (on) Color.White else Color.Transparent) {
+        Text(
+            text,
+            fontSize = 13.sp,
+            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+            color = if (on) Forest else Muted,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun ModeTab(m: SortMode, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (on) Forest else Color.White,
+        modifier = modifier.border(1.dp, if (on) Forest else Hairline, RoundedCornerShape(12.dp)),
+    ) {
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (m == SortMode.ECOLO) {
+                Icon(CarboIcons.Leaf, null, tint = if (on) Color.White else Forest, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(3.dp))
+            }
+            Text(m.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Ink, maxLines = 1)
+        }
+    }
+}
+
+/** « 13 h de pets de vache » avec la petite vache, ou « 350 g de CO₂ ». */
+@Composable
+fun Amount(
+    grams: Int,
+    s: PlannerState,
+    prefix: String = "",
+    suffix: String = "",
+    color: Color = Co2Green,
+    fontSize: androidx.compose.ui.unit.TextUnit = 13.sp,
+    weight: FontWeight = FontWeight.SemiBold,
+    short: Boolean = false,
+) {
+    if (s.cowUnit) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CowIcon((fontSize.value + 3).dp)
+            Spacer(Modifier.width(4.dp))
+            Text(
+                prefix + formatCowHours(grams, s.cowHour) + (if (short) "" else " de pets de vache") + suffix,
+                fontSize = fontSize,
+                fontWeight = weight,
+                color = color,
+            )
+        }
+    } else {
+        Text(prefix + formatCo2(grams) + (if (short) " CO₂" else " de CO₂") + suffix, fontSize = fontSize, fontWeight = weight, color = color)
     }
 }
 
@@ -139,7 +249,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, onClick: (() -> Unit)?) {
+private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, s: PlannerState, onClick: (() -> Unit)?) {
     Surface(
         onClick = onClick ?: {},
         enabled = onClick != null,
@@ -150,7 +260,7 @@ private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, 
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(title, fontSize = 12.sp, color = Muted)
             Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (savedG > 0) Text("− ${formatCo2(savedG)} CO₂", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Co2Green, maxLines = 1)
+            if (savedG > 0) Amount(savedG, s, prefix = "− ", fontSize = 11.sp, short = true)
         }
     }
 }
@@ -167,15 +277,28 @@ private fun SmallChip(text: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlanCard(plan: PlanInfo, lines: Map<UInt, LineInfo>, best: Boolean, onClick: () -> Unit) {
+private fun PlanCard(
+    plan: PlanInfo,
+    s: PlannerState,
+    best: Boolean,
+    /** Le plus rapide, pour la ligne de comparaison ; null pour le plus rapide lui-même. */
+    fastest: PlanInfo?,
+    isFastest: Boolean,
+    isWorst: Boolean,
+    onClick: () -> Unit,
+) {
+    val lines = s.lines
     val firstRide = plan.legs.firstOrNull { it.kind == LegType.RIDE }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
-        modifier = Modifier.fillMaxWidth().border(if (best) 2.dp else 1.dp, if (best) Teal else Hairline, RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().border(if (best) 2.dp else 1.dp, if (best) Forest else Hairline, RoundedCornerShape(16.dp)),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (isFastest && s.plans.size > 1) {
+                Text("LE PLUS RAPIDE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Forest, letterSpacing = 0.6.sp)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FlowRow(
                     Modifier.weight(1f),
@@ -192,30 +315,80 @@ private fun PlanCard(plan: PlanInfo, lines: Map<UInt, LineInfo>, best: Boolean, 
                     "${(plan.arrive - plan.depart).toInt()} min",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (best) Teal else Ink,
+                    color = if (best) Forest else Ink,
                 )
             }
             PlanBar(plan, lines)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    firstRide?.let { "Départ ${formatTime(it.depart)}" } ?: "",
+                    firstRide?.let { "Départ ${formatTime(it.depart)} · " } ?: "",
                     fontSize = 13.sp,
                     color = Ink,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.width(8.dp))
                 Text(
-                    "${formatTime(plan.depart)} → ${formatTime(plan.arrive)} · ${transfersLabel(plan.transfers).lowercase()} · ${walkMinutes(plan)} min à pied",
+                    "arrivée ${formatTime(plan.arrive)}",
+                    fontSize = 13.sp,
+                    color = Forest,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    " · ${transfersLabel(plan.transfers).lowercase()} · ${walkMinutes(plan)} min à pied",
                     fontSize = 13.sp,
                     color = Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (plan.savedCo2G > 0u) {
-                    Spacer(Modifier.width(6.dp))
+            }
+            // Pastille : pets de vache émis (orangée pour le plus émetteur), ou CO₂ économisé en kg.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (s.cowUnit) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = if (isWorst) Color(0xFFFCEBD3) else Co2Soft) {
+                        Box(Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) {
+                            Amount(plan.co2G.toInt(), s, color = if (isWorst) Color(0xFF8A4B00) else Co2Green, fontSize = 12.sp)
+                        }
+                    }
+                } else if (plan.savedCo2G > 0u) {
                     Co2Badge(plan.savedCo2G.toInt())
                 }
+            }
+            fastest?.let { f -> Comparison(plan, f, s) }
+        }
+    }
+}
+
+/**
+ * Écart avec le plus rapide : « + 6 min mais − 45 % de CO₂ », puis, en pets
+ * de vache, « 3 h de pets de vache au lieu de 20 h ».
+ */
+@Composable
+private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
+    val late = lateness(plan, f, s.arriveBy)
+    val fg = f.co2G.toInt()
+    val pg = plan.co2G.toInt()
+    val pct = if (fg > 0) ((pg - fg) * 100.0 / fg).roundToInt() else 0
+    val time = when {
+        late > 0 -> "+ $late min"
+        late < 0 -> "− ${-late} min"
+        else -> "Même heure"
+    }
+    val co2 = when {
+        pct < 0 -> "${if (late > 0) " mais" else ","} − ${-pct} % de CO₂"
+        pct > 0 -> " · + $pct % de CO₂"
+        else -> ""
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(time + co2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (pct < 0) Co2Green else Muted)
+        if (s.cowUnit && pg != fg) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CowIcon(15.dp)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    "${formatCowHours(pg, s.cowHour)} de pets de vache au lieu de ${formatCowHours(fg, s.cowHour)}, par rapport au plus rapide",
+                    fontSize = 12.sp,
+                    color = Muted,
+                )
             }
         }
     }
@@ -233,9 +406,9 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
     }
     Spacer(Modifier.height(10.dp))
     LazyColumn(Modifier.weight(1f)) {
-        s.arrivedSavedG?.let { g -> item { ArrivalCard(g, vm) } }
+        s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
-        if (plan.carCo2G > 0u) item { Co2Summary(plan) }
+        if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }
         item { Spacer(Modifier.height(12.dp)) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
@@ -251,9 +424,18 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
             Text("En route · arrêter le suivi", color = Navy)
         }
     } else if (s.arrivedSavedG == null) {
+        val context = LocalContext.current
+        // Bilan du soir et succès : la permission est demandée au premier « Y aller » (Android 13 et plus).
+        val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startFollowing() }
         Button(
-            onClick = vm::startFollowing,
-            colors = ButtonDefaults.buttonColors(containerColor = Teal),
+            onClick = {
+                if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(context)) {
+                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    vm.startFollowing()
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Forest),
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
         ) { Text("Y aller", fontSize = 16.sp) }
     }
@@ -276,7 +458,7 @@ fun Co2Badge(grams: Int, modifier: Modifier = Modifier) {
 
 /** CO₂ économisé, équivalence, et barres « ce trajet / en voiture ». */
 @Composable
-private fun Co2Summary(plan: PlanInfo) {
+private fun Co2Summary(plan: PlanInfo, s: PlannerState) {
     val trip = plan.co2G.toInt()
     val car = plan.carCo2G.toInt()
     Column(
@@ -284,41 +466,82 @@ private fun Co2Summary(plan: PlanInfo) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (plan.savedCo2G > 0u) {
-            Text("Environ ${formatCo2(plan.savedCo2G.toInt())} de CO₂ économisé", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-            Text("soit ${Co2Equivalent.forTrip(plan.savedCo2G.toInt())}", fontSize = 13.sp, color = Co2Green)
+            val g = plan.savedCo2G.toInt()
+            if (s.cowUnit) {
+                Amount(g, s, suffix = " évitées", fontSize = 17.sp, weight = FontWeight.Bold)
+                Text("soit environ ${formatCo2(g)} de CO₂ · ${Co2Equivalent.forTrip(g)}", fontSize = 13.sp, color = Co2Green)
+            } else {
+                Text("Environ ${formatCo2(g)} de CO₂ économisé", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                Text("soit ${Co2Equivalent.forTrip(g)}", fontSize = 13.sp, color = Co2Green)
+            }
         } else {
             Text("Pas d'économie de CO₂ par rapport à la voiture sur ce trajet", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         }
-        Co2Bar("Ce trajet", trip, maxOf(trip, car), Teal)
-        Co2Bar("En voiture", car, maxOf(trip, car), Muted)
+        Co2Bar("Ce trajet", trip, maxOf(trip, car), Forest, s)
+        Co2Bar("En voiture", car, maxOf(trip, car), Muted, s)
     }
 }
 
 @Composable
-private fun Co2Bar(label: String, grams: Int, max: Int, color: Color) {
+fun Co2Bar(label: String, grams: Int, max: Int, color: Color, s: PlannerState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.sp, color = Ink, modifier = Modifier.width(90.dp))
         Box(Modifier.weight(1f).height(10.dp).background(Color.White, RoundedCornerShape(5.dp))) {
             val f = if (max == 0) 0f else (grams.toFloat() / max).coerceIn(0.02f, 1f)
             Box(Modifier.fillMaxWidth(f).height(10.dp).background(color, RoundedCornerShape(5.dp)))
         }
-        Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.width(64.dp).padding(start = 8.dp))
+        Row(Modifier.width(84.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (s.cowUnit) {
+                CowIcon(14.dp)
+                Spacer(Modifier.width(3.dp))
+                Text(formatCowHours(grams, s.cowHour), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+            } else {
+                Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+            }
+        }
     }
 }
 
 @Composable
-private fun ArrivalCard(grams: Int, vm: PlannerViewModel) {
+private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
     Column(
         Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Co2Soft, RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text("Vous êtes arrivé", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-        Text(
-            if (grams > 0) "Environ ${formatCo2(grams)} de CO₂ économisé, ajouté à votre compteur." else "Trajet terminé.",
-            fontSize = 14.sp,
-            color = Co2Green,
-        )
-        TextButton(onClick = vm::dismissArrival) { Text("OK", color = Co2Green) }
+        if (grams > 0) {
+            Amount(grams, s, prefix = "Environ ", suffix = " évitées, ajoutées au compteur", fontSize = 14.sp, weight = FontWeight.Normal)
+            if (s.cowUnit) Hint("soit ${formatCo2(grams)} de CO₂")
+        } else {
+            Text("Trajet terminé.", fontSize = 14.sp, color = Co2Green)
+        }
+        s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
+        Row {
+            TextButton(onClick = vm::openPets) { Text("Compteur du jour", color = Co2Green) }
+            TextButton(onClick = vm::dismissArrival) { Text("OK", color = Co2Green) }
+        }
+    }
+}
+
+/** Bannière « Succès débloqué », avec une petite animation d'entrée. */
+@Composable
+fun AchievementBanner(a: Achievement, vm: PlannerViewModel) {
+    val scale = remember { Animatable(0.6f) }
+    LaunchedEffect(a) { scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+    Surface(
+        onClick = vm::openAchievements,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFFFF4E0),
+        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(CarboIcons.Trophy, null, tint = Color(0xFF8A4B00), modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("Succès débloqué : ${a.title}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(a.condition, fontSize = 12.sp, color = Muted)
+            }
+        }
     }
 }
 
@@ -334,7 +557,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                 Box(Modifier.padding(top = 3.dp).size(14.dp).background(lineColor(line), CircleShape))
                 Box(Modifier.width(6.dp).weight(1f).background(lineColor(line), RoundedCornerShape(3.dp)))
             } else {
-                Box(Modifier.padding(top = 4.dp).size(12.dp).border(3.dp, if (index == 0) Teal else Ink, CircleShape))
+                Box(Modifier.padding(top = 4.dp).size(12.dp).border(3.dp, if (index == 0) Forest else Ink, CircleShape))
                 Box(Modifier.width(2.dp).weight(1f).background(Hairline))
             }
         }
@@ -448,7 +671,7 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
         }
         Button(
             onClick = vm::confirmPick,
-            colors = ButtonDefaults.buttonColors(containerColor = Teal),
+            colors = ButtonDefaults.buttonColors(containerColor = Forest),
             modifier = Modifier.weight(1f),
         ) { Text("Valider", maxLines = 1) }
     }
@@ -456,10 +679,18 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
 
 @Composable
 private fun OptionRow(onClick: () -> Unit, highlight: Boolean = false, content: @Composable () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = if (highlight) TealSoft else Mist) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = if (highlight) GreenSoft else Mist) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             content()
         }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Forest))
     }
 }
 
@@ -468,11 +699,12 @@ private fun OptionRow(onClick: () -> Unit, highlight: Boolean = false, content: 
 @Composable
 fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("À éviter", Modifier.weight(1f))
-        Button(onClick = vm::closeSettings, colors = ButtonDefaults.buttonColors(containerColor = Teal)) { Text("Terminé") }
+        SectionTitle("Réglages", Modifier.weight(1f))
+        Button(onClick = vm::closeSettings, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text("Terminé") }
     }
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
+            Text("À éviter", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             Hint("Modes de transport")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MODE_NAMES.forEachIndexed { i, name ->
@@ -519,11 +751,37 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
             }
         }
         item {
-            HorizontalDivider(color = Mist, modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            Text("CO₂ et pets de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+            SwitchRow("Compter en pets de vache", s.cowUnit, vm::setCowUnit)
+            Hint("Mode Écolo : retard accepté sur le plus rapide")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(5, 10, 15, 20).forEach { m ->
+                    FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
+                }
+            }
+            SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
+            if (s.evening) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(19, 20, 21, 22).forEach { h ->
+                        FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
+                    }
+                }
+            }
+        }
+        item {
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
+            Hint(
+                "Heure de pets de vache = ${s.cowHour.roundToInt()} g de CO₂e : une vache laitière au pâturage émet 320 à 330 g de méthane par jour, " +
+                    "dont 5 à 10 % par les pets (Teagasc) ; PRG100 du méthane non fossile 27,0 (GIEC AR6) ; milieu de fourchette 0,66 kg par jour, divisé par 24. " +
+                    "Une unité ludique, pas une mesure scientifique ; les seuils des succès sont des choix de jeu.",
+            )
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
             Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
-            Hint("Aucune statistique, aucun compte : favoris et réglages restent sur ce téléphone.")
+            Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
         }
     }
 }

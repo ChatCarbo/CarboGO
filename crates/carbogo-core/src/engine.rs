@@ -359,6 +359,53 @@ impl Engine {
             .collect())
     }
 
+    /// « Arriver à » : `opts.minutes` est l'heure d'arrivée voulue. On mesure
+    /// d'abord la durée du trajet le plus rapide, puis on cherche les départs
+    /// des 40 minutes qui précèdent l'heure de départ nécessaire. Ne restent
+    /// que les trajets arrivés à temps ; pour une même suite de lignes, le
+    /// départ le plus tardif. Tri : sans bus d'abord, puis départ le plus
+    /// tardif, puis correspondances.
+    pub fn suggest_arrive_by(
+        &self,
+        from: Place,
+        to: Place,
+        opts: &PlanOptions,
+    ) -> Result<Vec<JourneyPlan>> {
+        const SPAN: u32 = 40;
+        let deadline = opts.minutes;
+        let at = |m: u32| PlanOptions {
+            minutes: m,
+            ..opts.clone()
+        };
+        // Durée du plus rapide, mesurée sur un départ deux heures plus tôt.
+        let probe = self.suggest(from.clone(), to.clone(), &at(deadline.saturating_sub(120)))?;
+        let Some(duration) = probe.iter().map(|p| p.arrive - p.depart).min() else {
+            return Ok(Vec::new());
+        };
+        let latest = deadline.saturating_sub(duration);
+        let mut found: Vec<JourneyPlan> = probe;
+        for back in [0, SPAN / 2] {
+            found.extend(self.suggest(
+                from.clone(),
+                to.clone(),
+                &at(latest.saturating_sub(back + SPAN / 2)),
+            )?);
+        }
+        found.retain(|p| p.arrive <= deadline);
+        let seq = |p: &JourneyPlan| -> Vec<u32> { p.legs.iter().filter_map(|l| l.line).collect() };
+        found.sort_by_key(|p| (std::cmp::Reverse(p.depart), p.arrive, p.transfers));
+        let mut seen = std::collections::HashSet::new();
+        found.retain(|p| seen.insert(seq(p)));
+        let has_bus = |p: &JourneyPlan| {
+            p.legs
+                .iter()
+                .filter_map(|l| l.line)
+                .any(|l| self.network.line(l).is_some_and(|x| x.mode == 4))
+        };
+        found.sort_by_key(|p| (has_bus(p), std::cmp::Reverse(p.depart), p.transfers));
+        Ok(found)
+    }
+
     fn check_day(&self, epoch_day: u32) -> Result<u32> {
         let (first, last) = self.service_days();
         if epoch_day < first || epoch_day > last {

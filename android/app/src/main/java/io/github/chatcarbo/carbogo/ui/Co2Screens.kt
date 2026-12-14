@@ -1,6 +1,8 @@
 package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,9 @@ import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.formatCo2
+import io.github.chatcarbo.carbogo.formatCowHours
+import io.github.chatcarbo.carbogo.AchievementState
+import androidx.compose.material3.LinearProgressIndicator
 import io.github.chatcarbo.carbogo.monthName
 import io.github.chatcarbo.carbogo.monthShort
 import java.time.LocalDate
@@ -59,9 +64,9 @@ fun Co2HomeCard(s: PlannerState, vm: PlannerViewModel) {
                 Text("Suivez un trajet avec « Y aller » : le CO₂ économisé par rapport à la voiture s'ajoutera ici.", fontSize = 13.sp, color = Co2Green)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Co2Figure("Cette semaine", st.week, Modifier.weight(1f))
-                    Co2Figure("Ce mois", st.month, Modifier.weight(1f))
-                    Co2Figure("Depuis le début", st.total, Modifier.weight(1f))
+                    Co2Figure("Cette semaine", st.week, s, Modifier.weight(1f))
+                    Co2Figure("Ce mois", st.month, s, Modifier.weight(1f))
+                    Co2Figure("Depuis le début", st.total, s, Modifier.weight(1f))
                 }
                 if (st.month > 0) Text("Ce mois-ci : ${Co2Equivalent.forTrip(st.month)}", fontSize = 13.sp, color = Co2Green)
             }
@@ -70,10 +75,18 @@ fun Co2HomeCard(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun Co2Figure(label: String, grams: Int, modifier: Modifier) {
+private fun Co2Figure(label: String, grams: Int, s: PlannerState, modifier: Modifier) {
     Column(modifier) {
         Text(label, fontSize = 12.sp, color = Co2Green, maxLines = 1)
-        Text(formatCo2(grams), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+        if (s.cowUnit) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CowIcon(16.dp)
+                Spacer(Modifier.width(3.dp))
+                Text(formatCowHours(grams, s.cowHour), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            }
+        } else {
+            Text(formatCo2(grams), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+        }
     }
 }
 
@@ -83,7 +96,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
     val st = s.co2
     var confirmReset by remember { mutableStateOf(false) }
     val today = LocalDate.now(PARIS)
-    Surface(color = Color.White, modifier = Modifier.fillMaxSize()) {
+    Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -91,6 +104,17 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
                 Text("Mon CO₂", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+            }
+            // Accès au compteur du jour et aux succès.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LinkTile("Compteur de pets", "Bilan du jour", Modifier.weight(1f), { CowIcon(22.dp) }, vm::openPets)
+                LinkTile(
+                    "Succès",
+                    "${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}",
+                    Modifier.weight(1f),
+                    { Icon(CarboIcons.Trophy, null, tint = Forest, modifier = Modifier.size(22.dp)) },
+                    vm::openAchievements,
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !s.co2YearView, onClick = { vm.setCo2YearView(false) }, label = { Text("Mois") })
@@ -103,6 +127,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                     Text("${monthName(today.monthValue).replaceFirstChar { it.uppercase() }} ${today.year}", fontSize = 13.sp, color = Muted)
                     Text(formatCo2(st.month), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Co2Green)
                     if (st.month > 0) Text("soit ${Co2Equivalent.forTotal(st.month)}", fontSize = 13.sp, color = Muted)
+                    if (s.cowUnit && st.month > 0) CowLine(st.month, s)
                 }
                 MonthChart(st.last12.map { it.grams }, st.last12.map { monthShort(it.month) })
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -125,6 +150,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                     Text("Année ${today.year}", fontSize = 13.sp, color = Muted)
                     Text(formatCo2(current), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Co2Green)
                     if (current > 0) Text("soit ${Co2Equivalent.forTotal(current)}", fontSize = 13.sp, color = Muted)
+                    if (s.cowUnit && current > 0) CowLine(current, s)
                     if (previous != null && previous > 0) {
                         val pct = ((current - previous) * 100.0 / previous).toInt()
                         Text("${if (pct >= 0) "+" else "−"} ${kotlin.math.abs(pct)} % par rapport à ${today.year - 1}", fontSize = 13.sp, color = Ink)
@@ -194,9 +220,169 @@ private fun MonthChart(values: List<Int>, labels: List<String>) {
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier) {
-    Column(modifier.background(Mist, RoundedCornerShape(14.dp)).padding(12.dp)) {
+    Column(modifier.background(Color.White, RoundedCornerShape(14.dp)).border(1.dp, Hairline, RoundedCornerShape(14.dp)).padding(12.dp)) {
         Text(label, fontSize = 12.sp, color = Muted)
         Spacer(Modifier.size(2.dp))
         Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+    }
+}
+
+@Composable
+private fun LinkTile(title: String, sub: String, modifier: Modifier, icon: @Composable () -> Unit, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        modifier = modifier.border(1.dp, Hairline, RoundedCornerShape(14.dp)),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon()
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+                Text(sub, fontSize = 12.sp, color = Muted, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenHeader(title: String, vm: PlannerViewModel) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+    }
+}
+
+/** Écran « Compteur de pets » : le bilan du jour, en pets de vache ou en kg selon le réglage. */
+@Composable
+fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
+    val day = s.today
+    Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
+        Column(
+            Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ScreenHeader(if (s.cowUnit) "Compteur de pets" else "Bilan du jour", vm)
+            if (day == null || day.trips.isEmpty()) {
+                Hint("Aucun trajet suivi aujourd'hui. Choisissez un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.")
+            } else {
+                Text("Aujourd'hui · ${day.trips.size} trajet${if (day.trips.size > 1) "s" else ""} suivi${if (day.trips.size > 1) "s" else ""}", fontSize = 13.sp, color = Muted)
+                Column(
+                    Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp)).border(1.dp, Hairline, RoundedCornerShape(16.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val max = maxOf(day.tripG, day.carG)
+                    Co2Bar("Vous", day.tripG, max, Forest, s)
+                    Co2Bar("En voiture", day.carG, max, Muted, s)
+                    if (s.cowUnit) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CowIcon(22.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text("${formatCowHours(day.savedG, s.cowHour)} de pets de vache évitées aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                        }
+                        Text("soit environ ${formatCo2(day.savedG)} de CO₂ · ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
+                    } else {
+                        Text("${formatCo2(day.savedG)} de CO₂ évités aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                        Text("soit ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
+                    }
+                }
+                SectionTitle("Trajets du jour")
+                day.trips.forEach { t ->
+                    Row(
+                        Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp)).border(1.dp, Hairline, RoundedCornerShape(12.dp)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (t.lines.isEmpty()) "À pied" else t.lines.joinToString(" · "), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy, maxLines = 1)
+                            Text(t.label, fontSize = 13.sp, color = Ink, maxLines = 1)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        if (s.cowUnit) {
+                            Text("− ${formatCowHours(t.savedG, s.cowHour)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                            Spacer(Modifier.width(4.dp))
+                            CowIcon(16.dp)
+                        } else {
+                            Text("− ${formatCo2(t.savedG)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                        }
+                    }
+                }
+            }
+            s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
+            Hint(
+                if (s.evening) "Le bilan s'affiche aussi le soir à ${s.eveningHour} h, dans une notification (désactivable dans les réglages)."
+                else "Bilan du soir désactivé (réglages).",
+            )
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+/** Écran « Succès » : nombre obtenu, succès débloqués avec leur date, les autres grisés avec leur avancement. */
+@Composable
+fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
+    val list = s.achievements
+    Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
+        Column(
+            Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ScreenHeader("Succès", vm)
+            Text("${list.count { it.unlocked != null }} sur ${list.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+            list.forEach { AchievementRow(it) }
+            Hint("Les succès sont calculés et gardés sur ce téléphone, sans classement entre utilisateurs. Les seuils sont des choix de jeu.")
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun AchievementRow(a: AchievementState) {
+    val done = a.unlocked != null
+    val today = LocalDate.now(PARIS)
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (done) Color.White else Color(0xFFF1F3F1), RoundedCornerShape(14.dp))
+            .border(1.dp, if (done) Forest else Hairline, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).background(if (done) Co2Soft else Color(0xFFE4E7E4), RoundedCornerShape(20.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) CowIcon(26.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(a.achievement.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (done) Ink else Muted)
+            Text(a.achievement.condition, fontSize = 12.sp, color = Muted)
+            if (done) {
+                val d = a.unlocked!!
+                Text(
+                    if (d == today) "Débloqué aujourd'hui" else "Débloqué le %02d/%02d/%d".format(d.dayOfMonth, d.monthValue, d.year),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Co2Green,
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { a.progress },
+                    color = Forest,
+                    trackColor = Hairline,
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                )
+                Text(a.progressText, fontSize = 12.sp, color = Muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CowLine(grams: Int, s: PlannerState) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CowIcon(16.dp)
+        Spacer(Modifier.width(4.dp))
+        Text("${formatCowHours(grams, s.cowHour)} de pets de vache évitées", fontSize = 13.sp, color = Co2Green)
     }
 }

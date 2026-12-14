@@ -23,6 +23,10 @@ pub struct Co2Factors {
     pub bike: f64,
     /// Vélib électrique.
     pub ebike: f64,
+    /// Unité ludique « heure de pets de vache », en g de CO₂e : 320 à 330 g de
+    /// CH₄ par jour pour une vache laitière au pâturage, 5 à 10 % par les pets
+    /// (Teagasc), PRG100 27,0 (GIEC AR6) ; milieu de fourchette 0,66 kg/j ÷ 24.
+    pub cow_hour: f64,
 }
 
 impl Default for Co2Factors {
@@ -36,6 +40,7 @@ impl Default for Co2Factors {
             bus: 122.0,
             bike: 0.17,
             ebike: 11.0,
+            cow_hour: 27.0,
         }
     }
 }
@@ -53,6 +58,7 @@ impl Co2Factors {
                 "bus" => &mut self.bus,
                 "bike" => &mut self.bike,
                 "ebike" => &mut self.ebike,
+                "cow_hour" => &mut self.cow_hour,
                 _ => continue,
             };
             if v.is_finite() && *v >= 0.0 {

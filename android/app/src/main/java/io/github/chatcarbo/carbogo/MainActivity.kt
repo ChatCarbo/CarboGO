@@ -1,5 +1,6 @@
 package io.github.chatcarbo.carbogo
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,5 +23,11 @@ class MainActivity : ComponentActivity() {
                 CarboApp(vm)
             }
         }
+        if (savedInstanceState == null) vm.openFromNotification(intent?.getStringExtra(Notifier.EXTRA_OPEN))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        vm.openFromNotification(intent.getStringExtra(Notifier.EXTRA_OPEN))
     }
 }

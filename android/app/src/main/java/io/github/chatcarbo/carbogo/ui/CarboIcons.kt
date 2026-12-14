@@ -41,5 +41,9 @@ object CarboIcons {
     val Tune: ImageVector by lazy {
         stroke("Tune", "M4 7h10M18 7h2M4 17h4M12 17h8", "M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "M10 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4z")
     }
+    val Leaf: ImageVector by lazy { stroke("Leaf", "M5 19c8 0 14-6 14-14-8 0-14 6-14 14z", "M5 19l7-7") }
+    val Trophy: ImageVector by lazy {
+        stroke("Trophy", "M8 4h8v5a4 4 0 0 1-8 0z", "M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4", "M12 13v4M8 20h8")
+    }
     val Edit: ImageVector by lazy { stroke("Edit", "M4 20l4-1 11-11-3-3L5 16l-1 4z") }
 }
