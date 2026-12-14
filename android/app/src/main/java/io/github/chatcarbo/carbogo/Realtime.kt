@@ -284,10 +284,15 @@ data class StopLive(val visits: List<Visit>, val error: String? = null)
 class RealtimeClient(context: Context) {
     private val vault = KeyVault(context)
     private val trafficFile = File(context.filesDir, "trafic.json")
+    private val etagFile = File(context.filesDir, "trafic.etag")
     private val stopCache = HashMap<String, Pair<Long, StopLive>>()
     private var traffic: Traffic? = null
-    private var trafficAt = 0L
-    private var etag: String? = null
+    /**
+     * Dernière lecture de l'info trafic. Gardée entre deux lancements (date du
+     * fichier) : rouvrir l'app ne relit pas le bucket R2 avant le délai.
+     */
+    private var trafficAt = trafficFile.takeIf { it.exists() }?.lastModified() ?: 0L
+    private var etag: String? = runCatching { etagFile.readText().trim().ifEmpty { null } }.getOrNull()
 
     @Volatile
     private var personal: String? = vault.get()
@@ -356,13 +361,20 @@ class RealtimeClient(context: Context) {
         }
     }
 
-    /** Info trafic, rafraîchie au plus toutes les 2 min (3 min avec la clé personnelle). */
+    /**
+     * Info trafic, relue au plus toutes les 5 min (lecture automatique) ou
+     * toutes les 2 min (bouton « Actualiser »), jamais en arrière-plan (l'app
+     * ne l'appelle qu'au premier plan). Le relais la met à jour toutes les
+     * 2 min : avec If-None-Match, une info inchangée ne se retélécharge pas.
+     * Chaque relecture compte comme une lecture R2 : moins on relit, plus
+     * l'offre gratuite (10 millions de lectures par mois) couvre d'utilisateurs.
+     */
     fun traffic(force: Boolean = false): Traffic? {
         val now = System.currentTimeMillis()
-        val key = personal
-        val ttl = if (!key.isNullOrEmpty()) 180_000 else 120_000
-        if (!force && now - trafficAt < ttl) return cachedTraffic()
+        val ttl = if (force) MIN_TRAFFIC_MS else AUTO_TRAFFIC_MS
+        if (now - trafficAt < ttl) return cachedTraffic()
         trafficAt = now
+        val key = personal
         val fresh: Traffic? = when {
             !key.isNullOrEmpty() -> (get("$PRIM/disruptions_bulk/disruptions/v2", mapOf("apikey" to key)) as? Http.Ok)
                 ?.let { runCatching { PrimParse.bulkDisruptions(JSONObject(it.body)) }.getOrNull() }
@@ -371,10 +383,14 @@ class RealtimeClient(context: Context) {
                 when (val r = get(BuildConfig.TRAFFIC_URL, headers)) {
                     is Http.Ok -> runCatching {
                         etag = r.etag
+                        runCatching { etagFile.writeText(r.etag.orEmpty()) }
                         trafficFile.writeText(r.body)
                         PrimParse.relayTraffic(JSONObject(r.body))
                     }.getOrNull()
-                    Http.NotModified -> cachedTraffic()
+                    Http.NotModified -> {
+                        runCatching { trafficFile.setLastModified(now) }
+                        cachedTraffic()
+                    }
                     is Http.Fail -> null
                 }
             }
@@ -414,5 +430,9 @@ class RealtimeClient(context: Context) {
 
     companion object {
         private const val PRIM = "https://prim.iledefrance-mobilites.fr/marketplace"
+        /** Lecture automatique de l'info trafic : au plus toutes les 5 min. */
+        const val AUTO_TRAFFIC_MS = 5 * 60_000L
+        /** Bouton « Actualiser » : au plus toutes les 2 min, le rythme du relais. */
+        const val MIN_TRAFFIC_MS = 2 * 60_000L
     }
 }

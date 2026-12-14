@@ -43,6 +43,10 @@ et la clé personnelle (Réglages → Temps réel).
 
 ## Limites de l'offre gratuite
 
+- 10 millions de lectures R2 par mois, puis 0,36 $ par million : l'app garde l'info
+  trafic sur le téléphone, ne la relit qu'au premier plan et au plus toutes les 5 min
+  (2 min avec le bouton « Actualiser »), avec If-None-Match. Conseil : activer une
+  alerte de facturation dans Cloudflare (Manage account → Billing → Notifications).
 - 100 000 requêtes de Worker par jour : l'app groupe les gares d'un trajet en un seul
   appel et ne rafraîchit que l'écran visible, toutes les 30 s au plus.
 - 10 ms de CPU par exécution : la réponse d'info trafic de PRIM est lourde. Si la

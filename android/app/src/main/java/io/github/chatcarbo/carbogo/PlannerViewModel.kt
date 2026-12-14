@@ -1136,7 +1136,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Rafraîchissement au premier plan : passages toutes les 30 s sur l'écran
-     * des résultats ou du détail, info trafic toutes les 2 min, arrêt après
+     * des résultats ou du détail, info trafic toutes les 5 min, arrêt après
      * 10 min sans interaction (rien en arrière-plan).
      */
     private fun startLive() {
@@ -1145,7 +1145,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             var tick = 0
             while (true) {
                 if (System.currentTimeMillis() - lastTouch > 10 * 60_000) break
-                if (tick % 4 == 0) refreshTraffic()
+                // Info trafic toutes les 5 min au plus (10 × 30 s) ; le client garde le cache.
+                if (tick % 10 == 0) refreshTraffic()
                 val screen = _state.value.screen
                 if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive()
                 tick++
