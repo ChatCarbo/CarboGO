@@ -90,11 +90,11 @@ private val LOCATION_PERMISSIONS = arrayOf(
 private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.HOME -> null
     Screen.SEARCH -> 1f
-    Screen.RESULTS -> 0.58f
+    Screen.RESULTS -> 0.66f
     Screen.DETAIL -> 0.64f
     Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
-    Screen.CO2 -> 1f
+    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS -> 1f
 }
 
 @Composable
@@ -120,7 +120,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     BackHandler(enabled = s.screen != Screen.HOME) { vm.back() }
 
     when {
-        s.loading -> Splash { CircularProgressIndicator(color = Teal) }
+        s.loading -> Splash { CircularProgressIndicator(color = Forest) }
         s.noData -> Splash {
             Text("Données absentes : cette version a été compilée sans paquet horaires.", Modifier.padding(24.dp))
         }
@@ -171,6 +171,8 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                     Sheet(fraction) { SettingsSheet(s, vm) }
                 }
                 Screen.CO2 -> Co2Screen(s, vm)
+                Screen.PETS -> PetsScreen(s, vm)
+                Screen.ACHIEVEMENTS -> AchievementsScreen(s, vm)
             }
         }
     }
@@ -249,7 +251,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                         shadowElevation = 3.dp,
                     ) {
                         Row(Modifier.height(36.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (p.label == "Maison") Icons.Filled.Home else Icons.Filled.Star, null, tint = Teal, modifier = Modifier.size(16.dp))
+                            Icon(if (p.label == "Maison") Icons.Filled.Home else Icons.Filled.Star, null, tint = Forest, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(p.label, fontSize = 13.sp, color = Ink, maxLines = 1)
                         }
@@ -259,7 +261,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
         }
         Spacer(Modifier.height(12.dp))
         FloatingRound("Me localiser", askLocation, Modifier.align(Alignment.End)) {
-            Icon(CarboIcons.Locate, null, tint = Teal)
+            Icon(CarboIcons.Locate, null, tint = Forest)
         }
     }
 }
@@ -279,7 +281,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
         item {
             Row(verticalAlignment = Alignment.Bottom) {
                 SectionTitle("Autour de vous", Modifier.weight(1f))
-                if (s.locating) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Teal)
+                if (s.locating) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Forest)
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -305,7 +307,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
                         Text(n.station.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
                         Text("vers ${vm.station(n.direction)?.name ?: "?"} · ${formatDistance(n.distanceM)}", fontSize = 13.sp, color = Muted, maxLines = 1)
                     }
-                    Text(formatWait(vm.minutesUntil(n.depart), n.depart.toUInt()), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Teal)
+                    Text(formatWait(vm.minutesUntil(n.depart), n.depart.toUInt()), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Forest)
                 }
                 HorizontalDivider(color = Mist)
             }
@@ -347,7 +349,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
             Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 4.dp) {
                 Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(10.dp).background(Teal, CircleShape))
+                        Box(Modifier.size(10.dp).background(Forest, CircleShape))
                         Box(Modifier.size(width = 2.dp, height = 28.dp).background(Hairline))
                         Box(Modifier.size(11.dp).background(Orange, RoundedCornerShape(3.dp)))
                     }
@@ -364,7 +366,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
             if (s.from != null && s.to != null && s.editing == null) {
                 Button(
                     onClick = vm::plan,
-                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Teal),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Forest),
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
                 ) { Text("Voir les itinéraires", fontSize = 16.sp) }
             }
@@ -374,7 +376,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                         AssistChip(
                             onClick = { vm.startPick(Field.FROM) },
                             label = { Text(pickLabel("Stations de départ", s.fromStations.size)) },
-                            leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Teal, modifier = Modifier.size(16.dp)) },
+                            leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Forest, modifier = Modifier.size(16.dp)) },
                         )
                     }
                     if (s.to != null) {
@@ -396,7 +398,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                             Modifier.fillMaxWidth().clickable { vm.chooseHere(s.editing) }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(CarboIcons.Locate, null, tint = Teal)
+                            Icon(CarboIcons.Locate, null, tint = Forest)
                             Spacer(Modifier.width(12.dp))
                             Text(PlannerViewModel.HERE_LABEL, fontWeight = FontWeight.SemiBold, color = Ink)
                         }
@@ -450,7 +452,7 @@ private fun EndpointField(label: String, text: String, focused: Boolean, onFocus
             onValueChange = onChange,
             singleLine = true,
             textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink),
-            cursorBrush = SolidColor(Teal),
+            cursorBrush = SolidColor(Forest),
             decorationBox = { inner ->
                 if (text.isEmpty()) Text("Gare, station, adresse…", fontSize = 16.sp, color = Muted)
                 inner()
@@ -466,7 +468,7 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
         Modifier.fillMaxWidth().clickable { vm.station(p.station)?.let(vm::choose) }.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (p.label == "Maison") Icons.Filled.Home else Icons.Filled.Star, null, tint = Teal)
+        Icon(if (p.label == "Maison") Icons.Filled.Home else Icons.Filled.Star, null, tint = Forest)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.label, fontWeight = FontWeight.SemiBold, color = Ink)

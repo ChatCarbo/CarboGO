@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -15,6 +16,22 @@ fun formatCo2(grams: Int): String =
     } else {
         "$grams g"
     }
+
+/** Valeur par défaut de l'« heure de pets de vache » (g CO₂e), si le paquet ne la donne pas. */
+const val COW_HOUR_G = 27.0
+
+/**
+ * Durée de pets de vache équivalente : « 13 h », puis « 2 j 16 h » au-delà
+ * de 48 h ; « moins d'1 h » pour les petits trajets.
+ */
+fun formatCowHours(grams: Int, cowHour: Double = COW_HOUR_G): String {
+    val h = (grams / cowHour).roundToInt()
+    return when {
+        grams > 0 && h == 0 -> "moins d'1 h"
+        h > 48 -> if (h % 24 == 0) "${h / 24} j" else "${h / 24} j ${h % 24} h"
+        else -> "$h h"
+    }
+}
 
 /**
  * Équivalents du quotidien (ADEME, Impact CO₂, relevés le 14/12/2026),
@@ -67,11 +84,53 @@ data class Co2Stats(
     val isEmpty: Boolean get() = total == 0
 }
 
+/** Un trajet suivi jusqu'au bout, gardé sur le téléphone pour le bilan du jour et les succès. */
+data class TripRecord(
+    val day: Long,
+    /** Minutes depuis minuit à l'arrivée. */
+    val minute: Int,
+    val savedG: Int,
+    val carG: Int,
+    val tripG: Int,
+    /** Recherché en mode Écolo ou Sobre. */
+    val eco: Boolean,
+    /** Entièrement à pied ou à vélo. */
+    val active: Boolean,
+    /** C'était le trajet le plus émetteur de la liste. */
+    val worst: Boolean,
+    /** « Montparnasse → Porte de Saint-Ouen ». */
+    val label: String,
+    /** Lignes empruntées (noms courts), vide à pied. */
+    val lines: List<String>,
+)
+
+enum class Achievement(val id: String, val title: String, val condition: String) {
+    PETITE_VACHE("petite_vache", "Petite vache", "Premier trajet Écolo ou Sobre suivi jusqu'au bout"),
+    VACHE_VERTE("vache_verte", "Vache verte", "1 kg de CO₂ évité au total"),
+    REINE_DES_PRES("reine_des_pres", "Reine des prés", "100 kg de CO₂ évités au total"),
+    TROUPEAU("troupeau", "Troupeau", "7 jours d'affilée avec un trajet Écolo ou Sobre"),
+    PATURAGE("paturage_sans_moteur", "Pâturage sans moteur", "10 trajets entièrement à pied ou à vélo"),
+    MOIS_AU_VERT("mois_au_vert", "Mois au vert", "Un mois entier sans prendre le trajet le plus émetteur"),
+}
+
+/** Avancement d'un succès : `unlocked` = jour du déblocage. */
+data class AchievementState(
+    val achievement: Achievement,
+    val unlocked: LocalDate?,
+    /** Entre 0 et 1. */
+    val progress: Float,
+    /** « 38 kg sur 100 », « 3 jours sur 7 »… */
+    val progressText: String,
+)
+
+/** Bilan d'une journée : trajets suivis, CO₂ émis et ce qu'aurait émis la voiture. */
+data class DayTotals(val trips: List<TripRecord>, val tripG: Int, val carG: Int, val savedG: Int)
+
 /**
- * Compteur de CO₂ économisé, gardé sur le téléphone seulement : pour chaque
- * jour, la somme des grammes économisés par les trajets suivis jusqu'à
- * l'arrivée. Ni gare, ni ligne, ni heure, ni position. Exclu des
- * sauvegardes Android (voir res/xml).
+ * Compteur de CO₂ économisé, gardé sur le téléphone seulement : la somme
+ * par jour, les trajets suivis (pour le bilan du jour et les succès) et les
+ * succès débloqués. Rien n'est envoyé ; exclu des sauvegardes Android (voir
+ * res/xml).
  */
 class Co2Ledger(context: Context) {
     private val sp = context.getSharedPreferences("carbogo_co2", Context.MODE_PRIVATE)
@@ -83,16 +142,115 @@ class Co2Ledger(context: Context) {
         emptyMap()
     }
 
-    fun add(day: LocalDate, grams: Int) {
-        if (grams <= 0) return
-        val d = days().toMutableMap()
-        d[day.toEpochDay()] = (d[day.toEpochDay()] ?: 0) + grams
-        val o = JSONObject()
-        d.forEach { (k, v) -> o.put(k.toString(), v) }
-        sp.edit().putString("days", o.toString()).apply()
+    fun trips(): List<TripRecord> = try {
+        val a = JSONArray(sp.getString("trips", "[]") ?: "[]")
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            val l = o.optJSONArray("lines") ?: JSONArray()
+            TripRecord(
+                day = o.getLong("day"),
+                minute = o.optInt("minute"),
+                savedG = o.optInt("saved"),
+                carG = o.optInt("car"),
+                tripG = o.optInt("trip"),
+                eco = o.optBoolean("eco"),
+                active = o.optBoolean("active"),
+                worst = o.optBoolean("worst"),
+                label = o.optString("label"),
+                lines = (0 until l.length()).map { l.getString(it) },
+            )
+        }
+    } catch (e: Exception) {
+        emptyList()
     }
 
-    fun clear() = sp.edit().remove("days").apply()
+    private fun unlockedMap(): Map<String, Long> = try {
+        val o = JSONObject(sp.getString("achievements", "{}") ?: "{}")
+        o.keys().asSequence().associateWith { o.getLong(it) }
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
+    /**
+     * Ajoute un trajet arrivé au bout, puis renvoie les succès qu'il vient de
+     * débloquer.
+     */
+    fun add(t: TripRecord): List<Achievement> {
+        val d = days().toMutableMap()
+        if (t.savedG > 0) d[t.day] = (d[t.day] ?: 0) + t.savedG
+        val o = JSONObject()
+        d.forEach { (k, v) -> o.put(k.toString(), v) }
+        val a = try { JSONArray(sp.getString("trips", "[]") ?: "[]") } catch (e: Exception) { JSONArray() }
+        a.put(
+            JSONObject()
+                .put("day", t.day).put("minute", t.minute)
+                .put("saved", t.savedG).put("car", t.carG).put("trip", t.tripG)
+                .put("eco", t.eco).put("active", t.active).put("worst", t.worst)
+                .put("label", t.label).put("lines", JSONArray(t.lines)),
+        )
+        sp.edit().putString("days", o.toString()).putString("trips", a.toString()).apply()
+        return unlockNew(LocalDate.ofEpochDay(t.day))
+    }
+
+    /** Débloque les succès atteints (y compris « Mois au vert », vérifié au début du mois suivant). */
+    fun unlockNew(today: LocalDate): List<Achievement> {
+        val done = unlockedMap().toMutableMap()
+        val fresh = achievements(today).filter { it.unlocked == null && it.progress >= 1f }.map { it.achievement }
+        if (fresh.isEmpty()) return emptyList()
+        fresh.forEach { done[it.id] = today.toEpochDay() }
+        val o = JSONObject()
+        done.forEach { (k, v) -> o.put(k, v) }
+        sp.edit().putString("achievements", o.toString()).apply()
+        return fresh
+    }
+
+    fun clear() = sp.edit().remove("days").remove("trips").remove("achievements").apply()
+
+    fun day(date: LocalDate): DayTotals {
+        val t = trips().filter { it.day == date.toEpochDay() }
+        return DayTotals(t, t.sumOf { it.tripG }, t.sumOf { it.carG }, t.sumOf { it.savedG })
+    }
+
+    fun achievements(today: LocalDate): List<AchievementState> {
+        val done = unlockedMap()
+        val trips = trips()
+        val total = days().values.sum()
+        val ecoDays = trips.filter { it.eco }.map { it.day }.toSortedSet()
+        // Plus longue suite de jours d'affilée avec un trajet Écolo ou Sobre.
+        var best = 0
+        var run = 0
+        var prev: Long? = null
+        for (d in ecoDays) {
+            run = if (prev != null && d == prev + 1) run + 1 else 1
+            best = maxOf(best, run)
+            prev = d
+        }
+        val active = trips.count { it.active }
+        // Mois civils terminés avec au moins un trajet suivi, jamais le plus émetteur.
+        val thisMonth = today.withDayOfMonth(1)
+        val greenMonth = trips.groupBy { LocalDate.ofEpochDay(it.day).withDayOfMonth(1) }
+            .any { (m, ts) -> m.isBefore(thisMonth) && ts.none { it.worst } }
+        val monthSoFar = trips.filter { !LocalDate.ofEpochDay(it.day).isBefore(thisMonth) }
+        fun state(a: Achievement, p: Float, text: String) =
+            AchievementState(a, done[a.id]?.let { LocalDate.ofEpochDay(it) }, if (done[a.id] != null) 1f else p.coerceIn(0f, 1f), text)
+        return listOf(
+            state(Achievement.PETITE_VACHE, if (ecoDays.isNotEmpty()) 1f else 0f, if (ecoDays.isNotEmpty()) "1 sur 1" else "0 sur 1"),
+            state(Achievement.VACHE_VERTE, total / 1000f, "${formatCo2(minOf(total, 1000))} sur 1 kg"),
+            state(Achievement.REINE_DES_PRES, total / 100_000f, "${minOf(total / 1000, 100)} kg sur 100"),
+            state(Achievement.TROUPEAU, best / 7f, "${minOf(best, 7)} jour${if (best > 1) "s" else ""} sur 7"),
+            state(Achievement.PATURAGE, active / 10f, "${minOf(active, 10)} sur 10"),
+            state(
+                Achievement.MOIS_AU_VERT,
+                if (greenMonth) 1f else 0f,
+                when {
+                    greenMonth -> "Fait"
+                    monthSoFar.isEmpty() -> "Ce mois-ci : aucun trajet suivi"
+                    monthSoFar.any { it.worst } -> "Raté ce mois-ci"
+                    else -> "En bonne voie ce mois-ci"
+                },
+            ),
+        )
+    }
 
     fun stats(today: LocalDate): Co2Stats {
         val d = days().mapKeys { LocalDate.ofEpochDay(it.key) }

@@ -7,6 +7,8 @@
     <!-- Position uniquement app ouverte (y compris le suivi « Y aller »), jamais en arrière-plan. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Bilan du soir et succès, demandée au premier « Y aller » (Android 13 et plus). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
@@ -27,5 +29,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Bilan du soir : alarme locale posée le jour d'un trajet suivi. -->
+        <receiver
+            android:name=".EveningReceiver"
+            android:exported="false" />
     </application>
 </manifest>

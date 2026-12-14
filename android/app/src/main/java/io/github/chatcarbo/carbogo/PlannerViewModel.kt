@@ -36,13 +36,12 @@ import kotlin.math.roundToInt
 
 enum class Field { FROM, TO }
 
-/** Ordre de la liste « Suggérés » ; la liste reste la même, seul l'ordre change. */
+/** Modes de recherche : la liste « Suggérés » reste la même, seul l'ordre change. */
 enum class SortMode(val label: String) {
-    CLASSIC("Classique"),
-    FEWER_TRANSFERS("Moins de correspondances"),
-    LESS_WALK("Moins de marche"),
-    NO_BUS("Sans bus"),
-    GREENEST("Le plus sobre"),
+    RAPIDE("Rapide"),
+    CONFORT("Confort"),
+    ECOLO("Écolo"),
+    SOBRE("Sobre"),
 }
 
 /** Minutes de marche d'un trajet. */
@@ -52,15 +51,46 @@ fun walkMinutes(plan: PlanInfo): Int =
 fun usesBus(plan: PlanInfo, lines: Map<UInt, LineInfo>): Boolean =
     plan.legs.any { leg -> leg.kind == LegType.RIDE && leg.line?.let { lines[it]?.mode } == 4u }
 
-/** Ordre affiché : « Classique » garde celui du moteur (sans bus d'abord, par arrivée). */
-fun sortPlans(plans: List<PlanInfo>, mode: SortMode, lines: Map<UInt, LineInfo>): List<IndexedValue<PlanInfo>> {
+/**
+ * Le plus rapide : arrivée la plus tôt en « Partir à », départ le plus
+ * tardif en « Arriver à ».
+ */
+fun fastestIndex(plans: List<PlanInfo>, arriveBy: Boolean): Int? =
+    if (arriveBy) {
+        plans.withIndex().maxWithOrNull(compareBy<IndexedValue<PlanInfo>>({ it.value.depart.toInt() }, { -it.value.transfers.toInt() }))?.index
+    } else {
+        plans.withIndex().minWithOrNull(compareBy<IndexedValue<PlanInfo>>({ it.value.arrive }, { it.value.transfers }))?.index
+    }
+
+/** Retard (min) d'un trajet sur le plus rapide. */
+fun lateness(plan: PlanInfo, fastest: PlanInfo, arriveBy: Boolean): Int =
+    if (arriveBy) fastest.depart.toInt() - plan.depart.toInt() else plan.arrive.toInt() - fastest.arrive.toInt()
+
+/**
+ * Ordre affiché selon le mode : Rapide garde celui du moteur (sans bus
+ * d'abord, par heure) ; Confort, moins de correspondances puis de marche ;
+ * Écolo, le moins de CO₂ parmi les trajets à moins de `ecoSlack` minutes du
+ * plus rapide, puis les autres ; Sobre, le moins de CO₂ quel que soit le temps.
+ */
+fun sortPlans(
+    plans: List<PlanInfo>,
+    mode: SortMode,
+    ecoSlack: Int = 10,
+    arriveBy: Boolean = false,
+): List<IndexedValue<PlanInfo>> {
     val indexed = plans.withIndex().toList()
+    val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
     return when (mode) {
-        SortMode.CLASSIC -> indexed
-        SortMode.FEWER_TRANSFERS -> indexed.sortedWith(compareBy({ it.value.transfers }, { it.value.arrive }))
-        SortMode.LESS_WALK -> indexed.sortedWith(compareBy({ walkMinutes(it.value) }, { it.value.arrive }))
-        SortMode.NO_BUS -> indexed.sortedWith(compareBy({ usesBus(it.value, lines) }, { it.value.arrive }))
-        SortMode.GREENEST -> indexed.sortedWith(compareBy({ it.value.co2G }, { it.value.arrive }))
+        SortMode.RAPIDE -> indexed
+        SortMode.CONFORT -> indexed.sortedWith(
+            compareBy<IndexedValue<PlanInfo>>({ it.value.transfers }, { walkMinutes(it.value) }).then(time),
+        )
+        SortMode.ECOLO -> {
+            val f = fastestIndex(plans, arriveBy)?.let { plans[it] } ?: return indexed
+            val (near, far) = indexed.partition { lateness(it.value, f, arriveBy) <= ecoSlack }
+            near.sortedWith(compareBy<IndexedValue<PlanInfo>> { it.value.co2G }.then(time)) + far
+        }
+        SortMode.SOBRE -> indexed.sortedWith(compareBy<IndexedValue<PlanInfo>> { it.value.co2G }.then(time))
     }
 }
 
@@ -73,7 +103,7 @@ data class Tiles(
     val bikeSavedG: Int = 0,
 )
 
-enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, CO2 }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, CO2, PETS, ACHIEVEMENTS }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -153,9 +183,11 @@ data class PlannerState(
     val addresses: List<Address> = emptyList(),
     /** null = maintenant ; sinon minutes depuis minuit. */
     val minutes: Int? = null,
+    /** « Arriver à » : `minutes` est l'heure d'arrivée voulue. */
+    val arriveBy: Boolean = false,
     val plans: List<PlanInfo> = emptyList(),
     val selected: Int = 0,
-    val sort: SortMode = SortMode.CLASSIC,
+    val sort: SortMode = SortMode.RAPIDE,
     val tiles: Tiles? = null,
     /** Évitements valables pour cette recherche seulement (ajoutés depuis un trajet). */
     val tempAvoidLines: Set<UInt> = emptySet(),
@@ -185,6 +217,17 @@ data class PlannerState(
     val followNote: String? = null,
     /** Grammes économisés par le trajet qui vient d'arriver, pour la carte d'arrivée. */
     val arrivedSavedG: Int? = null,
+    /** Succès débloqués par le dernier trajet, pour la bannière. */
+    val justUnlocked: List<Achievement> = emptyList(),
+    // Pets de vache et succès
+    val cowUnit: Boolean = true,
+    /** g de CO₂e par heure de pets de vache (paquet de données). */
+    val cowHour: Double = COW_HOUR_G,
+    val ecoSlack: Int = 10,
+    val evening: Boolean = true,
+    val eveningHour: Int = 21,
+    val today: DayTotals? = null,
+    val achievements: List<AchievementState> = emptyList(),
 ) {
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
@@ -204,7 +247,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             avoidStations = prefs.avoidStations,
             places = prefs.places,
             trips = prefs.trips,
-            sort = prefs.sort?.let { name -> SortMode.entries.firstOrNull { it.name == name } } ?: SortMode.CLASSIC,
+            sort = prefs.sort?.let { name -> SortMode.entries.firstOrNull { it.name == name } } ?: SortMode.RAPIDE,
+            cowUnit = prefs.cowUnit,
+            ecoSlack = prefs.ecoSlack,
+            evening = prefs.evening,
+            eveningHour = prefs.eveningHour,
         ),
     )
     val state: StateFlow<PlannerState> = _state
@@ -223,8 +270,19 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { it.copy(loading = false, noData = true) }
                 } else {
                     val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-                    co2Factors = c.co2Factors()
-                    _state.update { it.copy(loading = false, lines = lines, dataVersion = version, co2 = ledger.stats(LocalDate.now(PARIS))) }
+                    val factors = c.co2Factors()
+                    co2Factors = factors
+                    // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
+                    ledger.unlockNew(LocalDate.now(PARIS))
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            lines = lines,
+                            dataVersion = version,
+                            co2 = ledger.stats(LocalDate.now(PARIS)),
+                            cowHour = factors.cowHour.takeIf { h -> h > 0 } ?: COW_HOUR_G,
+                        )
+                    }
                     _state.value.location?.let { refreshNearby(it) }
                 }
             } catch (e: Exception) {
@@ -254,6 +312,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 Screen.RESULTS
             }
             Screen.CO2 -> Screen.HOME
+            Screen.PETS, Screen.ACHIEVEMENTS -> Screen.CO2
             Screen.PICK -> Screen.SEARCH
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
         }
@@ -447,7 +506,22 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetTime() {
-        _state.update { it.copy(minutes = null) }
+        _state.update { it.copy(minutes = null, arriveBy = false) }
+        plan()
+    }
+
+    /** « Partir à » ou « Arriver à » ; en « Arriver à », l'heure par défaut est dans une heure. */
+    fun setArriveBy(arriveBy: Boolean) {
+        val s = _state.value
+        if (s.arriveBy == arriveBy) return
+        val minutes = if (arriveBy) s.minutes ?: ((nowMinutes() + 60 + 4) / 5 * 5).coerceAtMost(1439) else s.minutes
+        _state.update { it.copy(arriveBy = arriveBy, minutes = minutes) }
+        plan()
+    }
+
+    /** Heure choisie dans le sélecteur (minutes depuis minuit). */
+    fun setTime(minutes: Int) {
+        _state.update { it.copy(minutes = minutes.coerceIn(0, 1439)) }
         plan()
     }
 
@@ -490,9 +564,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val minutes = s.minutes ?: nowMinutes()
-                val tiles = tiles(from, to, minutes)
+                val tiles = tiles(from, to, minutes, s.arriveBy)
                 _state.update { it.copy(tiles = tiles) }
-                val plans = withContext(Dispatchers.Default) { c.suggest(request(from, to, minutes, s)) }
+                val plans = withContext(Dispatchers.Default) {
+                    if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
+                }
                 _state.update { it.copy(plans = plans, selected = 0, searching = false) }
             } catch (e: CarboException) {
                 _state.update { it.copy(plans = emptyList(), searching = false, error = e.message) }
@@ -501,11 +577,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Trajet entièrement à pied, estimé à vol d'oiseau × 1,3 à 4,5 km/h, jusqu'à 1 h 30. */
-    private fun walkPlan(from: PlaceArg, to: PlaceArg, minutes: Int): PlanInfo? {
+    private fun walkPlan(from: PlaceArg, to: PlaceArg, at: Int, arriveBy: Boolean): PlanInfo? {
         val a = coords(from) ?: return null
         val b = coords(to) ?: return null
         val d = distanceM(a, b)
         val walk = kotlin.math.ceil(d * 1.3 / 75.0).toInt().coerceAtLeast(1)
+        val minutes = if (arriveBy) (at - walk).coerceAtLeast(0) else at
         val leg = LegInfo(
             kind = LegType.WALK,
             line = null,
@@ -539,14 +616,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Tuiles À pied (4,5 km/h) et Vélo (15 km/h). Pas de taxi ni de trottinette (choix du projet). */
-    private fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int): Tiles? {
+    private fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int, arriveBy: Boolean = false): Tiles? {
         val a = coords(from) ?: return null
         val b = coords(to) ?: return null
         val km = distanceM(a, b) * 1.3 / 1000
         val bike = kotlin.math.ceil(km / 15.0 * 60).toInt().coerceAtLeast(1)
         val car = carG(distanceM(a, b))
         val bikeG = km * (co2Factors?.bike ?: 0.17)
-        return Tiles(walkPlan(from, to, minutes), bike, savedG(car, 0.0), savedG(car, bikeG))
+        return Tiles(walkPlan(from, to, minutes, arriveBy), bike, savedG(car, 0.0), savedG(car, bikeG))
     }
 
     /** Voiture thermique : vol d'oiseau × 1,3 × facteur voiture (g). */
@@ -736,7 +813,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.following) _state.update { it.copy(following = false, followNote = null) }
     }
 
-    fun dismissArrival() = _state.update { it.copy(arrivedSavedG = null) }
+    fun dismissArrival() = _state.update { it.copy(arrivedSavedG = null, justUnlocked = emptyList()) }
 
     private fun onFollowFix(loc: Location) {
         _state.update { it.copy(location = GeoPoint(loc.latitude, loc.longitude)) }
@@ -750,10 +827,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (points.isEmpty()) return
         // Arrivée : à moins de 150 m du point final.
         if (distanceM(p, points.last()) < 150) {
-            val saved = plan.savedCo2G.toInt()
-            ledger.add(LocalDate.now(PARIS), saved)
-            stopFollowing()
-            _state.update { it.copy(arrivedSavedG = saved, co2 = ledger.stats(LocalDate.now(PARIS))) }
+            arrived(plan)
             return
         }
         val off = distanceToPath(p, points)
@@ -768,6 +842,49 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés, le bilan du soir est programmé. */
+    private fun arrived(plan: PlanInfo) {
+        val s = _state.value
+        val app = getApplication<Application>()
+        val now = LocalTime.now(PARIS)
+        val today = LocalDate.now(PARIS)
+        val saved = plan.savedCo2G.toInt()
+        val active = plan.legs.none { it.kind == LegType.RIDE }
+        val worst = !active && s.plans.size > 1 && plan.co2G >= (s.plans.maxOfOrNull { it.co2G } ?: 0u) &&
+            s.plans.any { it.co2G < plan.co2G }
+        val record = TripRecord(
+            day = today.toEpochDay(),
+            minute = now.hour * 60 + now.minute,
+            savedG = saved,
+            carG = plan.carCo2G.toInt(),
+            tripG = plan.co2G.toInt(),
+            eco = s.sort == SortMode.ECOLO || s.sort == SortMode.SOBRE,
+            active = active,
+            worst = worst,
+            label = "${endpointLabel(s.from, plan.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, plan.legs.lastOrNull()?.toStation)}",
+            lines = plan.legs.mapNotNull { leg -> leg.line?.let { s.lines[it]?.shortName } },
+        )
+        val unlocked = ledger.add(record)
+        stopFollowing()
+        unlocked.forEach { Notifier.achievement(app, it) }
+        Notifier.scheduleEvening(app)
+        _state.update {
+            it.copy(
+                arrivedSavedG = saved,
+                justUnlocked = unlocked,
+                co2 = ledger.stats(today),
+                today = ledger.day(today),
+                achievements = ledger.achievements(today),
+            )
+        }
+    }
+
+    private fun endpointLabel(e: Endpoint?, station: UInt?): String = when (e) {
+        is Endpoint.At -> e.station.name
+        is Endpoint.Place -> e.address.label
+        else -> station(station)?.name ?: HERE_LABEL
+    }
+
     /** Recalcule depuis la position actuelle, même destination, et suit le meilleur trajet. */
     private fun reroute() {
         val c = core ?: return
@@ -780,13 +897,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val minutes = nowMinutes()
                 val plans = withContext(Dispatchers.Default) { c.suggest(request(from, to, minutes, s)) }
                 if (plans.isEmpty()) return@launch
-                val best = sortPlans(plans, _state.value.sort, _state.value.lines).first().index
+                val best = sortPlans(plans, _state.value.sort, _state.value.ecoSlack).first().index
                 _state.update {
                     it.copy(
                         from = Endpoint.Here,
                         fromText = HERE_LABEL,
                         fromStations = emptySet(),
                         minutes = null,
+                        arriveBy = false,
                         plans = plans,
                         selected = best,
                         tiles = tiles(from, to, minutes),
@@ -821,13 +939,61 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- mon CO₂
 
-    fun openCo2() = _state.update { it.copy(screen = Screen.CO2, co2 = ledger.stats(LocalDate.now(PARIS))) }
+    fun openCo2() {
+        val today = LocalDate.now(PARIS)
+        _state.update { it.copy(screen = Screen.CO2, co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
+    }
 
     fun setCo2YearView(year: Boolean) = _state.update { it.copy(co2YearView = year) }
 
     fun resetCo2() {
         ledger.clear()
-        _state.update { it.copy(co2 = ledger.stats(LocalDate.now(PARIS))) }
+        val today = LocalDate.now(PARIS)
+        _state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
+    }
+
+    /** Écran « Compteur de pets » : bilan du jour. */
+    fun openPets() {
+        val today = LocalDate.now(PARIS)
+        _state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }
+    }
+
+    fun openAchievements() {
+        val today = LocalDate.now(PARIS)
+        ledger.unlockNew(today)
+        _state.update { it.copy(screen = Screen.ACHIEVEMENTS, achievements = ledger.achievements(today)) }
+    }
+
+    /** Ouverture depuis une notification (bilan du soir ou succès). */
+    fun openFromNotification(target: String?) {
+        when (target) {
+            Notifier.OPEN_PETS -> openPets()
+            Notifier.OPEN_ACHIEVEMENTS -> openAchievements()
+        }
+    }
+
+    // ---------------------------------------------------------------- réglages CO₂
+
+    fun setCowUnit(on: Boolean) {
+        prefs.cowUnit = on
+        _state.update { it.copy(cowUnit = on) }
+    }
+
+    fun setEcoSlack(minutes: Int) {
+        prefs.ecoSlack = minutes
+        _state.update { it.copy(ecoSlack = minutes) }
+    }
+
+    fun setEvening(on: Boolean) {
+        prefs.evening = on
+        _state.update { it.copy(evening = on) }
+        Notifier.scheduleEvening(getApplication())
+    }
+
+    fun setEveningHour(hour: Int) {
+        prefs.eveningHour = hour
+        _state.update { it.copy(eveningHour = hour) }
+        if (ledger.day(LocalDate.now(PARIS)).trips.isNotEmpty()) Notifier.scheduleEvening(getApplication())
     }
 
     override fun onCleared() {
@@ -927,7 +1093,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun today(): UInt = LocalDate.now(PARIS).toEpochDay().toUInt()
 
-    private fun nowMinutes(): Int = LocalTime.now(PARIS).let { it.hour * 60 + it.minute }
+    fun nowMinutes(): Int = LocalTime.now(PARIS).let { it.hour * 60 + it.minute }
 
     fun minutesUntil(depart: Int): Int = depart - nowMinutes()
 

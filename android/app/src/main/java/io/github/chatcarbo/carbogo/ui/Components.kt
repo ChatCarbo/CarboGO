@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -161,4 +162,27 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * La petite vache dessinée devant chaque compte de pets (jamais un emoji) :
+ * cornes, tête blanche, tache, museau rose, d'après les maquettes validées.
+ */
+@Composable
+fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size).semantics { contentDescription = "vache" }) {
+        val u = this.size.minDimension / 24f
+        fun o(x: Float, y: Float) = Offset(x * u, y * u)
+        drawLine(Ink, o(4f, 7f), o(7f, 9f), strokeWidth = 2f * u, cap = StrokeCap.Round)
+        drawLine(Ink, o(20f, 7f), o(17f, 9f), strokeWidth = 2f * u, cap = StrokeCap.Round)
+        val head = androidx.compose.ui.geometry.Size(14f * u, 13f * u)
+        drawOval(Color.White, topLeft = o(5f, 5.5f), size = head)
+        drawOval(Ink, topLeft = o(5f, 5.5f), size = head, style = Stroke(1.5f * u))
+        drawCircle(Ink, 1.9f * u, o(8.6f, 9f))
+        drawOval(CowPink, topLeft = o(7.5f, 13f), size = androidx.compose.ui.geometry.Size(9f * u, 6f * u))
+        drawCircle(Ink, 0.8f * u, o(10.5f, 16f))
+        drawCircle(Ink, 0.8f * u, o(13.5f, 16f))
+        drawCircle(Ink, 0.9f * u, o(9.6f, 12f))
+        drawCircle(Ink, 0.9f * u, o(14.4f, 12f))
+    }
 }

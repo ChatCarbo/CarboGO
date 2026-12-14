@@ -11,8 +11,8 @@ data class FavPlace(val label: String, val station: UInt)
 data class FavTrip(val from: UInt?, val to: UInt)
 
 /**
- * Préférences locales : favoris et éléments à éviter. Rien d'autre n'est
- * enregistré, et rien ne quitte le téléphone.
+ * Préférences locales : favoris, éléments à éviter et réglages. Rien ne
+ * quitte le téléphone.
  */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("carbogo", Context.MODE_PRIVATE)
@@ -32,6 +32,25 @@ class Prefs(context: Context) {
     var sort: String?
         get() = sp.getString("sort", null)
         set(v) = sp.edit().putString("sort", v).apply()
+
+    /** Compter en « heures de pets de vache » au lieu des grammes de CO₂. */
+    var cowUnit: Boolean
+        get() = sp.getBoolean("cow_unit", true)
+        set(v) = sp.edit().putBoolean("cow_unit", v).apply()
+
+    /** Mode Écolo : retard accepté sur le plus rapide (5, 10, 15 ou 20 min). */
+    var ecoSlack: Int
+        get() = sp.getInt("eco_slack", 10)
+        set(v) = sp.edit().putInt("eco_slack", v).apply()
+
+    /** Bilan du soir en notification, et son heure. */
+    var evening: Boolean
+        get() = sp.getBoolean("evening", true)
+        set(v) = sp.edit().putBoolean("evening", v).apply()
+
+    var eveningHour: Int
+        get() = sp.getInt("evening_hour", 21)
+        set(v) = sp.edit().putInt("evening_hour", v).apply()
 
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }
