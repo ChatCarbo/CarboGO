@@ -65,6 +65,7 @@ import io.github.chatcarbo.carbogo.sortPlans
 import io.github.chatcarbo.carbogo.fastestIndex
 import io.github.chatcarbo.carbogo.lateness
 import io.github.chatcarbo.carbogo.formatPets
+import io.github.chatcarbo.carbogo.formatLitres
 import io.github.chatcarbo.carbogo.Achievement
 import io.github.chatcarbo.carbogo.walkKey
 import io.github.chatcarbo.carbogo.Notifier
@@ -240,7 +241,7 @@ private fun ModeTab(m: SortMode, on: Boolean, modifier: Modifier, onClick: () ->
     }
 }
 
-/** « 22 pets de vache » avec la vache qui pète, ou « 350 g de CO₂ ». */
+/** « 22 L de prout » avec la vache qui pète, ou « 350 g de CO₂ ». */
 @Composable
 fun Amount(
     grams: Int,
@@ -257,7 +258,7 @@ fun Amount(
             CowIcon((fontSize.value + 6).dp)
             Spacer(Modifier.width(4.dp))
             Text(
-                prefix + formatPets(grams, s.fartLitre) + (if (short) "" else " de vache") + suffix,
+                prefix + (if (short) formatLitres(grams, s.fartLitre) else formatPets(grams, s.fartLitre)) + suffix,
                 fontSize = fontSize,
                 fontWeight = weight,
                 color = color,
@@ -387,7 +388,7 @@ private fun PlanCard(
                     modifier = Modifier.weight(1f),
                 )
             }
-            // Pastille : pets de vache émis (orangée pour le plus émetteur), ou CO₂ économisé en kg.
+            // Pastille : litres de prout émis (orangée pour le plus émetteur), ou CO₂ économisé en kg.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (s.cowUnit) {
                     Surface(shape = RoundedCornerShape(10.dp), color = if (isWorst) Color(0xFFFCEBD3) else Co2Soft) {
@@ -419,8 +420,8 @@ private fun PlanCard(
 }
 
 /**
- * Écart avec le plus rapide : « + 6 min mais − 45 % de CO₂ », puis, en pets
- * de vache, « 3 pets de vache au lieu de 20 ».
+ * Écart avec le plus rapide : « + 6 min mais − 45 % de CO₂ », puis, en litres
+ * de prout, « 3 L de prout au lieu de 20 L ».
  */
 @Composable
 private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
@@ -445,7 +446,7 @@ private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
                 CowIcon(15.dp)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "${formatPets(pg, s.fartLitre)} de vache au lieu de ${formatPets(fg, s.fartLitre)}, par rapport au plus rapide",
+                    "${formatPets(pg, s.fartLitre)} au lieu de ${formatLitres(fg, s.fartLitre)}, par rapport au plus rapide",
                     fontSize = 12.sp,
                     color = Muted,
                 )
@@ -575,7 +576,7 @@ fun Co2Bar(label: String, grams: Int, max: Int, color: Color, s: PlannerState) {
             if (s.cowUnit) {
                 CowIcon(14.dp)
                 Spacer(Modifier.width(3.dp))
-                Text(formatPets(grams, s.fartLitre), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+                Text(formatLitres(grams, s.fartLitre), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
             } else {
                 Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
             }
@@ -837,7 +838,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
-/** Écran « Réglages » : CO₂ et pets de vache, bilan du soir, accès aux évitements, À propos. */
+/** Écran « Réglages » : CO₂ et prouts de vache, bilan du soir, accès aux évitements, À propos. */
 @Composable
 fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
@@ -853,8 +854,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
                 Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
             }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            Text("CO₂ et pets de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-            SwitchRow("Compter en pets de vache", s.cowUnit, vm::setCowUnit)
+            Text("CO₂ et prouts de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+            SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
             Hint("Mode Écolo : retard accepté sur le plus rapide")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(5, 10, 15, 20).forEach { m ->
@@ -873,8 +874,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
             Hint(
-                "1 pet de vache = ${s.fartLitre.roundToInt()} g de CO₂e, par convention de jeu : le CO₂e d'un litre de méthane " +
-                    "(0,668 g à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
+                "1 litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e, par convention de jeu : le prout compte comme du méthane pur " +
+                    "(0,668 g de méthane par litre à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
                     "Les seuils des succès sont aussi des choix de jeu.",
             )
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))

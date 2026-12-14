@@ -172,9 +172,9 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 
 /**
  * La vache vue de dos qui lâche un prout (d'après l'image de Jérôme), devant
- * chaque compte de pets, jamais un emoji : croupe tachetée, pattes, pis
+ * chaque compte de prout, jamais un emoji : croupe tachetée, pattes, pis
  * rose, queue levée et petit nuage vert. `animated` fait gonfler le nuage
- * (grand format, écran « Compteur de pets »).
+ * (grand format, écran « Compteur de prout »).
  */
 @Composable
 fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean = false) {

@@ -224,7 +224,7 @@ data class PlannerState(
     val justUnlocked: List<Achievement> = emptyList(),
     // Pets de vache et succès
     val cowUnit: Boolean = true,
-    /** g de CO₂e par pet de vache (paquet de données). */
+    /** g de CO₂e par litre de prout de vache (paquet de données). */
     val fartLitre: Double = FART_LITRE_G,
     val ecoSlack: Int = 10,
     val evening: Boolean = true,
@@ -1105,7 +1105,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
-    /** Écran « Compteur de pets » : bilan du jour. */
+    /** Écran « Compteur de prout » : bilan du jour. */
     fun openPets() {
         val today = LocalDate.now(PARIS)
         _state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }

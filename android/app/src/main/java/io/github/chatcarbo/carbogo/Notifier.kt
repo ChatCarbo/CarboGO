@@ -93,12 +93,12 @@ object Notifier {
         am.set(AlarmManager.RTC, at.atZone(PARIS).toInstant().toEpochMilli(), pi)
     }
 
-    /** Texte du bilan du soir, en kg ou en pets de vache selon le réglage. */
+    /** Texte du bilan du soir, en kg ou en litres de prout selon le réglage. */
     fun eveningText(context: Context): String? {
         val day = Co2Ledger(context).day(LocalDate.now(PARIS))
         if (day.trips.isEmpty()) return null
         return if (Prefs(context).cowUnit) {
-            "Aujourd'hui : ${formatPets(day.savedG)} de vache évités. En voiture, la vache en aurait lâché ${formatPets(day.carG)}."
+            "Aujourd'hui : ${formatPets(day.savedG)} évités. En voiture, la vache en aurait lâché ${formatLitres(day.carG)}."
         } else {
             "Aujourd'hui : ${formatCo2(day.savedG)} de CO₂ évités. En voiture, tu aurais émis ${formatCo2(day.carG)}."
         }
@@ -106,7 +106,7 @@ object Notifier {
 
     fun evening(context: Context) {
         val text = eveningText(context) ?: return
-        post(context, 1, "Compteur de pets du jour", text, OPEN_PETS)
+        post(context, 1, "Compteur de prout du jour", text, OPEN_PETS)
     }
 }
 
