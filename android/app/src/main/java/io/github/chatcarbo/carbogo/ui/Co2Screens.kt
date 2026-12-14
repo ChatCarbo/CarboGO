@@ -392,39 +392,37 @@ private fun CowLine(grams: Int, s: PlannerState) {
 }
 
 /**
- * En-tête « funky » du compteur : la vache vue de dos lâche son nuage, avec un
- * « Prout ! » qui se balance, et le volume évité du jour en grand.
+ * En-tête « funky » du compteur : la vache de Jérôme lâche son nuage
+ * (« Prout ! »), avec un petit balancement, et le volume évité du jour en grand.
  */
 @Composable
 private fun ProutHero(savedG: Int, s: PlannerState) {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "prout")
     val tilt = t.animateFloat(
-        initialValue = -8f,
-        targetValue = 8f,
+        initialValue = -3f,
+        targetValue = 3f,
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
             androidx.compose.animation.core.tween(900),
             androidx.compose.animation.core.RepeatMode.Reverse,
         ),
-        label = "bulle",
+        label = "vache",
     ).value
     Row(
         Modifier.fillMaxWidth()
             .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Co2Soft, Color(0xFFFFF4E0))), RoundedCornerShape(22.dp))
             .border(1.dp, Hairline, RoundedCornerShape(22.dp))
-            .padding(16.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box {
-            CowIcon(104.dp, animated = true)
-            Text(
-                "Prout !",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Co2Green,
-                modifier = Modifier.align(Alignment.TopEnd).graphicsLayer { rotationZ = tilt },
-            )
-        }
-        Spacer(Modifier.width(14.dp))
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(io.github.chatcarbo.carbogo.R.drawable.vache_prout),
+            contentDescription = "Vache qui pète",
+            modifier = Modifier.width(150.dp).graphicsLayer {
+                rotationZ = tilt
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            },
+        )
+        Spacer(Modifier.width(10.dp))
         Column {
             Text(formatLitres(savedG, s.fartLitre), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Co2Green)
             Text("de prout évités aujourd'hui", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
