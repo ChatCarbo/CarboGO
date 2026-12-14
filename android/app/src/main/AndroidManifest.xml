@@ -14,11 +14,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.CristoGo">
+        android:theme="@style/Theme.CarboGo">
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.CristoGo.Starting"
+            android:theme="@style/Theme.CarboGo.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "cristogo"
+rootProject.name = "carbogo"
 include(":app")
