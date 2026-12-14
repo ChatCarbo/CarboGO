@@ -49,13 +49,17 @@ données, ni services Google.
   Un compteur de pets en fin de journée face à la voiture, et six succès à débloquer
   (Petite vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois
   au vert).
-- Temps réel et info trafic (PRIM, via un relais gratuit) avec des trajets de
-  contournement proposés automatiquement.
-- Vélib (disponibilités en direct), tracés vélo Geovelo.
-- Bouton « Y aller » : suivi du trajet et recalcul si l'on s'en écarte (en test),
-  puis notifications de descente et de correspondance.
-- Mise à jour hebdomadaire des horaires sans nouvelle version de l'app, carte hors
-  ligne en option, publication sur GitHub Releases et F-Droid.
+- **Feuille de route, dans l'ordre :**
+  1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
+     automatiquement.
+  2. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
+  3. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
+  4. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
+     sans nouvelle version de l'app.
+  5. Affluence estimée et conseil de placement dans la rame.
+  6. Carte hors ligne en option.
+  7. Version signée sur GitHub Releases et F-Droid.
+  8. Export et import des données, badge « couvert par le forfait Navigo ».
 
 ## Avancement
 
@@ -72,13 +76,15 @@ données, ni services Google.
 | Localisation instantanée | fait |
 | CO₂ économisé, « Y aller » et recalcul du trajet | fait |
 | Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | fait |
-| Marche guidée en temps réel | en test |
-| Relais, temps réel et perturbations | à faire |
-| Guidage et notifications | à faire |
-| Vélo et Vélib | à faire |
-| Mise à jour hebdomadaire des données | à faire |
-| Carte hors ligne | à faire |
-| Publication GitHub Releases et F-Droid | à faire |
+| Marche guidée en temps réel | fait |
+| 1. Temps réel PRIM, perturbations et contournements | à faire |
+| 2. Guidage et notifications « Descends à la prochaine » | à faire |
+| 3. Vélib | à faire |
+| 4. Horaires hebdomadaires (routine automatique) | à faire |
+| 5. Affluence et placement dans la rame | à faire |
+| 6. Carte hors ligne | à faire |
+| 7. Version signée GitHub Releases et F-Droid | à faire |
+| 8. Export / import des données et badge forfait Navigo | à faire |
 
 ## Organisation
 
