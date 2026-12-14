@@ -4,12 +4,61 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-Application Android gratuite, rapide et sobre pour se déplacer sur tout le réseau
-Navigo (Île-de-France, zones 1 à 5, Transilien compris). Itinéraires calculés hors
-ligne, stations choisies sur la carte, avec des lignes, modes et gares à éviter. Aucune
-statistique, aucune collecte, aucun service Google.
+Application Android gratuite, rapide et sobre pour se déplacer dans toute
+l'Île-de-France (zones Navigo 1 à 5, Transilien compris). Les itinéraires sont
+calculés sur le téléphone, sans réseau. L'app n'a ni statistiques, ni collecte de
+données, ni services Google.
 
-> Projet en cours de développement : étape 4 ter (choix des stations sur la carte).
+## Fonctions
+
+**Déjà dans l'app**
+
+- Tous les itinéraires possibles dans une seule liste « Suggérés », du plus rapide au
+  plus lent : métro, RER, Transilien, TER, tram, câble et tous les bus (les trajets
+  avec bus à la fin). Filtres : Classique, Moins de correspondances, Moins de marche,
+  Sans bus.
+- Tuiles À pied et Vélo, avec la durée estimée.
+- Lignes, modes et gares à éviter, pour une recherche ou de façon permanente. Une
+  gare évitée n'est même pas traversée.
+- Choix des stations de départ et d'arrivée sur la carte. Un appui long sur la carte
+  en fait une destination.
+- Recherche de gares (sans accents) et d'adresses (Géoplateforme IGN), autour de moi
+  avec les prochains départs, favoris (Maison, Travail, trajets).
+- Gares Transilien hors Île-de-France marquées « hors forfait Navigo ».
+
+**À venir**
+
+- **CO₂ économisé** : sur chaque trajet, le CO₂ évité par rapport à la voiture,
+  calculé hors ligne avec les facteurs d'émission de l'ADEME (Base Empreinte). Un
+  filtre « Le plus sobre », un compteur gardé uniquement sur le téléphone et un bilan
+  par mois et par an, avec des équivalences parlantes.
+- Temps réel et info trafic (PRIM, via un relais gratuit) avec des trajets de
+  contournement proposés automatiquement.
+- Vélib (disponibilités en direct), tracés vélo Geovelo.
+- Bouton « Y aller » : suivi du trajet, notifications de descente et de
+  correspondance, guidage à pied jusqu'à l'adresse.
+- Mise à jour hebdomadaire des horaires sans nouvelle version de l'app, carte hors
+  ligne en option, publication sur GitHub Releases et F-Droid.
+
+## Avancement
+
+| Étape | État |
+|---|---|
+| Builder GTFS et mesures | fait |
+| RAPTOR sur PC | fait |
+| Squelette Android (carte, recherche, calcul hors ligne) | fait |
+| Favoris, GPS, évitements, nouvelle interface | fait |
+| Quota PRIM augmenté par IDFM | fait |
+| Nouvel écran de résultats (liste « Suggérés », filtres) | fait |
+| Choix des stations sur la carte | fait |
+| Renommage CarboGo | fait |
+| CO₂ économisé | à faire |
+| Relais, temps réel et perturbations | à faire |
+| Guidage et notifications | à faire |
+| Vélo et Vélib | à faire |
+| Mise à jour hebdomadaire des données | à faire |
+| Carte hors ligne | à faire |
+| Publication GitHub Releases et F-Droid | à faire |
 
 ## Organisation
 
@@ -99,3 +148,4 @@ tirés au hasard dans des réseaux aléatoires.
 Code sous licence GPL-3.0-or-later (voir `LICENSE`).
 
 Données horaires : Île-de-France Mobilités, publiées sous Licence Ouverte Etalab 2.0.
+Adresses : Géoplateforme IGN. Fond de carte : OpenFreeMap, données © OpenStreetMap.
