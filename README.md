@@ -6,7 +6,8 @@
 
 Application Android gratuite, rapide et sobre pour se déplacer dans toute
 l'Île-de-France (zones Navigo 1 à 5, Transilien compris). Les itinéraires sont
-calculés sur le téléphone, sans réseau. L'app n'a ni statistiques, ni collecte de
+calculés sur le téléphone, sans réseau, avec le CO₂ économisé par rapport à la
+voiture. L'app n'a ni statistiques, ni collecte de
 données, ni services Google.
 
 ## Fonctions
@@ -28,15 +29,24 @@ données, ni services Google.
 
 **À venir**
 
-- **CO₂ économisé** : sur chaque trajet, le CO₂ évité par rapport à la voiture,
-  calculé hors ligne avec les facteurs d'émission de l'ADEME (Base Empreinte). Un
-  filtre « Le plus sobre », un compteur gardé uniquement sur le téléphone et un bilan
-  par mois et par an, avec des équivalences parlantes.
+- **CO₂ économisé** (en test) : sur chaque trajet, le CO₂ évité par rapport à la
+  voiture, calculé hors ligne avec les facteurs d'émission de l'ADEME (Base
+  Empreinte). Un compteur gardé uniquement sur le téléphone, et un bilan par mois et
+  par an avec des équivalences parlantes.
+- **Quatre modes de recherche** : Rapide, Confort (moins de correspondances), Écolo
+  (le meilleur compromis entre temps et CO₂) et Sobre (le moins émetteur), avec
+  « Partir à » ou « Arriver à » une heure modifiable. Chaque trajet se compare au
+  plus rapide : « + 6 min mais − 85 % de CO₂ ».
+- **Pets de vache** : une unité ludique, avec sa petite vache, pour compter le CO₂
+  évité ; un compteur de pets en fin de journée face à la voiture, et des succès à
+  débloquer (Petite vache, Vache verte, Reine des prés…).
 - Temps réel et info trafic (PRIM, via un relais gratuit) avec des trajets de
   contournement proposés automatiquement.
 - Vélib (disponibilités en direct), tracés vélo Geovelo.
-- Bouton « Y aller » : suivi du trajet, notifications de descente et de
-  correspondance, guidage à pied jusqu'à l'adresse.
+- Bouton « Y aller » : suivi du trajet et recalcul si l'on s'en écarte (en test),
+  puis notifications de descente et de correspondance.
+- Marche guidée : position en direct sur la carte et vrai chemin piéton dans les rues
+  (Géoplateforme IGN), recalculé en temps réel.
 - Mise à jour hebdomadaire des horaires sans nouvelle version de l'app, carte hors
   ligne en option, publication sur GitHub Releases et F-Droid.
 
@@ -52,7 +62,10 @@ données, ni services Google.
 | Nouvel écran de résultats (liste « Suggérés », filtres) | fait |
 | Choix des stations sur la carte | fait |
 | Renommage CarboGo | fait |
-| CO₂ économisé | à faire |
+| Localisation instantanée | en test (PR 9) |
+| CO₂ économisé, « Y aller » et recalcul du trajet | en test (PR 10) |
+| Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | maquettes validées |
+| Marche guidée en temps réel | à faire |
 | Relais, temps réel et perturbations | à faire |
 | Guidage et notifications | à faire |
 | Vélo et Vélib | à faire |
