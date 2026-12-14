@@ -92,7 +92,7 @@ private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.SEARCH -> 1f
     Screen.RESULTS -> 0.58f
     Screen.DETAIL -> 0.64f
-    Screen.COMPOSER -> 0.72f
+    Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
 }
 
@@ -129,12 +129,22 @@ fun CristoApp(vm: PlannerViewModel = viewModel()) {
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
             val mapPlan = when (s.screen) {
                 Screen.RESULTS, Screen.DETAIL -> s.selectedPlan
-                Screen.COMPOSER -> s.composer?.legs?.takeIf { it.isNotEmpty() }?.let { legs ->
-                    PlanInfo(legs.first().depart, legs.last().arrive, 0u, legs)
-                }
                 else -> null
             }
-            MapPane(mapPlan, s.lines, s.location, sheetPx, Modifier.fillMaxSize())
+            val picking = s.screen == Screen.PICK
+            MapPane(
+                mapPlan,
+                s.lines,
+                s.location,
+                sheetPx,
+                Modifier.fillMaxSize(),
+                markers = if (picking) s.pickNearby else emptyList(),
+                selected = if (s.pickField == Field.FROM) s.fromStations else s.toStations,
+                shapes = if (picking) s.pickShapes else emptyList(),
+                focus = if (picking) s.pickCenter else null,
+                onMarkerTap = vm::togglePickStation,
+                onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
+            )
 
             when (s.screen) {
                 Screen.HOME -> {
@@ -150,9 +160,9 @@ fun CristoApp(vm: PlannerViewModel = viewModel()) {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
                     Sheet(fraction) { DetailSheet(s, vm) }
                 }
-                Screen.COMPOSER -> {
+                Screen.PICK -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
-                    Sheet(fraction) { ComposerSheet(s, vm) }
+                    Sheet(fraction) { PickSheet(s, vm) }
                 }
                 Screen.SETTINGS -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
@@ -351,8 +361,25 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
                 ) { Text("Voir les itinéraires", fontSize = 16.sp) }
             }
+            if (s.from != null || s.to != null) {
+                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (s.from != null) {
+                        AssistChip(
+                            onClick = { vm.startPick(Field.FROM) },
+                            label = { Text(pickLabel("Stations de départ", s.fromStations.size)) },
+                            leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Teal, modifier = Modifier.size(16.dp)) },
+                        )
+                    }
+                    if (s.to != null) {
+                        AssistChip(
+                            onClick = { vm.startPick(Field.TO) },
+                            label = { Text(pickLabel("Stations d'arrivée", s.toStations.size)) },
+                            leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Orange, modifier = Modifier.size(16.dp)) },
+                        )
+                    }
+                }
+            }
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = vm::startComposer, label = { Text("Composer moi-même") })
                 AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) "Éviter (${s.avoidCount})" else "Éviter…") })
             }
             LazyColumn(Modifier.fillMaxWidth()) {
@@ -397,6 +424,12 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
         }
     }
     favDialog?.let { st -> FavoriteDialog(st, onDismiss = { favDialog = null }) { label -> vm.addPlace(label, st.idx); favDialog = null } }
+}
+
+private fun pickLabel(base: String, n: Int) = when (n) {
+    0 -> "$base : sur la carte"
+    1 -> "$base : 1 choisie"
+    else -> "$base : $n choisies"
 }
 
 @Composable

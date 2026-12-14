@@ -64,8 +64,19 @@ pub struct ServiceDays {
 
 #[derive(uniffi::Enum)]
 pub enum PlaceArg {
-    Station { idx: u32 },
-    Point { lat: f64, lon: f64 },
+    Station {
+        idx: u32,
+    },
+    Point {
+        lat: f64,
+        lon: f64,
+    },
+    /// Point et gares choisies sur la carte pour y monter ou en descendre.
+    Stations {
+        lat: f64,
+        lon: f64,
+        stations: Vec<u32>,
+    },
 }
 
 #[derive(uniffi::Record)]
@@ -257,6 +268,7 @@ fn place(p: PlaceArg) -> Place {
     match p {
         PlaceArg::Station { idx } => Place::Station(idx),
         PlaceArg::Point { lat, lon } => Place::Point { lat, lon },
+        PlaceArg::Stations { lat, lon, stations } => Place::Stations { lat, lon, stations },
     }
 }
 

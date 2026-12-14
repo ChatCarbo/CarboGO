@@ -12,7 +12,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.chatcarbo.cristogo.core.CristoException
 import io.github.chatcarbo.cristogo.core.CristoGo
-import io.github.chatcarbo.cristogo.core.DepartureInfo
 import io.github.chatcarbo.cristogo.core.LatLon
 import io.github.chatcarbo.cristogo.core.LegInfo
 import io.github.chatcarbo.cristogo.core.LegType
@@ -21,8 +20,7 @@ import io.github.chatcarbo.cristogo.core.PlaceArg
 import io.github.chatcarbo.cristogo.core.PlanInfo
 import io.github.chatcarbo.cristogo.core.PlanRequest
 import io.github.chatcarbo.cristogo.core.StationInfo
-import io.github.chatcarbo.cristogo.core.TripStopInfo
-import io.github.chatcarbo.cristogo.core.WalkOption
+import io.github.chatcarbo.cristogo.ui.hexColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +66,7 @@ data class Tiles(
     val bikeMinutes: Int,
 )
 
-enum class Screen { HOME, SEARCH, RESULTS, DETAIL, COMPOSER, SETTINGS }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -88,22 +86,35 @@ data class NearbyDeparture(
     val depart: Int,
 )
 
-/** Composition manuelle d'un trajet, tronçon par tronçon. */
-data class ComposerState(
-    val target: StationInfo?,
-    val legs: List<LegInfo>,
-    val station: StationInfo,
-    /** Heure courante, en minutes depuis minuit du jour du trajet. */
-    val time: Int,
-    val departures: List<DepartureInfo> = emptyList(),
-    val walks: List<WalkOption> = emptyList(),
-    /** Départ choisi, en attente du choix de l'arrêt de descente. */
-    val chosen: DepartureInfo? = null,
-    val stops: List<TripStopInfo> = emptyList(),
-    val loading: Boolean = true,
-    /** Décalage (0 ou 1440 × n) appliqué aux heures des départs affichés. */
-    val base: Int = 0,
-)
+/** Station proche d'un point, avec la marche estimée. */
+data class PickStation(val station: StationInfo, val distanceM: Double, val walkMinutes: Int)
+
+/** Tracé d'une ligne sur la carte. */
+data class MapLine(val points: List<GeoPoint>, val color: String)
+
+/** Décode une polyline encodée (précision 1e-5). */
+fun decodePolyline(encoded: String): List<GeoPoint> {
+    val out = ArrayList<GeoPoint>()
+    var i = 0
+    var lat = 0
+    var lon = 0
+    while (i < encoded.length) {
+        for (k in 0..1) {
+            var result = 0
+            var shift = 0
+            var b: Int
+            do {
+                b = encoded[i++].code - 63
+                result = result or ((b and 0x1f) shl shift)
+                shift += 5
+            } while (b >= 0x20 && i < encoded.length)
+            val delta = if (result and 1 != 0) (result shr 1).inv() else result shr 1
+            if (k == 0) lat += delta else lon += delta
+        }
+        out.add(GeoPoint(lat / 1e5, lon / 1e5))
+    }
+    return out
+}
 
 /** Résultat de la recherche des réglages : une ligne ou une gare à éviter. */
 sealed interface AvoidCandidate {
@@ -149,8 +160,14 @@ data class PlannerState(
     val trips: List<FavTrip> = emptyList(),
     val avoidQuery: String = "",
     val avoidCandidates: List<AvoidCandidate> = emptyList(),
-    // Composition manuelle
-    val composer: ComposerState? = null,
+    // Choix des stations sur la carte
+    val pickField: Field? = null,
+    val pickCenter: GeoPoint? = null,
+    val pickNearby: List<PickStation> = emptyList(),
+    val pickShapes: List<MapLine> = emptyList(),
+    /** Stations choisies pour monter (départ) et descendre (arrivée) ; vide = toutes les proches. */
+    val fromStations: Set<UInt> = emptySet(),
+    val toStations: Set<UInt> = emptySet(),
 ) {
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
@@ -213,11 +230,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             Screen.SEARCH -> Screen.HOME
             Screen.RESULTS -> Screen.SEARCH
             Screen.DETAIL -> Screen.RESULTS
-            Screen.COMPOSER -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.SEARCH
+            Screen.PICK -> Screen.SEARCH
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
         }
         _state.update {
-            it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), composer = if (target == Screen.COMPOSER) it.composer else null)
+            it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), pickField = null)
         }
         return true
     }
@@ -316,8 +333,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun edit(field: Field, text: String) {
         _state.update {
-            if (field == Field.FROM) it.copy(fromText = text, from = null, editing = field)
-            else it.copy(toText = text, to = null, editing = field)
+            if (field == Field.FROM) it.copy(fromText = text, from = null, fromStations = emptySet(), editing = field)
+            else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
         }
         val c = core ?: return
         searchJob?.cancel()
@@ -351,7 +368,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             is Endpoint.Place -> e.address.label
         }
         _state.update {
-            val next = if (field == Field.FROM) it.copy(from = e, fromText = label) else it.copy(to = e, toText = label)
+            val next = if (field == Field.FROM) it.copy(from = e, fromText = label, fromStations = emptySet()) else it.copy(to = e, toText = label, toStations = emptySet())
             next.copy(
                 editing = when {
                     field == Field.FROM && next.to == null -> Field.TO
@@ -389,7 +406,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun swap() {
-        _state.update { it.copy(from = it.to, to = it.from, fromText = it.toText, toText = it.fromText) }
+        _state.update {
+            it.copy(from = it.to, to = it.from, fromText = it.toText, toText = it.fromText, fromStations = it.toStations, toStations = it.fromStations)
+        }
         plan()
     }
 
@@ -408,10 +427,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(i: Int) = _state.update { it.copy(selected = i, screen = Screen.DETAIL) }
 
-    private fun place(e: Endpoint): PlaceArg? = when (e) {
-        Endpoint.Here -> _state.value.location?.let { PlaceArg.Point(it.lat, it.lon) }
-        is Endpoint.At -> PlaceArg.Station(e.station.idx)
-        is Endpoint.Place -> PlaceArg.Point(e.address.lat, e.address.lon)
+    private fun place(e: Endpoint, chosen: Set<UInt>): PlaceArg? {
+        if (chosen.isNotEmpty()) {
+            val p = endpointPoint(e) ?: return null
+            return PlaceArg.Stations(p.lat, p.lon, chosen.toList())
+        }
+        return when (e) {
+            Endpoint.Here -> _state.value.location?.let { PlaceArg.Point(it.lat, it.lon) }
+            is Endpoint.At -> PlaceArg.Station(e.station.idx)
+            is Endpoint.Place -> PlaceArg.Point(e.address.lat, e.address.lon)
+        }
     }
 
     private fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState) = PlanRequest(
@@ -427,8 +452,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun plan() {
         val s = _state.value
         val c = core ?: return
-        val from = s.from?.let(::place)
-        val to = s.to?.let(::place)
+        val from = s.from?.let { place(it, s.fromStations) }
+        val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
             if (s.from == Endpoint.Here || s.to == Endpoint.Here) {
                 _state.update { it.copy(error = "Position inconnue : activez la localisation ou choisissez une gare.") }
@@ -471,6 +496,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun coords(p: PlaceArg): GeoPoint? = when (p) {
         is PlaceArg.Point -> GeoPoint(p.lat, p.lon)
+        is PlaceArg.Stations -> GeoPoint(p.lat, p.lon)
         is PlaceArg.Station -> station(p.idx)?.let { GeoPoint(it.lat, it.lon) }
     }
 
@@ -628,178 +654,95 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---------------------------------------------------------------- composition manuelle
+    // ---------------------------------------------------------------- choix sur la carte
 
-    /** Composer depuis le départ choisi (ou la gare la plus proche de la position). */
-    fun startComposer() {
+    /** Ouvre la carte autour du départ ou de l'arrivée pour y choisir les stations. */
+    fun startPick(field: Field) {
         val s = _state.value
-        val start = (s.from as? Endpoint.At)?.station ?: s.nearby.firstOrNull()?.station ?: run {
-            _state.update { it.copy(error = "Choisissez une gare de départ pour composer le trajet.") }
-            startSearch(Field.FROM)
+        val e = (if (field == Field.FROM) s.from else s.to) ?: run {
+            startSearch(field)
             return
         }
-        openComposer(emptyList(), start, s.minutes ?: nowMinutes())
+        val center = endpointPoint(e) ?: run {
+            _state.update { it.copy(error = "Position inconnue : activez la localisation ou tapez une adresse.") }
+            return
+        }
+        _state.update { it.copy(screen = Screen.PICK, pickField = field, pickCenter = center, editing = null) }
+        loadPickNearby(center)
     }
 
-    /** Reprendre un trajet calculé à partir de l'étape `index` (les étapes précédentes sont gardées). */
-    fun editFromLeg(index: Int) {
-        val plan = _state.value.selectedPlan ?: return
-        val leg = plan.legs.getOrNull(index) ?: return
-        val start = station(leg.fromStation) ?: return
-        openComposer(plan.legs.take(index), start, leg.depart.toInt())
-    }
-
-    private fun openComposer(legs: List<LegInfo>, start: StationInfo, time: Int) {
-        val target = (_state.value.to as? Endpoint.At)?.station
+    /** Appui long sur la carte : ce point devient l'arrivée, puis choix des stations. */
+    fun pickPoint(p: GeoPoint) {
+        val a = Address("Point sur la carte", "%.5f, %.5f".format(p.lat, p.lon), p.lat, p.lon)
         _state.update {
-            it.copy(screen = Screen.COMPOSER, composer = ComposerState(target, legs, start, time))
+            val from = it.from ?: if (it.location != null) Endpoint.Here else null
+            it.copy(
+                to = Endpoint.Place(a),
+                toText = a.label,
+                toStations = emptySet(),
+                from = from,
+                fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText,
+            )
         }
-        loadComposerOptions()
+        startPick(Field.TO)
     }
 
-    private fun loadComposerOptions() {
+    private fun endpointPoint(e: Endpoint): GeoPoint? = when (e) {
+        Endpoint.Here -> _state.value.location
+        is Endpoint.At -> GeoPoint(e.station.lat, e.station.lon)
+        is Endpoint.Place -> GeoPoint(e.address.lat, e.address.lon)
+    }
+
+    private fun loadPickNearby(center: GeoPoint) {
         val c = core ?: return
-        val comp = _state.value.composer ?: return
         viewModelScope.launch {
-            val (day, base) = dayAndBase(comp.time)
-            val (deps, walks) = withContext(Dispatchers.Default) {
-                val deps = try {
-                    c.departures(comp.station.idx, day, (comp.time - base).toUInt(), 120u, 2u)
-                        .filter { it.line !in _state.value.avoidLines }
-                        .map { it.copy(depart = it.depart + base.toUInt()) }
-                } catch (e: CristoException) {
-                    emptyList()
+            val (near, shapes) = withContext(Dispatchers.Default) {
+                val near = c.nearby(center.lat, center.lon, 800.0, 30u).map {
+                    PickStation(it.station, it.distanceM, kotlin.math.ceil(it.distanceM * 1.3 / 75.0).toInt().coerceAtLeast(1))
                 }
-                deps to c.walksFrom(comp.station.idx).take(8)
+                // Tracés des lignes qui desservent les stations proches (au plus 15 lignes).
+                val lines = _state.value.lines
+                val wanted = near.flatMap { it.station.lines }.distinct().take(15)
+                val shapes = wanted.flatMap { l ->
+                    val color = lines[l]?.let { hexColor(it.color) } ?: "#777777"
+                    try {
+                        c.lineShapes(l).map { MapLine(decodePolyline(it), color) }
+                    } catch (e: CristoException) {
+                        emptyList()
+                    }
+                }
+                near to shapes
             }
-            _state.update { st -> st.copy(composer = st.composer?.copy(departures = deps, walks = walks, loading = false, base = base)) }
+            _state.update { it.copy(pickNearby = near, pickShapes = shapes) }
         }
     }
 
-    fun composerChoose(dep: DepartureInfo) {
-        val c = core ?: return
-        val base = _state.value.composer?.base ?: return
-        viewModelScope.launch {
-            val stops = withContext(Dispatchers.Default) {
-                try {
-                    c.tripStops(raw(dep, base)).map { it.copy(arrive = it.arrive + base.toUInt()) }
-                } catch (e: CristoException) {
-                    emptyList()
-                }
-            }
-            _state.update { st -> st.copy(composer = st.composer?.copy(chosen = dep, stops = stops)) }
-        }
-    }
-
-    fun composerCancelChoice() = _state.update { st -> st.copy(composer = st.composer?.copy(chosen = null, stops = emptyList())) }
-
-    fun composerAlight(stop: TripStopInfo) {
-        val c = core ?: return
-        val comp = _state.value.composer ?: return
-        val dep = comp.chosen ?: return
-        viewModelScope.launch {
-            val base = comp.base.toUInt()
-            val leg = withContext(Dispatchers.Default) {
-                try {
-                    c.rideLeg(raw(dep, comp.base), stop.pos).let { it.copy(depart = it.depart + base, arrive = it.arrive + base) }
-                } catch (e: CristoException) {
-                    null
-                }
-            } ?: return@launch
-            val next = station(stop.station) ?: return@launch
-            _state.update { st ->
-                st.copy(composer = comp.copy(legs = comp.legs + leg, station = next, time = leg.arrive.toInt(), chosen = null, stops = emptyList(), loading = true))
-            }
-            loadComposerOptions()
-        }
-    }
-
-    fun composerWalk(w: WalkOption) {
-        val comp = _state.value.composer ?: return
-        val to = station(w.station) ?: return
-        val leg = LegInfo(
-            kind = LegType.WALK,
-            line = null,
-            fromStation = comp.station.idx,
-            toStation = to.idx,
-            direction = null,
-            depart = comp.time.toUInt(),
-            arrive = (comp.time + w.minutes.toInt()).toUInt(),
-            stops = 0u,
-            path = listOf(LatLon(comp.station.lat, comp.station.lon), LatLon(to.lat, to.lon)),
-        )
-        _state.update { it.copy(composer = comp.copy(legs = comp.legs + leg, station = to, time = leg.arrive.toInt(), loading = true)) }
-        loadComposerOptions()
-    }
-
-    fun composerUndo() {
-        val comp = _state.value.composer ?: return
-        val last = comp.legs.lastOrNull() ?: return
-        val start = station(last.fromStation) ?: return
-        _state.update { it.copy(composer = comp.copy(legs = comp.legs.dropLast(1), station = start, time = last.depart.toInt(), chosen = null, stops = emptyList(), loading = true)) }
-        loadComposerOptions()
-    }
-
-    /** Compléter automatiquement depuis la gare courante jusqu'à l'arrivée. */
-    fun composerComplete() {
-        val c = core ?: return
-        val comp = _state.value.composer ?: return
-        val target = comp.target ?: return
-        viewModelScope.launch {
-            val s = _state.value
-            val rest = withContext(Dispatchers.Default) {
-                val (day, base) = dayAndBase(comp.time)
-                try {
-                    c.plan(
-                        request(PlaceArg.Station(comp.station.idx), PlaceArg.Station(target.idx), comp.time - base, s)
-                            .copy(epochDay = day),
-                    ).firstOrNull()?.legs?.map { it.copy(depart = it.depart + base.toUInt(), arrive = it.arrive + base.toUInt()) }
-                } catch (e: CristoException) {
-                    null
-                }
-            }
-            if (rest == null) {
-                _state.update { it.copy(error = "Pas de suite trouvée depuis ${comp.station.name}.") }
-                return@launch
-            }
-            finish(comp.legs + rest)
-        }
-    }
-
-    fun composerFinish() {
-        val comp = _state.value.composer ?: return
-        if (comp.legs.isEmpty()) return
-        finish(comp.legs)
-    }
-
-    private fun finish(legs: List<LegInfo>) {
-        if (legs.isEmpty()) return
-        val rides = legs.count { it.kind == LegType.RIDE }
-        val plan = PlanInfo(
-            depart = legs.first().depart,
-            arrive = legs.last().arrive,
-            transfers = (rides - 1).coerceAtLeast(0).toUInt(),
-            legs = legs,
-        )
+    fun togglePickStation(idx: UInt) {
         _state.update {
-            it.copy(plans = listOf(plan) + it.plans, selected = 0, screen = Screen.DETAIL, composer = null, error = null)
+            when (it.pickField) {
+                Field.FROM -> it.copy(fromStations = it.fromStations.let { v -> if (idx in v) v - idx else v + idx })
+                Field.TO -> it.copy(toStations = it.toStations.let { v -> if (idx in v) v - idx else v + idx })
+                null -> it
+            }
         }
     }
 
-    // ---------------------------------------------------------------- heures
-
-    /**
-     * Les départs rendus par le cœur sont relatifs au jour interrogé ; dans le
-     * composeur, l'heure peut dépasser minuit (≥ 1440) : on interroge alors le
-     * lendemain et on décale les heures affichées de `base`.
-     */
-    private fun dayAndBase(time: Int): Pair<UInt, Int> {
-        val extra = (time / 1440).coerceAtLeast(0)
-        return (today() + extra.toUInt()) to extra * 1440
+    /** Revenir à « toutes les stations proches » pour ce côté du trajet. */
+    fun clearPick() {
+        _state.update {
+            when (it.pickField) {
+                Field.FROM -> it.copy(fromStations = emptySet())
+                Field.TO -> it.copy(toStations = emptySet())
+                null -> it
+            }
+        }
     }
 
-    /** Départ dans le repère du jour interrogé, comme le cœur l'a rendu. */
-    private fun raw(d: DepartureInfo, base: Int) = d.copy(depart = (d.depart.toInt() - base).toUInt())
+    fun confirmPick() {
+        val s = _state.value
+        _state.update { it.copy(pickField = null, pickNearby = emptyList(), pickShapes = emptyList()) }
+        if (s.from != null && s.to != null) plan() else open(Screen.SEARCH)
+    }
 
     private fun today(): UInt = LocalDate.now(PARIS).toEpochDay().toUInt()
 

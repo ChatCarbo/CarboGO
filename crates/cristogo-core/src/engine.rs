@@ -9,10 +9,31 @@ use std::fs::File;
 use std::path::Path;
 
 /// Point de départ ou d'arrivée.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Place {
     Station(u32),
-    Point { lat: f64, lon: f64 },
+    /// Toutes les gares à moins de `max_walk_m` à pied.
+    Point {
+        lat: f64,
+        lon: f64,
+    },
+    /// Un point (adresse, position) et les gares choisies sur la carte pour y
+    /// monter ou en descendre, avec la marche depuis ce point.
+    Stations {
+        lat: f64,
+        lon: f64,
+        stations: Vec<u32>,
+    },
+}
+
+impl Place {
+    /// Point de départ à pied, sauf pour une gare seule.
+    pub fn point(&self) -> Option<(f64, f64)> {
+        match *self {
+            Place::Station(_) => None,
+            Place::Point { lat, lon } | Place::Stations { lat, lon, .. } => Some((lat, lon)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -156,19 +177,28 @@ impl Engine {
         (h.start_day, h.start_day + h.num_days - 1)
     }
 
-    fn endpoints(&self, place: Place, opts: &PlanOptions) -> Vec<(u32, u32)> {
-        match place {
-            Place::Station(s) => self
-                .station_stops
+    fn endpoints(&self, place: &Place, opts: &PlanOptions) -> Vec<(u32, u32)> {
+        let stops_of = |s: u32, w: u32| {
+            self.station_stops
                 .get(s as usize)
-                .map_or(Vec::new(), |v| v.iter().map(|&x| (x, 0)).collect()),
+                .into_iter()
+                .flatten()
+                .map(move |&x| (x, w))
+        };
+        match place {
+            Place::Station(s) => stops_of(*s, 0).collect(),
             Place::Point { lat, lon } => self
                 .network
-                .nearby(lat, lon, opts.max_walk_m, 40)
+                .nearby(*lat, *lon, opts.max_walk_m, 40)
                 .into_iter()
-                .flat_map(|(s, d)| {
-                    let w = walk_minutes(d, opts.walk_speed);
-                    self.station_stops[s as usize].iter().map(move |&x| (x, w))
+                .flat_map(|(s, d)| stops_of(s, walk_minutes(d, opts.walk_speed)))
+                .collect(),
+            Place::Stations { lat, lon, stations } => stations
+                .iter()
+                .filter_map(|&s| self.network.station(s).map(|st| (s, st)))
+                .flat_map(|(s, st)| {
+                    let d = crate::distance_m((*lat, *lon), (st.lat, st.lon));
+                    stops_of(s, walk_minutes(d, opts.walk_speed))
                 })
                 .collect(),
         }
@@ -186,8 +216,8 @@ impl Engine {
             .collect();
         let avoid = Avoid::new(&tt, &opts.avoid_lines, &modes, &opts.avoid_stations);
         let query = Query {
-            origins: self.endpoints(from, opts),
-            targets: self.endpoints(to, opts),
+            origins: self.endpoints(&from, opts),
+            targets: self.endpoints(&to, opts),
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
@@ -214,7 +244,7 @@ impl Engine {
         }
         Ok(kept
             .iter()
-            .map(|j| self.describe(&tt, j, from, to))
+            .map(|j| self.describe(&tt, j, &from, &to))
             .collect())
     }
 
@@ -237,8 +267,8 @@ impl Engine {
             .filter_map(|&m| Mode::from_u32(m))
             .collect();
         let query = Query {
-            origins: self.endpoints(from, opts),
-            targets: self.endpoints(to, opts),
+            origins: self.endpoints(&from, opts),
+            targets: self.endpoints(&to, opts),
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
@@ -313,7 +343,7 @@ impl Engine {
         found.sort_by_key(|j| (has_bus(j), j.arrive, j.transfers, walk_of(j)));
         Ok(found
             .iter()
-            .map(|j| self.describe(&tt, j, from, to))
+            .map(|j| self.describe(&tt, j, &from, &to))
             .collect())
     }
 
@@ -482,8 +512,8 @@ impl Engine {
         &self,
         tt: &Timetable,
         j: &cristogo_raptor::Journey,
-        from: Place,
-        to: Place,
+        from: &Place,
+        to: &Place,
     ) -> JourneyPlan {
         let station = |stop: u32| tt.stop_station[stop as usize];
         let mut legs = Vec::new();
@@ -492,7 +522,7 @@ impl Engine {
             match *leg {
                 Leg::Access { to: stop, minutes } => {
                     if minutes > 0
-                        && let Place::Point { lat, lon } = from
+                        && let Some((lat, lon)) = from.point()
                     {
                         let s = station(stop);
                         legs.push(JourneyLeg {
@@ -565,7 +595,7 @@ impl Engine {
                     minutes,
                 } => {
                     if minutes > 0
-                        && let Place::Point { lat, lon } = to
+                        && let Some((lat, lon)) = to.point()
                     {
                         let s = station(stop);
                         legs.push(JourneyLeg {

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import io.github.chatcarbo.cristogo.AvoidCandidate
+import io.github.chatcarbo.cristogo.Field
 import io.github.chatcarbo.cristogo.SortMode
 import io.github.chatcarbo.cristogo.sortPlans
 import io.github.chatcarbo.cristogo.walkMinutes
@@ -258,7 +260,6 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     if (to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StepButton("Modifier ce tronçon") { vm.editFromLeg(index) }
                         line?.let { l -> StepButton("Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
                     }
                 }
@@ -303,100 +304,50 @@ private fun StepButton(text: String, onClick: () -> Unit) {
     }
 }
 
-// ------------------------------------------------------------------ composition manuelle
+// ------------------------------------------------------------------ choix sur la carte
 
 @Composable
-fun ColumnScope.ComposerSheet(s: PlannerState, vm: PlannerViewModel) {
-    val c = s.composer ?: return
-    Text("Composer le trajet", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
-    Hint(listOfNotNull(c.target?.let { "Vers ${it.name}" }, "Tronçons verrouillés : ${c.legs.count { it.kind == LegType.RIDE }}").joinToString(" · "))
-    s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
+    val from = s.pickField == Field.FROM
+    val chosen = if (from) s.fromStations else s.toStations
+    Text(if (from) "Stations de départ" else "Stations d'arrivée", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Hint(
+        if (chosen.isEmpty()) "Touchez une ou plusieurs stations, sur la carte ou dans la liste. Sans choix, toutes les stations à moins de 1 km comptent."
+        else "${chosen.size} station${if (chosen.size > 1) "s" else ""} choisie${if (chosen.size > 1) "s" else ""} : l'itinéraire ${if (from) "partira" else "arrivera"} de l'une d'elles.",
+    )
     Spacer(Modifier.height(8.dp))
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Tronçons déjà choisis.
-        itemsIndexed(c.legs) { i, leg ->
-            val line = leg.line?.let(s.lines::get)
-            Row(
-                Modifier.fillMaxWidth().background(Mist, RoundedCornerShape(14.dp)).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${i + 1}", fontWeight = FontWeight.Bold, color = Muted, modifier = Modifier.width(22.dp))
-                if (line != null) LineBadge(line) else Icon(CristoIcons.Walk, null, tint = Muted, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("${vm.station(leg.fromStation)?.name ?: ""} → ${vm.station(leg.toStation)?.name ?: ""}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Hint("${formatTime(leg.depart)} → ${formatTime(leg.arrive)}")
-                }
-            }
+    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (s.pickNearby.isEmpty()) {
+            item { Hint("Aucune station à moins de 800 m.", Modifier.padding(vertical = 8.dp)) }
         }
-        // Étape en cours.
-        item {
-            Column(
-                Modifier.fillMaxWidth().border(2.dp, Orange, RoundedCornerShape(14.dp)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val chosen = c.chosen
-                if (chosen == null) {
-                    Text("Depuis ${c.station.name} · ${formatTime(c.time.toUInt())}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Hint("Choisissez la ligne à prendre")
-                    if (c.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Teal)
-                    if (!c.loading && c.departures.isEmpty()) Hint("Aucun départ dans les deux heures.")
-                } else {
+        items(s.pickNearby, key = { it.station.idx.toLong() }) { p ->
+            val on = p.station.idx in chosen
+            OptionRow(onClick = { vm.togglePickStation(p.station.idx) }, highlight = on) {
+                Checkbox(checked = on, onCheckedChange = { vm.togglePickStation(p.station.idx) })
+                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Text(p.station.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                        p.station.lines.mapNotNull { s.lines[it] }.sortedBy { it.mode }.take(10).forEach { LineBadge(it) }
+                        if (!p.station.navigo) NavigoBadge()
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        s.lines[chosen.line]?.let { LineBadge(it) }
-                        Spacer(Modifier.width(8.dp))
-                        Text("vers ${vm.station(chosen.direction)?.name ?: "?"}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-                        TextButton(onClick = vm::composerCancelChoice) { Text("Changer") }
+                        Icon(CristoIcons.Walk, null, tint = Muted, modifier = Modifier.size(14.dp))
+                        Text("${p.walkMinutes} min", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     }
-                    Hint("Où descendez-vous ?")
-                }
-            }
-        }
-        val chosen = c.chosen
-        if (chosen == null) {
-            items(c.departures) { d ->
-                val line = s.lines[d.line]
-                OptionRow(onClick = { vm.composerChoose(d) }) {
-                    line?.let { LineBadge(it) }
-                    Spacer(Modifier.width(10.dp))
-                    Text("vers ${vm.station(d.direction)?.name ?: "?"}", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(formatTime(d.depart), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Teal)
-                }
-            }
-            if (c.walks.isNotEmpty()) {
-                item { Hint("Ou marcher jusqu'à…", Modifier.padding(top = 4.dp)) }
-                items(c.walks) { w ->
-                    OptionRow(onClick = { vm.composerWalk(w) }) {
-                        Icon(CristoIcons.Walk, null, tint = Muted, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(vm.station(w.station)?.name ?: "?", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
-                        Text("${w.minutes} min", fontSize = 14.sp, color = Muted)
-                    }
-                }
-            }
-        } else {
-            items(c.stops) { st ->
-                val station = vm.station(st.station)
-                val isTarget = c.target?.idx == st.station
-                OptionRow(onClick = { vm.composerAlight(st) }, highlight = isTarget) {
-                    Text(station?.name ?: "?", fontSize = 14.sp, fontWeight = if (isTarget) FontWeight.Bold else FontWeight.Normal, color = Ink, modifier = Modifier.weight(1f))
-                    if (station != null && !station.navigo) {
-                        NavigoBadge()
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(formatTime(st.arrive), fontSize = 14.sp, color = Muted)
+                    Hint(formatDistance(p.distanceM))
                 }
             }
         }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (c.legs.isNotEmpty()) {
-            OutlinedButton(onClick = vm::composerUndo, modifier = Modifier.weight(1f)) { Text("Annuler", maxLines = 1) }
+        OutlinedButton(onClick = vm::clearPick, enabled = chosen.isNotEmpty(), modifier = Modifier.weight(1f)) {
+            Text("Toutes les stations", maxLines = 1)
         }
-        OutlinedButton(onClick = vm::composerComplete, enabled = c.target != null, modifier = Modifier.weight(1.4f)) { Text("Compléter auto", maxLines = 1) }
         Button(
-            onClick = vm::composerFinish,
-            enabled = c.legs.isNotEmpty(),
+            onClick = vm::confirmPick,
             colors = ButtonDefaults.buttonColors(containerColor = Teal),
             modifier = Modifier.weight(1f),
         ) { Text("Valider", maxLines = 1) }
