@@ -95,7 +95,7 @@ private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.DETAIL -> 0.64f
     Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
-    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS -> 1f
+    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS, Screen.TRAFFIC -> 1f
 }
 
 @Composable
