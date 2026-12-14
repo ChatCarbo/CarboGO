@@ -67,8 +67,8 @@ fun lateness(plan: PlanInfo, fastest: PlanInfo, arriveBy: Boolean): Int =
     if (arriveBy) fastest.depart.toInt() - plan.depart.toInt() else plan.arrive.toInt() - fastest.arrive.toInt()
 
 /**
- * Ordre affiché selon le mode : Rapide garde celui du moteur (sans bus
- * d'abord, par heure) ; Confort, moins de correspondances puis de marche ;
+ * Ordre affiché selon le mode : Rapide, l'arrivée la plus tôt (le départ
+ * le plus tardif en « Arriver à ») ; Confort, moins de correspondances puis de marche ;
  * Écolo, le moins de CO₂ parmi les trajets à moins de `ecoSlack` minutes du
  * plus rapide, puis les autres ; Sobre, le moins de CO₂ quel que soit le temps.
  */
@@ -81,7 +81,8 @@ fun sortPlans(
     val indexed = plans.withIndex().toList()
     val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
     return when (mode) {
-        SortMode.RAPIDE -> indexed
+        // Strictement par heure (retour de Jérôme du 14/12 : un trajet sans bus plus lent ne passe plus devant).
+        SortMode.RAPIDE -> indexed.sortedWith(time.thenBy { it.value.transfers })
         SortMode.CONFORT -> indexed.sortedWith(
             compareBy<IndexedValue<PlanInfo>>({ it.value.transfers }, { walkMinutes(it.value) }).then(time),
         )
@@ -223,7 +224,7 @@ data class PlannerState(
     val justUnlocked: List<Achievement> = emptyList(),
     // Pets de vache et succès
     val cowUnit: Boolean = true,
-    /** g de CO₂e par litre de prout de vache (paquet de données). */
+    /** g de CO₂e par pet de vache (paquet de données). */
     val fartLitre: Double = FART_LITRE_G,
     val ecoSlack: Int = 10,
     val evening: Boolean = true,
@@ -553,7 +554,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (p.savedCo2G > 0u) lines += "CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}"
-        lines += "Calculé avec CarboGo, hors ligne et sans pistage."
+        lines += "Calculé avec CarboGO, hors ligne et sans pistage."
         return lines.joinToString("\n")
     }
 
@@ -1011,7 +1012,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
-    /** Écran « Compteur de prouts » : bilan du jour. */
+    /** Écran « Compteur de pets » : bilan du jour. */
     fun openPets() {
         val today = LocalDate.now(PARIS)
         _state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }

@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/logo.png" alt="Logo CarboGo" width="160"></p>
+<p align="center"><img src="docs/logo.png" alt="Logo CarboGO" width="160"></p>
 
-# CarboGo
+# CarboGO
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
@@ -36,12 +36,12 @@ données, ni services Google.
 - **Quatre modes de recherche** : Rapide, Confort (moins de correspondances), Écolo
   (le meilleur compromis entre temps et CO₂) et Sobre (le moins émetteur), avec
   « Partir à » ou « Arriver à » une heure modifiable. Chaque trajet se compare au
-  plus rapide : « + 6 min mais − 85 % de CO₂ », avec l'écart en heures de pets de vache.
-- **Heures de pets de vache** : une unité ludique, avec sa petite vache, pour compter
-  le CO₂ évité. Une heure de pets d'une vache laitière vaut environ 27 g de CO₂e
-  (méthane : [Teagasc](https://teagasc.ie/environment/climate-change-air-quality/methane/),
-  320 à 330 g par jour dont 5 à 10 % par les pets ; PRG100 du méthane non fossile
-  27,0, rapport AR6 du GIEC, [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)).
+  plus rapide : « + 6 min mais − 85 % de CO₂ », avec l'écart en pets de vache.
+- **Pets de vache** : une unité ludique, avec la vache vue de dos qui pète, pour
+  compter le CO₂ évité. Par convention de jeu, un pet vaut le CO₂e d'un litre de
+  méthane : 0,668 g à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
+  [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
+  soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
   Un compteur de pets en fin de journée face à la voiture, et six succès à débloquer
   (Petite vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois
   au vert).
@@ -66,7 +66,7 @@ données, ni services Google.
 | Quota PRIM augmenté par IDFM | fait |
 | Nouvel écran de résultats (liste « Suggérés », filtres) | fait |
 | Choix des stations sur la carte | fait |
-| Renommage CarboGo | fait |
+| Renommage CarboGO | fait |
 | Localisation instantanée | en test (PR 9) |
 | CO₂ économisé, « Y aller » et recalcul du trajet | en test (PR 10) |
 | Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | maquettes validées |

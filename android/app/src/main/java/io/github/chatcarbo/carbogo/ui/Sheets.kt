@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -63,7 +64,7 @@ import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.sortPlans
 import io.github.chatcarbo.carbogo.fastestIndex
 import io.github.chatcarbo.carbogo.lateness
-import io.github.chatcarbo.carbogo.formatLitres
+import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.Achievement
 import io.github.chatcarbo.carbogo.Notifier
 import android.Manifest
@@ -156,7 +157,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     }
     Hint(
         when (s.sort) {
-            SortMode.RAPIDE -> "Le plus rapide d'abord, trajets avec bus à la fin."
+            SortMode.RAPIDE -> "Le plus rapide d'abord."
             SortMode.CONFORT -> "Moins de correspondances, puis moins de marche."
             SortMode.ECOLO -> "Le moins de CO₂ parmi les trajets à ${s.ecoSlack} min ou moins du plus rapide."
             SortMode.SOBRE -> "Le moins de CO₂, quel que soit le temps."
@@ -182,7 +183,11 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     val fastest = fastestIndex(s.plans, s.arriveBy)
     val worstG = s.plans.maxOfOrNull { it.co2G } ?: 0u
     val worstUnique = s.plans.count { it.co2G == worstG } == 1 && s.plans.size > 1
-    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Changer de mode remonte en haut de la liste : sans cela, la liste gardait
+    // la carte visible et cachait le nouveau premier trajet (retour du 14/12).
+    val listState = rememberLazyListState()
+    LaunchedEffect(s.sort, s.plans) { listState.scrollToItem(0) }
+    LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Une seule carte par suite de lignes : les autres départs s'affichent dessous.
         val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy)
         val groups = ordered.groupBy { (_, p) -> p.legs.mapNotNull { it.line } }.values.toList()
@@ -234,7 +239,7 @@ private fun ModeTab(m: SortMode, on: Boolean, modifier: Modifier, onClick: () ->
     }
 }
 
-/** « 22 L de prout » avec la petite vache, ou « 350 g de CO₂ ». */
+/** « 22 pets de vache » avec la vache qui pète, ou « 350 g de CO₂ ». */
 @Composable
 fun Amount(
     grams: Int,
@@ -251,7 +256,7 @@ fun Amount(
             CowIcon((fontSize.value + 6).dp)
             Spacer(Modifier.width(4.dp))
             Text(
-                prefix + formatLitres(grams, s.fartLitre) + (if (short) "" else " de prout") + suffix,
+                prefix + formatPets(grams, s.fartLitre) + (if (short) "" else " de vache") + suffix,
                 fontSize = fontSize,
                 fontWeight = weight,
                 color = color,
@@ -414,7 +419,7 @@ private fun PlanCard(
 
 /**
  * Écart avec le plus rapide : « + 6 min mais − 45 % de CO₂ », puis, en pets
- * de vache, « 3 h de prout au lieu de 20 h ».
+ * de vache, « 3 pets de vache au lieu de 20 ».
  */
 @Composable
 private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
@@ -439,7 +444,7 @@ private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
                 CowIcon(15.dp)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "${formatLitres(pg, s.fartLitre)} de prout au lieu de ${formatLitres(fg, s.fartLitre)}, par rapport au plus rapide",
+                    "${formatPets(pg, s.fartLitre)} de vache au lieu de ${formatPets(fg, s.fartLitre)}, par rapport au plus rapide",
                     fontSize = 12.sp,
                     color = Muted,
                 )
@@ -569,7 +574,7 @@ fun Co2Bar(label: String, grams: Int, max: Int, color: Color, s: PlannerState) {
             if (s.cowUnit) {
                 CowIcon(14.dp)
                 Spacer(Modifier.width(3.dp))
-                Text(formatLitres(grams, s.fartLitre), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+                Text(formatPets(grams, s.fartLitre), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
             } else {
                 Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
             }
@@ -827,7 +832,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
-/** Écran « Réglages » : CO₂ et prouts, bilan du soir, accès aux évitements, À propos. */
+/** Écran « Réglages » : CO₂ et pets de vache, bilan du soir, accès aux évitements, À propos. */
 @Composable
 fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
@@ -843,8 +848,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
                 Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
             }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            Text("CO₂ et prouts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-            SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
+            Text("CO₂ et pets de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+            SwitchRow("Compter en pets de vache", s.cowUnit, vm::setCowUnit)
             Hint("Mode Écolo : retard accepté sur le plus rapide")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(5, 10, 15, 20).forEach { m ->
@@ -863,10 +868,9 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
             Hint(
-                "Litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e : un litre de méthane pèse 0,668 g à 20 °C, " +
-                    "et le PRG100 du méthane non fossile vaut 27,0 (GIEC AR6), soit 0,668 × 27 ≈ 18 g. " +
-                    "Le volume de prout est donc le volume de méthane qui réchauffe autant que le CO₂ compté. " +
-                    "Une unité ludique ; les seuils des succès sont des choix de jeu.",
+                "1 pet de vache = ${s.fartLitre.roundToInt()} g de CO₂e, par convention de jeu : le CO₂e d'un litre de méthane " +
+                    "(0,668 g à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
+                    "Les seuils des succès sont aussi des choix de jeu.",
             )
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")

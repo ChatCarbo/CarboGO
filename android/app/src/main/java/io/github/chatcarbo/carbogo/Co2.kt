@@ -18,22 +18,21 @@ fun formatCo2(grams: Int): String =
     }
 
 /**
- * Valeur par défaut du « litre de prout de vache » (g CO₂e), si le paquet ne
- * la donne pas : 1 L de méthane = 0,668 g à 20 °C, × PRG100 27,0 (GIEC AR6).
+ * Valeur par défaut du « pet de vache » (g CO₂e), si le paquet ne la donne
+ * pas. Convention de jeu : un pet vaut le CO₂e d'un litre de méthane,
+ * 0,668 g à 20 °C × PRG100 27,0 (GIEC AR6) ≈ 18 g. Aucune source ne mesure
+ * le volume d'un pet de vache ; la convention est annoncée dans À propos.
  */
 const val FART_LITRE_G = 18.0
 
-/**
- * Volume de prout de vache équivalent : « 22 L », « 1 400 L », puis
- * « 12 m³ » au-delà de 10 000 L ; « moins d'1 L » pour les tout petits trajets.
- */
-fun formatLitres(grams: Int, fartLitre: Double = FART_LITRE_G): String {
-    val l = grams / fartLitre
+/** « 22 pets », « 1 pet », « 1 400 pets », « moins d'1 pet ». */
+fun formatPets(grams: Int, fartG: Double = FART_LITRE_G): String {
+    val n = (grams / fartG).roundToInt()
     return when {
-        grams > 0 && l < 1 -> "moins d'1 L"
-        l >= 10_000 -> "%.0f m³".format(java.util.Locale.FRANCE, l / 1000)
-        l >= 1000 -> "%,d L".format(java.util.Locale.FRANCE, l.roundToInt()).replace('\u202f', ' ').replace('\u00a0', ' ')
-        else -> "${l.roundToInt()} L"
+        grams > 0 && n == 0 -> "moins d'1 pet"
+        n == 1 -> "1 pet"
+        n >= 1000 -> "%,d pets".format(java.util.Locale.FRANCE, n).replace('\u202f', ' ').replace('\u00a0', ' ')
+        else -> "$n pets"
     }
 }
 

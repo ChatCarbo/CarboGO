@@ -22,7 +22,7 @@ object Geocoder {
         val conn = URL("$ENDPOINT?q=$q&limit=$limit&lat=48.8566&lon=2.3522&index=address").openConnection() as HttpURLConnection
         conn.connectTimeout = 4000
         conn.readTimeout = 4000
-        conn.setRequestProperty("User-Agent", "CarboGo")
+        conn.setRequestProperty("User-Agent", "CarboGO")
         try {
             if (conn.responseCode != 200) {
                 emptyList()

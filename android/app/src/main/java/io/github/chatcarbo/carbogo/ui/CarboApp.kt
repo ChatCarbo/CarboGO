@@ -188,7 +188,7 @@ private fun Splash(content: @Composable () -> Unit) {
     ) {
         LogoMark(72.dp)
         Spacer(Modifier.height(16.dp))
-        Text("CarboGo", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("CarboGO", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
         Spacer(Modifier.height(24.dp))
         content()
     }
@@ -224,7 +224,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
         ) {
             Row(Modifier.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).background(Mist, CircleShape), contentAlignment = Alignment.Center) {
-                    LogoMark(25.dp, description = "CarboGo")
+                    LogoMark(25.dp, description = "CarboGO")
                 }
                 Spacer(Modifier.width(12.dp))
                 val dest = s.to?.let { endpointName(it) }
