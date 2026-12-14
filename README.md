@@ -26,6 +26,10 @@ données, ni services Google.
 - Recherche de gares (sans accents) et d'adresses (Géoplateforme IGN), autour de moi
   avec les prochains départs, favoris (Maison, Travail, trajets).
 - Gares Transilien hors Île-de-France marquées « hors forfait Navigo ».
+- Marche guidée (en test) : position en direct sur la carte pendant « Y aller », vrai
+  chemin piéton dans les rues (service d'itinéraire de la Géoplateforme IGN, gratuit,
+  sans clé), recalculé si l'on s'en écarte de plus de 40 m. Les 200 derniers chemins
+  restent en cache sur le téléphone ; sans réseau, la ligne droite reste affichée.
 
 **À venir**
 
@@ -50,8 +54,6 @@ données, ni services Google.
 - Vélib (disponibilités en direct), tracés vélo Geovelo.
 - Bouton « Y aller » : suivi du trajet et recalcul si l'on s'en écarte (en test),
   puis notifications de descente et de correspondance.
-- Marche guidée : position en direct sur la carte et vrai chemin piéton dans les rues
-  (Géoplateforme IGN), recalculé en temps réel.
 - Mise à jour hebdomadaire des horaires sans nouvelle version de l'app, carte hors
   ligne en option, publication sur GitHub Releases et F-Droid.
 
@@ -67,10 +69,10 @@ données, ni services Google.
 | Nouvel écran de résultats (liste « Suggérés », filtres) | fait |
 | Choix des stations sur la carte | fait |
 | Renommage CarboGO | fait |
-| Localisation instantanée | en test (PR 9) |
-| CO₂ économisé, « Y aller » et recalcul du trajet | en test (PR 10) |
-| Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | maquettes validées |
-| Marche guidée en temps réel | à faire |
+| Localisation instantanée | fait |
+| CO₂ économisé, « Y aller » et recalcul du trajet | fait |
+| Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | fait |
+| Marche guidée en temps réel | en test |
 | Relais, temps réel et perturbations | à faire |
 | Guidage et notifications | à faire |
 | Vélo et Vélib | à faire |

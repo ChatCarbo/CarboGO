@@ -65,6 +65,8 @@ fun MapPane(
     onLongPress: ((GeoPoint) -> Unit)? = null,
     /** Change à chaque appui sur « Me localiser » : recentrage immédiat sur la position connue. */
     recenterKey: Int = 0,
+    /** Suivi du trajet (« Y aller ») : la carte suit la position en temps réel. */
+    follow: Boolean = false,
 ) {
     val tap by rememberUpdatedState(onMarkerTap)
     val longPress by rememberUpdatedState(onLongPress)
@@ -117,7 +119,17 @@ fun MapPane(
                         PropertyFactory.lineWidth(Expression.get("largeur")),
                         PropertyFactory.lineCap("round"),
                         PropertyFactory.lineJoin("round"),
-                    ),
+                    ).withFilter(Expression.not(Expression.get("marche"))),
+                )
+                // Marche : pointillés ronds, comme sur les plans piétons.
+                style.addLayer(
+                    LineLayer("trajet-marche", SOURCE).withProperties(
+                        PropertyFactory.lineColor(Expression.get("couleur")),
+                        PropertyFactory.lineWidth(4.5f),
+                        PropertyFactory.lineCap("round"),
+                        PropertyFactory.lineJoin("round"),
+                        PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+                    ).withFilter(Expression.get("marche")),
                 )
                 style.addLayer(
                     CircleLayer("moi-halo", ME).withProperties(
@@ -251,22 +263,34 @@ fun MapPane(
         val style = m.style ?: return@LaunchedEffect
         val features = listOfNotNull(location?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
         style.getSourceAs<GeoJsonSource>(ME)?.setGeoJson(FeatureCollection.fromFeatures(features))
-        if (location != null && plan == null && focus == null) {
+        if (location != null && follow) {
+            // Suivi : la carte reste centrée sur la position, au moins au zoom des rues.
+            val zoom = maxOf(m.cameraPosition.zoom, 16.5)
+            m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), zoom), 600)
+        } else if (location != null && plan == null && focus == null) {
             m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), 15.0))
         }
     }
 
-    LaunchedEffect(map, plan, bottomPaddingPx) {
+    // Cadrage seulement quand le trajet change, pas quand un chemin piéton arrive.
+    val fitKey = plan?.let { p -> listOf(p.depart, p.arrive, p.legs.size, p.legs.firstOrNull()?.path?.firstOrNull()) }
+    LaunchedEffect(map, plan) {
         val m = map ?: return@LaunchedEffect
         val style = m.style ?: return@LaunchedEffect
         val features = plan?.legs.orEmpty().filter { it.path.size >= 2 }.map { leg ->
             val line = leg.line?.let { lines[it] }
             Feature.fromGeometry(LineString.fromLngLats(leg.path.map { Point.fromLngLat(it.lon, it.lat) })).apply {
-                addStringProperty("couleur", if (leg.kind == LegType.RIDE && line != null) hexColor(line.color) else "#777777")
+                addStringProperty("couleur", if (leg.kind == LegType.RIDE && line != null) hexColor(line.color) else "#1F6B35")
                 addNumberProperty("largeur", if (leg.kind == LegType.RIDE) 5.0 else 3.0)
+                addBooleanProperty("marche", leg.kind == LegType.WALK)
             }
         }
         style.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    LaunchedEffect(map, fitKey, bottomPaddingPx, follow) {
+        val m = map ?: return@LaunchedEffect
+        if (follow) return@LaunchedEffect
         val points = plan?.legs.orEmpty().flatMap { it.path }
         if (points.size >= 2) {
             val bounds = LatLngBounds.Builder().apply { points.forEach { include(LatLng(it.lat, it.lon)) } }.build()
