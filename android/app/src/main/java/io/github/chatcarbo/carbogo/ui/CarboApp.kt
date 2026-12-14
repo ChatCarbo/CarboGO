@@ -144,6 +144,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 focus = if (picking) s.pickCenter else null,
                 onMarkerTap = vm::togglePickStation,
                 onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
+                recenterKey = s.recenter,
             )
 
             when (s.screen) {

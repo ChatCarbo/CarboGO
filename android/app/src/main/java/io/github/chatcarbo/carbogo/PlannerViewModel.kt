@@ -133,6 +133,8 @@ data class PlannerState(
     val hasLocationPermission: Boolean = false,
     val location: GeoPoint? = null,
     val locating: Boolean = false,
+    /** Incrémenté à chaque appui sur « Me localiser » : la carte se recentre tout de suite. */
+    val recenter: Int = 0,
     val nearby: List<NearbyDeparture> = emptyList(),
     // Recherche
     val from: Endpoint? = null,
@@ -258,7 +260,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- position
 
     fun onLocationPermission(granted: Boolean) {
-        _state.update { it.copy(hasLocationPermission = granted) }
+        _state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1) }
         if (granted) refreshLocation()
     }
 
@@ -266,30 +268,32 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshLocation() {
         if (!_state.value.hasLocationPermission) return
         val lm = getApplication<Application>().getSystemService(LocationManager::class.java) ?: return
-        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
-            .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-        if (providers.isEmpty()) return
-        providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        val enabled = lm.allProviders.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        // 1. Tout de suite : la dernière position connue (tous fournisseurs, y compris passif).
+        enabled.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
-            ?.let(::onLocation)
+            ?.let { if (_state.value.location == null || System.currentTimeMillis() - it.time < 10 * 60_000) onLocation(it) }
+        // 2. Puis une position fraîche : on interroge en parallèle réseau et GPS, la première réponse gagne,
+        //    les suivantes affinent si elles sont plus précises.
+        val active = enabled.filter { it == LocationManager.NETWORK_PROVIDER || it == LocationManager.GPS_PROVIDER || it == "fused" }
+        if (active.isEmpty()) return
         _state.update { it.copy(locating = true) }
-        val provider = providers.first()
-        val executor = ContextCompat.getMainExecutor(getApplication())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            lm.getCurrentLocation(provider, null, executor) { loc ->
-                _state.update { it.copy(locating = false) }
-                loc?.let(::onLocation)
+        var best: Location? = null
+        val accept = { loc: Location? ->
+            _state.update { it.copy(locating = false) }
+            if (loc != null && (best == null || loc.accuracy <= best!!.accuracy)) {
+                best = loc
+                onLocation(loc)
             }
-        } else {
-            @Suppress("DEPRECATION")
-            lm.requestSingleUpdate(
-                provider,
-                LocationListener { loc ->
-                    _state.update { it.copy(locating = false) }
-                    onLocation(loc)
-                },
-                Looper.getMainLooper(),
-            )
+        }
+        val executor = ContextCompat.getMainExecutor(getApplication())
+        for (provider in active) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching { lm.getCurrentLocation(provider, null, executor) { accept(it) } }
+            } else {
+                @Suppress("DEPRECATION")
+                runCatching { lm.requestSingleUpdate(provider, LocationListener { accept(it) }, Looper.getMainLooper()) }
+            }
         }
     }
 
