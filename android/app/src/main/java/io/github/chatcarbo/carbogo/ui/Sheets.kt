@@ -842,31 +842,36 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
             }
-        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-        Text("CO₂ et prouts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-        SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
-        Hint("Mode Écolo : retard accepté sur le plus rapide")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(5, 10, 15, 20).forEach { m ->
-                FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
-                    SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
-        if (s.evening) {
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            Text("CO₂ et prouts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+            SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
+            Hint("Mode Écolo : retard accepté sur le plus rapide")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(19, 20, 21, 22).forEach { h ->
-                    FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
-                                HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-        Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-        Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
-        Hint(
-            "Litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e : un litre de méthane pèse 0,668 g à 20 °C, " +
-                "et le PRG100 du méthane non fossile vaut 27,0 (GIEC AR6), soit 0,668 × 27 ≈ 18 g. " +
-                "Le volume de prout est donc le volume de méthane qui réchauffe autant que le CO₂ compté. " +
-                "Une unité ludique ; les seuils des succès sont des choix de jeu.",
-        )
-        Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
-        Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
-        Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
-        Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
+                listOf(5, 10, 15, 20).forEach { m ->
+                    FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
+                }
+            }
+            SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
+            if (s.evening) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(19, 20, 21, 22).forEach { h ->
+                        FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
+                    }
+                }
+            }
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+            Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
+            Hint(
+                "Litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e : un litre de méthane pèse 0,668 g à 20 °C, " +
+                    "et le PRG100 du méthane non fossile vaut 27,0 (GIEC AR6), soit 0,668 × 27 ≈ 18 g. " +
+                    "Le volume de prout est donc le volume de méthane qui réchauffe autant que le CO₂ compté. " +
+                    "Une unité ludique ; les seuils des succès sont des choix de jeu.",
+            )
+            Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
+            Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
+            Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
+            Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
             Spacer(Modifier.height(24.dp))
         }
     }
