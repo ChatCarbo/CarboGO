@@ -52,14 +52,15 @@ données, ni services Google.
 - **Feuille de route, dans l'ordre :**
   1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
      automatiquement.
-  2. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
-  3. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
-  4. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
+  2. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
      sans nouvelle version de l'app.
-  5. Affluence estimée et conseil de placement dans la rame.
-  6. Carte hors ligne en option.
-  7. Version signée sur GitHub Releases et F-Droid.
+  3. Première version signée sur GitHub Releases.
+  4. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
+  5. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
+  6. Affluence estimée et conseil de placement dans la rame.
+  7. Carte hors ligne en option.
   8. Export et import des données, badge « couvert par le forfait Navigo ».
+  9. Publication sur F-Droid.
 
 ## Avancement
 
@@ -78,13 +79,14 @@ données, ni services Google.
 | Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | fait |
 | Marche guidée en temps réel | fait |
 | 1. Temps réel PRIM, perturbations et contournements | à faire |
-| 2. Guidage et notifications « Descends à la prochaine » | à faire |
-| 3. Vélib | à faire |
-| 4. Horaires hebdomadaires (routine automatique) | à faire |
-| 5. Affluence et placement dans la rame | à faire |
-| 6. Carte hors ligne | à faire |
-| 7. Version signée GitHub Releases et F-Droid | à faire |
+| 2. Horaires hebdomadaires (routine automatique) | à faire |
+| 3. Première version signée sur GitHub Releases | à faire |
+| 4. Guidage et notifications « Descends à la prochaine » | à faire |
+| 5. Vélib | à faire |
+| 6. Affluence et placement dans la rame | à faire |
+| 7. Carte hors ligne | à faire |
 | 8. Export / import des données et badge forfait Navigo | à faire |
+| 9. Publication sur F-Droid | à faire |
 
 ## Organisation
 
