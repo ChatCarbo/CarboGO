@@ -48,7 +48,25 @@ CREATE TABLE line_shapes (            -- une ligne peut avoir plusieurs branches
     polyline BLOB NOT NULL,           -- Douglas-Peucker puis encodage polyline (précision 1e-5)
     PRIMARY KEY (line_idx, seq)
 ) WITHOUT ROWID;
+
+CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
+    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, bike, ebike
+    g_per_km REAL NOT NULL
+);
 "#;
+
+/// Facteurs d'émission ADEME (Base Empreinte, via Impact CO₂), relevés le
+/// 14/12/2026. Ils voyagent avec le paquet de données : les changer ne demande
+/// pas de nouvelle version de l'app.
+pub const CO2_FACTORS: &[(&str, f64)] = &[
+    ("car", 142.0),
+    ("metro", 4.44),
+    ("rail", 9.78),
+    ("tram", 4.28),
+    ("bus", 122.0),
+    ("bike", 0.17),
+    ("ebike", 11.0),
+];
 
 pub fn write(path: &Path, g: &Gtfs, m: &Model, meta: &[(&str, String)]) -> Result<()> {
     if path.exists() {
@@ -59,6 +77,10 @@ pub fn write(path: &Path, g: &Gtfs, m: &Model, meta: &[(&str, String)]) -> Resul
     db.execute_batch(SCHEMA)?;
     let tx = db.transaction()?;
     {
+        let mut co2 = tx.prepare("INSERT INTO co2_factors VALUES (?1, ?2)")?;
+        for (k, v) in CO2_FACTORS {
+            co2.execute(params![k, v])?;
+        }
         let mut st = tx.prepare("INSERT INTO meta VALUES (?1, ?2)")?;
         for (k, v) in meta {
             st.execute(params![k, v])?;

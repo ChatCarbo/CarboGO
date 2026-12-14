@@ -128,6 +128,9 @@ pub struct LegInfo {
     pub arrive: u32,
     pub stops: u32,
     pub path: Vec<LatLon>,
+    /// Distance parcourue (m) et CO₂ émis (g) sur l'étape ; 0 hors d'un trajet complet.
+    pub distance_m: u32,
+    pub co2_g: u32,
 }
 
 #[derive(uniffi::Record)]
@@ -136,6 +139,24 @@ pub struct PlanInfo {
     pub arrive: u32,
     pub transfers: u32,
     pub legs: Vec<LegInfo>,
+    /// CO₂ du trajet, de la voiture pour le même déplacement, et économie
+    /// arrondie à 10 g (0 si rien n'est économisé).
+    pub co2_g: u32,
+    pub car_co2_g: u32,
+    pub saved_co2_g: u32,
+}
+
+/// Facteurs d'émission du paquet, en g CO₂e par voyageur-km.
+#[derive(uniffi::Record)]
+pub struct Co2FactorsInfo {
+    pub car: f64,
+    pub metro: f64,
+    pub rail: f64,
+    pub tram: f64,
+    pub bus: f64,
+    pub bike: f64,
+    pub ebike: f64,
+    pub car_detour: f64,
 }
 
 /// Départ d'une course depuis une gare. Les champs `route`, `trip`,
@@ -234,6 +255,8 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
             .into_iter()
             .map(|(lat, lon)| LatLon { lat, lon })
             .collect(),
+        distance_m: 0,
+        co2_g: 0,
     }
 }
 
@@ -252,14 +275,29 @@ fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
     (place(request.from), place(request.to), opts)
 }
 
-fn plan_infos(plans: Vec<carbogo_core::JourneyPlan>) -> Vec<PlanInfo> {
+fn plan_infos(engine: &Engine, plans: Vec<carbogo_core::JourneyPlan>) -> Vec<PlanInfo> {
     plans
         .into_iter()
-        .map(|p| PlanInfo {
-            depart: p.depart,
-            arrive: p.arrive,
-            transfers: p.transfers,
-            legs: p.legs.into_iter().map(leg_info).collect(),
+        .map(|p| {
+            let co2 = engine.co2(&p);
+            PlanInfo {
+                depart: p.depart,
+                arrive: p.arrive,
+                transfers: p.transfers,
+                legs: p
+                    .legs
+                    .into_iter()
+                    .zip(&co2.legs)
+                    .map(|(l, &(m, g))| LegInfo {
+                        distance_m: m.round() as u32,
+                        co2_g: g.round() as u32,
+                        ..leg_info(l)
+                    })
+                    .collect(),
+                co2_g: co2.trip_g.round() as u32,
+                car_co2_g: co2.car_g.round() as u32,
+                saved_co2_g: co2.saved_g,
+            }
         })
         .collect()
 }
@@ -354,16 +392,34 @@ impl CarboGo {
         Ok(self.engine.network.line_shapes(line)?)
     }
 
+    /// Facteurs CO₂ du paquet, pour les tuiles À pied, Vélo et Vélib.
+    pub fn co2_factors(&self) -> Co2FactorsInfo {
+        let f = self.engine.network.co2();
+        Co2FactorsInfo {
+            car: f.car,
+            metro: f.metro,
+            rail: f.rail,
+            tram: f.tram,
+            bus: f.bus,
+            bike: f.bike,
+            ebike: f.ebike,
+            car_detour: carbogo_core::co2::CAR_DETOUR,
+        }
+    }
+
     pub fn plan(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(self.engine.plan(from, to, &opts)?))
+        Ok(plan_infos(&self.engine, self.engine.plan(from, to, &opts)?))
     }
 
     /// Liste « Suggérés » : toutes les possibilités, sans bus d'abord, chacune
     /// par heure d'arrivée (voir `Engine::suggest`).
     pub fn suggest(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(self.engine.suggest(from, to, &opts)?))
+        Ok(plan_infos(
+            &self.engine,
+            self.engine.suggest(from, to, &opts)?,
+        ))
     }
 
     /// Prochains départs d'une gare dans les `horizon` minutes suivantes.

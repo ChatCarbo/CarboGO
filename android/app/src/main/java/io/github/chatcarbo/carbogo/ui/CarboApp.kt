@@ -94,6 +94,7 @@ private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.DETAIL -> 0.64f
     Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
+    Screen.CO2 -> 1f
 }
 
 @Composable
@@ -144,6 +145,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 focus = if (picking) s.pickCenter else null,
                 onMarkerTap = vm::togglePickStation,
                 onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
+                recenterKey = s.recenter,
             )
 
             when (s.screen) {
@@ -168,6 +170,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
                     Sheet(fraction) { SettingsSheet(s, vm) }
                 }
+                Screen.CO2 -> Co2Screen(s, vm)
             }
         }
     }
@@ -264,6 +267,10 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
 @Composable
 private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit) {
     LazyColumn(Modifier.heightIn(max = 380.dp).padding(bottom = 12.dp)) {
+        item {
+            Co2HomeCard(s, vm)
+            Spacer(Modifier.height(14.dp))
+        }
         if (s.trips.isNotEmpty()) {
             item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }
             items(s.trips) { t -> TripRow(t, vm) }

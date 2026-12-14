@@ -62,6 +62,8 @@ fun MapPane(
     focus: GeoPoint? = null,
     onMarkerTap: (UInt) -> Unit = {},
     onLongPress: ((GeoPoint) -> Unit)? = null,
+    /** Change à chaque appui sur « Me localiser » : recentrage immédiat sur la position connue. */
+    recenterKey: Int = 0,
 ) {
     val tap by rememberUpdatedState(onMarkerTap)
     val longPress by rememberUpdatedState(onLongPress)
@@ -218,6 +220,14 @@ fun MapPane(
                 .include(LatLng(focus.lat - d, focus.lon - d * 1.5))
                 .build()
             m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, 40, 160, 40, bottomPaddingPx + 20))
+        }
+    }
+
+    LaunchedEffect(map, recenterKey) {
+        val m = map ?: return@LaunchedEffect
+        val here = location ?: return@LaunchedEffect
+        if (plan == null && focus == null) {
+            m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.lat, here.lon), 15.0), 250)
         }
     }
 

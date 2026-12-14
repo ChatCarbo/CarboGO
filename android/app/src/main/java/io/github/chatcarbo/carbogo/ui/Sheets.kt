@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import io.github.chatcarbo.carbogo.AvoidCandidate
+import io.github.chatcarbo.carbogo.Co2Equivalent
+import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.sortPlans
@@ -88,8 +90,8 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     // Tuiles des modes sans transport en commun.
     s.tiles?.let { t ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), vm::selectWalk) }
-            Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), null)
+            t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), t.walkSavedG, vm::selectWalk) }
+            Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), t.bikeSavedG, null)
         }
     }
     AvoidRecall(s, vm)
@@ -137,7 +139,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun Tile(title: String, value: String, modifier: Modifier, onClick: (() -> Unit)?) {
+private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, onClick: (() -> Unit)?) {
     Surface(
         onClick = onClick ?: {},
         enabled = onClick != null,
@@ -148,6 +150,7 @@ private fun Tile(title: String, value: String, modifier: Modifier, onClick: (() 
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(title, fontSize = 12.sp, color = Muted)
             Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (savedG > 0) Text("− ${formatCo2(savedG)} CO₂", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Co2Green, maxLines = 1)
         }
     }
 }
@@ -207,7 +210,12 @@ private fun PlanCard(plan: PlanInfo, lines: Map<UInt, LineInfo>, best: Boolean, 
                     color = Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                if (plan.savedCo2G > 0u) {
+                    Spacer(Modifier.width(6.dp))
+                    Co2Badge(plan.savedCo2G.toInt())
+                }
             }
         }
     }
@@ -223,10 +231,94 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
         Spacer(Modifier.width(10.dp))
         Text("${formatTime(plan.depart)} → ${formatTime(plan.arrive)} · ${transfersLabel(plan.transfers).lowercase()}", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 4.dp))
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
     LazyColumn(Modifier.weight(1f)) {
+        s.arrivedSavedG?.let { g -> item { ArrivalCard(g, vm) } }
+        s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
+        if (plan.carCo2G > 0u) item { Co2Summary(plan) }
+        item { Spacer(Modifier.height(12.dp)) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
+        item {
+            Hint(
+                "Estimation du CO₂ : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture thermique sur 1,3 × la distance à vol d'oiseau.",
+                Modifier.padding(bottom = 8.dp),
+            )
+        }
+    }
+    if (s.following) {
+        OutlinedButton(onClick = vm::stopFollowing, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp)) {
+            Text("En route · arrêter le suivi", color = Navy)
+        }
+    } else if (s.arrivedSavedG == null) {
+        Button(
+            onClick = vm::startFollowing,
+            colors = ButtonDefaults.buttonColors(containerColor = Teal),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
+        ) { Text("Y aller", fontSize = 16.sp) }
+    }
+}
+
+/** Pastille verte « − 1,0 kg CO₂ ». */
+@Composable
+fun Co2Badge(grams: Int, modifier: Modifier = Modifier) {
+    Surface(shape = RoundedCornerShape(10.dp), color = Co2Soft, modifier = modifier) {
+        Text(
+            "− ${formatCo2(grams)} CO₂",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Co2Green,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+/** CO₂ économisé, équivalence, et barres « ce trajet / en voiture ». */
+@Composable
+private fun Co2Summary(plan: PlanInfo) {
+    val trip = plan.co2G.toInt()
+    val car = plan.carCo2G.toInt()
+    Column(
+        Modifier.fillMaxWidth().background(Co2Soft, RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (plan.savedCo2G > 0u) {
+            Text("Environ ${formatCo2(plan.savedCo2G.toInt())} de CO₂ économisé", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+            Text("soit ${Co2Equivalent.forTrip(plan.savedCo2G.toInt())}", fontSize = 13.sp, color = Co2Green)
+        } else {
+            Text("Pas d'économie de CO₂ par rapport à la voiture sur ce trajet", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        }
+        Co2Bar("Ce trajet", trip, maxOf(trip, car), Teal)
+        Co2Bar("En voiture", car, maxOf(trip, car), Muted)
+    }
+}
+
+@Composable
+private fun Co2Bar(label: String, grams: Int, max: Int, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.sp, color = Ink, modifier = Modifier.width(90.dp))
+        Box(Modifier.weight(1f).height(10.dp).background(Color.White, RoundedCornerShape(5.dp))) {
+            val f = if (max == 0) 0f else (grams.toFloat() / max).coerceIn(0.02f, 1f)
+            Box(Modifier.fillMaxWidth(f).height(10.dp).background(color, RoundedCornerShape(5.dp)))
+        }
+        Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.width(64.dp).padding(start = 8.dp))
+    }
+}
+
+@Composable
+private fun ArrivalCard(grams: Int, vm: PlannerViewModel) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Co2Soft, RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Vous êtes arrivé", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+        Text(
+            if (grams > 0) "Environ ${formatCo2(grams)} de CO₂ économisé, ajouté à votre compteur." else "Trajet terminé.",
+            fontSize = 14.sp,
+            color = Co2Green,
+        )
+        TextButton(onClick = vm::dismissArrival) { Text("OK", color = Co2Green) }
     }
 }
 
@@ -256,7 +348,15 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         line?.let { LineBadge(it) }
                     }
                     val direction = vm.station(leg.direction)?.name
-                    Hint(listOfNotNull(direction?.let { "Direction $it" }, "${leg.stops} arrêt${if (leg.stops > 1u) "s" else ""}", formatDuration((leg.arrive - leg.depart).toInt())).joinToString(" · "))
+                    Hint(
+                        listOfNotNull(
+                            direction?.let { "Direction $it" },
+                            "${leg.stops} arrêt${if (leg.stops > 1u) "s" else ""}",
+                            formatDuration((leg.arrive - leg.depart).toInt()),
+                            leg.distanceM.takeIf { it > 0u }?.let { formatDistance(it.toDouble()) },
+                            leg.distanceM.takeIf { it > 0u }?.let { "${formatCo2(leg.co2G.toInt())} CO₂" },
+                        ).joinToString(" · "),
+                    )
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     if (to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
