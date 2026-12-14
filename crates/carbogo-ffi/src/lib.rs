@@ -157,6 +157,8 @@ pub struct Co2FactorsInfo {
     pub bike: f64,
     pub ebike: f64,
     pub car_detour: f64,
+    /// g de CO₂e par « heure de pets de vache ».
+    pub cow_hour: f64,
 }
 
 /// Départ d'une course depuis une gare. Les champs `route`, `trip`,
@@ -404,6 +406,7 @@ impl CarboGo {
             bike: f.bike,
             ebike: f.ebike,
             car_detour: carbogo_core::co2::CAR_DETOUR,
+            cow_hour: f.cow_hour,
         }
     }
 
@@ -419,6 +422,17 @@ impl CarboGo {
         Ok(plan_infos(
             &self.engine,
             self.engine.suggest(from, to, &opts)?,
+        ))
+    }
+
+    /// « Arriver à » : `request.minutes` est l'heure d'arrivée voulue ; les
+    /// trajets arrivent à temps, le départ le plus tardif d'abord (voir
+    /// `Engine::suggest_arrive_by`).
+    pub fn suggest_arrive_by(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
+        let (from, to, opts) = split(request);
+        Ok(plan_infos(
+            &self.engine,
+            self.engine.suggest_arrive_by(from, to, &opts)?,
         ))
     }
 

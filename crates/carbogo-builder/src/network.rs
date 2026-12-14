@@ -66,6 +66,8 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("bus", 122.0),
     ("bike", 0.17),
     ("ebike", 11.0),
+    // g de CO₂e par « heure de pets de vache » (pas des g/km ; voir carbogo-core co2.rs).
+    ("cow_hour", 27.0),
 ];
 
 pub fn write(path: &Path, g: &Gtfs, m: &Model, meta: &[(&str, String)]) -> Result<()> {

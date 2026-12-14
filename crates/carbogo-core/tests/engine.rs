@@ -359,3 +359,46 @@ fn co2_economise_par_rapport_a_la_voiture() {
         }
     }
 }
+
+#[test]
+fn arriver_a_l_heure_voulue() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let deadline = 8 * 60 + 30;
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: deadline,
+        ..Default::default()
+    };
+    let plans = e
+        .suggest_arrive_by(Place::Station(chatelet), Place::Station(nation), &opts)
+        .unwrap();
+    assert!(!plans.is_empty());
+    assert!(plans.iter().all(|p| p.arrive <= deadline), "{plans:?}");
+    // Le premier part le plus tard possible parmi les trajets sans bus.
+    let latest = plans
+        .iter()
+        .filter(|p| {
+            p.legs
+                .iter()
+                .filter_map(|l| l.line)
+                .all(|l| e.network.line(l).unwrap().mode != 4)
+        })
+        .map(|p| p.depart)
+        .max()
+        .unwrap();
+    assert_eq!(plans[0].depart, latest);
+    // Partir à l'heure trouvée donne bien une arrivée avant l'heure voulue.
+    let forward = e
+        .suggest(
+            Place::Station(chatelet),
+            Place::Station(nation),
+            &PlanOptions {
+                minutes: plans[0].depart,
+                ..opts
+            },
+        )
+        .unwrap();
+    assert!(forward.iter().any(|p| p.arrive <= deadline));
+}
