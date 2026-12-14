@@ -353,10 +353,12 @@ impl<'a> Raptor<'a> {
                 let mut current: Option<(u32, i8, u32)> = None;
                 for (p, &s) in stops.iter().enumerate().skip(start) {
                     let s = s as usize;
-                    let stop_ok = !avoid.stop_avoided(s);
-                    if let Some((trip, off, board)) = current
-                        && stop_ok
-                    {
+                    if avoid.stop_avoided(s) {
+                        // Gare évitée : on ne la traverse pas non plus, la course est coupée ici.
+                        current = None;
+                        continue;
+                    }
+                    if let Some((trip, off, board)) = current {
                         let arr = (tt.arrivals[tt.time_index(r, trip as usize, p)] as i64
                             + off as i64 * 1440)
                             .max(0) as u32;
@@ -376,7 +378,7 @@ impl<'a> Raptor<'a> {
                     }
                     // Peut-on monter dans une course plus tôt ici ?
                     let prev = self.prev_best[s];
-                    if stop_ok && prev != UNREACHED {
+                    if prev != UNREACHED {
                         let cur_dep = current.map(|(trip, off, _)| {
                             tt.departures[tt.time_index(r, trip as usize, p)] as i64
                                 + off as i64 * 1440
@@ -693,10 +695,14 @@ mod tests {
         let b = network();
         let tt = Timetable::from_bytes(b.as_bytes()).unwrap();
         let mut r = Raptor::new(&tt);
-        // Gare B (station 1) évitée : on ne peut plus changer pour le RER.
+        // Gare B (station 1) évitée : ni correspondance pour le RER, ni passage
+        // par B dans le métro A -> B -> C ; reste le bus direct.
         let res = r.route(&q(0, 3, 479), &Avoid::new(&tt, &[], &[], &[1]));
-        assert!(res.iter().all(|j| j.arrive != 496));
-        assert_eq!(res.iter().map(|j| j.arrive).min(), Some(505));
+        assert!(res.iter().all(|j| j.arrive != 496 && j.arrive != 505));
+        assert_eq!(res.iter().map(|j| j.arrive).min(), Some(520));
+        // Gare C (station 2) évitée : le métro peut aller jusqu'à B et prendre le RER.
+        let res = r.route(&q(0, 3, 479), &Avoid::new(&tt, &[], &[], &[2]));
+        assert_eq!(res.iter().map(|j| j.arrive).min(), Some(496));
     }
 
     #[test]

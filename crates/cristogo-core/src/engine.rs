@@ -218,6 +218,105 @@ impl Engine {
             .collect())
     }
 
+    /// Toutes les possibilités réalistes, dans l'ordre d'affichage « Suggérés » :
+    /// calcul de base (avec les départs des 20 minutes suivantes), calcul sans
+    /// bus, puis des alternatives en interdisant tour à tour la ligne principale
+    /// de chaque trajet trouvé. Doublons retirés ; un trajet plus lent de plus
+    /// de 30 min que le plus rapide, sans moins de correspondances, est écarté.
+    /// Tri : trajets sans bus d'abord, puis avec bus ; chacun par heure
+    /// d'arrivée, puis correspondances, puis marche.
+    pub fn suggest(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
+        const WINDOW: u32 = 20;
+        const MAX_DISTINCT: usize = 10;
+        const SLOWER_MAX: u32 = 30;
+        let tt = self.timetable();
+        let day = self.check_day(opts.epoch_day)?;
+        let base_modes: Vec<Mode> = opts
+            .avoid_modes
+            .iter()
+            .filter_map(|&m| Mode::from_u32(m))
+            .collect();
+        let query = Query {
+            origins: self.endpoints(from, opts),
+            targets: self.endpoints(to, opts),
+            day,
+            depart: opts.minutes,
+            max_transfers: opts.max_transfers,
+        };
+        if query.origins.is_empty() || query.targets.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut raptor = Raptor::new(&tt);
+        let avoid_with = |lines: &[u32], modes: &[Mode]| {
+            let mut l = opts.avoid_lines.clone();
+            l.extend_from_slice(lines);
+            let mut m = base_modes.clone();
+            m.extend_from_slice(modes);
+            Avoid::new(&tt, &l, &m, &opts.avoid_stations)
+        };
+        let lines_of = |j: &cristogo_raptor::Journey| -> Vec<u32> {
+            j.rides()
+                .filter_map(|l| match l {
+                    Leg::Ride { route, .. } => Some(tt.route_line[*route as usize]),
+                    _ => None,
+                })
+                .collect()
+        };
+
+        let mut found: Vec<cristogo_raptor::Journey> = Vec::new();
+        // 1. Base, tous modes, et départs suivants dans la fenêtre.
+        let base = avoid_with(&[], &[]);
+        found.extend(raptor.route(&query, &base));
+        found.extend(
+            raptor
+                .successive(&query, &base, 6)
+                .into_iter()
+                .filter(|j| j.depart <= opts.minutes + WINDOW),
+        );
+        // 2. Sans bus.
+        found.extend(raptor.route(&query, &avoid_with(&[], &[Mode::Bus])));
+        // 3. Alternatives : interdire la ligne principale de chaque trajet.
+        let mut banned: Vec<u32> = Vec::new();
+        let mut i = 0;
+        while i < found.len()
+            && distinct(&found, &lines_of) < MAX_DISTINCT
+            && banned.len() < MAX_DISTINCT
+        {
+            if let Some(main) = main_line(&tt, &found[i])
+                && !banned.contains(&main)
+            {
+                banned.push(main);
+                found.extend(raptor.route(&query, &avoid_with(&[main], &[])));
+            }
+            i += 1;
+        }
+
+        // Dédoublonnage : une même suite de lignes garde au plus deux départs.
+        found.sort_by_key(|j| (j.arrive, j.transfers, std::cmp::Reverse(j.depart)));
+        let mut per_seq: std::collections::HashMap<Vec<u32>, Vec<u32>> = Default::default();
+        found.retain(|j| {
+            let deps = per_seq.entry(lines_of(j)).or_default();
+            if deps.contains(&j.depart) || deps.len() >= 2 {
+                return false;
+            }
+            deps.push(j.depart);
+            true
+        });
+        if let Some(fastest) = found.first().cloned() {
+            found.retain(|j| {
+                j.arrive <= fastest.arrive + SLOWER_MAX || j.transfers < fastest.transfers
+            });
+        }
+        let has_bus = |j: &cristogo_raptor::Journey| {
+            j.rides().any(|l| matches!(l, Leg::Ride { route, .. } if tt.route_mode(*route as usize) == Some(Mode::Bus)))
+        };
+        found.sort_by_key(|j| (has_bus(j), j.arrive, j.transfers, walk_of(j)));
+        Ok(found
+            .iter()
+            .map(|j| self.describe(&tt, j, from, to))
+            .collect())
+    }
+
     fn check_day(&self, epoch_day: u32) -> Result<u32> {
         let (first, last) = self.service_days();
         if epoch_day < first || epoch_day > last {
@@ -492,4 +591,45 @@ impl Engine {
             legs,
         }
     }
+}
+
+/// Nombre de suites de lignes différentes parmi les trajets trouvés.
+fn distinct(
+    found: &[cristogo_raptor::Journey],
+    lines_of: &dyn Fn(&cristogo_raptor::Journey) -> Vec<u32>,
+) -> usize {
+    found
+        .iter()
+        .map(lines_of)
+        .collect::<std::collections::HashSet<_>>()
+        .len()
+}
+
+/// Ligne sur laquelle le trajet passe le plus de temps.
+fn main_line(tt: &Timetable, j: &cristogo_raptor::Journey) -> Option<u32> {
+    j.rides()
+        .filter_map(|l| match l {
+            Leg::Ride {
+                route,
+                depart,
+                arrive,
+                ..
+            } => Some((arrive - depart, tt.route_line[*route as usize])),
+            _ => None,
+        })
+        .max_by_key(|&(d, _)| d)
+        .map(|(_, line)| line)
+}
+
+/// Minutes de marche d'un trajet (début, correspondances, fin).
+fn walk_of(j: &cristogo_raptor::Journey) -> u32 {
+    j.legs
+        .iter()
+        .map(|l| match l {
+            Leg::Access { minutes, .. }
+            | Leg::Walk { minutes, .. }
+            | Leg::Egress { minutes, .. } => *minutes,
+            Leg::Ride { .. } => 0,
+        })
+        .sum()
 }
