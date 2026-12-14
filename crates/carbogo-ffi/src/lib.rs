@@ -352,6 +352,22 @@ impl CarboGo {
         self.engine.network.station(idx).map(station_info)
     }
 
+    /// Zones d'arrêt IDFM d'une gare (« IDFM:71264 »), pour le temps réel PRIM.
+    pub fn station_areas(&self, idx: u32) -> Vec<String> {
+        self.engine.network.station_areas(idx).to_vec()
+    }
+
+    /// Gares qui regroupent ces zones d'arrêt IDFM (info trafic), sans doublon.
+    pub fn stations_for_areas(&self, ids: Vec<String>) -> Vec<u32> {
+        let mut out: Vec<u32> = ids
+            .iter()
+            .filter_map(|id| self.engine.network.station_for_area(id))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     /// Gares desservies par au moins une ligne d'un des modes donnés (carte).
     pub fn stations_with_modes(&self, modes: Vec<u32>) -> Vec<StationInfo> {
         let net = &self.engine.network;

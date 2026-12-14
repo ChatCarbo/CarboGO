@@ -11,7 +11,7 @@ pub use co2::Co2Factors;
 pub use engine::{
     Departure, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanCo2, PlanOptions, TripStop,
 };
-pub use network::{Line, Network, Station};
+pub use network::{Line, Network, Station, area_number};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

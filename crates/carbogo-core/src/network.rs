@@ -40,6 +40,10 @@ pub struct Network {
     co2: crate::co2::Co2Factors,
     /// Noms des gares découpés en mots normalisés, pour la recherche.
     search_names: Vec<Vec<String>>,
+    /// Zones d'arrêt IDFM de chaque gare (« IDFM:71264 »), pour le temps réel.
+    areas: Vec<Vec<String>>,
+    /// Numéro de zone d'arrêt -> gare.
+    area_station: HashMap<String, u32>,
 }
 
 /// Clé de tri d'un résultat : nom différent de la saisie, mots de liaison
@@ -77,6 +81,13 @@ pub fn words(s: &str) -> Vec<String> {
             w => w.to_string(),
         })
         .collect()
+}
+
+/// Numéro d'une zone d'arrêt IDFM, quelle que soit la forme de l'identifiant :
+/// « IDFM:71264 », « IDFM:monomodalStopPlace:71264 », « STIF:StopArea:SP:71264: ».
+pub fn area_number(id: &str) -> Option<&str> {
+    let num = id.trim_end_matches(':').rsplit(':').next()?;
+    (!num.is_empty() && num.bytes().all(|b| b.is_ascii_digit())).then_some(num)
 }
 
 fn cell(lat: f64, lon: f64) -> (i32, i32) {
@@ -151,6 +162,30 @@ impl Network {
             .unwrap_or_default();
         let co2 = crate::co2::Co2Factors::default().with(&rows);
         let search_names = stations.iter().map(|s| words(&s.name)).collect();
+        // Zones d'arrêt ; un paquet plus ancien n'a que la zone principale.
+        let mut pairs: Vec<(String, u32)> = db
+            .prepare("SELECT stop_id, station_idx FROM station_areas")
+            .and_then(|mut st| {
+                st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .unwrap_or_default();
+        if pairs.is_empty() {
+            pairs = db
+                .prepare("SELECT stop_id, station_idx FROM stations")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+        }
+        let mut areas = vec![Vec::new(); stations.len()];
+        let mut area_station = HashMap::new();
+        for (id, s) in pairs {
+            if let Some(a) = areas.get_mut(s as usize) {
+                if let Some(num) = area_number(&id) {
+                    area_station.insert(num.to_string(), s);
+                }
+                a.push(id);
+            }
+        }
         Ok(Network {
             db: Mutex::new(db),
             lines,
@@ -158,7 +193,23 @@ impl Network {
             grid,
             co2,
             search_names,
+            areas,
+            area_station,
         })
+    }
+
+    /// Zones d'arrêt IDFM d'une gare (« IDFM:71264 »).
+    pub fn station_areas(&self, idx: u32) -> &[String] {
+        self.areas
+            .get(idx as usize)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+
+    /// Gare qui regroupe une zone d'arrêt IDFM. Accepte « IDFM:71264 »,
+    /// « stop_area:IDFM:71264 » ou « STIF:StopArea:SP:71264: ».
+    pub fn station_for_area(&self, id: &str) -> Option<u32> {
+        self.area_station.get(area_number(id)?).copied()
     }
 
     /// Facteurs d'émission (g CO₂e par voyageur-km).

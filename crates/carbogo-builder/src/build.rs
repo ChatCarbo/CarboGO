@@ -32,6 +32,8 @@ pub struct Line {
 #[derive(Debug, Clone)]
 pub struct Station {
     pub stop_id: String,
+    /// Toutes les zones d'arrêt IDFM regroupées dans cette gare (temps réel, info trafic).
+    pub areas: Vec<String>,
     pub name: String,
     pub lat: f64,
     pub lon: f64,
@@ -245,6 +247,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         let idx = found.unwrap_or_else(|| {
             stations.push(Station {
                 stop_id: st.id.clone(),
+                areas: Vec::new(),
                 name: st.name.clone(),
                 lat: st.lat,
                 lon: st.lon,
@@ -255,6 +258,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             cands.push(i);
             i
         });
+        stations[idx as usize].areas.push(st.id.clone());
         area_station.insert(a, idx);
     }
     for s in 0..g.stops.len() as u32 {

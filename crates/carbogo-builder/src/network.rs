@@ -31,6 +31,11 @@ CREATE TABLE stations (
     navigo INTEGER NOT NULL DEFAULT 1 -- 0 = hors forfait Navigo
 );
 
+CREATE TABLE station_areas (          -- zones d'arrêt IDFM d'une gare regroupée (temps réel)
+    stop_id TEXT PRIMARY KEY,         -- ex. "IDFM:71264" (STIF:StopArea:SP:71264: en SIRI)
+    station_idx INTEGER NOT NULL
+) WITHOUT ROWID;
+
 CREATE VIRTUAL TABLE stations_fts USING fts5(
     name, content='stations', content_rowid='station_idx',
     tokenize='unicode61 remove_diacritics 2'
@@ -106,8 +111,12 @@ pub fn write(path: &Path, g: &Gtfs, m: &Model, meta: &[(&str, String)]) -> Resul
         }
         let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
         let mut sl = tx.prepare("INSERT INTO station_lines VALUES (?1, ?2)")?;
+        let mut sa = tx.prepare("INSERT OR IGNORE INTO station_areas VALUES (?1, ?2)")?;
         for (i, s) in m.stations.iter().enumerate() {
             st.execute(params![i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo])?;
+            for a in &s.areas {
+                sa.execute(params![a, i as i64])?;
+            }
             for &l in &s.lines {
                 sl.execute(params![i as i64, l])?;
             }
