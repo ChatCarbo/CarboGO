@@ -36,10 +36,15 @@ données, ni services Google.
 - **Quatre modes de recherche** : Rapide, Confort (moins de correspondances), Écolo
   (le meilleur compromis entre temps et CO₂) et Sobre (le moins émetteur), avec
   « Partir à » ou « Arriver à » une heure modifiable. Chaque trajet se compare au
-  plus rapide : « + 6 min mais − 85 % de CO₂ ».
-- **Pets de vache** : une unité ludique, avec sa petite vache, pour compter le CO₂
-  évité ; un compteur de pets en fin de journée face à la voiture, et des succès à
-  débloquer (Petite vache, Vache verte, Reine des prés…).
+  plus rapide : « + 6 min mais − 85 % de CO₂ », avec l'écart en heures de pets de vache.
+- **Heures de pets de vache** : une unité ludique, avec sa petite vache, pour compter
+  le CO₂ évité. Une heure de pets d'une vache laitière vaut environ 27 g de CO₂e
+  (méthane : [Teagasc](https://teagasc.ie/environment/climate-change-air-quality/methane/),
+  320 à 330 g par jour dont 5 à 10 % par les pets ; PRG100 du méthane non fossile
+  27,0, rapport AR6 du GIEC, [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)).
+  Un compteur de pets en fin de journée face à la voiture, et six succès à débloquer
+  (Petite vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois
+  au vert).
 - Temps réel et info trafic (PRIM, via un relais gratuit) avec des trajets de
   contournement proposés automatiquement.
 - Vélib (disponibilités en direct), tracés vélo Geovelo.
