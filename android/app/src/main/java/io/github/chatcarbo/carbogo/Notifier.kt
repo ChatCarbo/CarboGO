@@ -98,7 +98,7 @@ object Notifier {
         val day = Co2Ledger(context).day(LocalDate.now(PARIS))
         if (day.trips.isEmpty()) return null
         return if (Prefs(context).cowUnit) {
-            "Aujourd'hui : ${formatCowHours(day.savedG)} de pets de vache évitées. En voiture, ${formatCowHours(day.carG)}."
+            "Aujourd'hui : ${formatPets(day.savedG)} de vache évités. En voiture, la vache en aurait lâché ${formatPets(day.carG)}."
         } else {
             "Aujourd'hui : ${formatCo2(day.savedG)} de CO₂ évités. En voiture, tu aurais émis ${formatCo2(day.carG)}."
         }

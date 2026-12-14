@@ -1,5 +1,6 @@
 package io.github.chatcarbo.carbogo.ui
 
+import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -175,10 +176,24 @@ fun MapPane(
                         false
                     }
                 }
-                m.addOnMapLongClickListener { at ->
-                    val cb = longPress ?: return@addOnMapLongClickListener false
-                    cb(GeoPoint(at.latitude, at.longitude))
-                    true
+                // Appui long : détecté sur la vue elle-même (l'écouteur de MapLibre ne
+                // se déclenchait pas toujours sous le panneau Compose), sans consommer
+                // le geste pour garder le déplacement de la carte.
+                val detector = android.view.GestureDetector(
+                    mapView.context,
+                    object : android.view.GestureDetector.SimpleOnGestureListener() {
+                        override fun onLongPress(e: android.view.MotionEvent) {
+                            val cb = longPress ?: return
+                            val at = m.projection.fromScreenLocation(android.graphics.PointF(e.x, e.y))
+                            mapView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                            cb(GeoPoint(at.latitude, at.longitude))
+                        }
+                    },
+                )
+                @SuppressLint("ClickableViewAccessibility")
+                mapView.setOnTouchListener { _, ev ->
+                    detector.onTouchEvent(ev)
+                    false
                 }
                 map = m
             }

@@ -2,7 +2,7 @@
 //! grille spatiale en mémoire pour les gares à proximité.
 
 use crate::{Result, distance_m};
-use rusqlite::{Connection, OpenFlags, params};
+use rusqlite::{Connection, OpenFlags};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Mutex;
@@ -38,6 +38,45 @@ pub struct Network {
     stations: Vec<Station>,
     grid: HashMap<(i32, i32), Vec<u32>>,
     co2: crate::co2::Co2Factors,
+    /// Noms des gares découpés en mots normalisés, pour la recherche.
+    search_names: Vec<Vec<String>>,
+}
+
+/// Clé de tri d'un résultat : nom différent de la saisie, mots de liaison
+/// absents, hors forfait, nom qui ne commence pas par la saisie, desserte.
+type SearchRank = (bool, usize, bool, bool, std::cmp::Reverse<usize>);
+
+/// Mots qui peuvent manquer dans le nom d'une gare sans l'exclure.
+const FILLER: [&str; 12] = [
+    "paris", "gare", "station", "de", "du", "des", "la", "le", "les", "l", "d", "sncf",
+];
+
+/// Découpe un nom en mots sans accents, en minuscules ; « st » devient « saint ».
+pub fn words(s: &str) -> Vec<String> {
+    let folded: String = s
+        .chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'à' | 'â' | 'ä' | 'á' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' | 'í' => 'i',
+            'ô' | 'ö' | 'ó' => 'o',
+            'û' | 'ù' | 'ü' | 'ú' => 'u',
+            'ç' => 'c',
+            'ÿ' => 'y',
+            'œ' => 'o',
+            c if c.is_alphanumeric() => c,
+            _ => ' ',
+        })
+        .collect();
+    folded
+        .split_whitespace()
+        .map(|w| match w {
+            "st" => "saint".to_string(),
+            "ste" => "sainte".to_string(),
+            w => w.to_string(),
+        })
+        .collect()
 }
 
 fn cell(lat: f64, lon: f64) -> (i32, i32) {
@@ -111,12 +150,14 @@ impl Network {
             })
             .unwrap_or_default();
         let co2 = crate::co2::Co2Factors::default().with(&rows);
+        let search_names = stations.iter().map(|s| words(&s.name)).collect();
         Ok(Network {
             db: Mutex::new(db),
             lines,
             stations,
             grid,
             co2,
+            search_names,
         })
     }
 
@@ -141,40 +182,51 @@ impl Network {
         self.stations.get(idx as usize)
     }
 
-    /// Recherche de gares par nom, insensible aux accents et à la casse ;
-    /// chaque mot tapé est un préfixe (« gare l » trouve « Gare de Lyon »).
+    /// Recherche de gares par nom, tolérante : sans accents ni casse, tirets
+    /// et apostrophes comme des espaces, mots dans n'importe quel ordre, chaque
+    /// mot tapé étant un début de mot du nom (« gare l » trouve « Gare de
+    /// Lyon », « st denis » trouve « Saint-Denis »). Les mots de liaison
+    /// (« paris », « gare », « de »…) qui ne figurent pas dans le nom sont
+    /// ignorés : « paris Montparnasse » trouve « Montparnasse ».
+    /// Classement : tous les mots trouvés, gares du forfait Navigo d'abord,
+    /// nom qui commence par la saisie, puis les gares les plus desservies.
     pub fn search(&self, query: &str, limit: u32) -> Result<Vec<Station>> {
-        let terms: Vec<String> = query
-            .split(|c: char| !c.is_alphanumeric())
-            .filter(|t| !t.is_empty())
-            .map(|t| format!("\"{t}\"*"))
-            .collect();
-        if terms.is_empty() {
+        let q = words(query);
+        if q.is_empty() {
             return Ok(Vec::new());
         }
-        let fts = terms.join(" ");
-        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
-        // Les gares très desservies d'abord, à pertinence égale.
-        let ids: Vec<u32> = db
-            .prepare_cached(
-                "SELECT rowid FROM stations_fts WHERE stations_fts MATCH ?1
-                 ORDER BY rank LIMIT ?2",
-            )?
-            .query_map(params![fts, limit * 4], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-        let mut out: Vec<Station> = ids
-            .iter()
-            .filter_map(|&i| self.station(i).cloned())
-            .collect();
-        let first = query.trim().to_lowercase();
-        out.sort_by_key(|s| {
-            (
-                !s.name.to_lowercase().starts_with(&first),
-                std::cmp::Reverse(s.lines.len()),
-            )
-        });
-        out.truncate(limit as usize);
-        Ok(out)
+        let wanted: Vec<&String> = q.iter().filter(|w| !FILLER.contains(&w.as_str())).collect();
+        let joined = q.join(" ");
+        let mut hits: Vec<(u32, SearchRank)> = Vec::new();
+        for (i, name) in self.search_names.iter().enumerate() {
+            let has = |w: &str| name.iter().any(|n| n.starts_with(w));
+            // Mots significatifs : tous obligatoires ; mots de liaison : bonus s'ils y sont.
+            if !wanted.iter().all(|w| has(w)) {
+                continue;
+            }
+            if wanted.is_empty() && !q.iter().all(|w| has(w)) {
+                continue;
+            }
+            let missing_filler = q.iter().filter(|w| !has(w)).count();
+            let st = &self.stations[i];
+            let flat = name.join(" ");
+            hits.push((
+                i as u32,
+                (
+                    flat != joined,
+                    missing_filler,
+                    !st.navigo,
+                    !flat.starts_with(&joined),
+                    std::cmp::Reverse(st.lines.len()),
+                ),
+            ));
+        }
+        hits.sort_by_key(|a| a.1);
+        Ok(hits
+            .into_iter()
+            .take(limit as usize)
+            .map(|(i, _)| self.stations[i as usize].clone())
+            .collect())
     }
 
     /// Gares dans un rayon donné, de la plus proche à la plus lointaine.

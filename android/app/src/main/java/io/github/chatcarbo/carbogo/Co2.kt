@@ -17,19 +17,22 @@ fun formatCo2(grams: Int): String =
         "$grams g"
     }
 
-/** Valeur par défaut de l'« heure de pets de vache » (g CO₂e), si le paquet ne la donne pas. */
-const val COW_HOUR_G = 27.0
-
 /**
- * Durée de pets de vache équivalente : « 13 h », puis « 2 j 16 h » au-delà
- * de 48 h ; « moins d'1 h » pour les petits trajets.
+ * Valeur par défaut du « pet de vache » (g CO₂e), si le paquet ne la donne
+ * pas. Convention de jeu : un pet vaut le CO₂e d'un litre de méthane,
+ * 0,668 g à 20 °C × PRG100 27,0 (GIEC AR6) ≈ 18 g. Aucune source ne mesure
+ * le volume d'un pet de vache ; la convention est annoncée dans À propos.
  */
-fun formatCowHours(grams: Int, cowHour: Double = COW_HOUR_G): String {
-    val h = (grams / cowHour).roundToInt()
+const val FART_LITRE_G = 18.0
+
+/** « 22 pets », « 1 pet », « 1 400 pets », « moins d'1 pet ». */
+fun formatPets(grams: Int, fartG: Double = FART_LITRE_G): String {
+    val n = (grams / fartG).roundToInt()
     return when {
-        grams > 0 && h == 0 -> "moins d'1 h"
-        h > 48 -> if (h % 24 == 0) "${h / 24} j" else "${h / 24} j ${h % 24} h"
-        else -> "$h h"
+        grams > 0 && n == 0 -> "moins d'1 pet"
+        n == 1 -> "1 pet"
+        n >= 1000 -> "%,d pets".format(java.util.Locale.FRANCE, n).replace('\u202f', ' ').replace('\u00a0', ' ')
+        else -> "$n pets"
     }
 }
 

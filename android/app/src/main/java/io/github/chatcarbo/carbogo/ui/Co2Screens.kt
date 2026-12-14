@@ -43,9 +43,11 @@ import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.formatCo2
-import io.github.chatcarbo.carbogo.formatCowHours
+import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.AchievementState
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.graphicsLayer
 import io.github.chatcarbo.carbogo.monthName
 import io.github.chatcarbo.carbogo.monthShort
 import java.time.LocalDate
@@ -82,7 +84,7 @@ private fun Co2Figure(label: String, grams: Int, s: PlannerState, modifier: Modi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CowIcon(16.dp)
                 Spacer(Modifier.width(3.dp))
-                Text(formatCowHours(grams, s.cowHour), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+                Text(formatPets(grams, s.fartLitre), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
             }
         } else {
             Text(formatCo2(grams), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
@@ -107,7 +109,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             }
             // Accès au compteur du jour et aux succès.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LinkTile("Compteur de pets", "Bilan du jour", Modifier.weight(1f), { CowIcon(22.dp) }, vm::openPets)
+                LinkTile("Compteur de pets", "Bilan du jour", Modifier.weight(1f), { CowIcon(30.dp) }, vm::openPets)
                 LinkTile(
                     "Succès",
                     "${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}",
@@ -264,6 +266,7 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ScreenHeader(if (s.cowUnit) "Compteur de pets" else "Bilan du jour", vm)
+            if (s.cowUnit) ProutHero(day?.savedG ?: 0, s)
             if (day == null || day.trips.isEmpty()) {
                 Hint("Aucun trajet suivi aujourd'hui. Choisissez un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.")
             } else {
@@ -279,7 +282,7 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CowIcon(22.dp)
                             Spacer(Modifier.width(6.dp))
-                            Text("${formatCowHours(day.savedG, s.cowHour)} de pets de vache évitées aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                            Text("${formatPets(day.savedG, s.fartLitre)} de vache évités aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
                         }
                         Text("soit environ ${formatCo2(day.savedG)} de CO₂ · ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
                     } else {
@@ -299,7 +302,7 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
                         }
                         Spacer(Modifier.width(8.dp))
                         if (s.cowUnit) {
-                            Text("− ${formatCowHours(t.savedG, s.cowHour)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                            Text("− ${formatPets(t.savedG, s.fartLitre)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
                             Spacer(Modifier.width(4.dp))
                             CowIcon(16.dp)
                         } else {
@@ -351,7 +354,7 @@ private fun AchievementRow(a: AchievementState) {
             Modifier.size(40.dp).background(if (done) Co2Soft else Color(0xFFE4E7E4), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) CowIcon(26.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
+            if (done) CowIcon(32.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -383,6 +386,48 @@ private fun CowLine(grams: Int, s: PlannerState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         CowIcon(16.dp)
         Spacer(Modifier.width(4.dp))
-        Text("${formatCowHours(grams, s.cowHour)} de pets de vache évitées", fontSize = 13.sp, color = Co2Green)
+        Text("${formatPets(grams, s.fartLitre)} de vache évités", fontSize = 13.sp, color = Co2Green)
+    }
+}
+
+/**
+ * En-tête « funky » du compteur : la vache vue de dos lâche son nuage, avec un
+ * « Prout ! » qui se balance, et le volume évité du jour en grand.
+ */
+@Composable
+private fun ProutHero(savedG: Int, s: PlannerState) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "prout")
+    val tilt = t.animateFloat(
+        initialValue = -8f,
+        targetValue = 8f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(900),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "bulle",
+    ).value
+    Row(
+        Modifier.fillMaxWidth()
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Co2Soft, Color(0xFFFFF4E0))), RoundedCornerShape(22.dp))
+            .border(1.dp, Hairline, RoundedCornerShape(22.dp))
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            CowIcon(104.dp, animated = true)
+            Text(
+                "Prout !",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Co2Green,
+                modifier = Modifier.align(Alignment.TopEnd).graphicsLayer { rotationZ = tilt },
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(formatPets(savedG, s.fartLitre), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Co2Green)
+            Text("de vache évités aujourd'hui", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text("La vache garde ses gaz quand vous laissez la voiture.", fontSize = 12.sp, color = Muted)
+        }
     }
 }
