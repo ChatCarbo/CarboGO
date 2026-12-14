@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,6 +67,8 @@ fun LineBadge(l: LineInfo, large: Boolean = false) {
     val round = (l.mode == 0u || l.mode == 3u) && text.length <= 3
     val h = if (large) 28.dp else 22.dp
     val shape = if (round) CircleShape else RoundedCornerShape(5.dp)
+    val alert = LocalLineAlerts.current[l.idx]
+    Box {
     Box(
         Modifier
             .heightIn(min = h)
@@ -81,6 +84,9 @@ fun LineBadge(l: LineInfo, large: Boolean = false) {
             fontSize = if (large) 14.sp else 12.sp,
             maxLines = 1,
         )
+    }
+    // Pastille « i » : perturbation (orange) ou interruption (rouge) en cours.
+    alert?.let { AlertDot(it, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp)) }
     }
 }
 

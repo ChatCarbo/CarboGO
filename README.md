@@ -30,6 +30,12 @@ données, ni services Google.
   chemin piéton dans les rues (service d'itinéraire de la Géoplateforme IGN, gratuit,
   sans clé), recalculé si l'on s'en écarte de plus de 40 m. Les 200 derniers chemins
   restent en cache sur le téléphone ; sans réseau, la ligne droite reste affichée.
+- Temps réel (en test) : état du prochain départ (« à l'heure », « retardé 22:50 »,
+  « supprimé ») et prochains passages en direct sur chaque étape ; pastilles « i »
+  orange (perturbé) ou rouge (interrompu) sur les lignes, écran « État du trafic »
+  avec le message officiel IDFM, et trajet de contournement proposé en tête de liste
+  quand une ligne est interrompue. Par le [relais gratuit](relay/README.md), ou avec sa
+  propre clé PRIM (Réglages → Temps réel, chiffrée sur le téléphone).
 
 **À venir**
 
@@ -78,7 +84,7 @@ données, ni services Google.
 | CO₂ économisé, « Y aller » et recalcul du trajet | fait |
 | Modes Rapide / Confort / Écolo / Sobre, litres de prout, succès | fait |
 | Marche guidée en temps réel | fait |
-| 1. Temps réel PRIM, perturbations et contournements | à faire |
+| 1. Temps réel PRIM, perturbations et contournements | en test |
 | 2. Horaires hebdomadaires (routine automatique) | à faire |
 | 3. Première version signée sur GitHub Releases | à faire |
 | 4. Guidage et notifications « Descends à la prochaine » | à faire |
@@ -101,7 +107,8 @@ android/                   app Kotlin/Jetpack Compose + MapLibre Native
 .github/workflows/         tests Rust, APK Android, construction des données
 ```
 
-À venir : `carbogo-realtime` (temps réel PRIM) et `relay/` (Worker Cloudflare).
+`relay/` : relais temps réel (Worker Cloudflare gratuit et bucket R2 public), voir
+[relay/README.md](relay/README.md).
 
 ## Construire les paquets de données
 

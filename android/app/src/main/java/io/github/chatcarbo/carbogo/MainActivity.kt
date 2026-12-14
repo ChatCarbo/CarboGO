@@ -26,6 +26,16 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) vm.openFromNotification(intent?.getStringExtra(Notifier.EXTRA_OPEN))
     }
 
+    override fun onStart() {
+        super.onStart()
+        vm.setForeground(true)
+    }
+
+    override fun onStop() {
+        vm.setForeground(false)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         vm.openFromNotification(intent.getStringExtra(Notifier.EXTRA_OPEN))

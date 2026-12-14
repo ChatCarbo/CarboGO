@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -124,7 +125,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         s.noData -> Splash {
             Text("Données absentes : cette version a été compilée sans paquet horaires.", Modifier.padding(24.dp))
         }
-        else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+        else -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides s.lineAlerts) { BoxWithConstraints(Modifier.fillMaxSize()) {
             val fraction = sheetFraction(s.screen)
             val density = LocalDensity.current
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
@@ -175,7 +176,38 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.PETS -> PetsScreen(s, vm)
                 Screen.PREFS -> PrefsScreen(s, vm)
                 Screen.ACHIEVEMENTS -> AchievementsScreen(s, vm)
+                Screen.TRAFFIC -> TrafficScreen(s, vm)
             }
+        } }
+    }
+}
+
+/** Accueil : état du trafic en une ligne, ouvre l'écran « État du trafic ». */
+@Composable
+private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
+    val alerts = s.lineAlerts.filterKeys { s.lines[it]?.mode != 4u }
+    val blocking = alerts.count { it.value == io.github.chatcarbo.carbogo.Severity.BLOCKING }
+    Surface(
+        onClick = vm::openTraffic,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Hairline, RoundedCornerShape(14.dp)),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            when {
+                s.traffic == null -> Text("État du trafic", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
+                alerts.isEmpty() -> Text("Trafic normal sur le métro, le RER, le train et le tram", fontSize = 14.sp, color = Forest, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                else -> {
+                    AlertDot(if (blocking > 0) io.github.chatcarbo.carbogo.Severity.BLOCKING else io.github.chatcarbo.carbogo.Severity.DISTURBED)
+                    Spacer(Modifier.width(8.dp))
+                    val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        lines.forEach { LineBadge(it) }
+                        if (alerts.size > lines.size) Text("+${alerts.size - lines.size}", fontSize = 13.sp, color = Muted)
+                    }
+                }
+            }
+            Text("Trafic ›", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -273,7 +305,9 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
     LazyColumn(Modifier.heightIn(max = 380.dp).padding(bottom = 12.dp)) {
         item {
             Co2HomeCard(s, vm)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+            if (s.realtime) TrafficSummary(s, vm)
+            Spacer(Modifier.height(10.dp))
         }
         if (s.trips.isNotEmpty()) {
             item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }
