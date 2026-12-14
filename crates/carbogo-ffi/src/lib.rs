@@ -157,8 +157,8 @@ pub struct Co2FactorsInfo {
     pub bike: f64,
     pub ebike: f64,
     pub car_detour: f64,
-    /// g de CO₂e par « heure de pets de vache ».
-    pub cow_hour: f64,
+    /// g de CO₂e par « litre de prout de vache ».
+    pub fart_litre: f64,
 }
 
 /// Départ d'une course depuis une gare. Les champs `route`, `trip`,
@@ -406,7 +406,7 @@ impl CarboGo {
             bike: f.bike,
             ebike: f.ebike,
             car_detour: carbogo_core::co2::CAR_DETOUR,
-            cow_hour: f.cow_hour,
+            fart_litre: f.fart_litre,
         }
     }
 

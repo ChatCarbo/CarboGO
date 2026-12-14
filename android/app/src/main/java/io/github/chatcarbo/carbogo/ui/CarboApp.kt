@@ -94,7 +94,7 @@ private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.DETAIL -> 0.64f
     Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
-    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS -> 1f
+    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS -> 1f
 }
 
 @Composable
@@ -172,6 +172,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 }
                 Screen.CO2 -> Co2Screen(s, vm)
                 Screen.PETS -> PetsScreen(s, vm)
+                Screen.PREFS -> PrefsScreen(s, vm)
                 Screen.ACHIEVEMENTS -> AchievementsScreen(s, vm)
             }
         }
@@ -235,8 +236,8 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { vm.open(Screen.SETTINGS) }) {
-                    Icon(CarboIcons.Tune, "Réglages et éléments évités", tint = Navy)
+                IconButton(onClick = { vm.open(Screen.PREFS) }) {
+                    Icon(CarboIcons.Tune, "Réglages", tint = Navy)
                 }
             }
         }
@@ -338,7 +339,7 @@ private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
 @Composable
 private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
     var favDialog by remember { mutableStateOf<StationInfo?>(null) }
-    Surface(color = Color.White, modifier = Modifier.fillMaxSize()) {
+    Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
                 IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
@@ -363,7 +364,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-            if (s.from != null && s.to != null && s.editing == null) {
+            if (s.from != null && s.to != null) {
                 Button(
                     onClick = vm::plan,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Forest),
@@ -371,7 +372,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 ) { Text("Voir les itinéraires", fontSize = 16.sp) }
             }
             if (s.from != null || s.to != null) {
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (s.from != null) {
                         AssistChip(
                             onClick = { vm.startPick(Field.FROM) },
@@ -390,6 +391,18 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
             }
             Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) "Éviter (${s.avoidCount})" else "Éviter…") })
+                AssistChip(
+                    onClick = { vm.open(Screen.PREFS) },
+                    label = { Text("Réglages") },
+                    leadingIcon = { Icon(CarboIcons.Tune, null, tint = Navy, modifier = Modifier.size(16.dp)) },
+                )
+                if (s.from != null || s.to != null || s.fromText.isNotEmpty() || s.toText.isNotEmpty()) {
+                    AssistChip(
+                        onClick = vm::clearAll,
+                        label = { Text("Tout effacer") },
+                        leadingIcon = { Icon(CarboIcons.Clear, null, tint = Orange, modifier = Modifier.size(16.dp)) },
+                    )
+                }
             }
             LazyColumn(Modifier.fillMaxWidth()) {
                 if (s.editing != null && s.location != null) {

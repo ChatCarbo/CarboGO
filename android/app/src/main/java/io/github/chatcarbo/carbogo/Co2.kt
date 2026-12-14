@@ -17,19 +17,23 @@ fun formatCo2(grams: Int): String =
         "$grams g"
     }
 
-/** Valeur par défaut de l'« heure de pets de vache » (g CO₂e), si le paquet ne la donne pas. */
-const val COW_HOUR_G = 27.0
+/**
+ * Valeur par défaut du « litre de prout de vache » (g CO₂e), si le paquet ne
+ * la donne pas : 1 L de méthane = 0,668 g à 20 °C, × PRG100 27,0 (GIEC AR6).
+ */
+const val FART_LITRE_G = 18.0
 
 /**
- * Durée de pets de vache équivalente : « 13 h », puis « 2 j 16 h » au-delà
- * de 48 h ; « moins d'1 h » pour les petits trajets.
+ * Volume de prout de vache équivalent : « 22 L », « 1 400 L », puis
+ * « 12 m³ » au-delà de 10 000 L ; « moins d'1 L » pour les tout petits trajets.
  */
-fun formatCowHours(grams: Int, cowHour: Double = COW_HOUR_G): String {
-    val h = (grams / cowHour).roundToInt()
+fun formatLitres(grams: Int, fartLitre: Double = FART_LITRE_G): String {
+    val l = grams / fartLitre
     return when {
-        grams > 0 && h == 0 -> "moins d'1 h"
-        h > 48 -> if (h % 24 == 0) "${h / 24} j" else "${h / 24} j ${h % 24} h"
-        else -> "$h h"
+        grams > 0 && l < 1 -> "moins d'1 L"
+        l >= 10_000 -> "%.0f m³".format(java.util.Locale.FRANCE, l / 1000)
+        l >= 1000 -> "%,d L".format(java.util.Locale.FRANCE, l.roundToInt()).replace('\u202f', ' ').replace('\u00a0', ' ')
+        else -> "${l.roundToInt()} L"
     }
 }
 

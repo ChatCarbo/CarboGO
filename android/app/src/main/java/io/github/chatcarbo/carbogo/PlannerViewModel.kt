@@ -103,7 +103,7 @@ data class Tiles(
     val bikeSavedG: Int = 0,
 )
 
-enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, CO2, PETS, ACHIEVEMENTS }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -185,6 +185,8 @@ data class PlannerState(
     val minutes: Int? = null,
     /** « Arriver à » : `minutes` est l'heure d'arrivée voulue. */
     val arriveBy: Boolean = false,
+    /** Jours après aujourd'hui (0 = aujourd'hui), dans la limite du paquet horaires. */
+    val dayOffset: Int = 0,
     val plans: List<PlanInfo> = emptyList(),
     val selected: Int = 0,
     val sort: SortMode = SortMode.RAPIDE,
@@ -221,8 +223,8 @@ data class PlannerState(
     val justUnlocked: List<Achievement> = emptyList(),
     // Pets de vache et succès
     val cowUnit: Boolean = true,
-    /** g de CO₂e par heure de pets de vache (paquet de données). */
-    val cowHour: Double = COW_HOUR_G,
+    /** g de CO₂e par litre de prout de vache (paquet de données). */
+    val fartLitre: Double = FART_LITRE_G,
     val ecoSlack: Int = 10,
     val evening: Boolean = true,
     val eveningHour: Int = 21,
@@ -280,7 +282,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                             lines = lines,
                             dataVersion = version,
                             co2 = ledger.stats(LocalDate.now(PARIS)),
-                            cowHour = factors.cowHour.takeIf { h -> h > 0 } ?: COW_HOUR_G,
+                            fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
                         )
                     }
                     _state.value.location?.let { refreshNearby(it) }
@@ -313,6 +315,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             Screen.CO2 -> Screen.HOME
             Screen.PETS, Screen.ACHIEVEMENTS -> Screen.CO2
+            Screen.PREFS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
             Screen.PICK -> Screen.SEARCH
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
         }
@@ -464,7 +467,23 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 addresses = emptyList(),
             )
         }
-        if (_state.value.from != null && _state.value.to != null) plan()
+        // Pas de calcul automatique : on peut encore corriger l'autre champ,
+        // puis « Voir les itinéraires ».
+    }
+
+    /** « Tout effacer » : départ, arrivée, stations choisies, heure et évitements ponctuels. */
+    fun clearAll() {
+        _state.update {
+            it.copy(
+                from = null, to = null, fromText = "", toText = "",
+                fromStations = emptySet(), toStations = emptySet(),
+                tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
+                minutes = null, arriveBy = false, dayOffset = 0,
+                plans = emptyList(), tiles = null, error = null,
+                suggestions = emptyList(), addresses = emptyList(),
+                editing = Field.FROM,
+            )
+        }
     }
 
     /** Aller vers une gare depuis la position actuelle (ou le départ déjà choisi). */
@@ -494,19 +513,52 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(from = it.to, to = it.from, fromText = it.toText, toText = it.fromText, fromStations = it.toStations, toStations = it.fromStations)
         }
-        plan()
+        if (_state.value.screen == Screen.RESULTS) plan()
     }
 
+    /** Décale l'heure ; après 23:59 on passe au lendemain (et inversement), dans la limite des horaires. */
     fun shiftTime(deltaMinutes: Int) {
         _state.update {
-            val base = it.minutes ?: nowMinutes()
-            it.copy(minutes = (base + deltaMinutes).coerceIn(0, 1439))
+            val base = (it.minutes ?: nowMinutes()) + it.dayOffset * 1440 + deltaMinutes
+            val total = base.coerceIn(0, MAX_DAYS_AHEAD * 1440 + 1439)
+            it.copy(minutes = total % 1440, dayOffset = total / 1440)
         }
         plan()
     }
 
+    /** Jour choisi dans le calendrier (0 = aujourd'hui). */
+    fun setDay(offset: Int) {
+        _state.update { it.copy(dayOffset = offset.coerceIn(0, MAX_DAYS_AHEAD), minutes = it.minutes ?: nowMinutes()) }
+        plan()
+    }
+
+    /** Texte à partager pour le trajet affiché. */
+    fun shareText(): String? {
+        val s = _state.value
+        val p = s.selectedPlan ?: return null
+        fun t(m: UInt) = io.github.chatcarbo.carbogo.ui.formatTime(m)
+        val date = LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        val head = "${endpointLabel(s.from, p.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, p.legs.lastOrNull()?.toStation)}"
+        val day = if (s.dayOffset == 0) "aujourd'hui" else "le %02d/%02d".format(date.dayOfMonth, date.monthValue)
+        val lines = mutableListOf("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)")
+        p.legs.forEach { leg ->
+            when (leg.kind) {
+                LegType.RIDE -> {
+                    val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) } ?: "?"
+                    val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
+                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.name ?: "?"} à ${station(leg.toStation)?.name ?: "?"}"
+                }
+                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.name?.let { " jusqu'à $it" } ?: "")
+                LegType.TRANSFER -> {}
+            }
+        }
+        if (p.savedCo2G > 0u) lines += "CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}"
+        lines += "Calculé avec CarboGo, hors ligne et sans pistage."
+        return lines.joinToString("\n")
+    }
+
     fun resetTime() {
-        _state.update { it.copy(minutes = null, arriveBy = false) }
+        _state.update { it.copy(minutes = null, arriveBy = false, dayOffset = 0) }
         plan()
     }
 
@@ -542,7 +594,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState) = PlanRequest(
         from = from,
         to = to,
-        epochDay = today(),
+        epochDay = today() + _state.value.dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
@@ -571,7 +623,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _state.update { it.copy(plans = plans, selected = 0, searching = false) }
             } catch (e: CarboException) {
-                _state.update { it.copy(plans = emptyList(), searching = false, error = e.message) }
+                val msg = e.message.orEmpty()
+                val text = if ("horaires couvrent" in msg) {
+                    "Horaires expirés pour cette date : les données couvrent 14 jours. Mettez à jour les données ou choisissez une date plus proche."
+                } else {
+                    msg
+                }
+                _state.update { it.copy(plans = emptyList(), searching = false, error = text) }
             }
         }
     }
@@ -748,7 +806,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun closeSettings() {
         val hadPlans = _state.value.plans.isNotEmpty()
         _state.update { it.copy(avoidQuery = "", avoidCandidates = emptyList()) }
-        if (hadPlans) plan() else open(Screen.HOME)
+        val s = _state.value
+        if (hadPlans) plan() else open(if (s.from != null || s.to != null) Screen.SEARCH else Screen.HOME)
     }
 
     fun searchAvoid(text: String) {
@@ -952,7 +1011,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
-    /** Écran « Compteur de pets » : bilan du jour. */
+    /** Écran « Compteur de prouts » : bilan du jour. */
     fun openPets() {
         val today = LocalDate.now(PARIS)
         _state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }
@@ -1100,5 +1159,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         const val HERE_LABEL = "Ma position"
         const val WALK_SELECTED = -1
+        /** Le paquet horaires couvre 14 jours : aujourd'hui et les 13 suivants. */
+        const val MAX_DAYS_AHEAD = 13
     }
 }

@@ -33,7 +33,7 @@ class Prefs(context: Context) {
         get() = sp.getString("sort", null)
         set(v) = sp.edit().putString("sort", v).apply()
 
-    /** Compter en « heures de pets de vache » au lieu des grammes de CO₂. */
+    /** Compter en « litres de prout de vache » au lieu des grammes de CO₂. */
     var cowUnit: Boolean
         get() = sp.getBoolean("cow_unit", true)
         set(v) = sp.edit().putBoolean("cow_unit", v).apply()

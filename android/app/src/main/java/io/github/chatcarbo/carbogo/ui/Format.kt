@@ -14,7 +14,7 @@ fun formatTime(minutes: UInt): String {
 fun formatDuration(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "%d h %02d".format(minutes / 60, minutes % 60)
 
-val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Câble", "TER")
+val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER")
 
 fun modeName(mode: UInt): String = MODE_NAMES.getOrElse(mode.toInt()) { "?" }
 

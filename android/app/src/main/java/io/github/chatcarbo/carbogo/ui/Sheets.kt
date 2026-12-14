@@ -49,6 +49,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import io.github.chatcarbo.carbogo.AvoidCandidate
 import io.github.chatcarbo.carbogo.Co2Equivalent
@@ -58,11 +63,13 @@ import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.sortPlans
 import io.github.chatcarbo.carbogo.fastestIndex
 import io.github.chatcarbo.carbogo.lateness
-import io.github.chatcarbo.carbogo.formatCowHours
+import io.github.chatcarbo.carbogo.formatLitres
 import io.github.chatcarbo.carbogo.Achievement
 import io.github.chatcarbo.carbogo.Notifier
 import android.Manifest
 import android.app.TimePickerDialog
+import android.app.DatePickerDialog
+import io.github.chatcarbo.carbogo.PARIS
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,12 +120,35 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
             Segment("Arriver à", s.arriveBy) { vm.setArriveBy(true) }
         }
         val shown = s.minutes ?: vm.nowMinutes()
-        SmallChip(if (s.minutes == null) "Maintenant ✎" else "${formatTime(shown.toUInt())} ✎", s.minutes != null) {
+        SmallChip(if (s.minutes == null) "Maintenant ✎" else "${formatTime(shown.toUInt())} ✎", true) {
             TimePickerDialog(context, { _, h, m -> vm.setTime(h * 60 + m) }, shown / 60 % 24, shown % 60, true).show()
         }
-        SmallChip("−15 min", false) { vm.shiftTime(-15) }
-        SmallChip("+15 min", false) { vm.shiftTime(15) }
-        if (s.minutes != null) SmallChip("Maintenant", false) { vm.resetTime() }
+        val day = java.time.LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        SmallChip(dayLabel(s.dayOffset, day) + " ▾", s.dayOffset > 0) {
+            DatePickerDialog(context, { _, y, mo, d ->
+                vm.setDay(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt())
+            }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
+                val zone = java.time.ZoneId.systemDefault()
+                datePicker.minDate = java.time.LocalDate.now(PARIS).atStartOfDay(zone).toInstant().toEpochMilli()
+                datePicker.maxDate = java.time.LocalDate.now(PARIS).plusDays(PlannerViewModel.MAX_DAYS_AHEAD.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+            }.show()
+        }
+        // « ‹ −15m | +15m › » d'un seul bloc, puis « Maintenant » (maquette de Jérôme).
+        Row(
+            Modifier.border(1.dp, Hairline, RoundedCornerShape(18.dp)).background(Color.White, RoundedCornerShape(18.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("‹ −15m", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(-15) }.padding(horizontal = 12.dp, vertical = 8.dp))
+            Box(Modifier.width(1.dp).height(20.dp).background(Hairline))
+            Text("+15m ›", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(15) }.padding(horizontal = 12.dp, vertical = 8.dp))
+        }
+        Surface(onClick = vm::resetTime, shape = RoundedCornerShape(18.dp), color = Mist) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(CarboIcons.Timer, null, tint = Forest, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Maintenant", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink)
+            }
+        }
     }
     // Modes de recherche en onglets : réordonnent la même liste sans la vider.
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -153,15 +183,21 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     val worstG = s.plans.maxOfOrNull { it.co2G } ?: 0u
     val worstUnique = s.plans.count { it.co2G == worstG } == 1 && s.plans.size > 1
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Une seule carte par suite de lignes : les autres départs s'affichent dessous.
         val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy)
-        items(ordered, key = { it.index }) { (i, plan) ->
+        val groups = ordered.groupBy { (_, p) -> p.legs.mapNotNull { it.line } }.values.toList()
+        items(groups, key = { it.first().index }) { group ->
+            val (i, plan) = group.first()
             PlanCard(
                 plan,
                 s,
+                vm,
                 best = i == ordered.first().index,
                 fastest = fastest?.let { s.plans[it] }?.takeIf { i != fastest },
-                isFastest = i == fastest,
+                isFastest = group.any { it.index == fastest },
                 isWorst = worstUnique && plan.co2G == worstG,
+                others = group.drop(1).sortedBy { it.value.depart },
+                onOther = { vm.select(it) },
             ) { vm.select(i) }
         }
     }
@@ -198,7 +234,7 @@ private fun ModeTab(m: SortMode, on: Boolean, modifier: Modifier, onClick: () ->
     }
 }
 
-/** « 13 h de pets de vache » avec la petite vache, ou « 350 g de CO₂ ». */
+/** « 22 L de prout » avec la petite vache, ou « 350 g de CO₂ ». */
 @Composable
 fun Amount(
     grams: Int,
@@ -212,10 +248,10 @@ fun Amount(
 ) {
     if (s.cowUnit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CowIcon((fontSize.value + 3).dp)
+            CowIcon((fontSize.value + 6).dp)
             Spacer(Modifier.width(4.dp))
             Text(
-                prefix + formatCowHours(grams, s.cowHour) + (if (short) "" else " de pets de vache") + suffix,
+                prefix + formatLitres(grams, s.fartLitre) + (if (short) "" else " de prout") + suffix,
                 fontSize = fontSize,
                 fontWeight = weight,
                 color = color,
@@ -280,11 +316,15 @@ private fun SmallChip(text: String, active: Boolean, onClick: () -> Unit) {
 private fun PlanCard(
     plan: PlanInfo,
     s: PlannerState,
+    vm: PlannerViewModel,
     best: Boolean,
     /** Le plus rapide, pour la ligne de comparaison ; null pour le plus rapide lui-même. */
     fastest: PlanInfo?,
     isFastest: Boolean,
     isWorst: Boolean,
+    /** Autres départs de la même suite de lignes. */
+    others: List<IndexedValue<PlanInfo>> = emptyList(),
+    onOther: (Int) -> Unit = {},
     onClick: () -> Unit,
 ) {
     val lines = s.lines
@@ -352,6 +392,20 @@ private fun PlanCard(
                 } else if (plan.savedCo2G > 0u) {
                     Co2Badge(plan.savedCo2G.toInt())
                 }
+                // Badge dès la liste si une gare du trajet est hors forfait (ex. Creil).
+                if (plan.legs.any { leg -> listOf(leg.fromStation, leg.toStation).any { vm.station(it)?.navigo == false } }) {
+                    NavigoBadge()
+                }
+            }
+            if (others.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (s.arriveBy) "Ou partir à" else "Aussi à", fontSize = 13.sp, color = Muted)
+                    others.take(3).forEach { (j, p) ->
+                        Surface(onClick = { onOther(j) }, shape = RoundedCornerShape(10.dp), color = Mist) {
+                            Text(formatTime(p.depart), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                        }
+                    }
+                }
             }
             fastest?.let { f -> Comparison(plan, f, s) }
         }
@@ -360,7 +414,7 @@ private fun PlanCard(
 
 /**
  * Écart avec le plus rapide : « + 6 min mais − 45 % de CO₂ », puis, en pets
- * de vache, « 3 h de pets de vache au lieu de 20 h ».
+ * de vache, « 3 h de prout au lieu de 20 h ».
  */
 @Composable
 private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
@@ -385,13 +439,19 @@ private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
                 CowIcon(15.dp)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "${formatCowHours(pg, s.cowHour)} de pets de vache au lieu de ${formatCowHours(fg, s.cowHour)}, par rapport au plus rapide",
+                    "${formatLitres(pg, s.fartLitre)} de prout au lieu de ${formatLitres(fg, s.fartLitre)}, par rapport au plus rapide",
                     fontSize = 12.sp,
                     color = Muted,
                 )
             }
         }
     }
+}
+
+private fun dayLabel(offset: Int, d: java.time.LocalDate): String = when (offset) {
+    0 -> "Aujourd'hui"
+    1 -> "Demain"
+    else -> "%02d/%02d".format(d.dayOfMonth, d.monthValue)
 }
 
 // ------------------------------------------------------------------ détail
@@ -418,6 +478,21 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
                 Modifier.padding(bottom = 8.dp),
             )
         }
+    }
+    val shareCtx = LocalContext.current
+    TextButton(
+        onClick = {
+            vm.shareText()?.let { text ->
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                shareCtx.startActivity(android.content.Intent.createChooser(send, "Partager le trajet"))
+            }
+        },
+    ) {
+        Icon(CarboIcons.Share, null, tint = Forest, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Partager le trajet", color = Forest)
     }
     if (s.following) {
         OutlinedButton(onClick = vm::stopFollowing, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp)) {
@@ -468,7 +543,7 @@ private fun Co2Summary(plan: PlanInfo, s: PlannerState) {
         if (plan.savedCo2G > 0u) {
             val g = plan.savedCo2G.toInt()
             if (s.cowUnit) {
-                Amount(g, s, suffix = " évitées", fontSize = 17.sp, weight = FontWeight.Bold)
+                Amount(g, s, suffix = " évités", fontSize = 17.sp, weight = FontWeight.Bold)
                 Text("soit environ ${formatCo2(g)} de CO₂ · ${Co2Equivalent.forTrip(g)}", fontSize = 13.sp, color = Co2Green)
             } else {
                 Text("Environ ${formatCo2(g)} de CO₂ économisé", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
@@ -494,7 +569,7 @@ fun Co2Bar(label: String, grams: Int, max: Int, color: Color, s: PlannerState) {
             if (s.cowUnit) {
                 CowIcon(14.dp)
                 Spacer(Modifier.width(3.dp))
-                Text(formatCowHours(grams, s.cowHour), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+                Text(formatLitres(grams, s.fartLitre), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
             } else {
                 Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
             }
@@ -510,7 +585,7 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
     ) {
         Text("Vous êtes arrivé", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
         if (grams > 0) {
-            Amount(grams, s, prefix = "Environ ", suffix = " évitées, ajoutées au compteur", fontSize = 14.sp, weight = FontWeight.Normal)
+            Amount(grams, s, prefix = "Environ ", suffix = " évités, ajoutés au compteur", fontSize = 14.sp, weight = FontWeight.Normal)
             if (s.cowUnit) Hint("soit ${formatCo2(grams)} de CO₂")
         } else {
             Text("Trajet terminé.", fontSize = 14.sp, color = Co2Green)
@@ -699,12 +774,11 @@ private fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("Réglages", Modifier.weight(1f))
+        SectionTitle("À éviter", Modifier.weight(1f))
         Button(onClick = vm::closeSettings, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text("Terminé") }
     }
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text("À éviter", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             Hint("Modes de transport")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MODE_NAMES.forEachIndexed { i, name ->
@@ -750,38 +824,50 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
         }
-        item {
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            Text("CO₂ et pets de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-            SwitchRow("Compter en pets de vache", s.cowUnit, vm::setCowUnit)
-            Hint("Mode Écolo : retard accepté sur le plus rapide")
+    }
+}
+
+/** Écran « Réglages » : CO₂ et prouts, bilan du soir, accès aux évitements, À propos. */
+@Composable
+fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
+    Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
+        Column(
+            Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
+                Text("Réglages", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+            }
+            OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
+            }
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+        Text("CO₂ et prouts", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+        SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
+        Hint("Mode Écolo : retard accepté sur le plus rapide")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(5, 10, 15, 20).forEach { m ->
+                FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
+                    SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
+        if (s.evening) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(5, 10, 15, 20).forEach { m ->
-                    FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
-                }
-            }
-            SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
-            if (s.evening) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(19, 20, 21, 22).forEach { h ->
-                        FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
-                    }
-                }
-            }
-        }
-        item {
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-            Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
-            Hint(
-                "Heure de pets de vache = ${s.cowHour.roundToInt()} g de CO₂e : une vache laitière au pâturage émet 320 à 330 g de méthane par jour, " +
-                    "dont 5 à 10 % par les pets (Teagasc) ; PRG100 du méthane non fossile 27,0 (GIEC AR6) ; milieu de fourchette 0,66 kg par jour, divisé par 24. " +
-                    "Une unité ludique, pas une mesure scientifique ; les seuils des succès sont des choix de jeu.",
-            )
-            Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
-            Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
-            Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
-            Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
+                listOf(19, 20, 21, 22).forEach { h ->
+                    FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
+                                HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+        Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
+        Hint(
+            "Litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e : un litre de méthane pèse 0,668 g à 20 °C, " +
+                "et le PRG100 du méthane non fossile vaut 27,0 (GIEC AR6), soit 0,668 × 27 ≈ 18 g. " +
+                "Le volume de prout est donc le volume de méthane qui réchauffe autant que le CO₂ compté. " +
+                "Une unité ludique ; les seuils des succès sont des choix de jeu.",
+        )
+        Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
+        Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
+        Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
+        Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

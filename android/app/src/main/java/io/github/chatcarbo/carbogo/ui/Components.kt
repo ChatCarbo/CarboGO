@@ -31,6 +31,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -165,24 +171,61 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * La petite vache dessinée devant chaque compte de pets (jamais un emoji) :
- * cornes, tête blanche, tache, museau rose, d'après les maquettes validées.
+ * La vache vue de dos qui lâche un prout (d'après l'image de Jérôme), devant
+ * chaque compte de prouts, jamais un emoji : croupe tachetée, pattes, pis
+ * rose, queue levée et petit nuage vert. `animated` fait gonfler le nuage
+ * (grand format, écran « Compteur de prouts »).
  */
 @Composable
-fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(size).semantics { contentDescription = "vache" }) {
+fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean = false) {
+    val puff = if (animated) {
+        val t = rememberInfiniteTransition(label = "prout")
+        t.animateFloat(
+            initialValue = 0.75f,
+            targetValue = 1.15f,
+            animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "nuage",
+        ).value
+    } else {
+        1f
+    }
+    Canvas(modifier.size(size).semantics { contentDescription = "vache qui pète" }) {
         val u = this.size.minDimension / 24f
         fun o(x: Float, y: Float) = Offset(x * u, y * u)
-        drawLine(Ink, o(4f, 7f), o(7f, 9f), strokeWidth = 2f * u, cap = StrokeCap.Round)
-        drawLine(Ink, o(20f, 7f), o(17f, 9f), strokeWidth = 2f * u, cap = StrokeCap.Round)
-        val head = androidx.compose.ui.geometry.Size(14f * u, 13f * u)
-        drawOval(Color.White, topLeft = o(5f, 5.5f), size = head)
-        drawOval(Ink, topLeft = o(5f, 5.5f), size = head, style = Stroke(1.5f * u))
-        drawCircle(Ink, 1.9f * u, o(8.6f, 9f))
-        drawOval(CowPink, topLeft = o(7.5f, 13f), size = androidx.compose.ui.geometry.Size(9f * u, 6f * u))
-        drawCircle(Ink, 0.8f * u, o(10.5f, 16f))
-        drawCircle(Ink, 0.8f * u, o(13.5f, 16f))
-        drawCircle(Ink, 0.9f * u, o(9.6f, 12f))
-        drawCircle(Ink, 0.9f * u, o(14.4f, 12f))
+        fun sz(w: Float, h: Float) = androidx.compose.ui.geometry.Size(w * u, h * u)
+        val line = 1.1f * u
+        // Nuage de prout, à droite.
+        val cloud = Color(0xFFCDE8C2)
+        val cloudEdge = Color(0xFF5E9E52)
+        listOf(Triple(18.6f, 11.2f, 2.3f), Triple(21.0f, 9.4f, 1.7f), Triple(21.4f, 12.8f, 1.6f)).forEach { (x, y, r) ->
+            drawCircle(cloud, r * u * puff, o(x, y))
+            drawCircle(cloudEdge, r * u * puff, o(x, y), style = Stroke(0.7f * u))
+        }
+        // Petits traits de mouvement.
+        drawLine(cloudEdge, o(17.2f, 6.6f), o(18.4f, 5.6f), strokeWidth = 0.8f * u, cap = StrokeCap.Round)
+        drawLine(cloudEdge, o(17.8f, 15.6f), o(19.0f, 16.4f), strokeWidth = 0.8f * u, cap = StrokeCap.Round)
+        // Pattes et sabots.
+        for (x in listOf(4.6f, 11.4f)) {
+            drawRoundRect(Color.White, topLeft = o(x, 14.5f), size = sz(2.8f, 6.5f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.8f * u))
+            drawRoundRect(Ink, topLeft = o(x, 14.5f), size = sz(2.8f, 6.5f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.8f * u), style = Stroke(line))
+            drawRoundRect(Ink, topLeft = o(x, 19.6f), size = sz(2.8f, 1.6f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(0.5f * u))
+        }
+        // Croupe.
+        drawRoundRect(Color.White, topLeft = o(2.6f, 3.6f), size = sz(13.6f, 12.6f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * u))
+        // Taches.
+        drawOval(Ink, topLeft = o(4.2f, 6.0f), size = sz(4.0f, 3.0f))
+        drawOval(Ink, topLeft = o(10.8f, 9.8f), size = sz(3.6f, 3.4f))
+        drawOval(Ink, topLeft = o(6.2f, 12.4f), size = sz(2.2f, 1.6f))
+        drawRoundRect(Ink, topLeft = o(2.6f, 3.6f), size = sz(13.6f, 12.6f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f * u), style = Stroke(line))
+        // Pis rose entre les pattes.
+        drawOval(CowPink, topLeft = o(7.6f, 14.8f), size = sz(3.6f, 2.6f))
+        drawOval(Ink, topLeft = o(7.6f, 14.8f), size = sz(3.6f, 2.6f), style = Stroke(0.7f * u))
+        // Queue levée sur le côté, avec sa touffe.
+        val tail = androidx.compose.ui.graphics.Path().apply {
+            moveTo(9.4f * u, 3.8f * u)
+            quadraticTo(11.5f * u, 0.6f * u, 15.6f * u, 2.0f * u)
+        }
+        drawPath(tail, Ink, style = Stroke(line, cap = StrokeCap.Round))
+        drawCircle(Ink, 1.2f * u, o(16.3f, 2.3f))
     }
 }
