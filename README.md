@@ -40,13 +40,13 @@ données, ni services Google.
 - **Quatre modes de recherche** : Rapide, Confort (moins de correspondances), Écolo
   (le meilleur compromis entre temps et CO₂) et Sobre (le moins émetteur), avec
   « Partir à » ou « Arriver à » une heure modifiable. Chaque trajet se compare au
-  plus rapide : « + 6 min mais − 85 % de CO₂ », avec l'écart en pets de vache.
-- **Pets de vache** : une unité ludique, avec la vache vue de dos qui pète, pour
-  compter le CO₂ évité. Par convention de jeu, un pet vaut le CO₂e d'un litre de
-  méthane : 0,668 g à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
+  plus rapide : « + 6 min mais − 85 % de CO₂ », avec l'écart en litres de prout.
+- **Litres de prout** : une unité ludique, avec la vache vue de dos qui pète, pour
+  compter le CO₂ évité. Par convention de jeu, le prout compte comme du méthane pur,
+  et un litre vaut : 0,668 g de méthane à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
   [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
   soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
-  Un compteur de pets en fin de journée face à la voiture, et six succès à débloquer
+  Un compteur de prout en fin de journée face à la voiture, et six succès à débloquer
   (Petite vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois
   au vert).
 - **Feuille de route, dans l'ordre :**
@@ -76,7 +76,7 @@ données, ni services Google.
 | Renommage CarboGO | fait |
 | Localisation instantanée | fait |
 | CO₂ économisé, « Y aller » et recalcul du trajet | fait |
-| Modes Rapide / Confort / Écolo / Sobre, pets de vache, succès | fait |
+| Modes Rapide / Confort / Écolo / Sobre, litres de prout, succès | fait |
 | Marche guidée en temps réel | fait |
 | 1. Temps réel PRIM, perturbations et contournements | à faire |
 | 2. Horaires hebdomadaires (routine automatique) | à faire |
