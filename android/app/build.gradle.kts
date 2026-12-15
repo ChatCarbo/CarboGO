@@ -25,6 +25,12 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // Adresses publiques du relais temps réel (relay/README.md), données par
+        // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
+        fun conf(env: String, prop: String): String =
+            (System.getenv(env)?.takeIf { it.isNotBlank() } ?: findProperty(prop) as String? ?: "")
+                .trim().trimEnd('/').replace("\"", "")
+        buildConfigField("String", "RELAY_URL", "\"${conf("CARBOGO_RELAY_URL", "carbogo.relayUrl")}\"")
     }
 
     signingConfigs {

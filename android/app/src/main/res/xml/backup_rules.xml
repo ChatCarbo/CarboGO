@@ -2,4 +2,6 @@
 <!-- Android 11 et avant : le compteur de CO₂ ne part pas dans les sauvegardes. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="carbogo_co2.xml" />
+    <!-- Clé PRIM personnelle : chiffrée par une clé du Keystore, inutilisable ailleurs. -->
+    <exclude domain="sharedpref" path="secret.xml" />
 </full-backup-content>

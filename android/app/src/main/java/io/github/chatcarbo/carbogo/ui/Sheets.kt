@@ -191,7 +191,8 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     LaunchedEffect(s.sort, s.plans) { listState.scrollToItem(0) }
     LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Une seule carte par suite de lignes : les autres départs s'affichent dessous.
-        val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy)
+        // Trajets de contournement d'une ligne interrompue en tête de liste.
+        val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy).sortedBy { it.index !in s.detours }
         val groups = ordered.groupBy { (_, p) -> p.legs.mapNotNull { it.line } }.values.toList()
         items(groups, key = { it.first().index }) { group ->
             val (i, plan) = group.first()
@@ -205,6 +206,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 isWorst = worstUnique && plan.co2G == worstG,
                 others = group.drop(1).sortedBy { it.value.depart },
                 onOther = { vm.select(it) },
+                note = s.detours[i],
             ) { vm.select(i) }
         }
     }
@@ -332,6 +334,8 @@ private fun PlanCard(
     /** Autres départs de la même suite de lignes. */
     others: List<IndexedValue<PlanInfo>> = emptyList(),
     onOther: (Int) -> Unit = {},
+    /** « Évite RER B (interrompu) » pour un trajet de contournement. */
+    note: String? = null,
     onClick: () -> Unit,
 ) {
     val lines = s.lines
@@ -343,9 +347,15 @@ private fun PlanCard(
         modifier = Modifier.fillMaxWidth().border(if (best) 2.dp else 1.dp, if (best) Forest else Hairline, RoundedCornerShape(16.dp)),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (isFastest && s.plans.size > 1) {
+            note?.let { Text(it.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AlertRed, letterSpacing = 0.6.sp) }
+            if (isFastest && s.plans.size > 1 && note == null) {
                 Text("LE PLUS RAPIDE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Forest, letterSpacing = 0.6.sp)
             }
+            // Ligne interrompue sur ce trajet : prévenir avant même d'ouvrir le détail.
+            plan.legs.mapNotNull { it.line }.distinct()
+                .mapNotNull { idx -> lines[idx]?.takeIf { s.lineAlerts[idx] == io.github.chatcarbo.carbogo.Severity.BLOCKING } }
+                .takeIf { it.isNotEmpty() }
+                ?.let { cut -> Text("${cut.joinToString(", ") { lineLabel(it) }} : trafic interrompu", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = AlertRed) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FlowRow(
                     Modifier.weight(1f),
@@ -366,6 +376,7 @@ private fun PlanCard(
                 )
             }
             PlanBar(plan, lines)
+            firstRide?.let { legLive(it, s) }?.match?.let { MatchStatus(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     firstRide?.let { "Départ ${formatTime(it.depart)} · " } ?: "",
@@ -663,6 +674,8 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         ).joinToString(" · "),
                     )
                     if (line?.replacement == true) Hint("Bus de remplacement")
+                    LegLiveRow(leg, s)
+                    line?.let { LineAlerts(it, s) }
                     if (to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         line?.let { l -> StepButton("Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
@@ -854,6 +867,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
                 Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
             }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            RealtimePrefs(s, vm)
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             Text("CO₂ et prouts de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
             Hint("Mode Écolo : retard accepté sur le plus rapide")
@@ -878,6 +893,7 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
                     "(0,668 g de méthane par litre à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
                     "Les seuils des succès sont aussi des choix de jeu.",
             )
+            Hint("Temps réel et info trafic : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
             Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")

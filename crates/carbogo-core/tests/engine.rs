@@ -428,3 +428,22 @@ fn recherche_de_gares_tolerante() {
     assert!(e.network.search("paris", 5).unwrap().is_empty() || first("paris").contains("Paris"));
     assert!(e.network.search("zzz", 5).unwrap().is_empty());
 }
+
+#[test]
+fn zones_d_arret_pour_le_temps_reel() {
+    let (_d, e) = engine();
+    let chat = station(&e, "Châtelet");
+    let areas = e.network.station_areas(chat);
+    assert!(areas.contains(&"A_CHAT_M".to_string()), "{areas:?}");
+    assert!(areas.contains(&"A_CHAT_R".to_string()), "{areas:?}");
+    assert_eq!(carbogo_core::area_number("IDFM:71264"), Some("71264"));
+    assert_eq!(
+        carbogo_core::area_number("STIF:StopArea:SP:71264:"),
+        Some("71264")
+    );
+    assert_eq!(
+        carbogo_core::area_number("stop_area:IDFM:monomodalStopPlace:47900"),
+        Some("47900")
+    );
+    assert_eq!(carbogo_core::area_number("A_CHAT_M"), None);
+}

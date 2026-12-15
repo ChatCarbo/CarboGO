@@ -1,0 +1,14 @@
+# Relais CarboGO : Cloudflare Worker (offre gratuite) + bucket R2 privé (pas d'accès public).
+# Guide de mise en ligne : relay/README.md. La clé PRIM est un secret :
+#   npx wrangler secret put PRIM_KEY
+name = "carbogo-relais"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+# Info trafic toutes les 2 minutes (720 appels PRIM par jour).
+crons = ["*/2 * * * *"]
+
+[[r2_buckets]]
+binding = "TRAFFIC"
+bucket_name = "carbogo-trafic"

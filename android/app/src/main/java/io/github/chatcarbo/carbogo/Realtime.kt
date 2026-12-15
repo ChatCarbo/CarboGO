@@ -1,0 +1,439 @@
+package io.github.chatcarbo.carbogo
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.KeyStore
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Un passage à une zone d'arrêt : heures en secondes depuis 1970 (UTC). */
+data class Visit(
+    val line: String?,
+    val destination: String,
+    val aimedS: Long?,
+    val expectedS: Long,
+    val status: String?,
+    val platform: String?,
+) {
+    val cancelled: Boolean get() = status == "cancelled" || status == "missed" || status == "notexpected"
+    /** Retard en minutes, si l'heure prévue est connue. */
+    val delayMin: Int? get() = aimedS?.let { ((expectedS - it) / 60).toInt() }
+}
+
+enum class Severity { INFO, DISTURBED, BLOCKING }
+
+data class Disruption(
+    val id: String,
+    val severity: Severity,
+    val cause: String?,
+    val title: String,
+    val message: String,
+    /** Périodes au format PRIM, heure de Paris : « 20261214T221500 ». */
+    val periods: List<Pair<String, String>>,
+)
+
+/** Perturbation d'une ligne : toute la ligne, ou seulement des zones d'arrêt (numéros IDFM). */
+data class LineImpact(val disruptionId: String, val whole: Boolean, val stops: List<String>)
+
+data class Traffic(
+    val updatedMs: Long,
+    val disruptions: Map<String, Disruption>,
+    /** Clé : identifiant GTFS de la ligne, « IDFM:C01742 ». */
+    val lines: Map<String, List<LineImpact>>,
+) {
+    /** Perturbations en cours sur une ligne, les plus graves d'abord (info seule exclue). */
+    fun active(lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): List<Pair<Disruption, LineImpact>> {
+        val stamp = now.format(STAMP)
+        return lines[lineId].orEmpty().mapNotNull { impact ->
+            val d = disruptions[impact.disruptionId] ?: return@mapNotNull null
+            if (d.severity == Severity.INFO) return@mapNotNull null
+            if (d.periods.none { (b, e) -> b <= stamp && stamp <= e }) return@mapNotNull null
+            d to impact
+        }.sortedByDescending { it.first.severity }
+    }
+
+    companion object {
+        val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
+    }
+}
+
+/** Réponses PRIM et du relais transformées en [Visit] et [Traffic] (même logique que relay/src/prim.js). */
+object PrimParse {
+    private fun value(x: Any?): String? = when (x) {
+        null, JSONObject.NULL -> null
+        is JSONArray -> if (x.length() > 0) value(x.opt(0)) else null
+        is JSONObject -> x.optString("value").ifEmpty { null }
+        else -> x.toString()
+    }
+
+    fun lineId(ref: String?): String? = ref?.let { Regex("C\\d{5}").find(it)?.value }?.let { "IDFM:$it" }
+
+    fun areaNumber(id: String?): String? = id?.trimEnd(':')?.substringAfterLast(':')?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+
+    private fun seconds(iso: String?): Long? = iso?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() }
+
+    /** Réponse SIRI stop-monitoring de PRIM. */
+    fun stopMonitoring(json: JSONObject, nowS: Long = System.currentTimeMillis() / 1000): List<Visit> {
+        val visits = json.optJSONObject("Siri")?.optJSONObject("ServiceDelivery")
+            ?.optJSONArray("StopMonitoringDelivery")?.optJSONObject(0)?.optJSONArray("MonitoredStopVisit") ?: return emptyList()
+        val out = ArrayList<Visit>()
+        for (i in 0 until visits.length()) {
+            val j = visits.optJSONObject(i)?.optJSONObject("MonitoredVehicleJourney") ?: continue
+            val c = j.optJSONObject("MonitoredCall") ?: continue
+            val aimed = seconds(c.optString("AimedDepartureTime").ifEmpty { c.optString("AimedArrivalTime") }.ifEmpty { null })
+            val expected = seconds(c.optString("ExpectedDepartureTime").ifEmpty { c.optString("ExpectedArrivalTime") }.ifEmpty { null }) ?: aimed ?: continue
+            if (expected < nowS - 60) continue
+            out += Visit(
+                line = lineId(value(j.opt("LineRef"))),
+                destination = value(c.opt("DestinationDisplay")) ?: value(j.opt("DestinationName")) ?: "",
+                aimedS = aimed,
+                expectedS = expected,
+                status = (c.optString("DepartureStatus").ifEmpty { c.optString("ArrivalStatus") }).lowercase().ifEmpty { null },
+                platform = value(c.opt("ArrivalPlatformName")) ?: value(c.opt("DeparturePlatformName")),
+            )
+        }
+        return out.sortedBy { it.expectedS }.take(30)
+    }
+
+    /** Passages au format réduit du relais : [{ l, d, a, e, s, q }]. */
+    fun relayVisits(arr: JSONArray?): List<Visit> {
+        arr ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            Visit(
+                line = o.optString("l").ifEmpty { null }.takeUnless { o.isNull("l") },
+                destination = o.optString("d"),
+                aimedS = if (o.isNull("a")) null else o.optLong("a"),
+                expectedS = o.optLong("e"),
+                status = if (o.isNull("s")) null else o.optString("s").lowercase(),
+                platform = if (o.isNull("q")) null else o.optString("q"),
+            )
+        }
+    }
+
+    private fun severity(s: String?): Severity {
+        val u = s.orEmpty().uppercase()
+        return when {
+            u.startsWith("BLOCK") || u.startsWith("BLOQU") -> Severity.BLOCKING
+            u.startsWith("DISTURB") || u.startsWith("PERTURB") -> Severity.DISTURBED
+            else -> Severity.INFO
+        }
+    }
+
+    fun plainText(html: String?): String = html.orEmpty()
+        .replace(Regex("(?i)<br\\s*/?>"), "\n")
+        .replace(Regex("(?i)</p>"), "\n")
+        .replace(Regex("<[^>]*>"), "")
+        .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+        .replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
+        .replace(Regex("[ \\t]+"), " ")
+        .replace(Regex("\\n\\s*\\n+"), "\n")
+        .trim()
+        .take(1500)
+
+    /** Info trafic globale brute de PRIM (disruptions_bulk v2), clé personnelle. */
+    fun bulkDisruptions(json: JSONObject, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Traffic {
+        val stamp = now.format(Traffic.STAMP)
+        val disruptions = HashMap<String, Disruption>()
+        val ds = json.optJSONArray("disruptions") ?: JSONArray()
+        for (i in 0 until ds.length()) {
+            val d = ds.optJSONObject(i) ?: continue
+            val id = d.optString("id")
+            if (id.isEmpty()) continue
+            val ps = d.optJSONArray("applicationPeriods") ?: JSONArray()
+            val periods = (0 until ps.length()).mapNotNull { k ->
+                val p = ps.optJSONObject(k) ?: return@mapNotNull null
+                p.optString("begin") to p.optString("end").ifEmpty { "99991231T235959" }
+            }.filter { it.second >= stamp }
+            if (periods.isEmpty()) continue
+            disruptions[id] = Disruption(
+                id, severity(d.optString("severity")), d.optString("cause").ifEmpty { null },
+                plainText(d.optString("title")).take(200), plainText(d.optString("message")), periods,
+            )
+        }
+        return Traffic(System.currentTimeMillis(), disruptions, linesFrom(json.optJSONArray("lines"), disruptions.keys))
+    }
+
+    /** Fichier traffic.json du relais. */
+    fun relayTraffic(json: JSONObject): Traffic {
+        val disruptions = HashMap<String, Disruption>()
+        val ds = json.optJSONObject("disruptions") ?: JSONObject()
+        ds.keys().forEach { id ->
+            val d = ds.getJSONObject(id)
+            val ps = d.optJSONArray("periods") ?: JSONArray()
+            val periods = (0 until ps.length()).mapNotNull { k ->
+                ps.optJSONArray(k)?.let { it.optString(0) to it.optString(1) }
+            }
+            val sev = when (d.optString("sev")) {
+                "blocking" -> Severity.BLOCKING
+                "disturbed" -> Severity.DISTURBED
+                else -> Severity.INFO
+            }
+            disruptions[id] = Disruption(id, sev, d.optString("cause").ifEmpty { null }, d.optString("title"), d.optString("msg"), periods)
+        }
+        val updated = runCatching { Instant.parse(json.optString("updated")).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
+        val lines = HashMap<String, List<LineImpact>>()
+        val ls = json.optJSONObject("lines") ?: JSONObject()
+        ls.keys().forEach { lineId ->
+            val arr = ls.getJSONArray(lineId)
+            lines[lineId] = (0 until arr.length()).map { k ->
+                val o = arr.getJSONObject(k)
+                val st = o.optJSONArray("stops") ?: JSONArray()
+                LineImpact(o.optString("d"), o.optBoolean("whole"), (0 until st.length()).map { st.optString(it) })
+            }
+        }
+        return Traffic(updated, disruptions, lines)
+    }
+
+    private fun linesFrom(ls: JSONArray?, keep: Set<String>): Map<String, List<LineImpact>> {
+        val out = HashMap<String, List<LineImpact>>()
+        ls ?: return out
+        for (i in 0 until ls.length()) {
+            val l = ls.optJSONObject(i) ?: continue
+            val id = lineId(l.optString("id")) ?: continue
+            val byD = LinkedHashMap<String, Pair<Boolean, MutableList<String>>>()
+            val objs = l.optJSONArray("impactedObjects") ?: continue
+            for (k in 0 until objs.length()) {
+                val o = objs.optJSONObject(k) ?: continue
+                val type = o.optString("type").lowercase()
+                val ids = o.optJSONArray("disruptionIds") ?: continue
+                for (m in 0 until ids.length()) {
+                    val did = ids.optString(m)
+                    if (did !in keep) continue
+                    val (whole, stops) = byD.getOrPut(did) { false to mutableListOf() }
+                    val n = areaNumber(o.optString("id"))
+                    val isWhole = whole || type == "line" || type == "route" || type == "network" || n == null
+                    if (!isWhole && n != null && n !in stops) stops += n
+                    byD[did] = isWhole to stops
+                }
+            }
+            if (byD.isNotEmpty()) out[id] = byD.map { (d, v) -> LineImpact(d, v.first, v.second) }
+        }
+        return out
+    }
+}
+
+/**
+ * Clé PRIM personnelle (secours) : chiffrée par une clé de l'Android Keystore,
+ * jamais envoyée ailleurs qu'à PRIM, exclue des sauvegardes.
+ */
+class KeyVault(context: Context) {
+    private val prefs = context.getSharedPreferences("secret", Context.MODE_PRIVATE)
+
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build(),
+        )
+        return gen.generateKey()
+    }
+
+    fun get(): String? = runCatching {
+        val data = prefs.getString("prim", null) ?: return null
+        val bytes = Base64.decode(data, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12))
+        String(c.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8)
+    }.getOrNull()
+
+    fun set(value: String?) {
+        val v = value?.trim().orEmpty()
+        if (v.isEmpty()) {
+            prefs.edit().remove("prim").apply()
+            return
+        }
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, key())
+        val out = c.iv + c.doFinal(v.toByteArray(Charsets.UTF_8))
+        prefs.edit().putString("prim", Base64.encodeToString(out, Base64.NO_WRAP)).apply()
+    }
+
+    companion object {
+        private const val ALIAS = "carbogo-prim"
+    }
+}
+
+/** Résultat pour une zone d'arrêt : passages, ou erreur (quota, réseau). */
+data class StopLive(val visits: List<Visit>, val error: String? = null)
+
+/**
+ * Temps réel : prochains passages et info trafic, par le relais CarboGO ou,
+ * si l'utilisateur a saisi sa clé, directement chez PRIM. Appels bloquants, à
+ * lancer hors du fil principal. Caches : 30 s par zone d'arrêt, 2 min pour
+ * l'info trafic (3 min avec la clé personnelle), dernière info trafic gardée
+ * sur le téléphone pour l'afficher sans réseau.
+ */
+class RealtimeClient(context: Context) {
+    private val vault = KeyVault(context)
+    private val trafficFile = File(context.filesDir, "trafic.json")
+    private val etagFile = File(context.filesDir, "trafic.etag")
+    private val stopCache = HashMap<String, Pair<Long, StopLive>>()
+    private var traffic: Traffic? = null
+    /**
+     * Dernière lecture de l'info trafic. Gardée entre deux lancements (date du
+     * fichier) : rouvrir l'app ne relit pas le bucket R2 avant le délai.
+     */
+    private var trafficAt = trafficFile.takeIf { it.exists() }?.lastModified() ?: 0L
+    private var etag: String? = runCatching { etagFile.readText().trim().ifEmpty { null } }.getOrNull()
+
+    @Volatile
+    private var personal: String? = vault.get()
+
+    val relayConfigured: Boolean get() = BuildConfig.RELAY_URL.isNotEmpty()
+    val hasPersonalKey: Boolean get() = !personal.isNullOrEmpty()
+    val available: Boolean get() = relayConfigured || hasPersonalKey
+
+    fun setPersonalKey(key: String?) {
+        vault.set(key)
+        personal = vault.get()
+        synchronized(stopCache) { stopCache.clear() }
+        trafficAt = 0
+    }
+
+    /** Dernière info trafic gardée sur le téléphone. */
+    fun cachedTraffic(): Traffic? {
+        traffic?.let { return it }
+        return runCatching { PrimParse.relayTraffic(JSONObject(trafficFile.readText())) }.getOrNull()?.also { traffic = it }
+    }
+
+    /** Prochains passages de zones d'arrêt (numéros IDFM). */
+    fun arrivals(areas: Collection<String>): Map<String, StopLive> {
+        val now = System.currentTimeMillis()
+        val out = HashMap<String, StopLive>()
+        val todo = ArrayList<String>()
+        synchronized(stopCache) {
+            for (a in areas.distinct()) {
+                val hit = stopCache[a]
+                if (hit != null && hit.first > now) out[a] = hit.second else todo += a
+            }
+        }
+        if (todo.isEmpty()) return out
+        val key = personal
+        val fresh: Map<String, StopLive> = when {
+            !key.isNullOrEmpty() -> todo.associateWith { direct(it, key) }
+            relayConfigured -> todo.chunked(10).flatMap { relay(it).entries }.associate { it.key to it.value }
+            else -> emptyMap()
+        }
+        synchronized(stopCache) {
+            fresh.forEach { (a, live) -> stopCache[a] = (now + if (live.error == null) 30_000 else 10_000) to live }
+        }
+        return out + fresh
+    }
+
+    private fun direct(area: String, key: String): StopLive {
+        val ref = URLEncoder.encode("STIF:StopArea:SP:$area:", "UTF-8")
+        return when (val r = get("$PRIM/stop-monitoring?MonitoringRef=$ref", mapOf("apikey" to key))) {
+            is Http.Ok -> StopLive(PrimParse.stopMonitoring(JSONObject(r.body)))
+            is Http.Fail -> StopLive(emptyList(), r.reason)
+            Http.NotModified -> StopLive(emptyList(), "réponse vide")
+        }
+    }
+
+    private fun relay(areas: List<String>): Map<String, StopLive> {
+        val r = get("${BuildConfig.RELAY_URL}/arrivals?stops=${areas.joinToString(",")}")
+        if (r !is Http.Ok) {
+            val reason = (r as? Http.Fail)?.reason ?: "relais"
+            return areas.associateWith { StopLive(emptyList(), reason) }
+        }
+        val stops = JSONObject(r.body).optJSONObject("stops") ?: JSONObject()
+        return areas.associateWith { a ->
+            val o = stops.optJSONObject(a) ?: return@associateWith StopLive(emptyList(), "absent")
+            if (o.has("error")) StopLive(emptyList(), if (o.optString("error") == "quota") "quota" else o.optString("error"))
+            else StopLive(PrimParse.relayVisits(o.optJSONArray("visits")))
+        }
+    }
+
+    /**
+     * Info trafic, relue au plus toutes les 5 min (lecture automatique) ou
+     * toutes les 2 min (bouton « Actualiser »), jamais en arrière-plan (l'app
+     * ne l'appelle qu'au premier plan). Le relais la met à jour toutes les
+     * 2 min : avec If-None-Match, une info inchangée ne se retélécharge pas.
+     * Chaque relecture compte comme une requête du Worker (100 000 par jour dans
+     * l'offre gratuite) : moins on relit, plus elle couvre d'utilisateurs.
+     */
+    fun traffic(force: Boolean = false): Traffic? {
+        val now = System.currentTimeMillis()
+        val ttl = if (force) MIN_TRAFFIC_MS else AUTO_TRAFFIC_MS
+        if (now - trafficAt < ttl) return cachedTraffic()
+        trafficAt = now
+        val key = personal
+        val fresh: Traffic? = when {
+            !key.isNullOrEmpty() -> (get("$PRIM/disruptions_bulk/disruptions/v2", mapOf("apikey" to key)) as? Http.Ok)
+                ?.let { runCatching { PrimParse.bulkDisruptions(JSONObject(it.body)) }.getOrNull() }
+            relayConfigured -> {
+                // Lu par le Worker, jamais par un lien R2 public : aucun risque de facturation.
+                val headers = etag?.let { mapOf("If-None-Match" to it) }.orEmpty()
+                when (val r = get("${BuildConfig.RELAY_URL}/traffic", headers)) {
+                    is Http.Ok -> runCatching {
+                        etag = r.etag
+                        runCatching { etagFile.writeText(r.etag.orEmpty()) }
+                        trafficFile.writeText(r.body)
+                        PrimParse.relayTraffic(JSONObject(r.body))
+                    }.getOrNull()
+                    Http.NotModified -> {
+                        runCatching { trafficFile.setLastModified(now) }
+                        cachedTraffic()
+                    }
+                    is Http.Fail -> null
+                }
+            }
+            else -> null
+        }
+        if (fresh != null) traffic = fresh
+        return fresh ?: cachedTraffic()
+    }
+
+    private sealed interface Http {
+        data class Ok(val body: String, val etag: String?) : Http
+        data object NotModified : Http
+        data class Fail(val reason: String) : Http
+    }
+
+    private fun get(url: String, headers: Map<String, String> = emptyMap()): Http = try {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 5000
+            conn.readTimeout = 8000
+            conn.setRequestProperty("User-Agent", "CarboGO")
+            conn.setRequestProperty("Accept", "application/json")
+            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            when (val code = conn.responseCode) {
+                200 -> Http.Ok(conn.inputStream.bufferedReader().use { it.readText() }, conn.getHeaderField("ETag"))
+                304 -> Http.NotModified
+                429 -> Http.Fail("quota")
+                401, 403 -> Http.Fail("clé refusée")
+                else -> Http.Fail("erreur $code")
+            }
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        Http.Fail("hors ligne")
+    }
+
+    companion object {
+        private const val PRIM = "https://prim.iledefrance-mobilites.fr/marketplace"
+        /** Lecture automatique de l'info trafic : au plus toutes les 5 min. */
+        const val AUTO_TRAFFIC_MS = 5 * 60_000L
+        /** Bouton « Actualiser » : au plus toutes les 2 min, le rythme du relais. */
+        const val MIN_TRAFFIC_MS = 2 * 60_000L
+    }
+}

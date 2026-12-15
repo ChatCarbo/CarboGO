@@ -22,6 +22,7 @@ import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.PlanRequest
 import io.github.chatcarbo.carbogo.core.StationInfo
 import io.github.chatcarbo.carbogo.ui.hexColor
+import io.github.chatcarbo.carbogo.ui.lineLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,7 +105,7 @@ data class Tiles(
     val bikeSavedG: Int = 0,
 )
 
-enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -233,6 +234,17 @@ data class PlannerState(
     val achievements: List<AchievementState> = emptyList(),
     /** Chemins piétons dans les rues (IGN), par marche : clé = [walkKey] du tracé d'origine. */
     val streetPaths: Map<String, List<GeoPoint>> = emptyMap(),
+    // Temps réel PRIM (relais CarboGO ou clé personnelle)
+    val realtime: Boolean = false,
+    val relayConfigured: Boolean = false,
+    val personalKey: Boolean = false,
+    /** Prochains passages par gare (index de gare). */
+    val live: Map<UInt, StopLive> = emptyMap(),
+    val traffic: Traffic? = null,
+    /** Gravité de la perturbation en cours, par ligne (index de ligne). */
+    val lineAlerts: Map<UInt, Severity> = emptyMap(),
+    /** Trajets de contournement ajoutés à la liste : index du trajet -> « Évite RER B (interrompu) ». */
+    val detours: Map<Int, String> = emptyMap(),
 ) {
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
@@ -263,6 +275,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val ledger = Co2Ledger(app)
     private val walkRouter = WalkRouter(app.cacheDir)
+    private val rt = RealtimeClient(app)
+    private var liveJob: Job? = null
+    private var foreground = false
+    private var lastTouch = 0L
     private var streetJob: Job? = null
     private var co2Factors: Co2FactorsInfo? = null
     private val _state = MutableStateFlow(
@@ -309,6 +325,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                     _state.value.location?.let { refreshNearby(it) }
+                    _state.update { it.copy(realtime = rt.available, relayConfigured = rt.relayConfigured, personalKey = rt.hasPersonalKey) }
+                    val cached = withContext(Dispatchers.IO) { rt.cachedTraffic() }
+                    applyTraffic(cached)
+                    startLive()
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
@@ -338,6 +358,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             Screen.CO2 -> Screen.HOME
             Screen.PETS, Screen.ACHIEVEMENTS -> Screen.CO2
+            Screen.TRAFFIC -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
             Screen.PREFS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
             Screen.PICK -> Screen.SEARCH
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
@@ -603,6 +624,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun select(i: Int) {
         _state.update { it.copy(selected = i, screen = Screen.DETAIL) }
         loadStreetPaths()
+        touch()
+        refreshLive()
     }
 
     private fun place(e: Endpoint, chosen: Set<UInt>): PlaceArg? {
@@ -647,7 +670,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
-                _state.update { it.copy(plans = plans, selected = 0, searching = false) }
+                _state.update { it.copy(plans = plans, selected = 0, searching = false, detours = emptyMap(), live = emptyMap()) }
+                touch()
+                addDetours(c, from, to, minutes, s, plans)
+                refreshLive()
             } catch (e: CarboException) {
                 val msg = e.message.orEmpty()
                 val text = if ("horaires couvrent" in msg) {
@@ -1088,6 +1114,154 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             best = minOf(best, kotlin.math.sqrt(cx * cx + cy * cy))
         }
         return best
+    }
+
+    // ---------------------------------------------------------------- temps réel et info trafic
+
+    /** Appelé par l'activité : le temps réel ne tourne qu'au premier plan. */
+    fun setForeground(on: Boolean) {
+        foreground = on
+        if (on) {
+            touch()
+            startLive()
+        } else {
+            liveJob?.cancel()
+            liveJob = null
+        }
+    }
+
+    private fun touch() {
+        lastTouch = System.currentTimeMillis()
+    }
+
+    /**
+     * Rafraîchissement au premier plan : passages toutes les 30 s sur l'écran
+     * des résultats ou du détail, info trafic toutes les 5 min, arrêt après
+     * 10 min sans interaction (rien en arrière-plan).
+     */
+    private fun startLive() {
+        if (!foreground || core == null || liveJob?.isActive == true) return
+        liveJob = viewModelScope.launch {
+            var tick = 0
+            while (true) {
+                if (System.currentTimeMillis() - lastTouch > 10 * 60_000) break
+                // Info trafic toutes les 5 min au plus (10 × 30 s) ; le client garde le cache.
+                if (tick % 10 == 0) refreshTraffic()
+                val screen = _state.value.screen
+                if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive()
+                tick++
+                kotlinx.coroutines.delay(30_000)
+            }
+            liveJob = null
+        }
+    }
+
+    fun refreshTraffic(force: Boolean = false) {
+        if (!rt.available) return
+        viewModelScope.launch {
+            val t = withContext(Dispatchers.IO) { rt.traffic(force) }
+            applyTraffic(t)
+        }
+    }
+
+    private fun applyTraffic(t: Traffic?) {
+        t ?: return
+        val alerts = HashMap<UInt, Severity>()
+        _state.value.lines.values.forEach { l ->
+            t.active(l.id).firstOrNull()?.let { alerts[l.idx] = it.first.severity }
+        }
+        _state.update { it.copy(traffic = t, lineAlerts = alerts) }
+    }
+
+    /** Gares dont on veut les passages : départs du trajet ouvert, ou premières montées de la liste. */
+    private fun liveStations(s: PlannerState): List<UInt> {
+        if (s.dayOffset != 0) return emptyList()
+        val plans = if (s.screen == Screen.DETAIL) listOfNotNull(s.selectedPlan) else s.plans.take(10)
+        val legs = if (s.screen == Screen.DETAIL) plans.flatMap { p -> p.legs.filter { it.kind == LegType.RIDE } }
+        else plans.mapNotNull { p -> p.legs.firstOrNull { it.kind == LegType.RIDE } }
+        return legs.mapNotNull { it.fromStation }.distinct()
+    }
+
+    fun refreshLive() {
+        val c = core ?: return
+        if (!rt.available) return
+        val stations = liveStations(_state.value)
+        if (stations.isEmpty()) return
+        viewModelScope.launch {
+            val byStation = withContext(Dispatchers.IO) {
+                val areas = stations.associateWith { st -> c.stationAreas(st).mapNotNull { PrimParse.areaNumber(it) } }
+                // Au plus 20 zones d'arrêt (deux appels groupés au relais).
+                val wanted = areas.values.flatten().distinct().take(20)
+                val res = rt.arrivals(wanted)
+                areas.mapValues { (_, nums) ->
+                    val lives = nums.mapNotNull { res[it] }
+                    val visits = lives.flatMap { it.visits }.sortedBy { it.expectedS }
+                    StopLive(visits, if (visits.isEmpty()) lives.firstNotNullOfOrNull { it.error } else null)
+                }
+            }
+            _state.update { it.copy(live = it.live + byStation) }
+        }
+    }
+
+    /**
+     * Contournement : si un trajet proposé emprunte une ligne interrompue, nouveau
+     * calcul qui évite les gares touchées (ou toute la ligne), placé en tête de liste.
+     */
+    private suspend fun addDetours(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>) {
+        val t = _state.value.traffic ?: return
+        val blocked = LinkedHashMap<UInt, List<LineImpact>>()
+        plans.take(5).forEach { p ->
+            p.legs.mapNotNull { it.line }.forEach { idx ->
+                val line = _state.value.lines[idx] ?: return@forEach
+                val impacts = t.active(line.id).filter { it.first.severity == Severity.BLOCKING }.map { it.second }
+                if (impacts.isNotEmpty()) blocked[idx] = impacts
+            }
+        }
+        if (blocked.isEmpty()) return
+        val avoidLines = HashSet<UInt>()
+        val avoidStations = HashSet<UInt>()
+        withContext(Dispatchers.Default) {
+            blocked.forEach { (idx, impacts) ->
+                if (impacts.any { it.whole }) {
+                    avoidLines += idx
+                } else {
+                    val st = c.stationsForAreas(impacts.flatMap { it.stops })
+                    if (st.isEmpty()) avoidLines += idx else avoidStations += st
+                }
+            }
+        }
+        val req = request(from, to, minutes, s).let {
+            it.copy(avoidLines = (it.avoidLines + avoidLines).distinct(), avoidStations = (it.avoidStations + avoidStations).distinct())
+        }
+        val found = runCatching {
+            withContext(Dispatchers.Default) { if (s.arriveBy) c.suggestArriveBy(req) else c.suggest(req) }
+        }.getOrNull().orEmpty()
+        val known = plans.map { p -> p.legs.mapNotNull { it.line } }.toSet()
+        val fresh = found.filter { p -> p.legs.mapNotNull { it.line } !in known }.take(2)
+        if (fresh.isEmpty()) return
+        val label = "Évite " + blocked.keys.mapNotNull { _state.value.lines[it] }.joinToString(", ") { lineLabel(it) } + " (interrompu)"
+        _state.update { st ->
+            if (st.plans !== plans) return@update st
+            val all = st.plans + fresh
+            st.copy(plans = all, detours = fresh.indices.associate { plans.size + it to label })
+        }
+    }
+
+    fun openTraffic() {
+        _state.update { it.copy(screen = Screen.TRAFFIC) }
+        touch()
+        startLive()
+        refreshTraffic(force = false)
+    }
+
+    /** Clé PRIM personnelle (Réglages) : vide = retour au relais. */
+    fun setPersonalKey(key: String?) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { rt.setPersonalKey(key) }
+            _state.update { it.copy(realtime = rt.available, personalKey = rt.hasPersonalKey, live = emptyMap()) }
+            refreshTraffic(force = true)
+            refreshLive()
+        }
     }
 
     // ---------------------------------------------------------------- mon CO₂

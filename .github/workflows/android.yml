@@ -32,6 +32,8 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          # Adresse publique du relais (relay/README.md) ; vide = horaires théoriques.
+          CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
