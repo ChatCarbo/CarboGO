@@ -31,6 +31,10 @@ android {
             (System.getenv(env)?.takeIf { it.isNotBlank() } ?: findProperty(prop) as String? ?: "")
                 .trim().trimEnd('/').replace("\"", "")
         buildConfigField("String", "RELAY_URL", "\"${conf("CARBOGO_RELAY_URL", "carbogo.relayUrl")}\"")
+        // Horaires de la semaine : releases « donnees-v<format> » publiées par la routine
+        // .github/workflows/donnees.yml (un fork peut pointer vers ses propres releases).
+        val dataUrl = conf("CARBOGO_DATA_URL", "carbogo.dataUrl").ifEmpty { "https://github.com/ChatCarbo/CarboGO/releases/download" }
+        buildConfigField("String", "DATA_URL", "\"$dataUrl\"")
     }
 
     signingConfigs {

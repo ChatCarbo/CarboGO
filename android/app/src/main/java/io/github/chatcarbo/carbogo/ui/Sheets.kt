@@ -851,6 +851,36 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
+/** Réglages : horaires de la semaine (paquet publié chaque lundi, téléchargé par l'app). */
+@Composable
+private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
+    Text("Horaires", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    val range = if (s.dataStart != null && s.dataLast != null) {
+        "Horaires du ${frenchDate(s.dataStart)} au ${frenchDate(s.dataLast)}"
+    } else {
+        "Horaires : dates inconnues"
+    }
+    Text(range, fontSize = 14.sp, color = Ink)
+    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 10 Mo).")
+    SwitchRow("Télécharger aussi sur réseau mobile", s.dataMobile, vm::setDataMobile)
+    if (!s.dataMobile) Hint("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = { vm.checkData(force = true) }, enabled = !s.dataBusy) {
+            Text(if (s.dataBusy) "Vérification…" else "Vérifier maintenant", color = Navy)
+        }
+        if (s.dataPending) {
+            OutlinedButton(onClick = vm::applyDataUpdate) { Text("Installer", color = Forest) }
+        }
+    }
+    val checked = if (s.dataCheckedAt > 0) {
+        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.PARIS)
+        "Dernière vérification : " + frenchDate(t.toLocalDate()) + " à " + t.format(java.time.format.DateTimeFormatter.ofPattern("H'h'mm"))
+    } else {
+        null
+    }
+    listOfNotNull(s.dataNote, checked).forEach { Hint(it) }
+}
+
 /** Écran « Réglages » : CO₂ et prouts de vache, bilan du soir, accès aux évitements, À propos. */
 @Composable
 fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
@@ -868,6 +898,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             }
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             RealtimePrefs(s, vm)
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            DataPrefs(s, vm)
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             Text("CO₂ et prouts de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)

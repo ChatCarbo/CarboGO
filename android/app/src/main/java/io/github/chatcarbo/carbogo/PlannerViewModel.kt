@@ -166,6 +166,16 @@ data class PlannerState(
     val error: String? = null,
     val noData: Boolean = false,
     val dataVersion: String? = null,
+    // Horaires de la semaine (paquet publié chaque lundi)
+    val dataStart: LocalDate? = null,
+    val dataLast: LocalDate? = null,
+    val dataCheckedAt: Long = 0L,
+    val dataBusy: Boolean = false,
+    /** Résultat de la dernière vérification (« À jour », « En attente du Wi-Fi »…). */
+    val dataNote: String? = null,
+    /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
+    val dataPending: Boolean = false,
+    val dataMobile: Boolean = false,
     val lines: Map<UInt, LineInfo> = emptyMap(),
     val screen: Screen = Screen.HOME,
     // Position
@@ -304,38 +314,138 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var avoidJob: Job? = null
     private var stationCache = HashMap<UInt, StationInfo>()
 
+    private val dataUpdater = DataUpdater(app)
+    private var dataJob: Job? = null
+
     init {
         viewModelScope.launch {
-            try {
-                val c = withContext(Dispatchers.IO) { CarboData.open(getApplication()) }
-                core = c
-                if (c == null) {
-                    _state.update { it.copy(loading = false, noData = true) }
-                } else {
-                    val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-                    val factors = c.co2Factors()
-                    co2Factors = factors
-                    // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
-                    ledger.unlockNew(LocalDate.now(PARIS))
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            lines = lines,
-                            dataVersion = version,
-                            co2 = ledger.stats(LocalDate.now(PARIS)),
-                            fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
-                        )
-                    }
-                    _state.value.location?.let { refreshNearby(it) }
-                    _state.update { it.copy(realtime = rt.available, relayConfigured = rt.relayConfigured, personalKey = rt.hasPersonalKey) }
-                    val cached = withContext(Dispatchers.IO) { rt.cachedTraffic() }
-                    applyTraffic(cached)
-                    startLive()
-                }
-            } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
-            }
+            load(null)
+            checkData(force = false)
         }
+    }
+
+    /**
+     * Ouvre le paquet horaires (le plus récent : installé, embarqué ou téléchargé).
+     * [previous] : moteur en service, lors de l'installation des horaires de la semaine.
+     */
+    private suspend fun load(previous: CarboGo?) {
+        try {
+            val c = withContext(Dispatchers.IO) { CarboData.open(getApplication(), previous) }
+            core = c
+            stationCache = HashMap()
+            if (c == null) {
+                _state.update { it.copy(loading = false, noData = true) }
+                return
+            }
+            val app = getApplication<Application>()
+            val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
+            val manifest = withContext(Dispatchers.IO) { CarboData.installed(app) }
+            val factors = c.co2Factors()
+            co2Factors = factors
+            // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
+            ledger.unlockNew(LocalDate.now(PARIS))
+            _state.update {
+                it.copy(
+                    loading = false,
+                    noData = false,
+                    lines = lines,
+                    dataVersion = version,
+                    dataStart = manifest?.serviceStart,
+                    dataLast = manifest?.lastDay,
+                    dataCheckedAt = prefs.dataCheckedAt,
+                    dataMobile = prefs.dataMobile,
+                    dataPending = false,
+                    // Les numéros de gares et de lignes ont pu changer avec le paquet.
+                    avoidLines = prefs.avoidLines,
+                    avoidStations = prefs.avoidStations,
+                    places = prefs.places,
+                    trips = prefs.trips,
+                    co2 = ledger.stats(LocalDate.now(PARIS)),
+                    fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
+                )
+            }
+            _state.value.location?.let { refreshNearby(it) }
+            _state.update { it.copy(realtime = rt.available, relayConfigured = rt.relayConfigured, personalKey = rt.hasPersonalKey) }
+            val cached = withContext(Dispatchers.IO) { rt.cachedTraffic() }
+            applyTraffic(cached)
+            startLive()
+        } catch (e: Exception) {
+            _state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
+        }
+    }
+
+    /**
+     * Horaires de la semaine : au plus une vérification par 20 h (ou sur demande).
+     * Téléchargement en Wi-Fi seulement, sauf réglage contraire, appui sur
+     * « Vérifier maintenant » ou horaires qui expirent dans moins de 3 jours.
+     */
+    fun checkData(force: Boolean) {
+        if (dataJob?.isActive == true || core == null) return
+        val now = System.currentTimeMillis()
+        if (!force && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
+            if (CarboData.hasUpdate(getApplication())) onDataReady()
+            return
+        }
+        dataJob = viewModelScope.launch {
+            _state.update { it.copy(dataBusy = true, dataNote = if (force) "Vérification…" else it.dataNote) }
+            val last = _state.value.dataLast
+            val expiring = last == null || !last.isAfter(LocalDate.now(PARIS).plusDays(2))
+            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
+            if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
+            val note = when (outcome) {
+                DataUpdater.Outcome.UpToDate -> "Horaires à jour"
+                is DataUpdater.Outcome.Ready -> "Nouveaux horaires téléchargés"
+                is DataUpdater.Outcome.WaitingWifi ->
+                    "Nouveaux horaires disponibles (${outcome.manifest.downloadSize / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
+                is DataUpdater.Outcome.Failed -> "Vérification impossible : ${outcome.reason}"
+            }
+            _state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
+            if (outcome is DataUpdater.Outcome.Ready) onDataReady()
+        }
+    }
+
+    /** Installe tout de suite si rien n'est en cours, sinon au prochain retour à l'accueil. */
+    private fun onDataReady() {
+        val s = _state.value
+        val idle = (s.screen == Screen.HOME || s.screen == Screen.PREFS) && !s.following
+        if (idle) applyDataUpdate() else _state.update { it.copy(dataPending = true) }
+    }
+
+    fun applyDataUpdate() {
+        val previous = core ?: return
+        viewModelScope.launch {
+            liveJob?.cancel()
+            liveJob = null
+            // Départ et arrivée gardés à travers le changement de numéros des gares.
+            val areas = { e: Endpoint? -> (e as? Endpoint.At)?.let { previous.stationAreas(it.station.idx) } }
+            val fromAreas = areas(_state.value.from)
+            val toAreas = areas(_state.value.to)
+            load(previous)
+            val c = core ?: return@launch
+            val remap = { e: Endpoint?, a: List<String>? ->
+                if (a == null) e else c.stationsForAreas(a).firstOrNull()?.let { station(it) }?.let { Endpoint.At(it) }
+            }
+            _state.update {
+                val from = remap(it.from, fromAreas)
+                val to = remap(it.to, toAreas)
+                it.copy(
+                    from = from, to = to,
+                    fromText = if (from == null) "" else it.fromText,
+                    toText = if (to == null) "" else it.toText,
+                    fromStations = emptySet(), toStations = emptySet(),
+                    tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
+                    plans = emptyList(), tiles = null, live = emptyMap(), detours = emptyMap(),
+                    dataNote = "Nouveaux horaires installés",
+                )
+            }
+            _state.value.location?.let { refreshNearby(it) }
+        }
+    }
+
+    fun setDataMobile(on: Boolean) {
+        prefs.dataMobile = on
+        _state.update { it.copy(dataMobile = on) }
+        if (on) checkData(force = false)
     }
 
     fun station(idx: UInt?): StationInfo? {
@@ -368,6 +478,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), pickField = null)
         }
+        if (target == Screen.HOME && s.dataPending) onDataReady()
         return true
     }
 
@@ -1126,6 +1237,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (on) {
             touch()
             startLive()
+            checkData(force = false)
         } else {
             liveJob?.cancel()
             liveJob = null

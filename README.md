@@ -36,6 +36,11 @@ données, ni services Google.
   avec le message officiel IDFM, et trajet de contournement proposé en tête de liste
   quand une ligne est interrompue. Par le [relais gratuit](relay/README.md), ou avec sa
   propre clé PRIM (Réglages → Temps réel, chiffrée sur le téléphone).
+- Horaires de la semaine (en test) : chaque lundi, une routine GitHub Actions publie
+  un nouveau paquet de 14 jours ; l'app le télécharge toute seule (Wi-Fi par défaut,
+  environ 10 Mo, empreintes vérifiées) sans nouvelle version de l'APK. Favoris et
+  évitements sont conservés. Réglages → Horaires : dates couvertes, « Vérifier
+  maintenant », réseau mobile autorisé ou non.
 
 **À venir**
 
@@ -84,8 +89,8 @@ données, ni services Google.
 | CO₂ économisé, « Y aller » et recalcul du trajet | fait |
 | Modes Rapide / Confort / Écolo / Sobre, litres de prout, succès | fait |
 | Marche guidée en temps réel | fait |
-| 1. Temps réel PRIM, perturbations et contournements | en test |
-| 2. Horaires hebdomadaires (routine automatique) | à faire |
+| 1. Temps réel PRIM, perturbations et contournements | fait |
+| 2. Horaires hebdomadaires (routine automatique) | en test |
 | 3. Première version signée sur GitHub Releases | à faire |
 | 4. Guidage et notifications « Descends à la prochaine » | à faire |
 | 5. Vélib | à faire |
@@ -131,8 +136,21 @@ Le dossier `out/` contient (tailles du 11/12/2026 : 1,5 Mo + 7,9 Mo compressés)
 
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`.
 
-Sur GitHub, le workflow **Données** (onglet Actions, « Run workflow ») fait la même
-chose et affiche le rapport dans le résumé de l'exécution.
+Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
+(ou à la demande : onglet Actions, « Run workflow »), affiche le rapport dans le
+résumé de l'exécution et publie le paquet sur la release `donnees-v1`
+([`.github/scripts/publier-donnees.sh`](.github/scripts/publier-donnees.sh)) :
+
+- fichiers nommés avec leur version, manifeste envoyé en dernier, la version
+  précédente gardée en ligne pour les téléphones en cours de téléchargement ;
+- garde-fou : un paquet deux fois plus petit que le précédent n'est pas publié ;
+- le chiffre de la release est le **format** des paquets (`DATA_FORMAT` du builder,
+  `CarboData.FORMAT` de l'app) : à augmenter quand la base change d'une façon que
+  les anciennes versions de l'app ne savent pas lire. Elles gardent alors leur
+  release, et les nouvelles passent à `donnees-v2`.
+
+GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans commit :
+un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 
 ## Calcul d'itinéraire
 

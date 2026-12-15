@@ -12,6 +12,12 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+/// Format des paquets. À augmenter à chaque changement de la base réseau ou du
+/// paquet horaires que les versions déjà installées de l'app ne savent pas lire :
+/// les paquets sont publiés par format (release `donnees-v<format>`), et l'app
+/// n'accepte que le sien (`CarboData.FORMAT`).
+pub const DATA_FORMAT: u32 = 1;
+
 /// Options de construction.
 pub struct Options {
     pub gtfs: PathBuf,
@@ -77,7 +83,7 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         files.push(compress(p, opts.zstd_level)?);
     }
     let manifest = serde_json::json!({
-        "format": 1,
+        "format": DATA_FORMAT,
         "version": version,
         "generated_at": generated,
         "service_start": start.to_string(),
