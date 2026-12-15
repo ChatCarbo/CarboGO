@@ -198,7 +198,10 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
             }
             val ageMin = ((System.currentTimeMillis() - t.updatedMs) / 60_000).coerceAtLeast(0)
             Hint("Info trafic IDFM de ${clock(t.updatedMs / 1000)}" + if (ageMin >= 10) " (il y a $ageMin min, réseau indisponible ?)" else "")
-            val rows = s.lines.values.flatMap { l -> t.active(l.id).map { (d, _) -> l to d } }
+            // Bus : seulement ceux des trajets affichés, sinon la liste serait noyée.
+            val myBuses = (s.plans + listOfNotNull(s.selectedPlan)).flatMap { p -> p.legs.mapNotNull { it.line } }.toSet()
+            val shown = s.lines.values.filter { it.mode != 4u || it.idx in myBuses }
+            val rows = shown.flatMap { l -> t.active(l.id).map { (d, _) -> l to d } }
                 .sortedWith(compareByDescending<Pair<LineInfo, Disruption>> { it.second.severity }.thenBy { it.first.mode }.thenBy { it.first.shortName })
             if (rows.isEmpty()) {
                 Text("Aucune perturbation en cours.", fontSize = 15.sp, color = Forest, fontWeight = FontWeight.SemiBold)
@@ -215,8 +218,8 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                     }
                 }
             }
-            // Messages d'information (grève annoncée, travaux…) : métro, RER, train, tram, câble.
-            val infos = s.lines.values.filter { it.mode != 4u }
+            // Messages d'information (grève annoncée, travaux…), mêmes lignes.
+            val infos = shown
                 .flatMap { l -> t.active(l.id, includeInfo = true).filter { it.first.severity == Severity.INFO }.map { (d, _) -> l to d } }
                 .sortedWith(compareBy<Pair<LineInfo, Disruption>> { it.first.mode }.thenBy { it.first.shortName })
             if (infos.isNotEmpty()) {
@@ -232,6 +235,7 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                     }
                 }
             }
+            Hint("Bus : seules les lignes de vos trajets en cours sont affichées.")
             Hint("Source : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
         }
     }
