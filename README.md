@@ -41,6 +41,11 @@ données, ni services Google.
   environ 10 Mo, empreintes vérifiées) sans nouvelle version de l'APK. Favoris et
   évitements sont conservés. Réglages → Horaires : dates couvertes, « Vérifier
   maintenant », réseau mobile autorisé ou non.
+- Guidage (en test) : pendant « Y aller », la consigne en cours (« Métro 4 direction
+  Porte de Clignancourt · Descends à Strasbourg–Saint-Denis dans 3 arrêts ») en haut du
+  trajet et dans une notification permanente, même écran éteint. Alertes qui sonnent :
+  départ dans 2 min, puis « Descends à la prochaine » avec la correspondance suivante.
+  Calcul hors ligne à partir des horaires (sous terre) et du GPS (en surface).
 
 **À venir**
 
@@ -90,9 +95,9 @@ données, ni services Google.
 | Modes Rapide / Confort / Écolo / Sobre, litres de prout, succès | fait |
 | Marche guidée en temps réel | fait |
 | 1. Temps réel PRIM, perturbations et contournements | fait |
-| 2. Horaires hebdomadaires (routine automatique) | en test |
+| 2. Horaires hebdomadaires (routine automatique) | fait |
 | 3. Première version signée sur GitHub Releases | à faire |
-| 4. Guidage et notifications « Descends à la prochaine » | à faire |
+| 4. Guidage et notifications « Descends à la prochaine » | en test |
 | 5. Vélib | à faire |
 | 6. Affluence et placement dans la rame | à faire |
 | 7. Carte hors ligne | à faire |

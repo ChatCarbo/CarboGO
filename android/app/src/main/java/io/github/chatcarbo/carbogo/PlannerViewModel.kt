@@ -231,6 +231,8 @@ data class PlannerState(
     val followNote: String? = null,
     /** Grammes économisés par le trajet qui vient d'arriver, pour la carte d'arrivée. */
     val arrivedSavedG: Int? = null,
+    /** Guidage pendant « Y aller » : étape en cours et consigne. */
+    val guide: GuideState? = null,
     /** Succès débloqués par le dernier trajet, pour la bannière. */
     val justUnlocked: List<Achievement> = emptyList(),
     // Pets de vache et succès
@@ -321,6 +323,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             load(null)
             checkData(force = false)
+        }
+        // « Arrêter » dans la notification de guidage.
+        viewModelScope.launch {
+            var seen = GuideNotes.stopRequests.value
+            GuideNotes.stopRequests.collect { n ->
+                if (n != seen) {
+                    seen = n
+                    stopFollowing()
+                }
+            }
         }
     }
 
@@ -816,6 +828,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             arrive = (minutes + walk).toUInt(),
             stops = 0u,
             path = listOf(LatLon(a.lat, a.lon), LatLon(b.lat, b.lon)),
+            stations = emptyList(),
+            times = emptyList(),
             distanceM = (d * 1.3).toUInt(),
             co2G = 0u,
         )
@@ -827,15 +841,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         is PlaceArg.Point -> GeoPoint(p.lat, p.lon)
         is PlaceArg.Stations -> GeoPoint(p.lat, p.lon)
         is PlaceArg.Station -> station(p.idx)?.let { GeoPoint(it.lat, it.lon) }
-    }
-
-    private fun distanceM(a: GeoPoint, b: GeoPoint): Double {
-        val r = 6_371_000.0
-        val dLat = Math.toRadians(b.lat - a.lat)
-        val dLon = Math.toRadians(b.lon - a.lon)
-        val h = kotlin.math.sin(dLat / 2).let { it * it } +
-            kotlin.math.cos(Math.toRadians(a.lat)) * kotlin.math.cos(Math.toRadians(b.lat)) * kotlin.math.sin(dLon / 2).let { it * it }
-        return 2 * r * kotlin.math.asin(kotlin.math.sqrt(h))
     }
 
     /** Tuiles À pied (4,5 km/h) et Vélo (15 km/h). Pas de taxi ni de trottinette (choix du projet). */
@@ -1050,6 +1055,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var onRoute = false
     private var offRouteFixes = 0
     private var lastReroute = 0L
+    // Guidage : alertes déjà envoyées, jour de service du trajet suivi, dernière position.
+    private val guideFired = HashSet<String>()
+    private var guideJob: Job? = null
+    private var guideEpoch = 0L
+    private var lastFixAt = 0L
+    private var guideShown: Pair<String, String>? = null
 
     /**
      * Suit le trajet affiché tant que l'app est ouverte : si le voyageur
@@ -1076,7 +1087,62 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
             .forEach { runCatching { lm.requestLocationUpdates(it, 2_000L, 3f, listener, Looper.getMainLooper()) } }
         _state.update { it.copy(following = true, followNote = null, arrivedSavedG = null, error = null) }
+        startGuide()
         _state.value.location?.let { onFollowFix(GeoPoint(it.lat, it.lon)) }
+    }
+
+    /** Démarre le guidage : service au premier plan, puis consigne mise à jour toutes les 15 s et à chaque position. */
+    private fun startGuide() {
+        val app = getApplication<Application>()
+        guideFired.clear()
+        guideShown = null
+        guideEpoch = LocalDate.now(PARIS).toEpochDay() + _state.value.dayOffset
+        val g = computeGuide()
+        GuideService.start(app, g?.title ?: "Trajet en cours", g?.text.orEmpty())
+        guideJob?.cancel()
+        guideJob = viewModelScope.launch {
+            while (_state.value.following) {
+                updateGuide()
+                kotlinx.coroutines.delay(15_000)
+            }
+        }
+    }
+
+    private fun computeGuide(): GuideState? {
+        val s = _state.value
+        val plan = s.guidedPlan ?: return null
+        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val pos = s.location?.takeIf { System.currentTimeMillis() - lastFixAt < 60_000 }
+        return Guidance.compute(
+            plan,
+            now,
+            pos,
+            name = { idx -> station(idx)?.name ?: "?" },
+            line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: "Ligne" },
+            fired = guideFired,
+        )
+    }
+
+    private fun updateGuide() {
+        if (!_state.value.following) return
+        val g = computeGuide() ?: return
+        val app = getApplication<Application>()
+        g.alerts.forEach { a ->
+            if (guideFired.add(a.key)) GuideNotes.alert(app, a)
+        }
+        if (guideShown != g.title to g.text) {
+            guideShown = g.title to g.text
+            GuideNotes.update(app, g.title, g.text)
+        }
+        _state.update { it.copy(guide = g) }
+    }
+
+    private fun stopGuide() {
+        guideJob?.cancel()
+        guideJob = null
+        guideShown = null
+        GuideService.stop(getApplication())
+        if (_state.value.guide != null) _state.update { it.copy(guide = null) }
     }
 
     fun stopFollowing() {
@@ -1084,14 +1150,17 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             getApplication<Application>().getSystemService(LocationManager::class.java)?.removeUpdates(l)
         }
         followListener = null
+        stopGuide()
         if (_state.value.following) _state.update { it.copy(following = false, followNote = null) }
     }
 
     fun dismissArrival() = _state.update { it.copy(arrivedSavedG = null, justUnlocked = emptyList()) }
 
     private fun onFollowFix(loc: Location) {
+        lastFixAt = System.currentTimeMillis()
         _state.update { it.copy(location = GeoPoint(loc.latitude, loc.longitude)) }
         onFollowFix(GeoPoint(loc.latitude, loc.longitude))
+        updateGuide()
     }
 
     private fun onFollowFix(p: GeoPoint) {
@@ -1202,6 +1271,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                         followNote = "Vous avez quitté le trajet conseillé : nouveau trajet depuis votre position.",
                     )
                 }
+                // Nouveau trajet : nouvelles alertes, partant d'aujourd'hui.
+                guideFired.clear()
+                guideEpoch = LocalDate.now(PARIS).toEpochDay()
+                updateGuide()
                 loadStreetPaths()
             } catch (e: CarboException) {
                 _state.update { it.copy(followNote = "Recalcul impossible : ${e.message}") }

@@ -485,6 +485,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
     Spacer(Modifier.height(10.dp))
     LazyColumn(Modifier.weight(1f)) {
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
+        if (s.following) s.guide?.let { g -> item { GuideCard(g) } }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
         if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }
         item { Spacer(Modifier.height(12.dp)) }
@@ -531,6 +532,21 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
             colors = ButtonDefaults.buttonColors(containerColor = Forest),
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
         ) { Text("Y aller", fontSize = 16.sp) }
+    }
+}
+
+/** Consigne du guidage pendant « Y aller » (la même que dans la notification). */
+@Composable
+private fun GuideCard(g: io.github.chatcarbo.carbogo.GuideState) {
+    val urgent = g.stopsLeft == 1
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            .background(if (urgent) Forest else Co2Soft, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(g.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (urgent) Color.White else Muted)
+        Text(g.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (urgent) Color.White else Navy)
     }
 }
 
