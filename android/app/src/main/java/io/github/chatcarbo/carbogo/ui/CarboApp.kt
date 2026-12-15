@@ -195,6 +195,8 @@ private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
+                s.traffic == null && s.trafficError != null ->
+                    Text("Info trafic indisponible", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed, modifier = Modifier.weight(1f))
                 s.traffic == null -> Text("État du trafic", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
                 alerts.isEmpty() -> Text("Trafic normal sur le métro, le RER, le train et le tram", fontSize = 14.sp, color = Forest, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 else -> {

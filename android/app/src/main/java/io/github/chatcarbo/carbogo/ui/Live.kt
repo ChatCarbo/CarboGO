@@ -191,8 +191,9 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                 Hint("Temps réel non configuré : ajoutez votre clé PRIM dans Réglages → Temps réel.")
                 return@Column
             }
+            s.trafficError?.let { Text("Info trafic indisponible : $it.", fontSize = 14.sp, color = AlertRed) }
             if (t == null) {
-                Hint("Info trafic pas encore reçue. Vérifiez la connexion puis « Actualiser ».")
+                if (s.trafficError == null) Hint("Info trafic pas encore reçue. Vérifiez la connexion puis « Actualiser ».")
                 return@Column
             }
             val ageMin = ((System.currentTimeMillis() - t.updatedMs) / 60_000).coerceAtLeast(0)
@@ -211,6 +212,23 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                         DisruptionCard(d, line = null)
                     } else {
                         DisruptionCard(d, line = group.first().first)
+                    }
+                }
+            }
+            // Messages d'information (grève annoncée, travaux…) : métro, RER, train, tram, câble.
+            val infos = s.lines.values.filter { it.mode != 4u }
+                .flatMap { l -> t.active(l.id, includeInfo = true).filter { it.first.severity == Severity.INFO }.map { (d, _) -> l to d } }
+                .sortedWith(compareBy<Pair<LineInfo, Disruption>> { it.first.mode }.thenBy { it.first.shortName })
+            if (infos.isNotEmpty()) {
+                Text("Informations", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 6.dp))
+                infos.groupBy { it.second.id }.values.forEach { group ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (group.size > 1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { group.take(8).forEach { LineBadge(it.first) } }
+                            DisruptionCard(group.first().second, line = null)
+                        } else {
+                            DisruptionCard(group.first().second, line = group.first().first)
+                        }
                     }
                 }
             }

@@ -241,6 +241,8 @@ data class PlannerState(
     /** Prochains passages par gare (index de gare). */
     val live: Map<UInt, StopLive> = emptyMap(),
     val traffic: Traffic? = null,
+    /** Raison de l'échec de la dernière lecture de l'info trafic. */
+    val trafficError: String? = null,
     /** Gravité de la perturbation en cours, par ligne (index de ligne). */
     val lineAlerts: Map<UInt, Severity> = emptyMap(),
     /** Trajets de contournement ajoutés à la liste : index du trajet -> « Évite RER B (interrompu) ». */
@@ -1165,6 +1167,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyTraffic(t: Traffic?) {
+        _state.update { it.copy(trafficError = rt.trafficError) }
         t ?: return
         val alerts = HashMap<UInt, Severity>()
         _state.value.lines.values.forEach { l ->
