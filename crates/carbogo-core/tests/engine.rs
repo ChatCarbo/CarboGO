@@ -84,6 +84,14 @@ fn itineraire_entre_deux_gares() {
         "Nation"
     );
     assert_eq!(ride.path.len(), 3);
+    // Guidage : gares desservies et heures de passage, de la montée à la descente.
+    assert_eq!(ride.stations.len(), 3);
+    assert_eq!(ride.times.len(), 3);
+    assert_eq!(ride.stations.first(), ride.from_station.as_ref());
+    assert_eq!(ride.stations.last(), ride.to_station.as_ref());
+    assert_eq!(*ride.times.first().unwrap(), ride.depart);
+    assert_eq!(*ride.times.last().unwrap(), ride.arrive);
+    assert!(ride.times.windows(2).all(|w| w[0] <= w[1]));
     // Le métro est proposé ensuite.
     assert!(
         plans

@@ -128,6 +128,11 @@ pub struct LegInfo {
     pub arrive: u32,
     pub stops: u32,
     pub path: Vec<LatLon>,
+    /// En véhicule : gares desservies de la montée à la descente et heure de
+    /// passage à chacune (minutes depuis minuit du jour de la requête), pour le
+    /// guidage (« Descends à la prochaine »). Vides pour la marche.
+    pub stations: Vec<u32>,
+    pub times: Vec<u32>,
     /// Distance parcourue (m) et CO₂ émis (g) sur l'étape ; 0 hors d'un trajet complet.
     pub distance_m: u32,
     pub co2_g: u32,
@@ -257,6 +262,8 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
             .into_iter()
             .map(|(lat, lon)| LatLon { lat, lon })
             .collect(),
+        stations: l.stations,
+        times: l.times,
         distance_m: 0,
         co2_g: 0,
     }

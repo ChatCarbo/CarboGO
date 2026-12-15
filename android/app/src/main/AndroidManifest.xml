@@ -4,10 +4,15 @@
     <!-- Fond de carte en ligne et temps réel ; aucun suivi, aucune statistique. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Position uniquement app ouverte (y compris le suivi « Y aller »), jamais en arrière-plan. -->
+    <!-- Position app ouverte, et pendant « Y aller » seulement via le service de guidage au
+         premier plan (notification visible). Jamais de position en arrière-plan hors trajet. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- Bilan du soir et succès, demandée au premier « Y aller » (Android 13 et plus). -->
+    <!-- Guidage « Y aller » : service au premier plan et processeur éveillé pendant le trajet. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Guidage, bilan du soir et succès, demandée au premier « Y aller » (Android 13 et plus). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -32,6 +37,14 @@
         <!-- Bilan du soir : alarme locale posée le jour d'un trajet suivi. -->
         <receiver
             android:name=".EveningReceiver"
+            android:exported="false" />
+        <!-- Guidage pendant « Y aller » : consigne permanente et alertes. -->
+        <service
+            android:name=".GuideService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+        <receiver
+            android:name=".StopGuideReceiver"
             android:exported="false" />
     </application>
 </manifest>

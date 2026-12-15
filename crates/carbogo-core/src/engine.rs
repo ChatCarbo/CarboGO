@@ -97,6 +97,11 @@ pub struct JourneyLeg {
     pub stops: u32,
     /// Coordonnées (lat, lon) des gares traversées, pour la carte.
     pub path: Vec<(f64, f64)>,
+    /// En véhicule : gares desservies de la montée à la descente (comme `path`)
+    /// et heure de passage à chacune (départ à la montée, arrivée ensuite),
+    /// pour le guidage. Vides pour la marche.
+    pub stations: Vec<u32>,
+    pub times: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -536,6 +541,17 @@ impl Engine {
             path: (dep.pos as usize..=to_pos as usize)
                 .map(|p| self.station_pos(station(p)))
                 .collect(),
+            stations: (dep.pos as usize..=to_pos as usize).map(station).collect(),
+            times: (dep.pos as usize..=to_pos as usize)
+                .map(|p| {
+                    let v = if p == dep.pos as usize {
+                        tt.departures[tt.time_index(r, k, p)]
+                    } else {
+                        tt.arrivals[tt.time_index(r, k, p)]
+                    };
+                    (v as u32).saturating_sub(shift)
+                })
+                .collect(),
         })
     }
 
@@ -627,24 +643,43 @@ impl Engine {
                             arrive: t + minutes,
                             stops: 0,
                             path: vec![(lat, lon), self.station_pos(s)],
+                            stations: Vec::new(),
+                            times: Vec::new(),
                         });
                     }
                     t += minutes;
                 }
                 Leg::Ride {
                     route,
+                    trip,
+                    day_offset,
                     from: a,
                     to: b,
                     board_pos,
                     alight_pos,
                     depart,
                     arrive,
-                    ..
                 } => {
                     let stops = tt.route_stops(route as usize);
                     let path = stops[board_pos as usize..=alight_pos as usize]
                         .iter()
                         .map(|&s| self.station_pos(station(s)))
+                        .collect();
+                    let shift = day_offset as i32 * 1440;
+                    let times = (board_pos..=alight_pos)
+                        .map(|p| {
+                            let i = tt.time_index(route as usize, trip as usize, p as usize);
+                            let v = if p == board_pos {
+                                tt.departures[i]
+                            } else {
+                                tt.arrivals[i]
+                            };
+                            (v as i32 + shift).max(0) as u32
+                        })
+                        .collect();
+                    let served = stops[board_pos as usize..=alight_pos as usize]
+                        .iter()
+                        .map(|&s| station(s))
                         .collect();
                     legs.push(JourneyLeg {
                         kind: LegKind::Ride,
@@ -656,6 +691,8 @@ impl Engine {
                         arrive,
                         stops: alight_pos - board_pos,
                         path,
+                        stations: served,
+                        times,
                     });
                     t = arrive;
                 }
@@ -679,6 +716,8 @@ impl Engine {
                         arrive: t + minutes,
                         stops: 0,
                         path: vec![self.station_pos(sa), self.station_pos(sb)],
+                        stations: Vec::new(),
+                        times: Vec::new(),
                     });
                     t += minutes;
                 }
@@ -700,6 +739,8 @@ impl Engine {
                             arrive: t + minutes,
                             stops: 0,
                             path: vec![self.station_pos(s), (lat, lon)],
+                            stations: Vec::new(),
+                            times: Vec::new(),
                         });
                     }
                     t += minutes;
