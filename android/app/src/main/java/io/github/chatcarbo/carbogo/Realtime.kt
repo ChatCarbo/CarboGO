@@ -55,11 +55,15 @@ data class Traffic(
     val lines: Map<String, List<LineImpact>>,
 ) {
     /** Perturbations en cours sur une ligne, les plus graves d'abord (info seule exclue). */
-    fun active(lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): List<Pair<Disruption, LineImpact>> {
+    fun active(
+        lineId: String,
+        now: ZonedDateTime = ZonedDateTime.now(PARIS),
+        includeInfo: Boolean = false,
+    ): List<Pair<Disruption, LineImpact>> {
         val stamp = now.format(STAMP)
         return lines[lineId].orEmpty().mapNotNull { impact ->
             val d = disruptions[impact.disruptionId] ?: return@mapNotNull null
-            if (d.severity == Severity.INFO) return@mapNotNull null
+            if (d.severity == Severity.INFO && !includeInfo) return@mapNotNull null
             if (d.periods.none { (b, e) -> b <= stamp && stamp <= e }) return@mapNotNull null
             d to impact
         }.sortedByDescending { it.first.severity }
@@ -145,7 +149,15 @@ object PrimParse {
         .take(1500)
 
     /** Info trafic globale brute de PRIM (disruptions_bulk v2), clé personnelle. */
-    fun bulkDisruptions(json: JSONObject, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Traffic {
+    /** Info trafic du relais : la réponse PRIM brute, ou l'ancien format réduit (« v »). */
+    fun anyTraffic(json: JSONObject, updatedMs: Long): Traffic =
+        if (json.has("v")) relayTraffic(json) else bulkDisruptions(json, updatedMs = updatedMs)
+
+    fun bulkDisruptions(
+        json: JSONObject,
+        now: ZonedDateTime = ZonedDateTime.now(PARIS),
+        updatedMs: Long = System.currentTimeMillis(),
+    ): Traffic {
         val stamp = now.format(Traffic.STAMP)
         val disruptions = HashMap<String, Disruption>()
         val ds = json.optJSONArray("disruptions") ?: JSONArray()
@@ -164,7 +176,7 @@ object PrimParse {
                 plainText(d.optString("title")).take(200), plainText(d.optString("message")), periods,
             )
         }
-        return Traffic(System.currentTimeMillis(), disruptions, linesFrom(json.optJSONArray("lines"), disruptions.keys))
+        return Traffic(updatedMs, disruptions, linesFrom(json.optJSONArray("lines"), disruptions.keys))
     }
 
     /** Fichier traffic.json du relais. */
@@ -287,6 +299,9 @@ class RealtimeClient(context: Context) {
     private val etagFile = File(context.filesDir, "trafic.etag")
     private val stopCache = HashMap<String, Pair<Long, StopLive>>()
     private var traffic: Traffic? = null
+    /** Pourquoi la dernière lecture de l'info trafic a échoué (null = réussie). */
+    @Volatile var trafficError: String? = null
+        private set
     /**
      * Dernière lecture de l'info trafic. Gardée entre deux lancements (date du
      * fichier) : rouvrir l'app ne relit pas le bucket R2 avant le délai.
@@ -311,7 +326,8 @@ class RealtimeClient(context: Context) {
     /** Dernière info trafic gardée sur le téléphone. */
     fun cachedTraffic(): Traffic? {
         traffic?.let { return it }
-        return runCatching { PrimParse.relayTraffic(JSONObject(trafficFile.readText())) }.getOrNull()?.also { traffic = it }
+        return runCatching { PrimParse.anyTraffic(JSONObject(trafficFile.readText()), trafficFile.lastModified()) }
+            .getOrNull()?.also { traffic = it }
     }
 
     /** Prochains passages de zones d'arrêt (numéros IDFM). */
@@ -376,28 +392,42 @@ class RealtimeClient(context: Context) {
         trafficAt = now
         val key = personal
         val fresh: Traffic? = when {
-            !key.isNullOrEmpty() -> (get("$PRIM/disruptions_bulk/disruptions/v2", mapOf("apikey" to key)) as? Http.Ok)
-                ?.let { runCatching { PrimParse.bulkDisruptions(JSONObject(it.body)) }.getOrNull() }
+            !key.isNullOrEmpty() -> when (val r = get("$PRIM/disruptions_bulk/disruptions/v2", mapOf("apikey" to key))) {
+                is Http.Ok -> runCatching { PrimParse.bulkDisruptions(JSONObject(r.body)) }
+                    .onFailure { trafficError = "réponse PRIM illisible" }.getOrNull()
+                is Http.Fail -> null.also { trafficError = "PRIM : ${r.reason}" }
+                Http.NotModified -> null
+            }
             relayConfigured -> {
                 // Lu par le Worker, jamais par un lien R2 public : aucun risque de facturation.
                 val headers = etag?.let { mapOf("If-None-Match" to it) }.orEmpty()
                 when (val r = get("${BuildConfig.RELAY_URL}/traffic", headers)) {
                     is Http.Ok -> runCatching {
+                        val t = PrimParse.anyTraffic(JSONObject(r.body), now)
                         etag = r.etag
                         runCatching { etagFile.writeText(r.etag.orEmpty()) }
                         trafficFile.writeText(r.body)
-                        PrimParse.relayTraffic(JSONObject(r.body))
-                    }.getOrNull()
+                        t
+                    }.onFailure { trafficError = "réponse du relais illisible" }.getOrNull()
                     Http.NotModified -> {
                         runCatching { trafficFile.setLastModified(now) }
                         cachedTraffic()
                     }
-                    is Http.Fail -> null
+                    is Http.Fail -> null.also {
+                        trafficError = when (r.reason) {
+                            "erreur 404" -> "le relais ne connaît pas /traffic : il faut le redéployer (npx wrangler deploy)"
+                            "erreur 503" -> "le relais n'a pas encore d'info trafic (voir /health du relais)"
+                            else -> "relais : ${r.reason}"
+                        }
+                    }
                 }
             }
             else -> null
         }
-        if (fresh != null) traffic = fresh
+        if (fresh != null) {
+            traffic = fresh
+            trafficError = null
+        }
         return fresh ?: cachedTraffic()
     }
 

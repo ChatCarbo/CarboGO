@@ -6,11 +6,16 @@ bucket R2 **privé** :
 - `GET /arrivals?stops=71264,42587` : prochains passages de 1 à 10 zones d'arrêt
   IDFM. Chaque zone est mise en cache 30 s : mille personnes qui regardent Châtelet
   coûtent un seul appel PRIM toutes les 30 s.
-- Toutes les 2 minutes, une tâche planifiée récupère l'info trafic globale, la réduit
-  et l'écrit dans `traffic.json`, dans le bucket R2 (720 appels PRIM par jour, quel que
-  soit le nombre d'utilisateurs).
-- `GET /traffic` : ce fichier, servi par le Worker avec un cache de 60 s et un ETag
-  (une info inchangée n'est pas retéléchargée).
+- Toutes les 2 minutes, une tâche planifiée récupère l'info trafic globale et la
+  recopie **sans la lire** dans `traffic.json`, dans le bucket R2 (720 appels PRIM par
+  jour, quel que soit le nombre d'utilisateurs). C'est l'app qui la réduit : les jours
+  de grève, la réponse pèse plusieurs Mo et son analyse dépasserait les 10 ms de
+  calcul de l'offre gratuite.
+- `GET /traffic` : ce fichier, servi par le Worker avec un cache de 60 s, un ETag
+  (une info inchangée n'est pas retéléchargée) et la compression de Cloudflare.
+- `GET /health` : version du relais (pour savoir si le déploiement est à jour), clé
+  PRIM présente ou non, et état de la dernière copie de l'info trafic (heure, taille,
+  erreur éventuelle). À ouvrir en premier quand l'info trafic ne s'affiche pas.
 
 Aucune donnée personnelle n'est gardée : pas de compte, pas de journal d'adresses IP.
 La limitation à 30 requêtes par minute et par IP se fait en mémoire.
@@ -58,12 +63,11 @@ plus : l'info trafic passe par le Worker.
 - 100 000 requêtes de Worker par jour : l'app groupe les gares d'un trajet en un seul
   appel, ne rafraîchit que l'écran visible (passages toutes les 30 s au plus, info
   trafic toutes les 5 min au plus), et rien en arrière-plan.
-- 10 ms de CPU par exécution : la réponse d'info trafic de PRIM est lourde. Si la
-  tâche planifiée dépasse cette limite, Cloudflare l'indique dans l'onglet Logs du
-  Worker ; il faudra alors l'offre payante (5 $ par mois) ou un autre hébergement.
+- 10 ms de CPU par exécution : le Worker ne fait que recopier l'info trafic, sans
+  l'analyser, ce qui reste loin de cette limite quelle que soit sa taille.
 - Quota PRIM obtenu : 1 000 000 d'appels par jour aux prochains passages, 18 000 à
   l'info trafic globale.
 
 ## Tests
 
-`npm test` (Node 20+) vérifie la réduction des réponses PRIM.
+`npm test` (Node 20+) vérifie la réduction des réponses PRIM (même logique que l'app).
