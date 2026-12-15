@@ -65,18 +65,23 @@ données, ni services Google.
   Un compteur de prout en fin de journée face à la voiture, et six succès à débloquer
   (Petite vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois
   au vert).
-- **Feuille de route, dans l'ordre :**
+- **Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
+  essais en conditions réelles, puis la diffusion) :
   1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
      automatiquement.
   2. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
      sans nouvelle version de l'app.
-  3. Première version signée sur GitHub Releases.
-  4. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
-  5. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
-  6. Affluence estimée et conseil de placement dans la rame.
-  7. Carte hors ligne en option.
-  8. Export et import des données, badge « couvert par le forfait Navigo ».
-  9. Publication sur F-Droid.
+  3. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
+  4. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
+  5. Affluence estimée et conseil de placement dans la rame.
+  6. Carte hors ligne en option.
+  7. Export et import des données, badge « couvert par le forfait Navigo ».
+  8. Finitions : retouches de l'interface (boutons), vérification du système de succès,
+     relais qui ne réécrit l'info trafic que si elle a changé.
+  9. Essais en conditions réelles, dont une comparaison avec une autre application
+     d'itinéraires sur les mêmes trajets.
+  10. Diffusion : première version signée sur GitHub Releases, puis publication sur
+      F-Droid.
 
 ## Avancement
 
@@ -96,13 +101,14 @@ données, ni services Google.
 | Marche guidée en temps réel | fait |
 | 1. Temps réel PRIM, perturbations et contournements | fait |
 | 2. Horaires hebdomadaires (routine automatique) | fait |
-| 3. Première version signée sur GitHub Releases | à faire |
-| 4. Guidage et notifications « Descends à la prochaine » | en test |
-| 5. Vélib | à faire |
-| 6. Affluence et placement dans la rame | à faire |
-| 7. Carte hors ligne | à faire |
-| 8. Export / import des données et badge forfait Navigo | à faire |
-| 9. Publication sur F-Droid | à faire |
+| 3. Guidage et notifications « Descends à la prochaine » | en test |
+| 4. Vélib | à faire |
+| 5. Affluence et placement dans la rame | à faire |
+| 6. Carte hors ligne | à faire |
+| 7. Export / import des données et badge forfait Navigo | à faire |
+| 8. Finitions (interface, succès, écritures du relais) | à faire |
+| 9. Essais en conditions réelles et comparaison | à faire |
+| 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
 ## Organisation
 
