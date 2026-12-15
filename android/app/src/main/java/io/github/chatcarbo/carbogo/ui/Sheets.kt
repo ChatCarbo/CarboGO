@@ -136,7 +136,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 datePicker.maxDate = java.time.LocalDate.now(PARIS).plusDays(PlannerViewModel.MAX_DAYS_AHEAD.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
             }.show()
         }
-        // « ‹ −15m | +15m › » d'un seul bloc, puis « Maintenant » (maquette de Jérôme).
+        // « ‹ −15m | +15m › » d'un seul bloc, puis « Maintenant » (maquette de ChatCarbo).
         Row(
             Modifier.border(1.dp, Hairline, RoundedCornerShape(18.dp)).background(Color.White, RoundedCornerShape(18.dp)),
             verticalAlignment = Alignment.CenterVertically,
