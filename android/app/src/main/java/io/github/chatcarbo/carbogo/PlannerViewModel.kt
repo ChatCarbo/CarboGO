@@ -82,7 +82,7 @@ fun sortPlans(
     val indexed = plans.withIndex().toList()
     val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
     return when (mode) {
-        // Strictement par heure (retour de Jérôme du 14/12 : un trajet sans bus plus lent ne passe plus devant).
+        // Strictement par heure (retour de ChatCarbo du 14/12 : un trajet sans bus plus lent ne passe plus devant).
         SortMode.RAPIDE -> indexed.sortedWith(time.thenBy { it.value.transfers })
         SortMode.CONFORT -> indexed.sortedWith(
             compareBy<IndexedValue<PlanInfo>>({ it.value.transfers }, { walkMinutes(it.value) }).then(time),

@@ -392,7 +392,7 @@ private fun CowLine(grams: Int, s: PlannerState) {
 }
 
 /**
- * En-tête « funky » du compteur : la vache de Jérôme lâche son nuage
+ * En-tête « funky » du compteur : la vache de ChatCarbo lâche son nuage
  * (« Prout ! »), avec un petit balancement, et le volume évité du jour en grand.
  */
 @Composable
