@@ -1,0 +1,138 @@
+package io.github.chatcarbo.carbogo
+
+import android.content.Context
+import android.net.ConnectivityManager
+import io.github.chatcarbo.carbogo.core.decompressZstd
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Récupère le paquet horaires publié chaque semaine sur la GitHub Release
+ * « donnees-v<format> » du dépôt (routine .github/workflows/donnees.yml).
+ *
+ * Seul le manifeste (moins de 1 ko) est lu à chaque vérification ; les fichiers
+ * (une dizaine de Mo) ne sont téléchargés que s'ils sont plus récents, vérifiés
+ * par leur empreinte SHA-256 avant et après décompression, puis rangés dans
+ * files/data-maj. [CarboData.open] les installe ensuite.
+ * Aucune donnée personnelle n'est envoyée : de simples téléchargements de fichiers.
+ */
+class DataUpdater(private val context: Context) {
+    sealed interface Outcome {
+        /** Le téléphone a déjà les horaires les plus récents. */
+        data object UpToDate : Outcome
+        /** Nouveau paquet téléchargé, prêt à être installé. */
+        data class Ready(val manifest: DataManifest) : Outcome
+        /** Nouveau paquet disponible, mais on attend le Wi-Fi. */
+        data class WaitingWifi(val manifest: DataManifest) : Outcome
+        data class Failed(val reason: String) : Outcome
+    }
+
+    private val base = BuildConfig.DATA_URL.trimEnd('/') + "/donnees-v${CarboData.FORMAT}"
+
+    fun metered(): Boolean =
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+
+    /** Vérifie la release et télécharge le paquet s'il est plus récent. Bloquant. */
+    fun check(allowMetered: Boolean): Outcome {
+        if (BuildConfig.DATA_URL.isBlank()) return Outcome.UpToDate
+        val remote = try {
+            DataManifest.parse(fetch("$base/manifest.json").toString(Charsets.UTF_8))
+                ?: return Outcome.Failed("paquet illisible")
+        } catch (e: Exception) {
+            return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucun paquet publié" else "hors ligne")
+        }
+        // Un autre format attendra une nouvelle version de l'app.
+        if (remote.format != CarboData.FORMAT) return Outcome.UpToDate
+        val staged = CarboData.staged(context)
+        if (staged != null && !remote.newerThan(staged)) {
+            return if (staged.newerThan(CarboData.installed(context))) Outcome.Ready(staged) else Outcome.UpToDate
+        }
+        if (!remote.newerThan(CarboData.installed(context))) return Outcome.UpToDate
+        if (!allowMetered && metered()) return Outcome.WaitingWifi(remote)
+        return try {
+            download(remote)
+            Outcome.Ready(remote)
+        } catch (e: Exception) {
+            CarboData.stagingDir(context).deleteRecursively()
+            Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) "fichier abîmé" else "téléchargement interrompu")
+        }
+    }
+
+    private fun download(m: DataManifest) {
+        val dir = CarboData.stagingDir(context)
+        dir.deleteRecursively()
+        dir.mkdirs()
+        for (f in m.files) {
+            val zst = File(dir, f.compressedName)
+            val digest = MessageDigest.getInstance("SHA-256")
+            val conn = open("$base/${f.compressedName}")
+            try {
+                conn.inputStream.use { input ->
+                    zst.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            digest.update(buf, 0, n)
+                            out.write(buf, 0, n)
+                        }
+                    }
+                }
+            } finally {
+                conn.disconnect()
+            }
+            if (hex(digest.digest()) != f.compressedSha256) throw IOException("empreinte de ${f.compressedName}")
+            val plain = File(dir, f.name)
+            decompressZstd(zst.path, plain.path)
+            zst.delete()
+            if (sha256(plain) != f.sha256) throw IOException("empreinte de ${f.name}")
+        }
+        // Le manifeste en dernier : sa présence signale un paquet complet.
+        val tmp = File(dir, "manifest.json.tmp")
+        tmp.writeText(m.raw)
+        if (!tmp.renameTo(File(dir, "manifest.json"))) throw IOException("écriture du manifeste")
+    }
+
+    private class HttpStatus(val code: Int) : IOException("HTTP $code")
+
+    private fun open(url: String): HttpURLConnection {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 30_000
+        conn.instanceFollowRedirects = true
+        conn.setRequestProperty("User-Agent", "CarboGO")
+        val code = conn.responseCode
+        if (code != 200) {
+            conn.disconnect()
+            throw HttpStatus(code)
+        }
+        return conn
+    }
+
+    private fun fetch(url: String): ByteArray {
+        val conn = open(url)
+        try {
+            return conn.inputStream.use { it.readBytes() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return hex(digest.digest())
+    }
+
+    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+}

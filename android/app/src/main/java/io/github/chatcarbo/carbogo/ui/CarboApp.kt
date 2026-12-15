@@ -182,6 +182,44 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     }
 }
 
+/**
+ * Accueil : alerte quand les horaires du téléphone expirent (dernier jour couvert
+ * aujourd'hui ou passé), par exemple après une semaine sans Wi-Fi.
+ */
+@Composable
+private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
+    val last = s.dataLast ?: return
+    val today = java.time.LocalDate.now(io.github.chatcarbo.carbogo.PARIS)
+    if (last.isAfter(today)) return
+    val expired = last.isBefore(today)
+    Surface(
+        onClick = { vm.checkData(force = true) },
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        modifier = Modifier.fillMaxWidth().border(1.dp, if (expired) AlertRed else AlertOrange, RoundedCornerShape(14.dp)),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                if (expired) "Horaires expirés depuis le ${frenchDate(last)}" else "Les horaires du téléphone s'arrêtent ce soir",
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (expired) AlertRed else Ink,
+            )
+            Text(
+                when {
+                    s.dataBusy -> "Téléchargement des nouveaux horaires…"
+                    s.dataNote != null && s.dataNote.startsWith("Vérification impossible") -> s.dataNote + ". Touchez pour réessayer."
+                    else -> "Touchez pour télécharger les horaires de la semaine (environ 10 Mo)."
+                },
+                fontSize = 13.sp, color = Muted,
+            )
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+/** « 15 déc. » */
+fun frenchDate(d: java.time.LocalDate): String =
+    d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH))
+
 /** Accueil : état du trafic en une ligne, ouvre l'écran « État du trafic ». */
 @Composable
 private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
@@ -308,6 +346,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             Spacer(Modifier.height(10.dp))
             if (s.realtime) TrafficSummary(s, vm)
             Spacer(Modifier.height(10.dp))
+            DataWarning(s, vm)
         }
         if (s.trips.isNotEmpty()) {
             item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }

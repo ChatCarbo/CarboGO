@@ -52,6 +52,16 @@ class Prefs(context: Context) {
         get() = sp.getInt("evening_hour", 21)
         set(v) = sp.edit().putInt("evening_hour", v).apply()
 
+    /** Dernière vérification des horaires de la semaine (ms depuis 1970). */
+    var dataCheckedAt: Long
+        get() = sp.getLong("data_checked_at", 0L)
+        set(v) = sp.edit().putLong("data_checked_at", v).apply()
+
+    /** Télécharger les nouveaux horaires aussi sur réseau mobile (sinon Wi-Fi seulement). */
+    var dataMobile: Boolean
+        get() = sp.getBoolean("data_mobile", false)
+        set(v) = sp.edit().putBoolean("data_mobile", v).apply()
+
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }
         set(v) = putArray("places", v.map { JSONObject().put("label", it.label).put("station", it.station.toLong()) })

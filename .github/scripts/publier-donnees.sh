@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Publie out/*.zst et out/manifest.json sur la GitHub Release « donnees-v<format> ».
+#
+# - Les fichiers portent le numéro de version (timetable.bin.20261215-14.zst) : un
+#   téléphone qui a lu le manifeste précédent trouve encore ses fichiers.
+# - Le manifeste est envoyé en dernier : il ne désigne que des fichiers déjà en ligne.
+# - Garde-fou : on refuse un paquet deux fois plus petit que le précédent
+#   (GTFS tronqué), et on ne garde que la version publiée et la précédente.
+set -euo pipefail
+out=${1:-out}
+fmt=$(jq -r .format "$out/manifest.json")
+version=$(jq -r .version "$out/manifest.json")
+tag="donnees-v$fmt"
+pub=$(mktemp -d)
+
+jq --arg v "$version" '.files |= map(.compressed_name = (.name + "." + $v + ".zst"))' \
+  "$out/manifest.json" > "$pub/manifest.json"
+for n in $(jq -r '.files[].name' "$pub/manifest.json"); do
+  cp "$out/$n.zst" "$pub/$n.$version.zst"
+done
+
+if ! gh release view "$tag" > /dev/null 2>&1; then
+  gh release create "$tag" --prerelease --latest=false \
+    --title "Horaires CarboGO (format $fmt)" \
+    --notes "Paquet horaires de l'app CarboGO, mis à jour chaque lundi par une routine automatique (14 jours de service). L'app le télécharge toute seule : rien à installer à la main.
+
+Données : Île-de-France Mobilités, GTFS, Licence Ouverte Etalab 2.0."
+fi
+
+old="$pub/ancien.json"
+if gh release download "$tag" -p manifest.json -O "$old" 2> /dev/null; then
+  before=$(jq '[.files[].compressed_size] | add' "$old")
+  now=$(jq '[.files[].compressed_size] | add' "$pub/manifest.json")
+  if [ "$now" -lt $((before / 2)) ]; then
+    echo "::error title=Paquet suspect::$now octets contre $before pour la version publiée ; rien n'est publié."
+    exit 1
+  fi
+else
+  echo '{"files":[]}' > "$old"
+fi
+
+gh release upload "$tag" "$pub"/*.zst --clobber
+gh release upload "$tag" "$pub/manifest.json" --clobber
+
+keep=$( (jq -r '.files[].compressed_name' "$pub/manifest.json" "$old"; echo manifest.json) | sort -u)
+gh release view "$tag" --json assets -q '.assets[].name' | while read -r name; do
+  if ! grep -qxF "$name" <<< "$keep"; then
+    gh release delete-asset "$tag" "$name" -y
+  fi
+done
+{
+  echo
+  echo "Publié : version $version sur la release $tag."
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

@@ -3,39 +3,214 @@ package io.github.chatcarbo.carbogo
 import android.content.Context
 import io.github.chatcarbo.carbogo.core.CarboGo
 import io.github.chatcarbo.carbogo.core.decompressZstd
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 
-/**
- * Installe les paquets de données embarqués dans l'APK (fichiers .zst du dossier assets/data)
- * dans le stockage interne, décompressés, puis ouvre le cœur Rust.
- * Les fichiers ne sont réécrits que si le manifeste a changé.
- */
-object CarboData {
-    private val FILES = listOf("network.sqlite", "timetable.bin")
+/** Un fichier d'un paquet horaires, tel que décrit par manifest.json (carbogo-builder). */
+data class DataFile(
+    val name: String,
+    val compressedName: String,
+    val size: Long,
+    val compressedSize: Long,
+    val sha256: String,
+    val compressedSha256: String,
+)
 
-    fun open(context: Context): CarboGo? {
-        val dir = File(context.filesDir, "data").apply { mkdirs() }
-        val bundled = try {
-            context.assets.open("data/manifest.json").bufferedReader().use { it.readText() }
-        } catch (e: IOException) {
+/** Manifeste d'un paquet horaires : version, jours couverts et fichiers. */
+data class DataManifest(
+    val raw: String,
+    val format: Int,
+    val version: String,
+    val generatedAt: String,
+    val serviceStart: LocalDate,
+    val serviceDays: Int,
+    val files: List<DataFile>,
+) {
+    /** Dernier jour de service couvert. */
+    val lastDay: LocalDate get() = serviceStart.plusDays(serviceDays - 1L)
+    val downloadSize: Long get() = files.sumOf { it.compressedSize }
+
+    /** Ce paquet est-il plus récent que [other] (premier jour, puis date de construction) ? */
+    fun newerThan(other: DataManifest?): Boolean = other == null || ORDER.compare(this, other) > 0
+
+    companion object {
+        val ORDER: Comparator<DataManifest> = compareBy<DataManifest>({ it.serviceStart }, { it.generatedAt })
+
+        fun parse(text: String?): DataManifest? = try {
+            val o = JSONObject(text ?: return null)
+            val files = o.getJSONArray("files")
+            DataManifest(
+                raw = text,
+                format = o.getInt("format"),
+                version = o.getString("version"),
+                generatedAt = o.optString("generated_at"),
+                serviceStart = LocalDate.parse(o.getString("service_start")),
+                serviceDays = o.getInt("service_days"),
+                files = (0 until files.length()).map { i ->
+                    val f = files.getJSONObject(i)
+                    DataFile(
+                        f.getString("name"),
+                        f.getString("compressed_name"),
+                        f.getLong("size"),
+                        f.getLong("compressed_size"),
+                        f.getString("sha256"),
+                        f.getString("compressed_sha256"),
+                    )
+                },
+            )
+        } catch (e: Exception) {
             null
         }
-        val installed = File(dir, "manifest.json")
-        val upToDate = installed.exists() && installed.readText() == bundled &&
-            FILES.all { File(dir, it).exists() }
-        if (bundled != null && !upToDate) {
-            for (name in FILES) {
-                val tmp = File(context.cacheDir, "$name.zst")
-                context.assets.open("data/$name.zst").use { input ->
-                    tmp.outputStream().use { input.copyTo(it) }
-                }
-                decompressZstd(tmp.path, File(dir, name).path)
-                tmp.delete()
-            }
-            installed.writeText(bundled)
+    }
+}
+
+/**
+ * Paquets horaires sur le téléphone. Trois sources possibles, la plus récente gagne :
+ * - le paquet installé (files/data, décompressé) ;
+ * - le paquet embarqué dans l'APK (assets/data, .zst) ;
+ * - le paquet téléchargé par [DataUpdater] (files/data-maj, déjà décompressé et vérifié).
+ *
+ * Les fichiers sont remplacés par renommage, jamais modifiés en place : un moteur
+ * encore ouvert sur l'ancien paquet continue de fonctionner. Quand le paquet change,
+ * les numéros de gares et de lignes peuvent changer : favoris et évitements sont
+ * retrouvés par les zones d'arrêt IDFM et l'identifiant des lignes.
+ */
+object CarboData {
+    /** Format de paquet lu par cette version de l'app (DATA_FORMAT du builder). */
+    const val FORMAT = 1
+    private val FILES = listOf("network.sqlite", "timetable.bin")
+
+    private fun dir(context: Context) = File(context.filesDir, "data")
+    fun stagingDir(context: Context) = File(context.filesDir, "data-maj")
+
+    /** Paquet installé et utilisé. */
+    fun installed(context: Context): DataManifest? {
+        val d = dir(context)
+        if (FILES.any { !File(d, it).exists() }) return null
+        return DataManifest.parse(File(d, "manifest.json").takeIf { it.exists() }?.readText())
+            ?.takeIf { it.format == FORMAT }
+    }
+
+    /** Paquet téléchargé, complet et vérifié, pas encore installé. */
+    fun staged(context: Context): DataManifest? {
+        val d = stagingDir(context)
+        val m = DataManifest.parse(File(d, "manifest.json").takeIf { it.exists() }?.readText()) ?: return null
+        return m.takeIf { it.format == FORMAT && FILES.all { n -> File(d, n).exists() } }
+    }
+
+    private fun bundled(context: Context): DataManifest? = try {
+        DataManifest.parse(context.assets.open("data/manifest.json").bufferedReader().use { it.readText() })
+            ?.takeIf { it.format == FORMAT }
+    } catch (e: IOException) {
+        null
+    }
+
+    /** Un nouveau paquet attend-il d'être installé ? */
+    fun hasUpdate(context: Context): Boolean = staged(context)?.newerThan(installed(context)) == true
+
+    /**
+     * Installe le paquet le plus récent si besoin et ouvre le cœur Rust.
+     * [previous] : moteur déjà ouvert (rechargement à chaud), pour retrouver favoris et évitements.
+     */
+    @Synchronized
+    fun open(context: Context, previous: CarboGo? = null): CarboGo? {
+        val d = dir(context).apply { mkdirs() }
+        val current = installed(context)
+        val bundled = bundled(context)
+        val staged = staged(context)
+        val best = listOfNotNull(current, bundled, staged).maxWithOrNull(DataManifest.ORDER) ?: return null
+        if (current != null && best.raw == current.raw) {
+            if (staged != null && !staged.newerThan(current)) stagingDir(context).deleteRecursively()
+            return CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
         }
-        if (FILES.any { !File(dir, it).exists() }) return null
-        return CarboGo.open(File(dir, "network.sqlite").path, File(dir, "timetable.bin").path)
+
+        // Le paquet change : on note d'abord les gares et lignes des favoris et évitements.
+        val keys = when {
+            current == null -> null
+            previous != null -> PrefKeys.of(previous, Prefs(context))
+            else -> try {
+                CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path).use { PrefKeys.of(it, Prefs(context)) }
+            } catch (e: Exception) {
+                null
+            }
+        }
+        val core = try {
+            if (best === staged) installStaged(context, staged) else installBundled(context)
+            CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+        } catch (e: Exception) {
+            // Paquet téléchargé illisible : on l'oublie et on revient à celui de l'APK.
+            if (best !== staged || bundled == null) throw e
+            stagingDir(context).deleteRecursively()
+            installBundled(context)
+            CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+        }
+        keys?.applyTo(core, Prefs(context))
+        if (staged != null && best !== staged) stagingDir(context).deleteRecursively()
+        return core
+    }
+
+    private fun installStaged(context: Context, m: DataManifest) {
+        val src = stagingDir(context)
+        val d = dir(context)
+        for (name in FILES) {
+            if (!File(src, name).renameTo(File(d, name))) throw IOException("installation de $name")
+        }
+        writeManifest(d, m.raw)
+        src.deleteRecursively()
+    }
+
+    private fun installBundled(context: Context) {
+        val d = dir(context)
+        val raw = context.assets.open("data/manifest.json").bufferedReader().use { it.readText() }
+        for (name in FILES) {
+            val tmp = File(context.cacheDir, "$name.zst")
+            context.assets.open("data/$name.zst").use { input ->
+                tmp.outputStream().use { input.copyTo(it) }
+            }
+            decompressZstd(tmp.path, File(d, name).path)
+            tmp.delete()
+        }
+        writeManifest(d, raw)
+    }
+
+    private fun writeManifest(d: File, raw: String) {
+        val tmp = File(d, "manifest.json.tmp")
+        tmp.writeText(raw)
+        if (!tmp.renameTo(File(d, "manifest.json"))) throw IOException("écriture du manifeste")
+    }
+}
+
+/**
+ * Gares et lignes citées par les favoris et évitements, sous une forme qui ne dépend
+ * pas des numéros internes du paquet : zones d'arrêt IDFM pour les gares,
+ * identifiant GTFS pour les lignes.
+ */
+private class PrefKeys(val stations: Map<UInt, List<String>>, val lines: Map<UInt, String>) {
+    fun applyTo(core: CarboGo, prefs: Prefs) {
+        val byId = core.lines().associate { it.id to it.idx }
+        val st = HashMap<UInt, UInt?>()
+        stations.forEach { (old, areas) -> st[old] = core.stationsForAreas(areas).firstOrNull() }
+        val station = { i: UInt -> st[i] }
+        prefs.avoidStations = prefs.avoidStations.mapNotNull(station).toSet()
+        prefs.avoidLines = prefs.avoidLines.mapNotNull { lines[it]?.let(byId::get) }.toSet()
+        prefs.places = prefs.places.mapNotNull { p -> station(p.station)?.let { p.copy(station = it) } }
+        prefs.trips = prefs.trips.mapNotNull { t ->
+            val to = station(t.to) ?: return@mapNotNull null
+            val from = t.from?.let { station(it) ?: return@mapNotNull null }
+            FavTrip(from, to)
+        }
+    }
+
+    companion object {
+        fun of(core: CarboGo, prefs: Prefs): PrefKeys {
+            val used = prefs.avoidStations + prefs.places.map { it.station } +
+                prefs.trips.flatMap { listOfNotNull(it.from, it.to) }
+            val stations = used.associateWith { core.stationAreas(it) }.filterValues { it.isNotEmpty() }
+            val ids = core.lines().associate { it.idx to it.id }
+            val lines = prefs.avoidLines.mapNotNull { i -> ids[i]?.let { i to it } }.toMap()
+            return PrefKeys(stations, lines)
+        }
     }
 }
