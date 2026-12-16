@@ -7,9 +7,11 @@
 //!
 //! Pour chaque gare et chaque type de jour (semaine, samedi, dimanche et fêtes),
 //! on estime les entrées validées de chaque heure : moyenne journalière × part de
-//! l'heure dans le profil. Ces volumes sont ensuite rangés en niveaux 1 à 4 par
-//! rapport à toutes les heures de semaine de toutes les gares (seuils aux 50e,
-//! 80e et 95e centiles). Ce sont des entrées en gare, pas l'occupation des rames.
+//! l'heure dans le profil. Ces volumes sont ensuite rangés en niveaux 1 à 4 : le
+//! plus bas d'un niveau absolu (seuils aux 50e, 80e et 95e centiles de toutes
+//! les heures de semaine de toutes les gares) et d'un niveau relatif à l'heure
+//! de pointe de la gare (`levels_of`). Ce sont des entrées en gare, pas
+//! l'occupation des rames.
 
 use anyhow::{Context, Result};
 use chrono::{Datelike, NaiveDate, Weekday};
@@ -178,11 +180,7 @@ pub fn compute(counts: &[String], profiles: &[String]) -> CrowdData {
     };
     let thresholds = [pct(0.50), pct(0.80), pct(0.95)];
     for c in &mut stations {
-        for t in 0..DAY_TYPES {
-            for h in 0..24 {
-                c.levels[t][h] = level(c.entries[t][h], thresholds);
-            }
-        }
+        c.levels = levels_of(&c.entries, thresholds);
     }
     CrowdData {
         stations,
@@ -192,7 +190,44 @@ pub fn compute(counts: &[String], profiles: &[String]) -> CrowdData {
     }
 }
 
-/// Niveau 1 (calme) à 4 (très chargé) ; 0 si aucune entrée estimée.
+/// Niveaux d'une gare : le plus bas de deux échelles, pour qu'une grande gare
+/// ne soit pas « très chargée » du matin au soir ni une petite gare à son heure
+/// de pointe :
+/// - absolue, par rapport à toutes les gares (`level`) ;
+/// - relative, par rapport à l'heure la plus chargée de la gare en semaine
+///   (moins de 30 %, 60 %, 85 % de ce pic : niveaux 1, 2, 3 ; au-delà, 4).
+pub fn levels_of(entries: &[[u32; 24]; DAY_TYPES], t: [u32; 3]) -> [[u8; 24]; DAY_TYPES] {
+    let week_peak = entries[0].iter().copied().max().unwrap_or(0);
+    let mut out = [[0u8; 24]; DAY_TYPES];
+    for d in 0..DAY_TYPES {
+        let peak = if week_peak > 0 {
+            week_peak
+        } else {
+            entries[d].iter().copied().max().unwrap_or(0)
+        };
+        for h in 0..24 {
+            let v = entries[d][h];
+            let abs = level(v, t);
+            if abs == 0 || peak == 0 {
+                continue;
+            }
+            let r = v as f64 / peak as f64;
+            let rel = if r < 0.30 {
+                1
+            } else if r < 0.60 {
+                2
+            } else if r < 0.85 {
+                3
+            } else {
+                4
+            };
+            out[d][h] = abs.min(rel);
+        }
+    }
+    out
+}
+
+/// Niveau absolu 1 (calme) à 4 (très chargé) ; 0 si aucune entrée estimée.
 pub fn level(entries: u32, t: [u32; 3]) -> u8 {
     if entries == 0 {
         0
@@ -362,6 +397,21 @@ mod tests {
         assert_eq!(ch.levels[0][12], 0);
         assert!(ch.levels[0][18] >= ch.levels[0][8]);
         assert_eq!(c.first_day, NaiveDate::from_ymd_opt(2026, 12, 9));
+    }
+
+    #[test]
+    fn grande_gare_et_petite_gare() {
+        let t = [100, 500, 2000];
+        let mut big = [[0u32; 24]; DAY_TYPES];
+        big[0][8] = 10_000; // pointe
+        big[0][14] = 4_000; // 40 % de la pointe : normale, malgré le volume
+        big[1][15] = 9_000; // samedi, comparé à la pointe de semaine
+        let l = levels_of(&big, t);
+        assert_eq!((l[0][8], l[0][14], l[1][15]), (4, 2, 4));
+        let mut small = [[0u32; 24]; DAY_TYPES];
+        small[0][8] = 300; // pointe d'une petite gare : normale au plus
+        let l = levels_of(&small, t);
+        assert_eq!(l[0][8], 2);
     }
 
     #[test]

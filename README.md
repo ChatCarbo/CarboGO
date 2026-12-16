@@ -69,9 +69,13 @@ données, ni services Google.
   « très chargée ». Calcul : entrées validées par jour (moyenne par type de jour :
   semaine, samedi, dimanche et fêtes) × part de chaque heure dans le profil horaire de
   la gare, d'après les validations du réseau ferré publiées chaque trimestre par
-  Île-de-France Mobilités. Les niveaux sont des seuils sur toutes les heures de semaine
-  (6 h à 22 h) de toutes les gares : 50e, 80e et 95e centiles. Ce sont des entrées en
-  gare, pas l'occupation des trains, qui n'est pas une donnée ouverte.
+  Île-de-France Mobilités. Niveau retenu : le plus bas de deux échelles, l'une par
+  rapport à toutes les gares (50e, 80e et 95e centiles des heures de semaine de 6 h à
+  22 h), l'autre par rapport à l'heure de pointe de la gare en semaine (moins de 30 %,
+  60 %, 85 % de ce pic). Ainsi une grande gare n'est pas « très chargée » toute la
+  journée, ni une petite gare à son heure de pointe. Ce sont des entrées en gare, pas
+  l'occupation des trains, qui n'est pas une donnée ouverte. Les arrêts de tram n'ont
+  pas de comptage publié avec le réseau ferré : pas d'affluence pour eux.
 - Placement dans la rame (en test) : avant une correspondance, « monte plutôt en tête,
   au milieu ou en queue de rame », en comparant dans le sens de marche la position du
   quai de descente et celle du quai de la ligne suivante (positions moyennes des arrêts

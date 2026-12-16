@@ -301,7 +301,7 @@ pub fn crowd_by_station(m: &Model, c: &CrowdData) -> Vec<(u32, [[u8; 24]; DAY_TY
     }
     let mut out: Vec<_> = sums
         .into_iter()
-        .map(|(s, e)| (s, e.map(|d| d.map(|v| validations::level(v, c.thresholds)))))
+        .map(|(s, e)| (s, validations::levels_of(&e, c.thresholds)))
         .collect();
     out.sort_by_key(|x| x.0);
     out
