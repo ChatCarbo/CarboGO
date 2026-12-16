@@ -44,6 +44,10 @@ pub struct Network {
     areas: Vec<Vec<String>>,
     /// Numéro de zone d'arrêt -> gare.
     area_station: HashMap<String, u32>,
+    /// Affluence estimée : (gare, type de jour) -> niveau de chaque heure.
+    crowd: HashMap<(u32, u8), [u8; 24]>,
+    /// Position moyenne des quais : (gare, ligne) -> (lat, lon).
+    quays: HashMap<(u32, u32), (f64, f64)>,
 }
 
 /// Clé de tri d'un résultat : nom différent de la saisie, mots de liaison
@@ -186,7 +190,31 @@ impl Network {
                 a.push(id);
             }
         }
+        // Affluence et quais ; un paquet plus ancien n'a pas ces tables.
+        let crowd: HashMap<(u32, u8), [u8; 24]> = db
+            .prepare("SELECT station_idx, day_type, levels FROM crowd")
+            .and_then(|mut st| {
+                st.query_map([], |r| {
+                    let text: String = r.get(2)?;
+                    let mut l = [0u8; 24];
+                    for (h, b) in text.bytes().take(24).enumerate() {
+                        l[h] = b.saturating_sub(b'0').min(4);
+                    }
+                    Ok(((r.get(0)?, r.get(1)?), l))
+                })?
+                .collect::<rusqlite::Result<HashMap<_, _>>>()
+            })
+            .unwrap_or_default();
+        let quays: HashMap<(u32, u32), (f64, f64)> = db
+            .prepare("SELECT station_idx, line_idx, lat, lon FROM quays")
+            .and_then(|mut st| {
+                st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))?
+                    .collect::<rusqlite::Result<HashMap<_, _>>>()
+            })
+            .unwrap_or_default();
         Ok(Network {
+            crowd,
+            quays,
             db: Mutex::new(db),
             lines,
             stations,
@@ -196,6 +224,17 @@ impl Network {
             areas,
             area_station,
         })
+    }
+
+    /// Niveaux d'affluence estimée d'une gare pour un type de jour
+    /// (0 semaine, 1 samedi, 2 dimanche et fêtes), heure par heure.
+    pub fn crowd(&self, station: u32, day_type: u8) -> Option<&[u8; 24]> {
+        self.crowd.get(&(station, day_type))
+    }
+
+    /// Position moyenne des quais d'une ligne dans une gare.
+    pub fn quay(&self, station: u32, line: u32) -> Option<(f64, f64)> {
+        self.quays.get(&(station, line)).copied()
     }
 
     /// Zones d'arrêt IDFM d'une gare (« IDFM:71264 »).

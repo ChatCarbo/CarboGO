@@ -15,6 +15,9 @@ fn build() -> (tempfile::TempDir, carbogo_builder::build::Model) {
         start: NaiveDate::from_ymd_opt(2026, 12, 14).unwrap(), // un lundi
         days: 14,
         zstd_level: 3,
+        validations: Some(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/validations"),
+        ),
     };
     let model = run(&opts).unwrap();
     (dir, model)
@@ -181,4 +184,62 @@ fn recherche_sans_accents() {
         .query_row("SELECT count(*) FROM line_shapes", [], |r| r.get(0))
         .unwrap();
     assert!(shapes >= 5);
+}
+
+#[test]
+fn affluence_et_quais() {
+    let (dir, m) = build();
+    let db = Connection::open(dir.path().join("network.sqlite")).unwrap();
+    let gdl: i64 = db
+        .query_row(
+            "SELECT station_idx FROM stations WHERE name = 'Gare de Lyon'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let levels: String = db
+        .query_row(
+            "SELECT levels FROM crowd WHERE station_idx = ?1 AND day_type = 0",
+            [gdl],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(levels.len(), 24);
+    // 100 000 entrées par jour, la moitié à 8 h, l'autre à 18 h : les heures les plus chargées.
+    assert_eq!(&levels[8..9], "4");
+    assert_eq!(&levels[18..19], "4");
+    assert_eq!(&levels[12..13], "0");
+    // Châtelet : un samedi compté (12/12), donc un profil de samedi.
+    let samedi: i64 = db
+        .query_row("SELECT COUNT(*) FROM crowd WHERE day_type = 1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(samedi, 1);
+    let period: String = db
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'crowd_period'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(period, "2026-12-09/2026-12-12");
+    // Quais de Gare de Lyon : métro 1 et RER A (la navette fluviale est ignorée).
+    let quais: i64 = db
+        .query_row(
+            "SELECT COUNT(*) FROM quays WHERE station_idx = ?1",
+            [gdl],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(quais, 2);
+    // Pas de quai dans une gare desservie seulement par des bus.
+    assert!(m.quays.iter().all(|q| {
+        m.stations[q.station as usize]
+            .lines
+            .iter()
+            .any(|&l| m.lines[l as usize].mode != Mode::Bus)
+    }));
+    let rapport = std::fs::read_to_string(dir.path().join("rapport.md")).unwrap();
+    assert!(rapport.contains("## Affluence estimée"));
 }

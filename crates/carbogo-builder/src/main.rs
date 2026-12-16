@@ -34,6 +34,9 @@ struct Args {
     /// Niveau de compression zstd des paquets publiés
     #[arg(long, default_value_t = 19)]
     zstd_level: i32,
+    /// Dossier des CSV de validations IDFM, pour l'affluence estimée
+    #[arg(long)]
+    validations: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -44,6 +47,7 @@ fn main() -> Result<()> {
         start: a.start.unwrap_or_else(|| chrono::Local::now().date_naive()),
         days: a.days,
         zstd_level: a.zstd_level,
+        validations: a.validations,
     })?;
     Ok(())
 }

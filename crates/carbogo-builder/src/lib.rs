@@ -5,6 +5,7 @@ pub mod classify;
 pub mod gtfs;
 pub mod network;
 pub mod report;
+pub mod validations;
 
 use anyhow::{Context, Result};
 use chrono::NaiveDate;
@@ -25,6 +26,8 @@ pub struct Options {
     pub start: NaiveDate,
     pub days: u32,
     pub zstd_level: i32,
+    /// Dossier des CSV de validations IDFM (affluence) ; sans lui, pas d'affluence.
+    pub validations: Option<PathBuf>,
 }
 
 /// Construit tous les paquets dans `opts.out` et renvoie le modèle produit.
@@ -67,8 +70,33 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         ),
     ];
 
+    let crowd = match &opts.validations {
+        Some(dir) => {
+            let c = validations::load(dir)?;
+            eprintln!(
+                "  Affluence : {} zones de correspondance, du {:?} au {:?}, seuils {:?} entrées/h",
+                c.stations.len(),
+                c.first_day,
+                c.last_day,
+                c.thresholds
+            );
+            Some(c)
+        }
+        None => None,
+    };
+    let mut meta: Vec<(&str, String)> = meta.to_vec();
+    if let Some(c) = &crowd {
+        meta.push((
+            "crowd_source",
+            "Île-de-France Mobilités, validations sur le réseau ferré".to_string(),
+        ));
+        if let (Some(a), Some(b)) = (c.first_day, c.last_day) {
+            meta.push(("crowd_period", format!("{a}/{b}")));
+        }
+    }
+
     let net = opts.out.join("network.sqlite");
-    network::write(&net, &g, &model, &meta)?;
+    network::write(&net, &g, &model, &meta, crowd.as_ref())?;
     let tt = opts.out.join("timetable.bin");
     std::fs::write(&tt, model.timetable.to_bytes())?;
 
@@ -96,7 +124,8 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         serde_json::to_string_pretty(&manifest)? + "\n",
     )?;
 
-    let rapport = report::render(&g, &model, window, &files, t0.elapsed());
+    let mut rapport = report::render(&g, &model, window, &files, t0.elapsed());
+    rapport.push_str(&report::crowd(&model, crowd.as_ref()));
     std::fs::write(opts.out.join("rapport.md"), &rapport)?;
     eprintln!(
         "Terminé en {:.1} s. Rapport : {}",
