@@ -65,6 +65,8 @@ fun MapPane(
     focus: GeoPoint? = null,
     onMarkerTap: (UInt) -> Unit = {},
     onLongPress: ((GeoPoint) -> Unit)? = null,
+    /** Double tapotement : remplace le zoom de la carte quand il est fourni. */
+    onDoubleTap: (() -> Unit)? = null,
     /** Change à chaque appui sur « Me localiser » : recentrage immédiat sur la position connue. */
     recenterKey: Int = 0,
     /** Suivi du trajet (« Y aller ») : la carte suit la position en temps réel. */
@@ -78,6 +80,7 @@ fun MapPane(
 ) {
     val tap by rememberUpdatedState(onMarkerTap)
     val longPress by rememberUpdatedState(onLongPress)
+    val doubleTap by rememberUpdatedState(onDoubleTap)
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
@@ -221,6 +224,12 @@ fun MapPane(
                 val detector = android.view.GestureDetector(
                     mapView.context,
                     object : android.view.GestureDetector.SimpleOnGestureListener() {
+                        override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+                            val cb = doubleTap ?: return false
+                            cb()
+                            return true
+                        }
+
                         override fun onLongPress(e: android.view.MotionEvent) {
                             val cb = longPress ?: return
                             val at = m.projection.fromScreenLocation(android.graphics.PointF(e.x, e.y))
@@ -237,6 +246,11 @@ fun MapPane(
                 map = m
             }
         }
+    }
+
+    // Le double tapotement de MapLibre zoome : désactivé quand l'app l'utilise.
+    LaunchedEffect(map, onDoubleTap != null) {
+        map?.uiSettings?.isDoubleTapGesturesEnabled = onDoubleTap == null
     }
 
     LaunchedEffect(map, shapes) {
