@@ -99,10 +99,15 @@ fun sortPlans(
 /** Tuiles des modes sans transport en commun, estimées hors ligne. */
 data class Tiles(
     val walk: PlanInfo?,
-    val bikeMinutes: Int,
+    /** Vélo personnel, porte à porte (géré comme la marche). */
+    val bike: PlanInfo?,
     /** CO₂ économisé par rapport à la voiture (g). */
     val walkSavedG: Int = 0,
     val bikeSavedG: Int = 0,
+    /** Vélib, avec les disponibilités en direct ; null tant qu'il n'est pas calculé ou hors zone. */
+    val velib: VelibTrip? = null,
+    /** Flux Vélib lu : false = en cours ou sans réseau. */
+    val velibChecked: Boolean = false,
 )
 
 enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC }
@@ -274,7 +279,12 @@ data class PlannerState(
 ) {
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
-    val selectedPlan: PlanInfo? get() = if (selected == PlannerViewModel.WALK_SELECTED) tiles?.walk else plans.getOrNull(selected)
+    val selectedPlan: PlanInfo? get() = when (selected) {
+        PlannerViewModel.WALK_SELECTED -> tiles?.walk
+        PlannerViewModel.BIKE_SELECTED -> tiles?.bike
+        PlannerViewModel.VELIB_SELECTED -> tiles?.velib?.plan
+        else -> plans.getOrNull(selected)
+    }
     /** Trajet choisi, marches remplacées par le chemin réel dans les rues quand il est connu. */
     val guidedPlan: PlanInfo? get() = selectedPlan?.let { withStreetPaths(it, streetPaths) }
 }
@@ -289,7 +299,7 @@ fun walkKey(leg: LegInfo): String? {
 fun withStreetPaths(plan: PlanInfo, paths: Map<String, List<GeoPoint>>): PlanInfo {
     if (paths.isEmpty()) return plan
     val legs = plan.legs.map { leg ->
-        val street = if (leg.kind == LegType.WALK) walkKey(leg)?.let { paths[it] } else null
+        val street = if (leg.kind == LegType.WALK || leg.kind == LegType.BIKE) walkKey(leg)?.let { paths[it] } else null
         if (street == null) leg else leg.copy(path = street.map { LatLon(it.lat, it.lon) })
     }
     return plan.copy(legs = legs)
@@ -301,6 +311,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val ledger = Co2Ledger(app)
     private val walkRouter = WalkRouter(app.cacheDir)
+    private val velib = VelibClient(app)
     private val rt = RealtimeClient(app)
     private var liveJob: Job? = null
     private var foreground = false
@@ -731,6 +742,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.name?.let { " jusqu'à $it" } ?: "")
                 LegType.TRANSFER -> {}
+                LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
             }
         }
         if (p.savedCo2G > 0u) lines += "CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}"
@@ -804,6 +816,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val minutes = s.minutes ?: nowMinutes()
                 val tiles = tiles(from, to, minutes, s.arriveBy)
                 _state.update { it.copy(tiles = tiles) }
+                refreshVelib()
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
@@ -855,15 +868,58 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         is PlaceArg.Station -> station(p.idx)?.let { GeoPoint(it.lat, it.lon) }
     }
 
-    /** Tuiles À pied (4,5 km/h) et Vélo (15 km/h). Pas de taxi ni de trottinette (choix du projet). */
+    /** Tuiles À pied (4,5 km/h), Vélo (15 km/h) et Vélib. Pas de taxi ni de trottinette (choix du projet). */
     private fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int, arriveBy: Boolean = false): Tiles? {
         val a = coords(from) ?: return null
         val b = coords(to) ?: return null
-        val km = distanceM(a, b) * 1.3 / 1000
-        val bike = kotlin.math.ceil(km / 15.0 * 60).toInt().coerceAtLeast(1)
         val car = carG(distanceM(a, b))
-        val bikeG = km * (co2Factors?.bike ?: 0.17)
-        return Tiles(walkPlan(from, to, minutes, arriveBy), bike, savedG(car, 0.0), savedG(car, bikeG))
+        val bike = BikePlanner.ownBike(
+            a, b, minutes, arriveBy, co2Factors?.bike ?: 0.17, car, ::savedG,
+            (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx,
+        )
+        return Tiles(walkPlan(from, to, minutes, arriveBy), bike, savedG(car, 0.0), bike.savedCo2G.toInt())
+    }
+
+    private var velibJob: Job? = null
+
+    /**
+     * Tuile Vélib : liste des stations (cache d'un jour) et disponibilités en
+     * direct (au plus toutes les 60 s), lues sur le flux GBFS public.
+     */
+    fun refreshVelib() {
+        val s = _state.value
+        val from = s.from?.let { place(it, s.fromStations) } ?: return
+        val to = s.to?.let { place(it, s.toStations) } ?: return
+        val a = coords(from) ?: return
+        val b = coords(to) ?: return
+        val minutes = s.minutes ?: nowMinutes()
+        val arriveBy = s.arriveBy
+        velibJob?.cancel()
+        velibJob = viewModelScope.launch {
+            val (stations, status) = withContext(Dispatchers.IO) { velib.stations().let { it to if (it.isEmpty()) emptyMap() else velib.status() } }
+            val car = carG(distanceM(a, b))
+            val trip = BikePlanner.velib(
+                a, b, minutes, arriveBy, stations, status,
+                co2Factors?.bike ?: 0.17, co2Factors?.ebike ?: 11.0, car, ::savedG,
+                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx,
+            )
+            _state.update { st ->
+                val t = st.tiles ?: return@update st
+                // Trajet Vélib ouvert : on garde les mêmes stations tant qu'elles restent possibles.
+                st.copy(tiles = t.copy(velib = trip, velibChecked = true))
+            }
+        }
+    }
+
+    fun selectBike() {
+        _state.update { it.copy(selected = BIKE_SELECTED, screen = Screen.DETAIL) }
+        loadStreetPaths()
+    }
+
+    fun selectVelib() {
+        if (_state.value.tiles?.velib == null) return
+        _state.update { it.copy(selected = VELIB_SELECTED, screen = Screen.DETAIL) }
+        loadStreetPaths()
     }
 
     /** Voiture thermique : vol d'oiseau × 1,3 × facteur voiture (g). */
@@ -889,7 +945,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadStreetPaths() {
         val plan = _state.value.selectedPlan ?: return
         val todo = plan.legs.filter { leg ->
-            leg.kind == LegType.WALK && leg.path.size >= 2 && leg.distanceM >= 60u &&
+            (leg.kind == LegType.WALK || leg.kind == LegType.BIKE) && leg.path.size >= 2 && leg.distanceM >= 60u &&
                 walkKey(leg)?.let { it !in _state.value.streetPaths } == true
         }
         if (todo.isEmpty()) return
@@ -1184,14 +1240,21 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val g = s.guide
         val plan = s.guidedPlan
         val leg = g?.let { plan?.legs?.getOrNull(it.leg) }
-        if (!s.following || here == null || leg == null || leg.kind != LegType.WALK || leg.path.size < 2) {
+        if (!s.following || here == null || leg == null || (leg.kind != LegType.WALK && leg.kind != LegType.BIKE) || leg.path.size < 2) {
             if (s.nav != null || s.navPoint != null) _state.update { it.copy(nav = null, navPoint = null) }
             return
         }
         val original = s.selectedPlan?.legs?.getOrNull(g.leg)
         val steps = original?.let { walkKey(it) }?.let { s.streetSteps[it] }.orEmpty()
         val path = leg.path.map { GeoPoint(it.lat, it.lon) }
-        val dest = leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+        val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
+            when {
+                leg.kind == LegType.BIKE -> "station Vélib ${v.to.name}"
+                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station Vélib ${v.from.name}"
+                else -> null
+            }
+        }
+        val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
         val pace = (leg.arrive.toDouble() - leg.depart.toDouble()).coerceAtLeast(1.0) / leg.distanceM.toDouble().coerceAtLeast(1.0)
         val nav = WalkNavigator.compute(path, steps, here, dest, pace)
         val fix = WalkNavigator.project(here, path)
@@ -1387,7 +1450,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val nearest = plan.legs.indices.filter { plan.legs[it].path.isNotEmpty() }.minByOrNull { i ->
             distanceToPath(p, plan.legs[i].path.map { GeoPoint(it.lat, it.lon) })
         }
-        if (nearest != null && plan.legs[nearest].kind == LegType.WALK) {
+        if (nearest != null && (plan.legs[nearest].kind == LegType.WALK || plan.legs[nearest].kind == LegType.BIKE)) {
             val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
             offWalkFixes = if (walkOff in 40.0..300.0) offWalkFixes + 1 else 0
             val now = System.currentTimeMillis()
@@ -1546,6 +1609,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 if (tick % 10 == 0) refreshTraffic()
                 val screen = _state.value.screen
                 if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive()
+                // Vélib : disponibilités toutes les minutes, sauf pendant un trajet Vélib suivi (stations figées).
+                val st = _state.value
+                if (tick > 0 && tick % 2 == 0 && st.tiles != null && (screen == Screen.RESULTS || screen == Screen.DETAIL) &&
+                    !(st.following && st.selected == VELIB_SELECTED)
+                ) refreshVelib()
                 tick++
                 kotlinx.coroutines.delay(30_000)
             }
@@ -1827,6 +1895,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         /** Au-delà de 20 km/h (5,6 m/s), on considère que le voyageur est dans un véhicule. */
         private const val FAST_MS = 5.6
         const val WALK_SELECTED = -1
+        const val BIKE_SELECTED = -2
+        const val VELIB_SELECTED = -3
         /** Le paquet horaires couvre 14 jours : aujourd'hui et les 13 suivants. */
         const val MAX_DAYS_AHEAD = 13
     }

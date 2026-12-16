@@ -55,6 +55,13 @@ données, ni services Google.
   bas réduit. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
   du service piéton IGN) et reste du chemin. Position posée sur le chemin à moins de
   25 m ; une position réseau est ignorée si le GPS a répondu il y a moins de 10 s.
+- Vélo et Vélib (en test) : la tuile Vélo (vélo personnel, 15 km/h) s'ouvre comme
+  la marche, avec le chemin IGN et le guidage. La tuile Vélib choisit les stations à
+  moins de 800 m de chaque bout, avec des vélos (mécaniques ou électriques) au départ
+  et des places libres à l'arrivée, d'après le flux GBFS public de Vélib Métropole lu
+  directement par le téléphone (stations gardées un jour, disponibilités relues chaque
+  minute, licence ODbL). Conventions : 1 min pour prendre le vélo et 1 min pour le
+  rendre, 3 min de plus si la station n'a qu'un vélo ou qu'une place.
 - Départs : voie ou quai et, quand l'exploitant l'indique, train long ou court,
   d'après les passages en direct PRIM.
 
@@ -88,7 +95,9 @@ données, ni services Google.
   6. Carte hors ligne en option.
   7. Export et import des données, badge « couvert par le forfait Navigo ».
   8. Finitions : retouches de l'interface (boutons), vérification du système de succès,
-     relais qui ne réécrit l'info trafic que si elle a changé.
+     relais qui ne réécrit l'info trafic que si elle a changé, et recherche plus rapide
+     (alternatives calculées en parallèle, « Arriver à » par une recherche à rebours,
+     Range RAPTOR pour les départs suivants, puis élagage des correspondances).
   9. Essais en conditions réelles, dont une comparaison avec une autre application
      d'itinéraires sur les mêmes trajets.
   10. Diffusion : première version signée sur GitHub Releases, puis publication sur
@@ -112,12 +121,12 @@ données, ni services Google.
 | Marche guidée en temps réel | fait |
 | 1. Temps réel PRIM, perturbations et contournements | fait |
 | 2. Horaires hebdomadaires (routine automatique) | fait |
-| 3. Guidage et notifications « Descends à la prochaine » | en test |
-| 4. Vélib | à faire |
+| 3. Guidage, notifications et navigation à pied | fait |
+| 4. Vélib | en test |
 | 5. Affluence et placement dans la rame | à faire |
 | 6. Carte hors ligne | à faire |
 | 7. Export / import des données et badge forfait Navigo | à faire |
-| 8. Finitions (interface, succès, écritures du relais) | à faire |
+| 8. Finitions (interface, succès, écritures du relais, recherche plus rapide) | à faire |
 | 9. Essais en conditions réelles et comparaison | à faire |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
@@ -183,9 +192,23 @@ et les courses de la veille qui circulent après minuit.
 ```sh
 # temps de calcul sur un vrai paquet (médiane, 95e centile)
 cargo run --release -p carbogo-raptor --example mesure -- out/timetable.bin
+# trajets types, calculés comme dans l'app (« Partir à » et « Arriver à »)
+cargo run --release -p carbogo-core --example mesure_trajets -- out/network.sqlite out/timetable.bin
 # mesures criterion sur un réseau synthétique
 cargo bench -p carbogo-raptor
 ```
+
+Le workflow **Mesures** (onglet Actions, lancement manuel) fait ces deux mesures sur
+le GTFS IDFM du jour, sans rien publier. Premiers résultats (16/12/2026, runner
+GitHub, pas un téléphone) :
+
+- RAPTOR seul, 1 000 requêtes au hasard : 15 ms en médiane, 30 ms au pire.
+- Recherche complète de l'app, « Partir à » : de 6 ms (Épernon → Montparnasse) à
+  340 ms (Châtelet → Versailles). Elle enchaîne jusqu'à 18 passes RAPTOR : départs
+  suivants, trajet sans bus, alternatives qui évitent chacune une ligne.
+- « Arriver à » : jusqu'à 1,1 s, car la recherche complète est refaite trois fois.
+
+Les optimisations prévues sont à l'étape 8 de la feuille de route.
 
 ## App Android
 
