@@ -486,6 +486,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
     LazyColumn(Modifier.weight(1f)) {
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
         if (s.following) s.guide?.let { g -> item { GuideCard(g) } }
+        if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
         if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }
         item { Spacer(Modifier.height(12.dp)) }
@@ -547,6 +548,24 @@ private fun GuideCard(g: io.github.chatcarbo.carbogo.GuideState) {
     ) {
         Text(g.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (urgent) Color.White else Muted)
         Text(g.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (urgent) Color.White else Navy)
+    }
+}
+
+/** À pied, écart du trajet : on propose de recalculer, rien n'est imposé. */
+@Composable
+private fun OffRouteCard(vm: PlannerViewModel) {
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp)
+            .border(1.dp, Orange, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Tu t'es écarté du trajet", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text("Recalculer un trajet depuis ta position ?", fontSize = 14.sp, color = Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = { vm.confirmReroute() }, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text("Recalculer") }
+            OutlinedButton(onClick = { vm.dismissOffRoute() }) { Text("Ignorer", color = Navy) }
+        }
     }
 }
 

@@ -46,6 +46,10 @@ données, ni services Google.
   trajet et dans une notification permanente, même écran éteint. Alertes qui sonnent :
   départ dans 2 min, puis « Descends à la prochaine » avec la correspondance suivante.
   Calcul hors ligne à partir des horaires (sous terre) et du GPS (en surface).
+  Dans un train, un métro ou un bus (ou au-delà de 20 km/h), le GPS ne sert qu'à
+  compter les arrêts : jamais de « trajet quitté », et une position toutes les 30 s
+  seulement, puis GPS précis 2 min avant la descente et à pied. À pied, un écart
+  affiche « Tu t'es écarté du trajet : recalculer ? » au lieu d'un recalcul imposé.
 
 **À venir**
 
