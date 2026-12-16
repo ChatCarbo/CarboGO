@@ -1250,7 +1250,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
             when {
                 leg.kind == LegType.BIKE -> "station Vélib ${v.to.name}"
-                g.leg == 0 && plan.legs.size > 1 -> "station Vélib ${v.from.name}"
+                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station Vélib ${v.from.name}"
                 else -> null
             }
         }
