@@ -100,6 +100,12 @@ object Guidance {
                 thenRide?.replaceFirstChar { it.uppercase() } ?: "Suivez la signalétique.",
                 alerts = alerts,
             )
+            LegType.BIKE -> GuideState(
+                i,
+                "À vélo",
+                "Environ ${(leg.arrive.toInt() - now).coerceAtLeast(1)} min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
+                alerts = alerts,
+            )
             LegType.WALK -> {
                 val dest = leg.toStation?.let { name(it) } ?: "l'arrivée"
                 val minutes = (leg.arrive.toInt() - now).coerceAtLeast(1)

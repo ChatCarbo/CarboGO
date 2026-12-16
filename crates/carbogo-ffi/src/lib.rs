@@ -108,6 +108,8 @@ pub enum LegType {
     Ride,
     Walk,
     Transfer,
+    /// Vélo (personnel ou Vélib) : construit par l'app, jamais par le moteur.
+    Bike,
 }
 
 #[derive(uniffi::Record)]

@@ -170,7 +170,21 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     s.tiles?.let { t ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), t.walkSavedG, s, vm::selectWalk) }
-            Tile("Vélo", formatDuration(t.bikeMinutes), Modifier.weight(1f), t.bikeSavedG, s, null)
+            t.bike?.let { b -> Tile("Vélo", formatDuration((b.arrive - b.depart).toInt()), Modifier.weight(1f), t.bikeSavedG, s, vm::selectBike) }
+            val v = t.velib
+            when {
+                v != null -> Tile(
+                    "Vélib",
+                    formatDuration((v.plan.arrive - v.plan.depart).toInt()),
+                    Modifier.weight(1f),
+                    v.plan.savedCo2G.toInt(),
+                    s,
+                    vm::selectVelib,
+                    note = v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""} dispo" },
+                )
+                t.velibChecked -> Tile("Vélib", "—", Modifier.weight(1f), 0, s, null, note = "pas de station proche")
+                else -> Tile("Vélib", "…", Modifier.weight(1f), 0, s, null)
+            }
         }
     }
     AvoidRecall(s, vm)
@@ -294,7 +308,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, s: PlannerState, onClick: (() -> Unit)?) {
+private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, s: PlannerState, onClick: (() -> Unit)?, note: String? = null) {
     Surface(
         onClick = onClick ?: {},
         enabled = onClick != null,
@@ -305,6 +319,7 @@ private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, 
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(title, fontSize = 12.sp, color = Muted)
             Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            note?.let { Text(it, fontSize = 11.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (savedG > 0) Amount(savedG, s, prefix = "− ", fontSize = 11.sp, short = true)
         }
     }
@@ -737,8 +752,32 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
                 }
+                LegType.BIKE -> BikeStep(leg, index, s)
             }
         }
+    }
+}
+
+/** Étape à vélo : Vélib (stations et disponibilités en direct) ou vélo personnel. */
+@Composable
+private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, s: PlannerState) {
+    val v = s.tiles?.velib?.takeIf { s.selected == io.github.chatcarbo.carbogo.PlannerViewModel.VELIB_SELECTED }
+    val ride = formatDuration((leg.arrive - leg.depart).toInt())
+    val details = listOfNotNull(ride, formatDistance(leg.distanceM.toDouble()), "${formatCo2(leg.co2G.toInt())} CO₂").joinToString(" · ")
+    if (v == null) {
+        Text(if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Hint("À vélo : $details")
+    } else {
+        Text("Station Vélib ${v.from.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Hint(
+            v.fromStatus?.let { st ->
+                "${st.mechanical} mécanique${if (st.mechanical > 1) "s" else ""} · ${st.ebike} électrique${if (st.ebike > 1) "s" else ""} disponibles"
+            } ?: "Disponibilités inconnues (pas de réseau)",
+        )
+        Hint((if (v.electric) "Vélib électrique : " else "Vélib : ") + details + " (1 min pour prendre et 1 min pour rendre le vélo)")
+        Text("Rendre à ${v.to.name}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Hint(v.toStatus?.let { "${it.docks} place${if (it.docks > 1) "s" else ""} libre${if (it.docks > 1) "s" else ""}" } ?: "Places libres inconnues")
+        Hint("Disponibilités Vélib Métropole en direct, relues chaque minute (licence ODbL).")
     }
 }
 
