@@ -64,6 +64,20 @@ données, ni services Google.
   rendre, 3 min de plus si la station n'a qu'un vélo ou qu'une place.
 - Départs : voie ou quai et, quand l'exploitant l'indique, train long ou court,
   d'après les passages en direct PRIM.
+- Affluence estimée (en test) : pour chaque étape en train, métro ou tram, la foule
+  attendue à la gare de montée et la gare la plus chargée du parcours, de « calme » à
+  « très chargée ». Calcul : entrées validées par jour (moyenne par type de jour :
+  semaine, samedi, dimanche et fêtes) × part de chaque heure dans le profil horaire de
+  la gare, d'après les validations du réseau ferré publiées chaque trimestre par
+  Île-de-France Mobilités. Les niveaux sont des seuils sur toutes les heures de semaine
+  (6 h à 22 h) de toutes les gares : 50e, 80e et 95e centiles. Ce sont des entrées en
+  gare, pas l'occupation des trains, qui n'est pas une donnée ouverte.
+- Placement dans la rame (en test) : avant une correspondance, « monte plutôt en tête,
+  au milieu ou en queue de rame », en comparant dans le sens de marche la position du
+  quai de descente et celle du quai de la ligne suivante (positions moyennes des arrêts
+  du GTFS). Au milieu si l'écart est sous 20 m (métro, tram) ou 50 m (RER, train). Pas
+  de conseil pour la dernière descente : les sorties des gares ne sont pas une donnée
+  ouverte.
 
 **À venir**
 
@@ -123,7 +137,7 @@ données, ni services Google.
 | 2. Horaires hebdomadaires (routine automatique) | fait |
 | 3. Guidage, notifications et navigation à pied | fait |
 | 4. Vélib | en test |
-| 5. Affluence et placement dans la rame | à faire |
+| 5. Affluence et placement dans la rame | en test |
 | 6. Carte hors ligne | à faire |
 | 7. Export / import des données et badge forfait Navigo | à faire |
 | 8. Finitions (interface, succès, écritures du relais, recherche plus rapide) | à faire |
@@ -248,4 +262,7 @@ antérieures restent sous GPL-3.0-or-later. Toute version modifiée proposée pa
 (par exemple le moteur RAPTOR ou le relais sur un serveur) doit en publier le code.
 
 Données horaires : Île-de-France Mobilités, publiées sous Licence Ouverte Etalab 2.0.
+Affluence : validations sur le réseau ferré, Île-de-France Mobilités, licence ODbL
+(certains trimestres sous Licence Ouverte Etalab 2.0) ; la table `crowd` du paquet de
+données qui en est tirée reste publique, sous la même licence.
 Adresses : Géoplateforme IGN. Fond de carte : OpenFreeMap, données © OpenStreetMap.
