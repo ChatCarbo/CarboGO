@@ -220,7 +220,9 @@ tirés au hasard dans des réseaux aléatoires.
 
 ## Licence et données
 
-Code sous licence GPL-3.0-or-later (voir `LICENSE`).
+Code sous licence AGPL-3.0-or-later (voir `LICENSE`) depuis le 16/12/2026 ; les versions
+antérieures restent sous GPL-3.0-or-later. Toute version modifiée proposée par le réseau
+(par exemple le moteur RAPTOR ou le relais sur un serveur) doit en publier le code.
 
 Données horaires : Île-de-France Mobilités, publiées sous Licence Ouverte Etalab 2.0.
 Adresses : Géoplateforme IGN. Fond de carte : OpenFreeMap, données © OpenStreetMap.
