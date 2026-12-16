@@ -126,7 +126,9 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             Text("Données absentes : cette version a été compilée sans paquet horaires.", Modifier.padding(24.dp))
         }
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides s.lineAlerts) { BoxWithConstraints(Modifier.fillMaxSize()) {
-            val fraction = sheetFraction(s.screen)
+            // Pendant le suivi, le panneau du détail se réduit pour laisser voir la carte centrée.
+            val fraction = if (s.screen == Screen.DETAIL && s.following && !s.guideExpanded) 0.3f else sheetFraction(s.screen)
+            val navShown = s.screen == Screen.DETAIL && s.following && s.nav != null
             val density = LocalDensity.current
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
             val mapPlan = when (s.screen) {
@@ -137,7 +139,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             MapPane(
                 mapPlan,
                 s.lines,
-                s.location,
+                if (s.following) s.navPoint ?: s.location else s.location,
                 sheetPx,
                 Modifier.fillMaxSize(),
                 markers = if (picking) s.pickNearby else emptyList(),
@@ -148,6 +150,9 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
                 recenterKey = s.recenter,
                 follow = s.following,
+                heading = s.heading,
+                vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
+                topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
             )
 
             when (s.screen) {
@@ -162,6 +167,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 }
                 Screen.DETAIL -> {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
+                    if (navShown) s.nav?.let { NavBanner(it, Modifier.align(Alignment.TopCenter)) }
                     Sheet(fraction) { DetailSheet(s, vm) }
                 }
                 Screen.PICK -> {
@@ -265,6 +271,77 @@ private fun Splash(content: @Composable () -> Unit) {
         Spacer(Modifier.height(24.dp))
         content()
     }
+}
+
+/**
+ * Marche guidée : bandeau vert en haut de la carte, façon navigation. Flèche
+ * de la prochaine manœuvre, distance, consigne et rue, puis le reste du chemin.
+ */
+@Composable
+private fun NavBanner(n: io.github.chatcarbo.carbogo.WalkNav, modifier: Modifier) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Forest,
+        shadowElevation = 8.dp,
+        modifier = modifier.fillMaxWidth().statusBarsPadding().padding(start = 76.dp, end = 16.dp, top = 16.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            TurnArrow(n.turn, Modifier.size(44.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(n.action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                n.street?.let { Text(it, fontSize = 15.sp, color = Color.White, maxLines = 1) }
+                Text(
+                    "Encore ${formatMeters(n.remainingM)} · ${n.minutes} min",
+                    fontSize = 13.sp,
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}
+
+/** Flèche blanche tournée selon la manœuvre (0 = tout droit) ; drapeau à l'arrivée. */
+@Composable
+private fun TurnArrow(turn: Int?, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.12f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        if (turn == null) {
+            // Arrivée : point d'arrivée cerclé.
+            drawCircle(Color.White, radius = w * 0.32f, style = stroke)
+            drawCircle(Color.White, radius = w * 0.12f)
+            return@Canvas
+        }
+        val path = androidx.compose.ui.graphics.Path().apply {
+            // Tige depuis le bas, puis coude dans la direction de la manœuvre.
+            moveTo(w / 2, h * 0.95f)
+            lineTo(w / 2, h * 0.55f)
+            val a = Math.toRadians(turn.toDouble())
+            val len = h * 0.38f
+            lineTo(w / 2 + (len * kotlin.math.sin(a)).toFloat(), h * 0.55f - (len * kotlin.math.cos(a)).toFloat())
+        }
+        drawPath(path, Color.White, style = stroke)
+        // Pointe de flèche au bout du coude.
+        val a = Math.toRadians(turn.toDouble())
+        val tipX = w / 2 + (h * 0.38f * kotlin.math.sin(a)).toFloat()
+        val tipY = h * 0.55f - (h * 0.38f * kotlin.math.cos(a)).toFloat()
+        val head = androidx.compose.ui.graphics.Path().apply {
+            val l = h * 0.2f
+            moveTo(tipX + (l * kotlin.math.sin(a + 2.5)).toFloat(), tipY - (l * kotlin.math.cos(a + 2.5)).toFloat())
+            lineTo(tipX, tipY)
+            lineTo(tipX + (l * kotlin.math.sin(a - 2.5)).toFloat(), tipY - (l * kotlin.math.cos(a - 2.5)).toFloat())
+        }
+        drawPath(head, Color.White, style = stroke)
+    }
+}
+
+/** « 80 m », « 1,2 km ». */
+private fun formatMeters(m: Int): String = when {
+    m < 1000 -> "${(m / 10) * 10} m"
+    else -> String.format(java.util.Locale.FRENCH, "%.1f km", m / 1000.0)
 }
 
 /** Retour (et étoile du trajet) flottants sur la carte. */

@@ -9,7 +9,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
@@ -67,6 +69,12 @@ fun MapPane(
     recenterKey: Int = 0,
     /** Suivi du trajet (« Y aller ») : la carte suit la position en temps réel. */
     follow: Boolean = false,
+    /** Cap du voyageur (degrés) : la carte s'oriente dans son sens de marche pendant le suivi. */
+    heading: Float? = null,
+    /** En véhicule : zoom plus large pendant le suivi. */
+    vehicle: Boolean = false,
+    /** Hauteur (px) cachée en haut (bandeau de navigation), pour centrer la position en dessous. */
+    topPaddingPx: Int = 0,
 ) {
     val tap by rememberUpdatedState(onMarkerTap)
     val longPress by rememberUpdatedState(onLongPress)
@@ -77,6 +85,10 @@ fun MapPane(
         MapView(context).apply { onCreate(null) }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    /** Pendant le suivi, l'utilisateur a déplacé la carte : plus de recentrage jusqu'à « Recentrer ». */
+    var paused by remember { mutableStateOf(false) }
+    var recenterTick by remember { mutableStateOf(0) }
+    val following by rememberUpdatedState(follow)
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -144,7 +156,18 @@ fun MapPane(
                         PropertyFactory.circleColor("#13897E"),
                         PropertyFactory.circleStrokeColor("#FFFFFF"),
                         PropertyFactory.circleStrokeWidth(3f),
-                    ),
+                    ).withFilter(Expression.not(Expression.has("cap"))),
+                )
+                // Suivi : flèche verte orientée dans le sens de marche.
+                style.addImage("fleche", arrowBitmap(context))
+                style.addLayer(
+                    SymbolLayer("moi-fleche", ME).withProperties(
+                        PropertyFactory.iconImage("fleche"),
+                        PropertyFactory.iconRotate(Expression.get("cap")),
+                        PropertyFactory.iconRotationAlignment("map"),
+                        PropertyFactory.iconAllowOverlap(true),
+                        PropertyFactory.iconIgnorePlacement(true),
+                    ).withFilter(Expression.has("cap")),
                 )
                 style.addLayer(
                     CircleLayer("gares-cercle", STATIONS).withProperties(
@@ -174,6 +197,10 @@ fun MapPane(
                         PropertyFactory.circleStrokeWidth(3f),
                     ),
                 )
+                // Geste de l'utilisateur pendant le suivi : on arrête de recentrer.
+                m.addOnCameraMoveStartedListener { reason ->
+                    if (following && reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) paused = true
+                }
                 m.addOnMapClickListener { at ->
                     val px = m.projection.toScreenLocation(at)
                     val hit = m.queryRenderedFeatures(
@@ -258,18 +285,39 @@ fun MapPane(
         }
     }
 
-    LaunchedEffect(map, location) {
+    LaunchedEffect(map, location, heading, follow) {
         val m = map ?: return@LaunchedEffect
         val style = m.style ?: return@LaunchedEffect
-        val features = listOfNotNull(location?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
+        val features = listOfNotNull(
+            location?.let {
+                Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
+                    if (follow && heading != null) addNumberProperty("cap", heading)
+                }
+            },
+        )
         style.getSourceAs<GeoJsonSource>(ME)?.setGeoJson(FeatureCollection.fromFeatures(features))
-        if (location != null && follow) {
-            // Suivi : la carte reste centrée sur la position, au moins au zoom des rues.
-            val zoom = maxOf(m.cameraPosition.zoom, 16.5)
-            m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), zoom), 600)
-        } else if (location != null && plan == null && focus == null) {
+        if (location != null && plan == null && focus == null && !follow) {
             m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), 15.0))
         }
+    }
+
+    // Suivi : la carte reste centrée sur la position, dans la partie visible
+    // (entre le bandeau du haut et le panneau du bas), orientée dans le sens de marche.
+    LaunchedEffect(map, location, heading, follow, paused, recenterTick, bottomPaddingPx, topPaddingPx, vehicle) {
+        val m = map ?: return@LaunchedEffect
+        if (!follow) {
+            paused = false
+            if (m.cameraPosition.bearing != 0.0) m.easeCamera(CameraUpdateFactory.bearingTo(0.0), 400)
+            return@LaunchedEffect
+        }
+        if (paused || location == null) return@LaunchedEffect
+        val camera = CameraPosition.Builder()
+            .target(LatLng(location.lat, location.lon))
+            .zoom(if (vehicle) 14.5 else 17.0)
+            .bearing(heading?.toDouble() ?: m.cameraPosition.bearing)
+            .padding(0.0, topPaddingPx.toDouble(), 0.0, bottomPaddingPx.toDouble())
+            .build()
+        m.easeCamera(CameraUpdateFactory.newCameraPosition(camera), 600)
     }
 
     // Cadrage seulement quand le trajet change, pas quand un chemin piéton arrive.
@@ -298,5 +346,43 @@ fun MapPane(
         }
     }
 
-    AndroidView(factory = { mapView }, modifier = modifier)
+    androidx.compose.foundation.layout.Box(modifier) {
+        AndroidView(factory = { mapView }, modifier = Modifier.matchParentSize())
+        if (follow && paused) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            FloatingRound(
+                "Recentrer",
+                { paused = false; recenterTick++ },
+                Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = with(density) { bottomPaddingPx.toDp() } + 16.dp),
+            ) {
+                androidx.compose.material3.Icon(CarboIcons.Locate, null, tint = Forest)
+            }
+        }
+    }
+}
+
+/** Flèche de navigation : chevron vert bordé de blanc, pointe vers le haut (cap 0). */
+private fun arrowBitmap(context: android.content.Context): android.graphics.Bitmap {
+    val d = context.resources.displayMetrics.density
+    val size = (34 * d).toInt()
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val path = android.graphics.Path().apply {
+        moveTo(size / 2f, size * 0.08f)
+        lineTo(size * 0.86f, size * 0.9f)
+        lineTo(size / 2f, size * 0.7f)
+        lineTo(size * 0.14f, size * 0.9f)
+        close()
+    }
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.style = android.graphics.Paint.Style.FILL
+    paint.color = android.graphics.Color.parseColor("#1F6B35")
+    c.drawPath(path, paint)
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeWidth = 2.5f * d
+    paint.strokeJoin = android.graphics.Paint.Join.ROUND
+    paint.color = android.graphics.Color.WHITE
+    c.drawPath(path, paint)
+    return bmp
 }

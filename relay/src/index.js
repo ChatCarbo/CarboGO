@@ -21,7 +21,7 @@
 import { PRIM, areaNumber, reduceStopMonitoring } from "./prim.js";
 
 /** À changer à chaque modification du relais : /health dit si le déploiement est à jour. */
-const VERSION = "2026-12-15";
+const VERSION = "2026-12-16";
 
 const MAX_STOPS = 10;
 const CACHE_S = 30;

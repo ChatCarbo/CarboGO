@@ -41,10 +41,14 @@ object Guidance {
         name: (UInt?) -> String,
         line: (UInt?) -> String,
         fired: Set<String>,
+        /** Passage en direct correspondant au départ de l'étape, s'il est connu. */
+        visit: (LegInfo) -> Visit? = { null },
     ): GuideState {
         val legs = plan.legs
         val alerts = ArrayList<GuideAlert>()
         val dir = { l: LegInfo -> l.direction?.let { "direction ${name(it)}" } ?: "" }
+        // « · voie 2 · train long », d'après les passages en direct.
+        val quay = { l: LegInfo -> visit(l)?.let(::quayText).orEmpty() }
 
         // Alertes de départ : la prochaine montée, deux minutes avant.
         legs.forEachIndexed { i, l ->
@@ -52,7 +56,7 @@ object Guidance {
             val dep = l.depart.toInt()
             val key = "depart-$i"
             if (key !in fired && now in (dep - DEPART_WARN)..dep && current(legs, now, position) <= i) {
-                alerts += GuideAlert(key, "${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}")
+                alerts += GuideAlert(key, "${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}${quay(l)}")
             }
         }
 
@@ -62,7 +66,7 @@ object Guidance {
         }
         val leg = legs[i]
         val nextRide = legs.drop(i + 1).firstOrNull { it.kind == LegType.RIDE }
-        val thenRide = nextRide?.let { "puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}" }
+        val thenRide = nextRide?.let { "puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}${quay(it)}" }
         return when (leg.kind) {
             LegType.RIDE -> {
                 val dep = leg.depart.toInt()
@@ -71,7 +75,7 @@ object Guidance {
                     GuideState(
                         i,
                         "${line(leg.line)} ${dir(leg)}",
-                        "Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}" + if (wait > 0) " (dans $wait min)" else " (maintenant)",
+                        "Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}" + (if (wait > 0) " (dans $wait min)" else " (maintenant)") + quay(leg),
                         alerts = alerts,
                     )
                 } else {
@@ -107,6 +111,16 @@ object Guidance {
                 )
             }
         }
+    }
+
+    /** « · voie 2 · train long » ; le mot « quai » ou « voie » quand PRIM le donne déjà. */
+    fun quayText(v: Visit): String {
+        val parts = ArrayList<String>()
+        v.platform?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
+            parts += if (q.first().isLetter() && q.length > 3) q else "voie $q"
+        }
+        v.length?.let { parts += "train $it" }
+        return parts.joinToString("") { " · $it" }
     }
 
     /**
