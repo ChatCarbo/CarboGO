@@ -1,0 +1,38 @@
+# Mesure du calcul d'itinéraire sur le vrai réseau IDFM : trajets types tels que
+# l'app les calcule, et 1 000 requêtes RAPTOR tirées au hasard. Ne publie rien.
+# Résultats : résumé de l'exécution et annotations (lisibles sans connexion via l'API).
+name: Mesures
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/mesures.yml"
+      - "crates/carbogo-core/examples/**"
+      - "crates/carbogo-raptor/examples/**"
+
+permissions:
+  contents: read
+
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Télécharger le GTFS IDFM
+        run: curl -fsSL --retry 3 -o IDFM-gtfs.zip https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
+      - name: Construire le paquet (7 jours)
+        run: cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out --days 7
+      - name: Trajets types
+        run: |
+          cargo run --release -q -p carbogo-core --example mesure_trajets -- out/network.sqlite out/timetable.bin > out/trajets.md 2> out/notices.txt
+          cat out/trajets.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Requêtes au hasard
+        run: |
+          cargo run --release -q -p carbogo-raptor --example mesure -- out/timetable.bin 1000 > out/hasard.md
+          cat out/hasard.md >> "$GITHUB_STEP_SUMMARY"
+          ligne=$(grep '^| 1000 ' out/hasard.md | tr '|' ' ' | tr -s ' ')
+          echo "::notice title=Mesure 1000 requêtes RAPTOR au hasard::requêtes, avec trajet, médiane, 95e centile, maximum :$ligne"
+      - name: Annotations
+        run: grep '^::notice' out/notices.txt
