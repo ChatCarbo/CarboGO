@@ -486,6 +486,11 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
     LazyColumn(Modifier.weight(1f)) {
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
         if (s.following) s.guide?.let { g -> item { GuideCard(g) } }
+        if (s.following) item {
+            TextButton(onClick = vm::toggleGuideExpanded, modifier = Modifier.padding(bottom = 4.dp)) {
+                Text(if (s.guideExpanded) "Réduire pour voir la carte" else "Voir tout le trajet", color = Forest, fontWeight = FontWeight.SemiBold)
+            }
+        }
         if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
         if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }

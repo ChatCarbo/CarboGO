@@ -50,6 +50,13 @@ données, ni services Google.
   compter les arrêts : jamais de « trajet quitté », et une position toutes les 30 s
   seulement, puis GPS précis 2 min avant la descente et à pied. À pied, un écart
   affiche « Tu t'es écarté du trajet : recalculer ? » au lieu d'un recalcul imposé.
+- Navigation à pied : carte centrée sur toi et orientée dans ton sens de marche
+  (cap GPS, boussole à l'arrêt), bouton « Recentrer » si tu la déplaces, panneau du
+  bas réduit. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
+  du service piéton IGN) et reste du chemin. Position posée sur le chemin à moins de
+  25 m ; une position réseau est ignorée si le GPS a répondu il y a moins de 10 s.
+- Départs : voie ou quai et, quand l'exploitant l'indique, train long ou court,
+  d'après les passages en direct PRIM.
 
 **À venir**
 

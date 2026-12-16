@@ -29,7 +29,7 @@ const seconds = (iso) => (iso ? Math.floor(Date.parse(iso) / 1000) || null : nul
 
 /**
  * Prochains passages d'une zone d'arrêt (stop-monitoring) :
- * [{ l: ligne, d: destination, a: heure prévue, e: heure estimée (s epoch), s: état, q: quai }]
+ * [{ l: ligne, d: destination, a: heure prévue, e: heure estimée (s epoch), s: état, q: quai, t?: "long" | "court" }]
  * triés par heure, passés de plus d'une minute retirés, 30 au plus.
  */
 export function reduceStopMonitoring(json, nowS = Math.floor(Date.now() / 1000)) {
@@ -49,10 +49,24 @@ export function reduceStopMonitoring(json, nowS = Math.floor(Date.now() / 1000))
       e,
       s: (c.DepartureStatus ?? c.ArrivalStatus ?? "").toLowerCase() || null,
       q: val(c.ArrivalPlatformName) ?? val(c.DeparturePlatformName),
+      ...(trainLength(j) ? { t: trainLength(j) } : {}),
     });
   }
   out.sort((x, y) => x.e - y.e);
   return out.slice(0, 30);
+}
+
+/**
+ * Train long ou court, quand l'exploitant l'indique (VehicleFeatureRef ou
+ * JourneyNote, surtout pour des trains SNCF) ; null sinon.
+ */
+export function trainLength(j) {
+  const texts = [j?.VehicleFeatureRef, j?.JourneyNote]
+    .flatMap((x) => (Array.isArray(x) ? x : x == null ? [] : [x]))
+    .map((x) => String(val(x) ?? "").toLowerCase());
+  if (texts.some((t) => /\blong/.test(t))) return "long";
+  if (texts.some((t) => /court|short/.test(t))) return "court";
+  return null;
 }
 
 /** BLOCKING / BLOQUANTE -> blocking ; DISTURBED / PERTURBEE -> disturbed ; sinon info. */
