@@ -32,7 +32,6 @@ jobs:
             echo "=== $id"
             curl -sS "$B/$id/records?limit=3" | head -c 2500; echo
             curl -sS "$B/$id" | python3 -c "import json,sys;d=json.load(sys.stdin);m=d.get('metas',{}).get('default',{});print('META',m.get('modified'),m.get('license'),m.get('records_count'),[f['name'] for f in d.get('fields',[])]);print(json.dumps(d.get('attachments',[]))[:1500])" || true
-          done
             for f in cat_jour categorie_titre code_stif_trns; do curl -sS "$B/$id/facets?facet=$f" | head -c 800; echo; done
             curl -sS "$B/$id/records?where=search(%22CHATELET%22)&limit=40" | python3 -c "import json,sys;d=json.load(sys.stdin);[print('CH',r) for r in d.get('results',[])]" | head -c 6000; echo
           done
