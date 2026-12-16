@@ -1,0 +1,30 @@
+# Temporaire : explore les jeux de validations IDFM (sera retiré avant fusion).
+name: Explorer affluence
+on:
+  pull_request:
+    paths: [".github/workflows/explore-affluence.yml"]
+permissions:
+  contents: read
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Catalogue
+        run: |
+          set -x
+          for q in validations profils; do
+            curl -fsS "https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets?where=search(%22$q%22)&limit=100&select=dataset_id,metas.default.modified,metas.default.license" -o cat-$q.json || true
+            python3 - "$q" <<'PY'
+          import json,sys
+          q=sys.argv[1]
+          d=json.load(open(f"cat-{q}.json"))
+          for r in d.get("results",[]):
+              print(f"::notice title=cat {q}::{r.get('dataset_id')} | {r.get('metas',{}) if False else ''}{json.dumps(r)[:300]}")
+          PY
+          done
+      - name: Echantillons
+        run: |
+          for id in validations-reseau-ferre-profils-horaires-par-jour-type-1er-semestre validations-reseau-ferre-nombre-validations-par-jour-1er-semestre histo-validations-reseau-ferre histo-validations; do
+            curl -fsS "https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/$id/records?limit=3" -o s.json && echo "::notice title=sample $id::$(head -c 1500 s.json | tr '\n' ' ')" || echo "::notice title=absent::$id"
+            curl -fsS "https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets/$id" -o m.json && echo "::notice title=meta $id::$(python3 -c "import json;d=json.load(open('m.json'));m=d.get('metas',{}).get('default',{});print(m.get('modified'),m.get('license'),m.get('records_count'),[f['name'] for f in d.get('fields',[])])")" || true
+          done
