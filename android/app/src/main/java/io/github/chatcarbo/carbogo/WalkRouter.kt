@@ -7,8 +7,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-/** Chemin piéton dans les rues : points, longueur (m) et durée (s) annoncées par le service. */
-data class StreetPath(val points: List<GeoPoint>, val distanceM: Double, val durationS: Double)
+/**
+ * Manœuvre d'un chemin piéton, au point `at` où elle se fait : `type` et
+ * `modifier` au format du service (turn / left, continue / straight, arrive…),
+ * puis le nom de la rue empruntée ensuite, tel que donné (« R DE RIVOLI »).
+ */
+data class WalkStep(val at: GeoPoint, val type: String, val modifier: String, val name: String)
+
+/** Chemin piéton dans les rues : points, longueur (m) et durée (s) annoncées par le service, étapes. */
+data class StreetPath(
+    val points: List<GeoPoint>,
+    val distanceM: Double,
+    val durationS: Double,
+    val steps: List<WalkStep> = emptyList(),
+)
 
 /**
  * Chemins piétons réels avec le service d'itinéraire de la Géoplateforme
@@ -20,7 +32,7 @@ data class StreetPath(val points: List<GeoPoint>, val distanceM: Double, val dur
  * - Toute autre erreur : null, l'appelant garde la ligne droite.
  */
 class WalkRouter(cacheDir: File) {
-    private val file = File(cacheDir, "chemins-pietons.json")
+    private val file = File(cacheDir, "chemins-pietons-2.json")
     private val cache = object : LinkedHashMap<String, StreetPath>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, StreetPath>?) = size > MAX_CACHED
     }
@@ -29,6 +41,8 @@ class WalkRouter(cacheDir: File) {
     private var lastCall = 0L
 
     init {
+        // Ancien cache sans les étapes : remplacé.
+        File(cacheDir, "chemins-pietons.json").delete()
         runCatching { load() }
     }
 
@@ -61,7 +75,7 @@ class WalkRouter(cacheDir: File) {
         val url = String.format(
             Locale.ROOT,
             "%s?resource=%s&profile=pedestrian&optimization=fastest&start=%.6f,%.6f&end=%.6f,%.6f" +
-                "&geometryFormat=geojson&getSteps=false&distanceUnit=meter&timeUnit=second&crs=EPSG:4326",
+                "&geometryFormat=geojson&getSteps=true&distanceUnit=meter&timeUnit=second&crs=EPSG:4326",
             ENDPOINT, resource, from.lon, from.lat, to.lon, to.lat,
         )
         for (attempt in 0..2) {
@@ -116,7 +130,28 @@ class WalkRouter(cacheDir: File) {
             GeoPoint(c.getDouble(1), c.getDouble(0))
         }
         if (points.size < 2) return null
-        return StreetPath(points, json.optDouble("distance", Double.NaN), json.optDouble("duration", Double.NaN))
+        val steps = ArrayList<WalkStep>()
+        val portions = json.optJSONArray("portions")
+        for (p in 0 until (portions?.length() ?: 0)) {
+            val arr = portions?.optJSONObject(p)?.optJSONArray("steps") ?: continue
+            for (i in 0 until arr.length()) {
+                val st = arr.optJSONObject(i) ?: continue
+                val g = st.optJSONObject("geometry")?.optJSONArray("coordinates")?.optJSONArray(0) ?: continue
+                val ins = st.optJSONObject("instruction")
+                val name = when (val n = st.optJSONObject("attributes")?.opt("name")) {
+                    is String -> n
+                    is JSONObject -> n.optString("nom_1_droite").ifEmpty { n.optString("nom_1_gauche") }
+                    else -> ""
+                }
+                steps += WalkStep(
+                    GeoPoint(g.getDouble(1), g.getDouble(0)),
+                    ins?.optString("type").orEmpty(),
+                    ins?.optString("modifier").orEmpty(),
+                    name.trim(),
+                )
+            }
+        }
+        return StreetPath(points, json.optDouble("distance", Double.NaN), json.optDouble("duration", Double.NaN), steps)
     }
 
     private fun load() {
@@ -126,7 +161,12 @@ class WalkRouter(cacheDir: File) {
             val o = root.getJSONObject(k)
             val pts = o.getJSONArray("p")
             val points = (0 until pts.length() / 2).map { GeoPoint(pts.getDouble(2 * it), pts.getDouble(2 * it + 1)) }
-            cache[k] = StreetPath(points, o.optDouble("d", Double.NaN), o.optDouble("t", Double.NaN))
+            val st = o.optJSONArray("s") ?: JSONArray()
+            val steps = (0 until st.length()).map { i ->
+                val a = st.getJSONArray(i)
+                WalkStep(GeoPoint(a.getDouble(0), a.getDouble(1)), a.getString(2), a.getString(3), a.getString(4))
+            }
+            cache[k] = StreetPath(points, o.optDouble("d", Double.NaN), o.optDouble("t", Double.NaN), steps)
         }
     }
 
@@ -136,6 +176,9 @@ class WalkRouter(cacheDir: File) {
             val pts = JSONArray()
             v.points.forEach { pts.put(it.lat); pts.put(it.lon) }
             val o = JSONObject().put("p", pts)
+            if (v.steps.isNotEmpty()) {
+                o.put("s", JSONArray(v.steps.map { JSONArray().put(it.at.lat).put(it.at.lon).put(it.type).put(it.modifier).put(it.name) }))
+            }
             // JSONObject refuse NaN : distance et durée seulement si le service les a données.
             if (v.distanceM.isFinite()) o.put("d", v.distanceM)
             if (v.durationS.isFinite()) o.put("t", v.durationS)

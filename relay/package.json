@@ -2,7 +2,7 @@
   "name": "carbogo-relais",
   "private": true,
   "type": "module",
-  "license": "GPL-3.0-or-later",
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "test": "node --test",
     "deploy": "wrangler deploy"

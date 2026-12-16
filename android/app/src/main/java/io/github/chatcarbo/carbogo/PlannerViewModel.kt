@@ -229,6 +229,8 @@ data class PlannerState(
     val following: Boolean = false,
     /** Message affiché pendant le suivi (« Trajet recalculé… »). */
     val followNote: String? = null,
+    /** À pied, le voyageur semble s'être écarté du trajet : bandeau « recalculer ? ». */
+    val offRoute: Boolean = false,
     /** Grammes économisés par le trajet qui vient d'arriver, pour la carte d'arrivée. */
     val arrivedSavedG: Int? = null,
     /** Guidage pendant « Y aller » : étape en cours et consigne. */
@@ -246,6 +248,16 @@ data class PlannerState(
     val achievements: List<AchievementState> = emptyList(),
     /** Chemins piétons dans les rues (IGN), par marche : clé = [walkKey] du tracé d'origine. */
     val streetPaths: Map<String, List<GeoPoint>> = emptyMap(),
+    /** Manœuvres de ces chemins (même clé), pour la flèche de navigation. */
+    val streetSteps: Map<String, List<WalkStep>> = emptyMap(),
+    /** Marche guidée : flèche, distance et rue de la prochaine manœuvre. */
+    val nav: WalkNav? = null,
+    /** Position affichée pendant le suivi : posée sur le chemin piéton quand elle en est proche. */
+    val navPoint: GeoPoint? = null,
+    /** Cap du voyageur (degrés, 0 = nord) : direction GPS en marche, boussole à l'arrêt. */
+    val heading: Float? = null,
+    /** Pendant le suivi, le panneau du bas est réduit sauf si on l'agrandit. */
+    val guideExpanded: Boolean = false,
     // Temps réel PRIM (relais CarboGO ou clé personnelle)
     val realtime: Boolean = false,
     val relayConfigured: Boolean = false,
@@ -786,7 +798,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap()) }
+        _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         viewModelScope.launch {
             try {
                 val minutes = s.minutes ?: nowMinutes()
@@ -888,7 +900,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val a = leg.path.first()
                 val b = leg.path.last()
                 val street = withContext(Dispatchers.IO) { walkRouter.route(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)) } ?: continue
-                _state.update { it.copy(streetPaths = it.streetPaths + (key to street.points)) }
+                _state.update { it.copy(streetPaths = it.streetPaths + (key to street.points), streetSteps = it.streetSteps + (key to street.steps)) }
             }
         }
     }
@@ -907,6 +919,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             _state.update {
                 it.copy(
                     streetPaths = it.streetPaths + (key to points),
+                    streetSteps = it.streetSteps + (key to street?.steps.orEmpty()),
                     followNote = if (street != null) "Chemin à pied recalculé depuis votre position." else "Chemin à pied indisponible : direction en ligne droite.",
                 )
             }
@@ -1061,6 +1074,18 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var guideEpoch = 0L
     private var lastFixAt = 0L
     private var guideShown: Pair<String, String>? = null
+    // Véhicule : dernière fois qu'on a roulé à plus de 20 km/h, dernière position pour estimer la vitesse.
+    private var fastAt = 0L
+    private var prevFix: Location? = null
+    /** Réglage actuel du GPS : true = précis (2 s), false = économe (30 s), null = arrêté. */
+    private var precise: Boolean? = null
+    /** « Ignorer » sur le bandeau : pas de nouveau bandeau avant cette heure. */
+    private var offRouteMutedUntil = 0L
+    /** Dernière position GPS (pas réseau), et dernier cap donné par le GPS. */
+    private var lastGpsAt = 0L
+    private var gpsHeadingAt = 0L
+    private var compass: android.hardware.SensorEventListener? = null
+    private var compassAt = 0L
 
     /**
      * Suit le trajet affiché tant que l'app est ouverte : si le voyageur
@@ -1081,13 +1106,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         offRouteFixes = 0
         offWalkFixes = 0
         loadStreetPaths()
-        val listener = LocationListener { onFollowFix(it) }
-        followListener = listener
-        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-            .forEach { runCatching { lm.requestLocationUpdates(it, 2_000L, 3f, listener, Looper.getMainLooper()) } }
-        _state.update { it.copy(following = true, followNote = null, arrivedSavedG = null, error = null) }
+        fastAt = 0L
+        prevFix = null
+        offRouteMutedUntil = 0L
+        followListener = LocationListener { onFollowFix(it) }
+        lastGpsAt = 0L
+        gpsHeadingAt = 0L
+        _state.update { it.copy(following = true, followNote = null, offRoute = false, arrivedSavedG = null, error = null, guideExpanded = false) }
         startGuide()
+        applyGpsMode()
+        startCompass()
         _state.value.location?.let { onFollowFix(GeoPoint(it.lat, it.lon)) }
     }
 
@@ -1101,8 +1129,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         GuideService.start(app, g?.title ?: "Trajet en cours", g?.text.orEmpty())
         guideJob?.cancel()
         guideJob = viewModelScope.launch {
+            var tick = 0
             while (_state.value.following) {
                 updateGuide()
+                // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
+                if (tick % 4 == 0 && nextRideSoon()) refreshLive()
+                tick++
                 kotlinx.coroutines.delay(15_000)
             }
         }
@@ -1120,8 +1152,129 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             name = { idx -> station(idx)?.name ?: "?" },
             line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: "Ligne" },
             fired = guideFired,
+            visit = { leg -> liveVisit(leg, s) },
         )
     }
+
+    /** Passage en direct qui correspond au départ prévu de l'étape (à 90 s près). */
+    private fun liveVisit(leg: LegInfo, s: PlannerState): Visit? {
+        val station = leg.fromStation ?: return null
+        val lineId = leg.line?.let { s.lines[it] }?.id ?: return null
+        val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(PARIS).toEpochSecond() + leg.depart.toLong() * 60
+        return s.live[station]?.visits.orEmpty()
+            .filter { it.line == lineId && it.aimedS != null }
+            .minByOrNull { kotlin.math.abs(it.aimedS!! - planned) }
+            ?.takeIf { kotlin.math.abs(it.aimedS!! - planned) <= 90 }
+    }
+
+    private fun nextRideSoon(): Boolean {
+        val plan = _state.value.guidedPlan ?: return false
+        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val next = plan.legs.firstOrNull { it.kind == LegType.RIDE && it.depart.toInt() >= now } ?: return false
+        return next.depart.toInt() - now <= 20
+    }
+
+    /**
+     * Marche guidée : prochaine manœuvre du chemin piéton (étapes IGN), et
+     * position posée sur le chemin quand elle en est à moins de 25 m.
+     */
+    private fun updateNav() {
+        val s = _state.value
+        val here = s.location
+        val g = s.guide
+        val plan = s.guidedPlan
+        val leg = g?.let { plan?.legs?.getOrNull(it.leg) }
+        if (!s.following || here == null || leg == null || leg.kind != LegType.WALK || leg.path.size < 2) {
+            if (s.nav != null || s.navPoint != null) _state.update { it.copy(nav = null, navPoint = null) }
+            return
+        }
+        val original = s.selectedPlan?.legs?.getOrNull(g.leg)
+        val steps = original?.let { walkKey(it) }?.let { s.streetSteps[it] }.orEmpty()
+        val path = leg.path.map { GeoPoint(it.lat, it.lon) }
+        val dest = leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+        val pace = (leg.arrive.toDouble() - leg.depart.toDouble()).coerceAtLeast(1.0) / leg.distanceM.toDouble().coerceAtLeast(1.0)
+        val nav = WalkNavigator.compute(path, steps, here, dest, pace)
+        val fix = WalkNavigator.project(here, path)
+        val shown = if (fix.offM < WalkNavigator.SNAP_M) fix.point else here
+        _state.update { it.copy(nav = nav, navPoint = shown) }
+    }
+
+    fun toggleGuideExpanded() = _state.update { it.copy(guideExpanded = !it.guideExpanded) }
+
+    /**
+     * Boussole pendant le suivi : donne le cap quand le GPS n'en donne pas
+     * (à l'arrêt ou en marchant lentement). Mise à jour au plus 3 fois par seconde.
+     */
+    private fun startCompass() {
+        stopCompass()
+        val sm = getApplication<Application>().getSystemService(android.hardware.SensorManager::class.java) ?: return
+        val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR) ?: return
+        val rot = FloatArray(9)
+        val ori = FloatArray(3)
+        val l = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                val t = System.currentTimeMillis()
+                if (t - compassAt < 300 || t - gpsHeadingAt < 5_000) return
+                compassAt = t
+                android.hardware.SensorManager.getRotationMatrixFromVector(rot, e.values)
+                android.hardware.SensorManager.getOrientation(rot, ori)
+                val deg = ((Math.toDegrees(ori[0].toDouble()) + 360) % 360).toFloat()
+                val old = _state.value.heading
+                if (old == null || angleDiff(old, deg) > 8f) _state.update { it.copy(heading = deg) }
+            }
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+        }
+        if (sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)) compass = l
+    }
+
+    private fun stopCompass() {
+        compass?.let { getApplication<Application>().getSystemService(android.hardware.SensorManager::class.java)?.unregisterListener(it) }
+        compass = null
+    }
+
+    private fun angleDiff(a: Float, b: Float): Float {
+        val d = kotlin.math.abs(a - b) % 360
+        return if (d > 180) 360 - d else d
+    }
+
+    /**
+     * GPS précis (toutes les 2 s) à pied, avant le premier départ et dans les
+     * 2 minutes qui précèdent une descente ; économe (toutes les 30 s, sans
+     * seuil de distance) le reste du temps passé dans un train, un métro ou un bus.
+     * La position ne sert alors qu'à compter les arrêts restants.
+     */
+    @SuppressLint("MissingPermission")
+    private fun applyGpsMode() {
+        val listener = followListener ?: return
+        val want = !inRideLeg(alightSoon = true)
+        if (precise == want) return
+        val lm = getApplication<Application>().getSystemService(LocationManager::class.java) ?: return
+        lm.removeUpdates(listener)
+        precise = want
+        val (every, meters) = if (want) 2_000L to 3f else 30_000L to 0f
+        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+            .forEach { runCatching { lm.requestLocationUpdates(it, every, meters, listener, Looper.getMainLooper()) } }
+    }
+
+    /**
+     * L'étape en cours est un trajet en véhicule. Avec `alightSoon`, répond
+     * false dans les 2 minutes qui précèdent la descente (GPS précis à nouveau).
+     */
+    private fun inRideLeg(alightSoon: Boolean = false): Boolean {
+        val s = _state.value
+        val plan = s.guidedPlan ?: return false
+        val g = s.guide ?: return false
+        val leg = plan.legs.getOrNull(g.leg) ?: return false
+        if (leg.kind != LegType.RIDE) return false
+        if (!alightSoon) return true
+        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        return now >= leg.depart.toInt() && leg.arrive.toInt() - now > 2 && (g.stopsLeft ?: 2) > 1
+    }
+
+    /** Dans un véhicule : étape en véhicule, ou plus de 20 km/h dans les 3 dernières minutes (train en retard). */
+    private fun inVehicle(): Boolean =
+        inRideLeg() || System.currentTimeMillis() - fastAt < 3 * 60_000
 
     private fun updateGuide() {
         if (!_state.value.following) return
@@ -1135,6 +1288,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             GuideNotes.update(app, g.title, g.text)
         }
         _state.update { it.copy(guide = g) }
+        applyGpsMode()
+        updateNav()
     }
 
     private fun stopGuide() {
@@ -1150,25 +1305,84 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             getApplication<Application>().getSystemService(LocationManager::class.java)?.removeUpdates(l)
         }
         followListener = null
+        precise = null
         stopGuide()
-        if (_state.value.following) _state.update { it.copy(following = false, followNote = null) }
+        stopCompass()
+        if (_state.value.following || _state.value.nav != null || _state.value.heading != null) {
+            _state.update { it.copy(following = false, followNote = null, offRoute = false, nav = null, navPoint = null, heading = null) }
+        }
+    }
+
+    /** Bandeau « Tu t'es écarté du trajet » : recalcul depuis la position actuelle. */
+    fun confirmReroute() {
+        _state.update { it.copy(offRoute = false) }
+        lastReroute = System.currentTimeMillis()
+        reroute()
+    }
+
+    /** Bandeau « Tu t'es écarté du trajet » : on garde le trajet, plus de bandeau pendant 5 minutes. */
+    fun dismissOffRoute() {
+        offRouteMutedUntil = System.currentTimeMillis() + 5 * 60_000
+        offRouteFixes = 0
+        _state.update { it.copy(offRoute = false) }
     }
 
     fun dismissArrival() = _state.update { it.copy(arrivedSavedG = null, justUnlocked = emptyList()) }
 
     private fun onFollowFix(loc: Location) {
-        lastFixAt = System.currentTimeMillis()
+        val t = System.currentTimeMillis()
+        if (loc.provider == LocationManager.GPS_PROVIDER) {
+            lastGpsAt = t
+        } else if (t - lastGpsAt < 10_000) {
+            // Le GPS a répondu il y a moins de 10 s : la position réseau, moins précise, est ignorée.
+            return
+        }
+        // Cap : celui du GPS quand on avance, sinon la boussole prend le relais.
+        if (loc.hasBearing() && loc.hasSpeed() && loc.speed > 0.7f) {
+            gpsHeadingAt = t
+            val old = _state.value.heading
+            if (old == null || angleDiff(old, loc.bearing) > 5f) _state.update { it.copy(heading = loc.bearing) }
+        }
+        lastFixAt = t
+        // Vitesse : celle du GPS, sinon estimée entre deux positions assez précises.
+        val prev = prevFix
+        val speed = when {
+            loc.hasSpeed() -> loc.speed.toDouble()
+            prev != null && loc.time - prev.time >= 5_000 && loc.accuracy < 100 && prev.accuracy < 100 ->
+                loc.distanceTo(prev) / ((loc.time - prev.time) / 1000.0)
+            else -> 0.0
+        }
+        if (speed > FAST_MS) fastAt = lastFixAt
+        prevFix = loc
         _state.update { it.copy(location = GeoPoint(loc.latitude, loc.longitude)) }
-        onFollowFix(GeoPoint(loc.latitude, loc.longitude))
         updateGuide()
+        // Position trop imprécise : elle sert au guidage, pas à juger un écart (30 m) ni l'arrivée (100 m).
+        val acc = if (loc.hasAccuracy()) loc.accuracy else 0f
+        if (acc > 100) return
+        onFollowFix(GeoPoint(loc.latitude, loc.longitude), judge = acc <= 30)
     }
 
-    private fun onFollowFix(p: GeoPoint) {
+    private fun onFollowFix(p: GeoPoint, judge: Boolean = true) {
         val s = _state.value
         val original = s.selectedPlan ?: return
         val plan = s.guidedPlan ?: return
         val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
         if (points.isEmpty()) return
+        // Arrivée : à moins de 150 m du point final.
+        if (distanceM(p, points.last()) < 150) {
+            arrived(plan)
+            return
+        }
+        // Dans un train, un métro ou un bus, le tracé relie les gares en ligne
+        // droite : la voie s'en écarte facilement. Jamais d'écart ni de recalcul.
+        if (!judge) return
+        if (inVehicle()) {
+            offWalkFixes = 0
+            offRouteFixes = 0
+            onRoute = true
+            if (_state.value.offRoute) _state.update { it.copy(offRoute = false) }
+            return
+        }
         // Marche en cours : la plus proche des étapes est une marche, à moins de 300 m.
         val nearest = plan.legs.indices.filter { plan.legs[it].path.isNotEmpty() }.minByOrNull { i ->
             distanceToPath(p, plan.legs[i].path.map { GeoPoint(it.lat, it.lon) })
@@ -1183,20 +1397,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 rerouteWalk(original.legs[nearest], p)
             }
         }
-        // Arrivée : à moins de 150 m du point final.
-        if (distanceM(p, points.last()) < 150) {
-            arrived(plan)
-            return
-        }
         val off = distanceToPath(p, points)
         if (off < 300) onRoute = true
         offRouteFixes = if (onRoute && off > 250) offRouteFixes + 1 else 0
-        val now = System.currentTimeMillis()
-        if (offRouteFixes >= 2 && now - lastReroute > 60_000) {
-            lastReroute = now
-            offRouteFixes = 0
-            onRoute = false
-            reroute()
+        if (off < 150 && _state.value.offRoute) _state.update { it.copy(offRoute = false) }
+        // Écart confirmé (3 positions) : on propose de recalculer, sans rien imposer.
+        if (offRouteFixes >= 3 && !_state.value.offRoute && System.currentTimeMillis() > offRouteMutedUntil) {
+            _state.update { it.copy(offRoute = true) }
+            if (guideFired.add("ecart-${System.currentTimeMillis() / 600_000}")) {
+                GuideNotes.alert(getApplication(), GuideAlert("ecart", "Tu t'es écarté du trajet", "Ouvre CarboGO pour recalculer depuis ta position."))
+            }
         }
     }
 
@@ -1225,7 +1435,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val unlocked = ledger.add(record)
         stopFollowing()
         // Les chemins de ce trajet ne servent plus (ils restent dans le cache local).
-        _state.update { it.copy(streetPaths = emptyMap()) }
+        _state.update { it.copy(streetPaths = emptyMap(), streetSteps = emptyMap()) }
         unlocked.forEach { Notifier.achievement(app, it) }
         Notifier.scheduleEvening(app)
         _state.update {
@@ -1268,7 +1478,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                         plans = plans,
                         selected = best,
                         tiles = tiles(from, to, minutes),
-                        followNote = "Vous avez quitté le trajet conseillé : nouveau trajet depuis votre position.",
+                        followNote = "Nouveau trajet depuis votre position.",
                     )
                 }
                 // Nouveau trajet : nouvelles alertes, partant d'aujourd'hui.
@@ -1614,6 +1824,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val HERE_LABEL = "Ma position"
+        /** Au-delà de 20 km/h (5,6 m/s), on considère que le voyageur est dans un véhicule. */
+        private const val FAST_MS = 5.6
         const val WALK_SELECTED = -1
         /** Le paquet horaires couvre 14 jours : aujourd'hui et les 13 suivants. */
         const val MAX_DAYS_AHEAD = 13

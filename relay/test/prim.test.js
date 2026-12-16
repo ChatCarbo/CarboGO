@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaNumber, lineId, parisStamp, plainText, reduceDisruptions, reduceStopMonitoring, severity, val } from "../src/prim.js";
+import { areaNumber, lineId, parisStamp, plainText, reduceDisruptions, reduceStopMonitoring, severity, trainLength, val } from "../src/prim.js";
 
 test("identifiants", () => {
   assert.equal(lineId("STIF:Line::C01742:"), "IDFM:C01742");
@@ -86,4 +86,11 @@ test("info trafic", () => {
   assert.equal(out.disruptions.d1.msg, "Panne");
   assert.deepEqual(out.lines["IDFM:C01743"], [{ d: "d1", whole: true, stops: [] }]);
   assert.deepEqual(out.lines["IDFM:C01371"], [{ d: "d3", whole: false, stops: ["71264", "42587"] }]);
+});
+
+test("train long ou court", () => {
+  assert.equal(trainLength({ VehicleFeatureRef: [{ value: "longTrain" }] }), "long");
+  assert.equal(trainLength({ JourneyNote: [{ value: "Train court" }] }), "court");
+  assert.equal(trainLength({ JourneyNote: [] }), null);
+  assert.equal(trainLength({}), null);
 });

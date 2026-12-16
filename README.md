@@ -46,6 +46,17 @@ données, ni services Google.
   trajet et dans une notification permanente, même écran éteint. Alertes qui sonnent :
   départ dans 2 min, puis « Descends à la prochaine » avec la correspondance suivante.
   Calcul hors ligne à partir des horaires (sous terre) et du GPS (en surface).
+  Dans un train, un métro ou un bus (ou au-delà de 20 km/h), le GPS ne sert qu'à
+  compter les arrêts : jamais de « trajet quitté », et une position toutes les 30 s
+  seulement, puis GPS précis 2 min avant la descente et à pied. À pied, un écart
+  affiche « Tu t'es écarté du trajet : recalculer ? » au lieu d'un recalcul imposé.
+- Navigation à pied : carte centrée sur toi et orientée dans ton sens de marche
+  (cap GPS, boussole à l'arrêt), bouton « Recentrer » si tu la déplaces, panneau du
+  bas réduit. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
+  du service piéton IGN) et reste du chemin. Position posée sur le chemin à moins de
+  25 m ; une position réseau est ignorée si le GPS a répondu il y a moins de 10 s.
+- Départs : voie ou quai et, quand l'exploitant l'indique, train long ou court,
+  d'après les passages en direct PRIM.
 
 **À venir**
 
@@ -209,7 +220,9 @@ tirés au hasard dans des réseaux aléatoires.
 
 ## Licence et données
 
-Code sous licence GPL-3.0-or-later (voir `LICENSE`).
+Code sous licence AGPL-3.0-or-later (voir `LICENSE`) depuis le 16/12/2026 ; les versions
+antérieures restent sous GPL-3.0-or-later. Toute version modifiée proposée par le réseau
+(par exemple le moteur RAPTOR ou le relais sur un serveur) doit en publier le code.
 
 Données horaires : Île-de-France Mobilités, publiées sous Licence Ouverte Etalab 2.0.
 Adresses : Géoplateforme IGN. Fond de carte : OpenFreeMap, données © OpenStreetMap.
