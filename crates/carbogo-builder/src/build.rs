@@ -55,6 +55,17 @@ pub struct Model {
     pub patterns: Vec<Pattern>,
     pub timetable: TimetableData,
     pub stats: Stats,
+    /// Position moyenne des quais (ou arrêts) de chaque ligne dans les gares ferrées,
+    /// pour le conseil de placement dans la rame.
+    pub quays: Vec<Quay>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Quay {
+    pub station: u32,
+    pub line: u32,
+    pub lat: f64,
+    pub lon: f64,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -304,6 +315,15 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             (!any_zone || !train_only || station_zone[i]) && !is_forced_out_of_navigo(&st.name);
     }
 
+    // 6 bis. Quais : moyenne des arrêts GTFS d'une ligne dans une gare ferrée.
+    let quays = quays_of(
+        g,
+        trips.iter().map(|t| (t.line, t.stops.as_slice())),
+        &stop_station,
+        &lines,
+        &stations,
+    );
+
     // 7. Motifs (pour les tracés) et paquets horaires.
     let mut pattern_ids: HashMap<(u32, &[u32]), u32> = HashMap::new();
     let mut patterns: Vec<Pattern> = Vec::new();
@@ -338,7 +358,51 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         patterns,
         timetable,
         stats,
+        quays,
     }
+}
+
+fn quays_of<'a>(
+    g: &Gtfs,
+    trips: impl Iterator<Item = (u32, &'a [u32])>,
+    stop_station: &[u32],
+    lines: &[Line],
+    stations: &[Station],
+) -> Vec<Quay> {
+    let is_bus = |l: u32| matches!(lines[l as usize].mode, Mode::Bus);
+    let rail_station: Vec<bool> = stations
+        .iter()
+        .map(|s| s.lines.iter().any(|&l| !is_bus(l)))
+        .collect();
+    let mut seen: HashMap<(u32, u32), Vec<u32>> = HashMap::new();
+    for (line, stops) in trips {
+        for &s in stops {
+            let station = stop_station[s as usize];
+            if !rail_station[station as usize] {
+                continue;
+            }
+            let v = seen.entry((station, line)).or_default();
+            if !v.contains(&s) {
+                v.push(s);
+            }
+        }
+    }
+    let mut out: Vec<Quay> = seen
+        .into_iter()
+        .map(|((station, line), stops)| {
+            let n = stops.len() as f64;
+            let lat = stops.iter().map(|&s| g.stops[s as usize].lat).sum::<f64>() / n;
+            let lon = stops.iter().map(|&s| g.stops[s as usize].lon).sum::<f64>() / n;
+            Quay {
+                station,
+                line,
+                lat,
+                lon,
+            }
+        })
+        .collect();
+    out.sort_by_key(|q| (q.station, q.line));
+    out
 }
 
 /// Convertit les heures d'une course en minutes : interpolation des heures

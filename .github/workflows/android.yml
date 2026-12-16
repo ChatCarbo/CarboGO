@@ -24,7 +24,11 @@ jobs:
       - name: Paquets de données (GTFS IDFM)
         run: |
           curl -fsSL --retry 3 -o IDFM-gtfs.zip https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
-          cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out
+          bash .github/scripts/telecharger-validations.sh validations
+          opt=""
+          ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
+          cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
+          sed -n '/## Affluence estimée/,$p' out/rapport.md | head -20 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=Affluence::$l"; done
       - name: Clé de signature (tags uniquement)
         if: startsWith(github.ref, 'refs/tags/v')
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/carbogo-release.jks

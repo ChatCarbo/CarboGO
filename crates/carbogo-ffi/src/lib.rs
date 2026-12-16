@@ -3,7 +3,7 @@
 //! Les liaisons Kotlin sont générées par `uniffi-bindgen` à partir de la
 //! bibliothèque compilée (voir README, section Android).
 
-use carbogo_core::{Departure, Engine, JourneyLeg, LegKind, Place, PlanOptions};
+use carbogo_core::{CarPosition, Departure, Engine, JourneyLeg, LegKind, Place, PlanOptions};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -138,6 +138,21 @@ pub struct LegInfo {
     /// Distance parcourue (m) et CO₂ émis (g) sur l'étape ; 0 hors d'un trajet complet.
     pub distance_m: u32,
     pub co2_g: u32,
+    /// Affluence estimée en gare (validations IDFM) : 0 inconnue, 1 calme,
+    /// 2 normale, 3 chargée, 4 très chargée. À la montée, puis la plus forte
+    /// des gares desservies par l'étape (et laquelle).
+    #[uniffi(default = 0)]
+    pub crowd_board: u8,
+    #[uniffi(default = 0)]
+    pub crowd_peak: u8,
+    #[uniffi(default = None)]
+    pub crowd_peak_station: Option<u32>,
+    /// Où monter pour la correspondance suivante : 0 sans conseil, 1 en tête,
+    /// 2 au milieu, 3 en queue ; et l'écart estimé le long du quai (m).
+    #[uniffi(default = 0)]
+    pub placement: u8,
+    #[uniffi(default = 0)]
+    pub placement_m: i32,
 }
 
 #[derive(uniffi::Record)]
@@ -268,6 +283,11 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
         times: l.times,
         distance_m: 0,
         co2_g: 0,
+        crowd_board: 0,
+        crowd_peak: 0,
+        crowd_peak_station: None,
+        placement: 0,
+        placement_m: 0,
     }
 }
 
@@ -286,11 +306,21 @@ fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
     (place(request.from), place(request.to), opts)
 }
 
-fn plan_infos(engine: &Engine, plans: Vec<carbogo_core::JourneyPlan>) -> Vec<PlanInfo> {
+fn plan_infos(
+    engine: &Engine,
+    epoch_day: u32,
+    plans: Vec<carbogo_core::JourneyPlan>,
+) -> Vec<PlanInfo> {
     plans
         .into_iter()
         .map(|p| {
             let co2 = engine.co2(&p);
+            let places = engine.placements(&p);
+            let crowds: Vec<_> = p
+                .legs
+                .iter()
+                .map(|l| engine.leg_crowd(l, epoch_day))
+                .collect();
             PlanInfo {
                 depart: p.depart,
                 arrive: p.arrive,
@@ -299,9 +329,19 @@ fn plan_infos(engine: &Engine, plans: Vec<carbogo_core::JourneyPlan>) -> Vec<Pla
                     .legs
                     .into_iter()
                     .zip(&co2.legs)
-                    .map(|(l, &(m, g))| LegInfo {
+                    .zip(places.iter().zip(&crowds))
+                    .map(|((l, &(m, g)), (place, crowd))| LegInfo {
                         distance_m: m.round() as u32,
                         co2_g: g.round() as u32,
+                        crowd_board: crowd.map_or(0, |c| c.0),
+                        crowd_peak: crowd.map_or(0, |c| c.1.0),
+                        crowd_peak_station: crowd.map(|c| c.1.1),
+                        placement: place.map_or(0, |p| match p.position {
+                            CarPosition::Front => 1,
+                            CarPosition::Middle => 2,
+                            CarPosition::Back => 3,
+                        }),
+                        placement_m: place.map_or(0, |p| p.offset_m.round() as i32),
                         ..leg_info(l)
                     })
                     .collect(),
@@ -437,7 +477,11 @@ impl CarboGo {
 
     pub fn plan(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(&self.engine, self.engine.plan(from, to, &opts)?))
+        Ok(plan_infos(
+            &self.engine,
+            opts.epoch_day,
+            self.engine.plan(from, to, &opts)?,
+        ))
     }
 
     /// Liste « Suggérés » : toutes les possibilités, sans bus d'abord, chacune
@@ -446,6 +490,7 @@ impl CarboGo {
         let (from, to, opts) = split(request);
         Ok(plan_infos(
             &self.engine,
+            opts.epoch_day,
             self.engine.suggest(from, to, &opts)?,
         ))
     }
@@ -457,6 +502,7 @@ impl CarboGo {
         let (from, to, opts) = split(request);
         Ok(plan_infos(
             &self.engine,
+            opts.epoch_day,
             self.engine.suggest_arrive_by(from, to, &opts)?,
         ))
     }
@@ -504,6 +550,18 @@ impl CarboGo {
     /// Étape en véhicule, de la gare du départ jusqu'à la position `to_pos`.
     pub fn ride_leg(&self, dep: DepartureInfo, to_pos: u32) -> Result<LegInfo, CarboError> {
         Ok(leg_info(self.engine.ride_leg(&departure(&dep), to_pos)?))
+    }
+
+    /// Affluence estimée d'une gare (0 inconnue, 1 calme … 4 très chargée) le jour
+    /// `epoch_day` à `minutes` depuis minuit.
+    pub fn crowd_level(&self, station: u32, epoch_day: u32, minutes: u32) -> u8 {
+        self.engine.crowd_level(station, epoch_day, minutes)
+    }
+
+    /// Période des comptages de validations utilisés pour l'affluence
+    /// (« 2025-07-01/2026-03-31 »), absente si le paquet n'en a pas.
+    pub fn crowd_period(&self) -> Option<String> {
+        self.engine.network.meta("crowd_period")
     }
 
     /// Étape à pied entre deux gares (durée de la correspondance du paquet horaires).

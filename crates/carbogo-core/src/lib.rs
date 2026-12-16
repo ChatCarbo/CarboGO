@@ -4,10 +4,12 @@
 //! L'app Android l'utilise à travers `carbogo-ffi` (UniFFI).
 
 pub mod co2;
+pub mod crowd;
 mod engine;
 mod network;
 
 pub use co2::Co2Factors;
+pub use crowd::{CarPosition, Placement};
 pub use engine::{
     Departure, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanCo2, PlanOptions, TripStop,
 };

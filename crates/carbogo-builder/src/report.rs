@@ -144,3 +144,64 @@ pub fn render(g: &Gtfs, m: &Model, w: Window, files: &[FileInfo], elapsed: Durat
     );
     s
 }
+
+/// Section « Affluence » du rapport : couverture des gares ferrées et exemples.
+pub fn crowd(m: &Model, c: Option<&crate::validations::CrowdData>) -> String {
+    let mut s = String::new();
+    let _ = writeln!(s, "\n## Affluence estimée\n");
+    let Some(c) = c else {
+        let _ = writeln!(s, "Pas de validations fournies (option --validations).");
+        return s;
+    };
+    let by_station = crate::network::crowd_by_station(m, c);
+    let rail: Vec<usize> = m
+        .stations
+        .iter()
+        .enumerate()
+        .filter(|(_, st)| {
+            st.lines
+                .iter()
+                .any(|&l| !matches!(m.lines[l as usize].mode, carbogo_raptor::Mode::Bus))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    let covered = rail
+        .iter()
+        .filter(|&&i| by_station.iter().any(|(s, _)| *s as usize == i))
+        .count();
+    let _ = writeln!(
+        s,
+        "Comptages du {} au {}. Zones de correspondance lues : {}. Gares ferrées couvertes : {covered} sur {}. Seuils des niveaux 2, 3 et 4 : {:?} entrées par heure. Quais : {}.\n",
+        c.first_day.map(|d| d.to_string()).unwrap_or_default(),
+        c.last_day.map(|d| d.to_string()).unwrap_or_default(),
+        c.stations.len(),
+        rail.len(),
+        c.thresholds,
+        m.quays.len()
+    );
+    let missing: Vec<&str> = rail
+        .iter()
+        .filter(|&&i| !by_station.iter().any(|(s, _)| *s as usize == i))
+        .take(15)
+        .map(|&i| m.stations[i].name.as_str())
+        .collect();
+    let _ = writeln!(s, "Exemples sans affluence : {}.\n", missing.join(", "));
+    for name in [
+        "Châtelet",
+        "Gare du Nord",
+        "La Défense",
+        "Saint-Lazare",
+        "Nation",
+    ] {
+        if let Some((_, l)) = by_station.iter().find(|(st, _)| {
+            m.stations[*st as usize]
+                .name
+                .to_lowercase()
+                .starts_with(&name.to_lowercase())
+        }) {
+            let txt: String = l[0].iter().map(|v| char::from(b'0' + v)).collect();
+            let _ = writeln!(s, "- {name}, semaine, de 0 h à 23 h : `{txt}`");
+        }
+    }
+    s
+}

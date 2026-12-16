@@ -49,6 +49,8 @@ object Guidance {
         val dir = { l: LegInfo -> l.direction?.let { "direction ${name(it)}" } ?: "" }
         // « · voie 2 · train long », d'après les passages en direct.
         val quay = { l: LegInfo -> visit(l)?.let(::quayText).orEmpty() }
+        // « · monte en queue de rame » pour la correspondance suivante.
+        val place = { l: LegInfo -> Crowd.placement(l)?.let { " · monte $it" }.orEmpty() }
 
         // Alertes de départ : la prochaine montée, deux minutes avant.
         legs.forEachIndexed { i, l ->
@@ -56,7 +58,7 @@ object Guidance {
             val dep = l.depart.toInt()
             val key = "depart-$i"
             if (key !in fired && now in (dep - DEPART_WARN)..dep && current(legs, now, position) <= i) {
-                alerts += GuideAlert(key, "${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}${quay(l)}")
+                alerts += GuideAlert(key, "${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}${quay(l)}${place(l)}")
             }
         }
 
@@ -75,7 +77,7 @@ object Guidance {
                     GuideState(
                         i,
                         "${line(leg.line)} ${dir(leg)}",
-                        "Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}" + (if (wait > 0) " (dans $wait min)" else " (maintenant)") + quay(leg),
+                        "Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}" + (if (wait > 0) " (dans $wait min)" else " (maintenant)") + quay(leg) + place(leg),
                         alerts = alerts,
                     )
                 } else {

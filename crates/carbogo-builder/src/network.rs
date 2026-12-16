@@ -2,8 +2,10 @@
 
 use crate::build::Model;
 use crate::gtfs::Gtfs;
+use crate::validations::{self, CrowdData, DAY_TYPES};
 use anyhow::Result;
 use rusqlite::{Connection, params};
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -54,6 +56,21 @@ CREATE TABLE line_shapes (            -- une ligne peut avoir plusieurs branches
     PRIMARY KEY (line_idx, seq)
 ) WITHOUT ROWID;
 
+CREATE TABLE quays (                  -- position moyenne des quais d'une ligne ferrée dans une gare
+    station_idx INTEGER NOT NULL,
+    line_idx INTEGER NOT NULL,
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    PRIMARY KEY (station_idx, line_idx)
+) WITHOUT ROWID;
+
+CREATE TABLE crowd (                  -- affluence estimée en gare (validations IDFM)
+    station_idx INTEGER NOT NULL,
+    day_type INTEGER NOT NULL,        -- 0 semaine, 1 samedi, 2 dimanche et fêtes
+    levels TEXT NOT NULL,             -- 24 chiffres, un par heure : 0 inconnu, 1 calme … 4 très chargé
+    PRIMARY KEY (station_idx, day_type)
+) WITHOUT ROWID;
+
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
     key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, bike, ebike
     g_per_km REAL NOT NULL
@@ -75,7 +92,13 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("fart_litre", 18.0),
 ];
 
-pub fn write(path: &Path, g: &Gtfs, m: &Model, meta: &[(&str, String)]) -> Result<()> {
+pub fn write(
+    path: &Path,
+    g: &Gtfs,
+    m: &Model,
+    meta: &[(&str, String)],
+    crowd: Option<&CrowdData>,
+) -> Result<()> {
     if path.exists() {
         std::fs::remove_file(path)?;
     }
@@ -119,6 +142,21 @@ pub fn write(path: &Path, g: &Gtfs, m: &Model, meta: &[(&str, String)]) -> Resul
             }
             for &l in &s.lines {
                 sl.execute(params![i as i64, l])?;
+            }
+        }
+        let mut st = tx.prepare("INSERT INTO quays VALUES (?1, ?2, ?3, ?4)")?;
+        for q in &m.quays {
+            st.execute(params![q.station, q.line, q.lat, q.lon])?;
+        }
+        if let Some(c) = crowd {
+            let mut st = tx.prepare("INSERT INTO crowd VALUES (?1, ?2, ?3)")?;
+            for (station, levels) in crowd_by_station(m, c) {
+                for (t, l) in levels.iter().enumerate() {
+                    if l.iter().any(|&v| v > 0) {
+                        let text: String = l.iter().map(|v| char::from(b'0' + v)).collect();
+                        st.execute(params![station, t as i64, text])?;
+                    }
+                }
             }
         }
         let mut st = tx.prepare("INSERT INTO line_shapes VALUES (?1, ?2, ?3)")?;
@@ -237,6 +275,36 @@ fn enc(v: i64, out: &mut String) {
         v >>= 5;
     }
     out.push((v as u8 + 63) as char);
+}
+
+/// Niveaux d'affluence par gare regroupée : les entrées des zones de
+/// correspondance d'une même gare s'additionnent.
+pub fn crowd_by_station(m: &Model, c: &CrowdData) -> Vec<(u32, [[u8; 24]; DAY_TYPES])> {
+    let mut by_zdc: HashMap<&str, u32> = HashMap::new();
+    for (i, s) in m.stations.iter().enumerate() {
+        for a in s.areas.iter().chain(std::iter::once(&s.stop_id)) {
+            if let Some(n) = a.rsplit(':').next() {
+                by_zdc.insert(n, i as u32);
+            }
+        }
+    }
+    let mut sums: HashMap<u32, [[u32; 24]; DAY_TYPES]> = HashMap::new();
+    for z in &c.stations {
+        if let Some(&s) = by_zdc.get(z.zdc.as_str()) {
+            let e = sums.entry(s).or_insert([[0; 24]; DAY_TYPES]);
+            for t in 0..DAY_TYPES {
+                for h in 0..24 {
+                    e[t][h] += z.entries[t][h];
+                }
+            }
+        }
+    }
+    let mut out: Vec<_> = sums
+        .into_iter()
+        .map(|(s, e)| (s, e.map(|d| d.map(|v| validations::level(v, c.thresholds)))))
+        .collect();
+    out.sort_by_key(|x| x.0);
+    out
 }
 
 #[cfg(test)]

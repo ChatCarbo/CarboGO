@@ -1,6 +1,6 @@
 //! Bout en bout : mini GTFS -> paquets -> recherche et itinéraires.
 
-use carbogo_core::{Engine, LegKind, Place, PlanOptions};
+use carbogo_core::{CarPosition, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions};
 use chrono::NaiveDate;
 
 fn engine() -> (tempfile::TempDir, Engine) {
@@ -16,6 +16,13 @@ fn engine() -> (tempfile::TempDir, Engine) {
         start,
         days: 14,
         zstd_level: 1,
+        validations: Some(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../carbogo-builder/tests/fixtures/validations"
+            )
+            .into(),
+        ),
     })
     .unwrap();
     let e = Engine::open(
@@ -454,4 +461,86 @@ fn zones_d_arret_pour_le_temps_reel() {
         Some("47900")
     );
     assert_eq!(carbogo_core::area_number("A_CHAT_M"), None);
+}
+
+#[test]
+fn affluence_estimee() {
+    let (_d, e) = engine();
+    let gdl = station(&e, "Gare de Lyon");
+    let mercredi = epoch(2026, 12, 16);
+    // 8 h et 18 h : heures les plus chargées du jeu d'essai ; midi : inconnu.
+    assert_eq!(e.crowd_level(gdl, mercredi, 8 * 60 + 30), 4);
+    assert_eq!(e.crowd_level(gdl, mercredi, 18 * 60), 4);
+    assert_eq!(e.crowd_level(gdl, mercredi, 12 * 60), 0);
+    // Le 25 décembre est un jour férié : profil du dimanche, absent ici.
+    assert_eq!(e.crowd_level(gdl, epoch(2026, 12, 25), 8 * 60), 0);
+    // Après minuit : 24 h 30 = 0 h 30 le lendemain.
+    assert_eq!(e.crowd_level(gdl, epoch(2026, 12, 15), 24 * 60 + 8 * 60), 4);
+}
+
+#[test]
+fn placement_pour_la_correspondance() {
+    let (_d, e) = engine();
+    let chat = station(&e, "Châtelet");
+    let gdl = station(&e, "Gare de Lyon");
+    let nation = station(&e, "Nation");
+    let line = |name: &str| {
+        e.network
+            .lines()
+            .iter()
+            .find(|l| l.short_name == name)
+            .unwrap()
+            .idx
+    };
+    let (m1, ra) = (line("1"), line("A"));
+    let ride = |l: u32, s: Vec<u32>| JourneyLeg {
+        kind: LegKind::Ride,
+        line: Some(l),
+        from_station: s.first().copied(),
+        to_station: s.last().copied(),
+        direction: None,
+        depart: 480,
+        arrive: 490,
+        stops: s.len() as u32 - 1,
+        path: Vec::new(),
+        times: vec![480; s.len()],
+        stations: s,
+    };
+    let transfer = JourneyLeg {
+        kind: LegKind::Transfer,
+        line: None,
+        from_station: Some(gdl),
+        to_station: Some(gdl),
+        direction: None,
+        depart: 490,
+        arrive: 493,
+        stops: 0,
+        path: Vec::new(),
+        stations: Vec::new(),
+        times: Vec::new(),
+    };
+    let plan = JourneyPlan {
+        depart: 480,
+        arrive: 500,
+        transfers: 1,
+        legs: vec![
+            ride(m1, vec![chat, gdl]),
+            transfer,
+            ride(ra, vec![gdl, nation]),
+        ],
+    };
+    let p = e.placements(&plan);
+    // Venant de Châtelet (au nord-ouest), le quai du RER A est ~80 m en arrière.
+    let first = p[0].expect("conseil à Gare de Lyon");
+    assert_eq!(first.position, CarPosition::Back, "{first:?}");
+    assert!(
+        first.offset_m < -50.0 && first.offset_m > -120.0,
+        "{first:?}"
+    );
+    // Pas de conseil pour la marche ni pour la dernière descente.
+    assert_eq!(p[1], None);
+    assert_eq!(p[2], None);
+    // Affluence le long de l'étape : forte à Gare de Lyon à 8 h.
+    let (_, peak) = e.leg_crowd(&plan.legs[0], epoch(2026, 12, 16)).unwrap();
+    assert_eq!(peak, (4, gdl));
 }

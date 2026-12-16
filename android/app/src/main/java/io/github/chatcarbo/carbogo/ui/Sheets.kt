@@ -425,6 +425,14 @@ private fun PlanCard(
                 } else if (plan.savedCo2G > 0u) {
                     Co2Badge(plan.savedCo2G.toInt())
                 }
+                // Affluence estimée forte sur le trajet.
+                io.github.chatcarbo.carbogo.Crowd.peak(plan.legs).takeIf { it >= 3 }?.let { lv ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CrowdDots(lv)
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (lv >= 4) "Très chargé" else "Chargé", fontSize = 12.sp, color = Color(0xFF8A4B00))
+                    }
+                }
                 // Badge dès la liste si une gare du trajet est hors forfait (ex. Creil).
                 if (plan.legs.any { leg -> listOf(leg.fromStation, leg.toStation).any { vm.station(it)?.navigo == false } }) {
                     NavigoBadge()
@@ -730,6 +738,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     )
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     LegLiveRow(leg, s)
+                    CrowdRow(leg, vm)
                     line?.let { LineAlerts(it, s) }
                     if (to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -754,6 +763,48 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                 }
                 LegType.BIKE -> BikeStep(leg, index, s)
             }
+        }
+    }
+}
+
+/**
+ * Affluence estimée en gare (validations IDFM) et conseil de placement pour la
+ * correspondance suivante.
+ */
+@Composable
+private fun CrowdRow(leg: LegInfo, vm: PlannerViewModel) {
+    val board = io.github.chatcarbo.carbogo.Crowd.label(leg.crowdBoard.toInt())
+    val peak = io.github.chatcarbo.carbogo.Crowd.label(leg.crowdPeak.toInt())
+    if (board != null || peak != null) {
+        val peakAt = leg.crowdPeakStation?.takeIf { leg.crowdPeak > leg.crowdBoard }?.let { vm.station(it)?.name }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CrowdDots(maxOf(leg.crowdBoard, leg.crowdPeak).toInt())
+            Spacer(Modifier.width(6.dp))
+            Hint(
+                buildString {
+                    append("Affluence estimée")
+                    board?.let { append(" : $it au départ") }
+                    if (peakAt != null && peak != null) append(if (board != null) ", $peak à $peakAt" else " : $peak à $peakAt")
+                },
+            )
+        }
+    }
+    io.github.chatcarbo.carbogo.Crowd.placement(leg)?.let { where ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(CarboIcons.Walk, null, tint = Forest, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Pour la correspondance, monte plutôt $where", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/** Quatre points, remplis selon le niveau d'affluence (orange au-delà de « normale »). */
+@Composable
+fun CrowdDots(level: Int) {
+    val on = if (level >= 3) Orange else Forest
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(4) { i ->
+            Box(Modifier.size(7.dp).background(if (i < level) on else Hairline, CircleShape))
         }
     }
 }
@@ -1006,6 +1057,12 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             )
             Hint("Temps réel et info trafic : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
             Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
+            Hint(
+                "Affluence estimée : validations sur le réseau ferré publiées par Île-de-France Mobilités (licences ODbL et ouverte Etalab)" +
+                    (s.crowdPeriod?.let { p -> " · comptages du ${p.replace("/", " au ")}" } ?: "") +
+                    ". Ce sont les entrées en gare, moyennées par heure (semaine hors vacances, samedi, dimanche et fêtes), pas l'occupation des trains. " +
+                    "Le conseil de placement compare la position des quais de la correspondance ; il ne connaît pas les sorties.",
+            )
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
             Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
             Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")

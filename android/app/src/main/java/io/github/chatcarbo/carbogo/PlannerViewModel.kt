@@ -171,6 +171,8 @@ data class PlannerState(
     val error: String? = null,
     val noData: Boolean = false,
     val dataVersion: String? = null,
+    /** Période des comptages de validations de l'affluence (« 2025-07-01/2026-03-31 »). */
+    val crowdPeriod: String? = null,
     // Horaires de la semaine (paquet publié chaque lundi)
     val dataStart: LocalDate? = null,
     val dataLast: LocalDate? = null,
@@ -385,6 +387,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     noData = false,
                     lines = lines,
                     dataVersion = version,
+                    crowdPeriod = c.crowdPeriod(),
                     dataStart = manifest?.serviceStart,
                     dataLast = manifest?.lastDay,
                     dataCheckedAt = prefs.dataCheckedAt,
