@@ -14,11 +14,23 @@ données, ni services Google.
 
 **Déjà dans l'app**
 
-- Tous les itinéraires possibles dans une seule liste « Suggérés », du plus rapide au
-  plus lent : métro, RER, Transilien, TER, tram, câble et tous les bus (les trajets
-  avec bus à la fin). Filtres : Classique, Moins de correspondances, Moins de marche,
-  Sans bus.
-- Tuiles À pied et Vélo, avec la durée estimée.
+- Tous les itinéraires possibles dans une seule liste « Suggérés » : métro, RER,
+  Transilien, TER, tram, câble et tous les bus.
+- Quatre modes de recherche : Rapide (par heure d'arrivée), Confort (moins de
+  correspondances), Écolo (le moins de CO₂ parmi les trajets à 10 min au plus du plus
+  rapide, écart réglable de 5 à 20 min) et Sobre (le moins émetteur), avec « Partir à » ou « Arriver à » une heure
+  modifiable. Chaque trajet se compare au plus rapide : « + 6 min mais − 85 % de CO₂ ».
+- Tuiles À pied, Vélo et Vélib, avec la durée estimée.
+- CO₂ économisé par rapport à la voiture sur chaque trajet, calculé hors ligne avec
+  les facteurs d'émission de l'ADEME (Base Empreinte). Compteur gardé uniquement sur
+  le téléphone, bilan par mois et par an avec des équivalences du quotidien.
+- Litres de prout : une unité ludique, avec la vache qui pète, pour compter le CO₂
+  évité. Par convention de jeu, le prout compte comme du méthane pur, et un litre
+  vaut : 0,668 g de méthane à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
+  [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
+  soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
+  Compteur de prout du jour, bilan du soir face à la voiture et six succès (Petite
+  vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois au vert).
 - Lignes, modes et gares à éviter, pour une recherche ou de façon permanente. Une
   gare évitée n'est même pas traversée.
 - Choix des stations de départ et d'arrivée sur la carte. Un appui long sur la carte
@@ -83,43 +95,26 @@ données, ni services Google.
   de conseil pour la dernière descente : les sorties des gares ne sont pas une donnée
   ouverte.
 
-**À venir**
+**Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
+essais en conditions réelles, puis la diffusion ; les étapes 1 à 5 sont faites) :
 
-- **CO₂ économisé** (en test) : sur chaque trajet, le CO₂ évité par rapport à la
-  voiture, calculé hors ligne avec les facteurs d'émission de l'ADEME (Base
-  Empreinte). Un compteur gardé uniquement sur le téléphone, et un bilan par mois et
-  par an avec des équivalences parlantes.
-- **Quatre modes de recherche** : Rapide, Confort (moins de correspondances), Écolo
-  (le meilleur compromis entre temps et CO₂) et Sobre (le moins émetteur), avec
-  « Partir à » ou « Arriver à » une heure modifiable. Chaque trajet se compare au
-  plus rapide : « + 6 min mais − 85 % de CO₂ », avec l'écart en litres de prout.
-- **Litres de prout** : une unité ludique, avec la vache vue de dos qui pète, pour
-  compter le CO₂ évité. Par convention de jeu, le prout compte comme du méthane pur,
-  et un litre vaut : 0,668 g de méthane à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
-  [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
-  soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
-  Un compteur de prout en fin de journée face à la voiture, et six succès à débloquer
-  (Petite vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois
-  au vert).
-- **Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
-  essais en conditions réelles, puis la diffusion) :
-  1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
-     automatiquement.
-  2. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
-     sans nouvelle version de l'app.
-  3. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
-  4. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
-  5. Affluence estimée et conseil de placement dans la rame.
-  6. Carte hors ligne en option.
-  7. Export et import des données, badge « couvert par le forfait Navigo ».
-  8. Finitions : retouches de l'interface (boutons), vérification du système de succès,
-     relais qui ne réécrit l'info trafic que si elle a changé, et recherche plus rapide
-     (alternatives calculées en parallèle, « Arriver à » par une recherche à rebours,
-     Range RAPTOR pour les départs suivants, puis élagage des correspondances).
-  9. Essais en conditions réelles, dont une comparaison avec une autre application
-     d'itinéraires sur les mêmes trajets.
-  10. Diffusion : première version signée sur GitHub Releases, puis publication sur
-      F-Droid.
+1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
+   automatiquement.
+2. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
+   sans nouvelle version de l'app.
+3. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
+4. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
+5. Affluence estimée et conseil de placement dans la rame.
+6. Carte hors ligne en option.
+7. Export et import des données, badge « couvert par le forfait Navigo ».
+8. Finitions : retouches de l'interface (boutons), vérification du système de succès,
+   relais qui ne réécrit l'info trafic que si elle a changé, et recherche plus rapide
+   (alternatives calculées en parallèle, « Arriver à » par une recherche à rebours,
+   Range RAPTOR pour les départs suivants, puis élagage des correspondances).
+9. Essais en conditions réelles, dont une comparaison avec une autre application
+   d'itinéraires sur les mêmes trajets.
+10. Diffusion : première version signée sur GitHub Releases, puis publication sur
+    F-Droid.
 
 ## Avancement
 
@@ -173,20 +168,27 @@ curl -L -o IDFM-gtfs.zip https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
 cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out
 ```
 
+Pour l'affluence estimée, ajouter `--validations validations` après avoir téléchargé
+les validations IDFM du réseau ferré avec
+[`.github/scripts/telecharger-validations.sh`](.github/scripts/telecharger-validations.sh)
+(huit fichiers CSV trimestriels ; sans eux, le paquet n'a simplement pas d'affluence).
+
 Le dossier `out/` contient (tailles du 11/12/2026 : 1,5 Mo + 7,9 Mo compressés) :
 
 | Fichier | Contenu |
 |---|---|
-| `network.sqlite` | lignes, gares (regroupées), recherche FTS5 sans accents, tracés |
+| `network.sqlite` | lignes, gares (regroupées), recherche FTS5 sans accents, tracés, quais, affluence estimée |
 | `timetable.bin` | tous les horaires : métro, RER, Transilien, TER, tram, câble et tous les bus |
 | `*.zst` | versions compressées, publiées pour l'app |
 | `manifest.json` | version, jours couverts, tailles et empreintes SHA-256 |
-| `rapport.md` | mesures : tailles, lignes ferrées, gares hors forfait Navigo, TER, temps de calcul |
+| `rapport.md` | mesures : tailles, lignes ferrées, gares hors forfait Navigo, TER, affluence, temps de calcul |
 
-Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`.
+Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
+`--validations <dossier>`.
 
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
-(ou à la demande : onglet Actions, « Run workflow »), affiche le rapport dans le
+avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
+affiche le rapport dans le
 résumé de l'exécution et publie le paquet sur la release `donnees-v1`
 ([`.github/scripts/publier-donnees.sh`](.github/scripts/publier-donnees.sh)) :
 
