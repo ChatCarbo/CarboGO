@@ -28,8 +28,19 @@ jobs:
         continue-on-error: true
         run: |
           B=https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets
-          for id in validations-reseau-ferre-profils-horaires-par-jour-type-1er-semestre validations-reseau-ferre-nombre-validations-par-jour-1er-semestre histo-validations-reseau-ferre histo-validations; do
+          for id in validations-reseau-ferre-profils-horaires-par-jour-type-1er-trimestre validations-reseau-ferre-nombre-validations-par-jour-3eme-trimestre validations-reseau-ferre-profils-horaires-par-jour-type-2eme-trimestre; do
             echo "=== $id"
             curl -sS "$B/$id/records?limit=3" | head -c 2500; echo
             curl -sS "$B/$id" | python3 -c "import json,sys;d=json.load(sys.stdin);m=d.get('metas',{}).get('default',{});print('META',m.get('modified'),m.get('license'),m.get('records_count'),[f['name'] for f in d.get('fields',[])]);print(json.dumps(d.get('attachments',[]))[:1500])" || true
           done
+            for f in cat_jour categorie_titre code_stif_trns; do curl -sS "$B/$id/facets?facet=$f" | head -c 800; echo; done
+            curl -sS "$B/$id/records?where=search(%22CHATELET%22)&limit=40" | python3 -c "import json,sys;d=json.load(sys.stdin);[print('CH',r) for r in d.get('results',[])]" | head -c 6000; echo
+          done
+      - name: Taille export
+        continue-on-error: true
+        run: |
+          B=https://data.iledefrance-mobilites.fr/api/explore/v2.1/catalog/datasets
+          curl -sS -o p.csv "$B/validations-reseau-ferre-profils-horaires-par-jour-type-1er-trimestre/exports/csv?delimiter=%3B"
+          ls -l p.csv; head -5 p.csv
+          curl -sS -o n.csv "$B/validations-reseau-ferre-nombre-validations-par-jour-3eme-trimestre/exports/csv?delimiter=%3B"
+          ls -l n.csv; head -5 n.csv; cut -d';' -f1 n.csv | sort | uniq -c | sort -k2 | head -3; cut -d';' -f1 n.csv | sort -u | tail -3
