@@ -12,8 +12,11 @@ mkdir -p "$out" "$work/pack/fonts" "$work/pack/sprites"
 
 curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/planetiler.jar" \
   https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+# Geofabrik refuse parfois les runners GitHub : miroir d'OpenStreetMap France en secours.
 curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/idf.osm.pbf" \
-  https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
+  https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf \
+  || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/idf.osm.pbf" \
+    https://download.openstreetmap.fr/extracts/europe/france/ile_de_france-latest.osm.pbf
 
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=idf.osm.pbf --download \
   --output=pack/idf.pmtiles --maxzoom=14 --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
