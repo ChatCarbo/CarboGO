@@ -433,10 +433,8 @@ private fun PlanCard(
                         Text(if (lv >= 4) "Très chargé" else "Chargé", fontSize = 12.sp, color = Color(0xFF8A4B00))
                     }
                 }
-                // Badge dès la liste si une gare du trajet est hors forfait (ex. Creil).
-                if (plan.legs.any { leg -> listOf(leg.fromStation, leg.toStation).any { vm.station(it)?.navigo == false } }) {
-                    NavigoBadge()
-                }
+                // Badge dès la liste si le trajet passe par une gare hors forfait (ex. Creil).
+                io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)?.let { NavigoBadge(it.name) }
             }
             if (others.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -518,6 +516,12 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
         if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
         if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }
+        if (io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
+            Box(Modifier.padding(top = 8.dp)) {
+                val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)
+                if (out != null) NavigoBadge(out.name) else NavigoCoveredBadge()
+            }
+        }
         item { Spacer(Modifier.height(12.dp)) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
@@ -1007,6 +1011,35 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     ).forEach { Hint(it) }
 }
 
+/** Réglages : export et import des données (changer de téléphone sans rien perdre). */
+@Composable
+private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let(vm::exportData)
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(vm::importData)
+    }
+    Text("Sauvegarde", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Hint(
+        "La sauvegarde Android est désactivée : rien ne quitte le téléphone sans vous. " +
+            "Exportez favoris, éléments à éviter, réglages, compteur de CO₂ et succès dans un fichier JSON, " +
+            "puis importez-le sur un autre téléphone. L'import ajoute aux données présentes sans rien effacer. " +
+            "La clé PRIM personnelle n'est jamais exportée.",
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(
+            onClick = { exporter.launch(io.github.chatcarbo.carbogo.Backup.fileName(java.time.LocalDate.now(io.github.chatcarbo.carbogo.PARIS))) },
+            enabled = !s.loading,
+        ) { Text("Exporter", color = Navy) }
+        OutlinedButton(
+            onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+            enabled = !s.loading,
+        ) { Text("Importer", color = Navy) }
+    }
+    s.backupNote?.let { Hint(it) }
+}
+
 @Composable
 private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Horaires", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -1058,6 +1091,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             OfflineMapPrefs(s, vm)
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            BackupPrefs(s, vm)
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             Text("CO₂ et prouts de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
             Hint("Mode Écolo : retard accepté sur le plus rapide")
@@ -1090,11 +1125,12 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
                     ". Ce sont les entrées en gare, moyennées par heure (semaine hors vacances, samedi, dimanche et fêtes), pas l'occupation des trains. " +
                     "Le conseil de placement compare la position des quais de la correspondance ; il ne connaît pas les sorties.",
             )
+            Hint("Badge « forfait Navigo » : d'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.")
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
             Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
             Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
             Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
-            Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")
+            Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.")
             Spacer(Modifier.height(24.dp))
         }
     }

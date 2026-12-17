@@ -95,14 +95,34 @@ fun LineBadge(l: LineInfo, large: Boolean = false) {
     }
 }
 
+/** « Hors forfait Navigo », ou « Hors forfait Navigo : Creil » pour situer la gare. */
 @Composable
-fun NavigoBadge() {
+fun NavigoBadge(station: String? = null) {
     Box(
         Modifier
             .border(1.5.dp, Orange, RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-        Text("Hors forfait Navigo", color = Color(0xFF9A5B00), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (station != null) "Hors forfait Navigo : $station" else "Hors forfait Navigo",
+            color = Color(0xFF9A5B00),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Trajet entièrement couvert par le forfait Navigo. */
+@Composable
+fun NavigoCoveredBadge() {
+    Box(
+        Modifier
+            .border(1.5.dp, Co2Green, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        Text("Couvert par le forfait Navigo", color = Co2Green, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

@@ -212,6 +212,63 @@ class Co2Ledger(context: Context) {
 
     fun clear() = sp.edit().remove("days").remove("trips").remove("achievements").apply()
 
+    /** Tout le compteur, pour la sauvegarde (voir [Backup]). */
+    fun exportJson(): JSONObject = JSONObject()
+        .put("days", JSONObject().also { o -> days().forEach { (k, v) -> o.put(k.toString(), v) } })
+        .put("trips", try { JSONArray(sp.getString("trips", "[]") ?: "[]") } catch (e: Exception) { JSONArray() })
+        .put("achievements", JSONObject().also { o -> unlockedMap().forEach { (k, v) -> o.put(k, v) } })
+
+    /**
+     * Fusionne une sauvegarde : trajets réunis (sans doublon), chaque jour garde
+     * le plus grand des deux totaux (ou la somme de ses trajets si elle est plus
+     * grande), chaque succès sa date de déblocage la plus ancienne. Renvoie le
+     * nombre de trajets ajoutés.
+     */
+    fun merge(o: JSONObject, today: LocalDate): Int {
+        fun key(t: JSONObject) = listOf(t.optLong("day"), t.optInt("minute"), t.optInt("saved"), t.optInt("trip"), t.optString("label")).joinToString("|")
+        val mine = try { JSONArray(sp.getString("trips", "[]") ?: "[]") } catch (e: Exception) { JSONArray() }
+        val keys = (0 until mine.length()).mapNotNull { mine.optJSONObject(it)?.let(::key) }.toMutableSet()
+        var added = 0
+        o.optJSONArray("trips")?.let { a ->
+            for (i in 0 until a.length()) {
+                val t = a.optJSONObject(i) ?: continue
+                if (!t.has("day") || t.optInt("saved") < 0) continue
+                if (keys.add(key(t))) {
+                    mine.put(t)
+                    added++
+                }
+            }
+        }
+        val d = days().toMutableMap()
+        o.optJSONObject("days")?.let { f ->
+            f.keys().forEach { k ->
+                val day = k.toLongOrNull() ?: return@forEach
+                val g = f.optInt(k).coerceAtLeast(0)
+                d[day] = maxOf(d[day] ?: 0, g)
+            }
+        }
+        val fromTrips = (0 until mine.length()).mapNotNull { mine.optJSONObject(it) }
+            .filter { it.optInt("saved") > 0 }
+            .groupBy { it.optLong("day") }
+            .mapValues { (_, ts) -> ts.sumOf { it.optInt("saved") } }
+        fromTrips.forEach { (day, g) -> d[day] = maxOf(d[day] ?: 0, g) }
+        val done = unlockedMap().toMutableMap()
+        o.optJSONObject("achievements")?.let { f ->
+            f.keys().forEach { id ->
+                if (Achievement.entries.none { it.id == id }) return@forEach
+                val day = f.optLong(id, -1L).takeIf { it >= 0 } ?: return@forEach
+                done[id] = minOf(done[id] ?: day, day)
+            }
+        }
+        sp.edit()
+            .putString("trips", mine.toString())
+            .putString("days", JSONObject().also { j -> d.forEach { (k, v) -> j.put(k.toString(), v) } }.toString())
+            .putString("achievements", JSONObject().also { j -> done.forEach { (k, v) -> j.put(k, v) } }.toString())
+            .apply()
+        unlockNew(today)
+        return added
+    }
+
     fun day(date: LocalDate): DayTotals {
         val t = trips().filter { it.day == date.toEpochDay() }
         return DayTotals(t, t.sumOf { it.tripG }, t.sumOf { it.carG }, t.sumOf { it.savedG })
