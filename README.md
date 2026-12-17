@@ -40,7 +40,16 @@ données, ni services Google.
   en fait une destination.
 - Recherche de gares (sans accents) et d'adresses (Géoplateforme IGN), autour de moi
   avec les prochains départs, favoris (Maison, Travail, trajets).
-- Gares Transilien hors Île-de-France marquées « hors forfait Navigo ».
+- Gares Transilien hors Île-de-France marquées « hors forfait Navigo ». Chaque
+  trajet dit s'il est « couvert par le forfait Navigo » ; sinon le badge nomme la
+  première gare hors forfait où il passe (montée, gares desservies ou descente), d'après
+  les zones tarifaires du GTFS. Ce n'est pas la grille tarifaire officielle.
+- Export et import (en test) : dans Réglages, favoris, éléments à éviter, réglages,
+  compteur de CO₂ et succès partent dans un fichier JSON choisi avec le sélecteur de
+  fichiers d'Android (aucune permission). Les gares y sont notées par leurs zones
+  d'arrêt IDFM et les lignes par leur identifiant, pour rester valables d'un paquet
+  horaires à l'autre. L'import ajoute aux données du téléphone sans rien effacer et
+  reprend les réglages du fichier. La clé PRIM personnelle n'est jamais exportée.
 - Marche guidée (en test) : position en direct sur la carte pendant « Y aller », vrai
   chemin piéton dans les rues (service d'itinéraire de la Géoplateforme IGN, gratuit,
   sans clé), recalculé si l'on s'en écarte de plus de 40 m. Les 200 derniers chemins
@@ -109,7 +118,7 @@ données, ni services Google.
   ouverte.
 
 **Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
-essais en conditions réelles, puis la diffusion ; les étapes 1 à 6 sont faites) :
+essais en conditions réelles, puis la diffusion ; les étapes 1 à 7 sont faites) :
 
 1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
    automatiquement.
@@ -151,7 +160,7 @@ essais en conditions réelles, puis la diffusion ; les étapes 1 à 6 sont faite
 | 4. Vélib | en test |
 | 5. Affluence et placement dans la rame | en test |
 | 6. Carte hors ligne | en test |
-| 7. Export / import des données et badge forfait Navigo | à faire |
+| 7. Export / import des données et badge forfait Navigo | en test |
 | 8. Finitions (interface, succès, écritures du relais, recherche plus rapide) | à faire |
 | 9. Essais en conditions réelles et comparaison | à faire |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |

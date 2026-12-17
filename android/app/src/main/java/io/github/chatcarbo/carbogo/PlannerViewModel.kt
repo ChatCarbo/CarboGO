@@ -191,6 +191,8 @@ data class PlannerState(
     /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
     val offlineProgress: Int? = null,
     val offlineNote: String? = null,
+    /** Résultat du dernier export ou import des données. */
+    val backupNote: String? = null,
     /** Taille de la carte publiée, en octets (connue après la première vérification). */
     val offlineSize: Long? = null,
     val lines: Map<UInt, LineInfo> = emptyMap(),
@@ -1848,6 +1850,72 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         when (target) {
             Notifier.OPEN_PETS -> openPets()
             Notifier.OPEN_ACHIEVEMENTS -> openAchievements()
+        }
+    }
+
+    // ---------------------------------------------------------------- sauvegarde
+
+    /** Écrit la sauvegarde dans le fichier choisi par l'utilisateur. */
+    fun exportData(uri: android.net.Uri) {
+        val c = core ?: return
+        viewModelScope.launch {
+            val note = withContext(Dispatchers.IO) {
+                try {
+                    val text = Backup.export(c, prefs, ledger)
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
+                        ?: throw java.io.IOException("fichier inaccessible")
+                    "Données exportées"
+                } catch (e: Exception) {
+                    "Export impossible : ${e.message ?: e}"
+                }
+            }
+            _state.update { it.copy(backupNote = note) }
+        }
+    }
+
+    /** Fusionne la sauvegarde choisie avec les données du téléphone. */
+    fun importData(uri: android.net.Uri) {
+        val c = core ?: return
+        viewModelScope.launch {
+            val today = LocalDate.now(PARIS)
+            val note = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                        val buf = java.io.ByteArrayOutputStream()
+                        val chunk = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(chunk)
+                            if (n < 0) break
+                            buf.write(chunk, 0, n)
+                            if (buf.size() > Backup.MAX_BYTES) throw IllegalArgumentException("fichier trop gros")
+                        }
+                        buf.toByteArray()
+                    } ?: throw java.io.IOException("fichier inaccessible")
+                    Backup.import(c, prefs, ledger, String(bytes), today).text()
+                } catch (e: Exception) {
+                    "Import impossible : ${e.message ?: e}"
+                }
+            }
+            _state.update {
+                it.copy(
+                    backupNote = note,
+                    places = prefs.places,
+                    trips = prefs.trips,
+                    avoidModes = prefs.avoidModes,
+                    avoidLines = prefs.avoidLines,
+                    avoidStations = prefs.avoidStations,
+                    sort = prefs.sort?.let { name -> SortMode.entries.firstOrNull { m -> m.name == name } } ?: it.sort,
+                    cowUnit = prefs.cowUnit,
+                    ecoSlack = prefs.ecoSlack,
+                    evening = prefs.evening,
+                    eveningHour = prefs.eveningHour,
+                    dataMobile = prefs.dataMobile,
+                    co2 = ledger.stats(today),
+                    today = ledger.day(today),
+                    achievements = ledger.achievements(today),
+                )
+            }
+            Notifier.scheduleEvening(getApplication())
         }
     }
 
