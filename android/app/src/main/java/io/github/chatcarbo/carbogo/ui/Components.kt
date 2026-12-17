@@ -1,5 +1,10 @@
 package io.github.chatcarbo.carbogo.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -101,9 +106,13 @@ fun NavigoBadge() {
     }
 }
 
-/** Panneau du bas posé sur la carte. `fraction` null = hauteur du contenu. */
+/**
+ * Panneau du bas posé sur la carte. `fraction` null = hauteur du contenu.
+ * Avec `onResize`, la poignée devient active : un appui bascule la taille, un
+ * glissé vers le haut agrandit (true), vers le bas réduit (false).
+ */
 @Composable
-fun BoxScope.Sheet(fraction: Float?, content: @Composable ColumnScope.() -> Unit) {
+fun BoxScope.Sheet(fraction: Float?, onResize: ((Boolean?) -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -114,13 +123,35 @@ fun BoxScope.Sheet(fraction: Float?, content: @Composable ColumnScope.() -> Unit
             .then(if (fraction != null) Modifier.fillMaxHeight(fraction) else Modifier),
     ) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp)) {
-            Box(
-                Modifier
-                    .padding(top = 10.dp, bottom = 8.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 40.dp, height = 4.dp)
-                    .background(Hairline, RoundedCornerShape(2.dp)),
-            )
+            if (onResize != null) {
+                val resize by androidx.compose.runtime.rememberUpdatedState(onResize)
+                var drag by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .semantics { contentDescription = "Agrandir ou réduire le panneau du trajet" }
+                        .pointerInput(Unit) { detectTapGestures(onTap = { resize(null) }) }
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragStart = { drag = 0f },
+                                onVerticalDrag = { _, dy -> drag += dy },
+                                onDragEnd = { if (drag < -24f) resize(true) else if (drag > 24f) resize(false) },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(width = 48.dp, height = 5.dp).background(Muted.copy(alpha = 0.5f), RoundedCornerShape(3.dp)))
+                }
+            } else {
+                Box(
+                    Modifier
+                        .padding(top = 10.dp, bottom = 8.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 40.dp, height = 4.dp)
+                        .background(Hairline, RoundedCornerShape(2.dp)),
+                )
+            }
             content()
         }
     }

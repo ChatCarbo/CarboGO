@@ -4,6 +4,9 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
+Spécification complète (fonctions, données, choix techniques, feuille de route) :
+[spécification CarboGO](https://claude.ai/artifact/314m23FZTQUp6tgNKiPpaC).
+
 Application Android gratuite, rapide et sobre pour se déplacer dans toute
 l'Île-de-France (zones Navigo 1 à 5, Transilien compris). Les itinéraires sont
 calculés sur le téléphone, sans réseau, avec le CO₂ économisé par rapport à la
@@ -64,7 +67,9 @@ données, ni services Google.
   affiche « Tu t'es écarté du trajet : recalculer ? » au lieu d'un recalcul imposé.
 - Navigation à pied : carte centrée sur toi et orientée dans ton sens de marche
   (cap GPS, boussole à l'arrêt), bouton « Recentrer » si tu la déplaces, panneau du
-  bas réduit. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
+  bas réduit. Un double tapotement sur la carte, un appui sur la poignée du panneau ou
+  un glissé vers le haut ou le bas fait passer de la carte en grand au trajet en grand,
+  et inversement. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
   du service piéton IGN) et reste du chemin. Position posée sur le chemin à moins de
   25 m ; une position réseau est ignorée si le GPS a répondu il y a moins de 10 s.
 - Vélo et Vélib (en test) : la tuile Vélo (vélo personnel, 15 km/h) s'ouvre comme
@@ -219,14 +224,33 @@ cargo bench -p carbogo-raptor
 ```
 
 Le workflow **Mesures** (onglet Actions, lancement manuel) fait ces deux mesures sur
-le GTFS IDFM du jour, sans rien publier. Premiers résultats (16/12/2026, runner
-GitHub, pas un téléphone) :
+le GTFS IDFM du jour, sans rien publier. Résultats du 16/12/2026 (runner GitHub, pas un
+téléphone ; paquet de 7 jours, un mardi) :
 
-- RAPTOR seul, 1 000 requêtes au hasard : 15 ms en médiane, 30 ms au pire.
-- Recherche complète de l'app, « Partir à » : de 6 ms (Épernon → Montparnasse) à
-  340 ms (Châtelet → Versailles). Elle enchaîne jusqu'à 18 passes RAPTOR : départs
-  suivants, trajet sans bus, alternatives qui évitent chacune une ligne.
-- « Arriver à » : jusqu'à 1,1 s, car la recherche complète est refaite trois fois.
+**RAPTOR seul**, 1 000 requêtes entre gares tirées au hasard (756 avec un trajet) :
+14,8 ms en médiane, 23,5 ms au 95e centile, 30,1 ms au pire.
+
+**Recherche complète de l'app** sur des trajets types, médiane de 5 essais. « Partir à »
+enchaîne jusqu'à 18 passes RAPTOR (départs suivants, trajet sans bus, alternatives qui
+évitent chacune une ligne) ; « Arriver à » refait la recherche plusieurs fois pour
+trouver le départ le plus tardif.
+
+| Trajet | Heure | Trajets proposés | « Partir à » | « Arriver à » |
+|---|---|---|---|---|
+| Épernon → Montparnasse | 8 h | 1 | 6 ms | 20 ms |
+| | 18 h | 1 | 6 ms | 17 ms |
+| Gare du Nord → Châtelet | 8 h | 5 | 49 ms | 140 ms |
+| | 18 h | 5 | 40 ms | 116 ms |
+| La Défense → Marne-la-Vallée Chessy | 8 h | 2 | 177 ms | 517 ms |
+| | 18 h | 2 | 145 ms | 463 ms |
+| Créteil Préfecture → aéroport d'Orly | 8 h | 8 | 198 ms | 601 ms |
+| | 18 h | 10 | 127 ms | 414 ms |
+| Meaux → Rambouillet | 8 h | 2 | 299 ms | 1 038 ms |
+| | 18 h | 3 | 192 ms | 541 ms |
+| Cergy Préfecture → Évry-Courcouronnes | 8 h | 4 | 336 ms | 1 038 ms |
+| | 18 h | 6 | 185 ms | 608 ms |
+| Châtelet → Versailles (château) | 8 h | 5 | 297 ms | 1 148 ms |
+| | 18 h | 5 | 341 ms | 995 ms |
 
 Les optimisations prévues sont à l'étape 8 de la feuille de route.
 

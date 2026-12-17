@@ -1267,6 +1267,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleGuideExpanded() = _state.update { it.copy(guideExpanded = !it.guideExpanded) }
 
+    /** Panneau du trajet pendant le suivi : true agrandi, false réduit, null bascule. */
+    fun setGuideExpanded(expanded: Boolean?) = _state.update { it.copy(guideExpanded = expanded ?: !it.guideExpanded) }
+
     /**
      * Boussole pendant le suivi : donne le cap quand le GPS n'en donne pas
      * (à l'arrêt ou en marchant lentement). Mise à jour au plus 3 fois par seconde.

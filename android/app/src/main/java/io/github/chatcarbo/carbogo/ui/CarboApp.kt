@@ -148,6 +148,8 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 focus = if (picking) s.pickCenter else null,
                 onMarkerTap = vm::togglePickStation,
                 onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
+                // Pendant « Y aller » : double tapotement = carte en grand ou trajet en grand.
+                onDoubleTap = if (s.screen == Screen.DETAIL && s.following) ({ vm.setGuideExpanded(null) }) else null,
                 recenterKey = s.recenter,
                 follow = s.following,
                 heading = s.heading,
@@ -168,7 +170,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.DETAIL -> {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
                     if (navShown) s.nav?.let { NavBanner(it, Modifier.align(Alignment.TopCenter)) }
-                    Sheet(fraction) { DetailSheet(s, vm) }
+                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null) { DetailSheet(s, vm) }
                 }
                 Screen.PICK -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
