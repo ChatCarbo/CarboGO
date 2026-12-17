@@ -52,49 +52,74 @@ fun walkMinutes(plan: PlanInfo): Int =
 fun usesBus(plan: PlanInfo, lines: Map<UInt, LineInfo>): Boolean =
     plan.legs.any { leg -> leg.kind == LegType.RIDE && leg.line?.let { lines[it]?.mode } == 4u }
 
+/** Durée porte à porte d'un trajet (min). */
+fun duration(plan: PlanInfo): Int = plan.arrive.toInt() - plan.depart.toInt()
+
+/** Fenêtre de « Rapide » : départs dans les 20 min qui suivent l'heure demandée (arrivées dans les 20 min avant, en « Arriver à »). */
+const val RAPID_WINDOW_MIN = 20
+
+private fun inWindow(plan: PlanInfo, at: Int?, arriveBy: Boolean): Boolean =
+    at == null || if (arriveBy) plan.arrive.toInt() >= at - RAPID_WINDOW_MIN else plan.depart.toInt() <= at + RAPID_WINDOW_MIN
+
 /**
- * Le plus rapide : arrivée la plus tôt en « Partir à », départ le plus
- * tardif en « Arriver à ».
+ * Le plus rapide : le temps de trajet le plus court parmi les trajets de la
+ * fenêtre (voir [RAPID_WINDOW_MIN]), à égalité l'arrivée la plus tôt (le départ
+ * le plus tardif en « Arriver à »). Sans trajet dans la fenêtre : l'arrivée la plus tôt.
  */
-fun fastestIndex(plans: List<PlanInfo>, arriveBy: Boolean): Int? =
-    if (arriveBy) {
-        plans.withIndex().maxWithOrNull(compareBy<IndexedValue<PlanInfo>>({ it.value.depart.toInt() }, { -it.value.transfers.toInt() }))?.index
-    } else {
-        plans.withIndex().minWithOrNull(compareBy<IndexedValue<PlanInfo>>({ it.value.arrive }, { it.value.transfers }))?.index
-    }
+fun fastestIndex(plans: List<PlanInfo>, arriveBy: Boolean, at: Int? = null): Int? {
+    val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
+    val soon = plans.withIndex().filter { inWindow(it.value, at, arriveBy) }
+    return soon.minWithOrNull(compareBy<IndexedValue<PlanInfo>> { duration(it.value) }.then(time).thenBy { it.value.transfers })?.index
+        ?: plans.withIndex().minWithOrNull(time.thenBy { it.value.transfers })?.index
+}
 
-/** Retard (min) d'un trajet sur le plus rapide. */
-fun lateness(plan: PlanInfo, fastest: PlanInfo, arriveBy: Boolean): Int =
-    if (arriveBy) fastest.depart.toInt() - plan.depart.toInt() else plan.arrive.toInt() - fastest.arrive.toInt()
+/** Écart (min) d'un trajet sur un autre : arrivée plus tardive, ou départ plus tôt en « Arriver à ». */
+fun lateness(plan: PlanInfo, ref: PlanInfo, arriveBy: Boolean): Int =
+    if (arriveBy) ref.depart.toInt() - plan.depart.toInt() else plan.arrive.toInt() - ref.arrive.toInt()
 
 /**
- * Ordre affiché selon le mode : Rapide, l'arrivée la plus tôt (le départ
- * le plus tardif en « Arriver à ») ; Confort, moins de correspondances puis de marche ;
- * Écolo, le moins de CO₂ parmi les trajets à moins de `ecoSlack` minutes du
- * plus rapide, puis les autres ; Sobre, le moins de CO₂ quel que soit le temps.
+ * Ordre affiché selon le mode (retours de ChatCarbo du 17/12) :
+ * - Rapide : le temps de trajet le plus court parmi les départs des 20 min qui
+ *   suivent l'heure demandée, puis les autres par heure ;
+ * - Confort : le moins de correspondances, puis le moins de marche ;
+ * - Écolo : le transport en commun le moins émetteur parmi les trajets qui
+ *   arrivent au plus `ecoSlack` minutes après le plus tôt, puis les autres ;
+ * - Sobre : le moins de CO₂ quel que soit le temps (la marche et le vélo
+ *   passent avant, dans l'écran, quand ils prennent 30 min ou moins).
+ * Les trajets qui empruntent une ligne interrompue passent toujours à la fin.
  */
 fun sortPlans(
     plans: List<PlanInfo>,
     mode: SortMode,
-    ecoSlack: Int = 10,
+    ecoSlack: Int = 20,
     arriveBy: Boolean = false,
+    at: Int? = null,
+    blocked: (PlanInfo) -> Boolean = { false },
 ): List<IndexedValue<PlanInfo>> {
     val indexed = plans.withIndex().toList()
     val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
-    return when (mode) {
-        // Strictement par heure (retour de ChatCarbo du 14/12 : un trajet sans bus plus lent ne passe plus devant).
-        SortMode.RAPIDE -> indexed.sortedWith(time.thenBy { it.value.transfers })
+    val sorted = when (mode) {
+        SortMode.RAPIDE -> {
+            val (soon, later) = indexed.partition { inWindow(it.value, at, arriveBy) }
+            soon.sortedWith(compareBy<IndexedValue<PlanInfo>> { duration(it.value) }.then(time).thenBy { it.value.transfers }) +
+                later.sortedWith(time.thenBy { it.value.transfers })
+        }
         SortMode.CONFORT -> indexed.sortedWith(
             compareBy<IndexedValue<PlanInfo>>({ it.value.transfers }, { walkMinutes(it.value) }).then(time),
         )
         SortMode.ECOLO -> {
-            val f = fastestIndex(plans, arriveBy)?.let { plans[it] } ?: return indexed
-            val (near, far) = indexed.partition { lateness(it.value, f, arriveBy) <= ecoSlack }
-            near.sortedWith(compareBy<IndexedValue<PlanInfo>> { it.value.co2G }.then(time)) + far
+            val earliest = indexed.minWithOrNull(time)?.value ?: return indexed
+            val (near, far) = indexed.partition { lateness(it.value, earliest, arriveBy) <= ecoSlack }
+            near.sortedWith(compareBy<IndexedValue<PlanInfo>> { it.value.co2G }.then(time)) +
+                far.sortedWith(compareBy<IndexedValue<PlanInfo>> { it.value.co2G }.then(time))
         }
         SortMode.SOBRE -> indexed.sortedWith(compareBy<IndexedValue<PlanInfo>> { it.value.co2G }.then(time))
     }
+    return sorted.sortedBy { blocked(it.value) }
 }
+
+/** Marche ou vélo proposés en premier par « Sobre » s'ils prennent au plus 30 min. */
+const val SOBER_MAX_MIN = 30
 
 /** Tuiles des modes sans transport en commun, estimées hors ligne. */
 data class Tiles(
@@ -257,10 +282,11 @@ data class PlannerState(
     /** Succès débloqués par le dernier trajet, pour la bannière. */
     val justUnlocked: List<Achievement> = emptyList(),
     // Pets de vache et succès
-    val cowUnit: Boolean = true,
+    val cowUnit: Boolean = false,
     /** g de CO₂e par litre de prout de vache (paquet de données). */
     val fartLitre: Double = FART_LITRE_G,
-    val ecoSlack: Int = 10,
+    val ecoSlack: Int = 20,
+    val achievementNotif: Boolean = false,
     val evening: Boolean = true,
     val eveningHour: Int = 21,
     val today: DayTotals? = null,
@@ -322,7 +348,7 @@ fun withStreetPaths(plan: PlanInfo, paths: Map<String, List<GeoPoint>>): PlanInf
 val PARIS: ZoneId = ZoneId.of("Europe/Paris")
 
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
-    private val prefs = Prefs(app)
+    private val prefs = Prefs(app).also { it.migrateDefaults() }
     private val ledger = Co2Ledger(app)
     private val walkRouter = WalkRouter(app.cacheDir)
     private val velib = VelibClient(app)
@@ -344,6 +370,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             ecoSlack = prefs.ecoSlack,
             evening = prefs.evening,
             eveningHour = prefs.eveningHour,
+            achievementNotif = prefs.achievementNotif,
         ),
     )
     val state: StateFlow<PlannerState> = _state
@@ -849,6 +876,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Heure choisie dans le sélecteur (minutes depuis minuit). */
+    /** Jour et heure choisis ensemble (puce « Aujourd'hui · Maintenant »). */
+    fun setWhen(dayOffset: Int, minutes: Int) {
+        _state.update { it.copy(dayOffset = dayOffset.coerceIn(0, MAX_DAYS_AHEAD), minutes = minutes.coerceIn(0, 1439)) }
+        plan()
+    }
+
     fun setTime(minutes: Int) {
         _state.update { it.copy(minutes = minutes.coerceIn(0, 1439)) }
         plan()
@@ -1212,6 +1245,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val guideFired = HashSet<String>()
     private var guideJob: Job? = null
     private var guideEpoch = 0L
+    private val guideVisits = HashMap<String, Visit>()
     private var lastFixAt = 0L
     private var guideShown: Pair<String, String>? = null
     // Véhicule : dernière fois qu'on a roulé à plus de 20 km/h, dernière position pour estimer la vitesse.
@@ -1263,6 +1297,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private fun startGuide() {
         val app = getApplication<Application>()
         guideFired.clear()
+        guideVisits.clear()
         guideShown = null
         guideEpoch = LocalDate.now(PARIS).toEpochDay() + _state.value.dayOffset
         val g = computeGuide()
@@ -1271,9 +1306,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         guideJob = viewModelScope.launch {
             var tick = 0
             while (_state.value.following) {
-                updateGuide()
-                // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
-                if (tick % 4 == 0 && nextRideSoon()) refreshLive()
+                // Une erreur ponctuelle ne doit pas arrêter le guidage (la boucle s'arrêtait sans bruit).
+                try {
+                    updateGuide()
+                    // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
+                    if (tick % 4 == 0 && nextRideSoon()) refreshLive()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                }
                 tick++
                 kotlinx.coroutines.delay(15_000)
             }
@@ -1292,7 +1332,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             name = { idx -> station(idx)?.name ?: "?" },
             line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: "Ligne" },
             fired = guideFired,
-            visit = { leg -> liveVisit(leg, s) },
+            // Dernier passage connu de chaque étape : gardé après le départ, quand la gare ne
+            // l'affiche plus, pour que le retard décale encore « Descends à la prochaine ».
+            visit = { leg ->
+                val key = "${leg.line}-${leg.depart}"
+                liveVisit(leg, s)?.also { guideVisits[key] = it } ?: guideVisits[key]
+            },
         )
     }
 
@@ -1586,7 +1631,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         stopFollowing()
         // Les chemins de ce trajet ne servent plus (ils restent dans le cache local).
         _state.update { it.copy(streetPaths = emptyMap(), streetSteps = emptyMap()) }
-        unlocked.forEach { Notifier.achievement(app, it) }
+        if (prefs.achievementNotif) unlocked.forEach { Notifier.achievement(app, it) }
         Notifier.scheduleEvening(app)
         _state.update {
             it.copy(
@@ -1617,7 +1662,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val minutes = nowMinutes()
                 val plans = withContext(Dispatchers.Default) { c.suggest(request(from, to, minutes, s)) }
                 if (plans.isEmpty()) return@launch
-                val best = sortPlans(plans, _state.value.sort, _state.value.ecoSlack).first().index
+                val best = sortPlans(plans, _state.value.sort, _state.value.ecoSlack, at = minutes).first().index
                 _state.update {
                     it.copy(
                         from = Endpoint.Here,
@@ -1759,7 +1804,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Contournement : si un trajet proposé emprunte une ligne interrompue, nouveau
-     * calcul qui évite les gares touchées (ou toute la ligne), placé en tête de liste.
+     * calcul qui évite les gares touchées (ou toute la ligne), classé comme les autres trajets.
      */
     private suspend fun addDetours(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>) {
         val t = _state.value.traffic ?: return
@@ -1772,10 +1817,19 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (blocked.isEmpty()) return
+        // Le contournement évite toutes les lignes interrompues du réseau, pas seulement
+        // celles du trajet : sinon il pouvait passer par une autre ligne interrompue
+        // (retour du 17/12 : « Évite bus 137 » proposait le bus 277, lui aussi interrompu).
+        val everywhere = LinkedHashMap<UInt, List<LineImpact>>(blocked)
+        _state.value.lines.values.forEach { line ->
+            if (line.idx in everywhere) return@forEach
+            val impacts = t.active(line.id).filter { it.first.severity == Severity.BLOCKING }.map { it.second }
+            if (impacts.isNotEmpty()) everywhere[line.idx] = impacts
+        }
         val avoidLines = HashSet<UInt>()
         val avoidStations = HashSet<UInt>()
         withContext(Dispatchers.Default) {
-            blocked.forEach { (idx, impacts) ->
+            everywhere.forEach { (idx, impacts) ->
                 if (impacts.any { it.whole }) {
                     avoidLines += idx
                 } else {
@@ -1791,7 +1845,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.Default) { if (s.arriveBy) c.suggestArriveBy(req) else c.suggest(req) }
         }.getOrNull().orEmpty()
         val known = plans.map { p -> p.legs.mapNotNull { it.line } }.toSet()
-        val fresh = found.filter { p -> p.legs.mapNotNull { it.line } !in known }.take(2)
+        val fresh = found.filter { p ->
+            val used = p.legs.mapNotNull { it.line }
+            used !in known && used.none { it in avoidLines }
+        }.take(2)
         if (fresh.isEmpty()) return
         val label = "Évite " + blocked.keys.mapNotNull { _state.value.lines[it] }.joinToString(", ") { lineLabel(it) } + " (interrompu)"
         _state.update { st ->
@@ -1909,6 +1966,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     ecoSlack = prefs.ecoSlack,
                     evening = prefs.evening,
                     eveningHour = prefs.eveningHour,
+                    achievementNotif = prefs.achievementNotif,
                     dataMobile = prefs.dataMobile,
                     co2 = ledger.stats(today),
                     today = ledger.day(today),
@@ -1924,6 +1982,19 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setCowUnit(on: Boolean) {
         prefs.cowUnit = on
         _state.update { it.copy(cowUnit = on) }
+    }
+
+    /** Au premier « Y aller » : proposer d'exclure l'app de l'optimisation de batterie (une seule fois). */
+    fun shouldAskBattery(): Boolean {
+        val app = getApplication<Application>()
+        if (Battery.ignoring(app) || prefs.batteryAsked) return false
+        prefs.batteryAsked = true
+        return true
+    }
+
+    fun setAchievementNotif(on: Boolean) {
+        prefs.achievementNotif = on
+        _state.update { it.copy(achievementNotif = on) }
     }
 
     fun setEcoSlack(minutes: Int) {

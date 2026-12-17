@@ -36,7 +36,7 @@ data class MapManifest(
  * PMTiles au schéma OpenMapTiles, style Liberty d'OpenFreeMap, polices et
  * pictogrammes) et publiée sur la release « carte-v<format> ». Une fois
  * téléchargée, la carte ne demande plus aucun réseau : la position et le trajet
- * affichés ne quittent pas le téléphone. Hors de l'Île-de-France, le fond est vide.
+ * affichés ne quittent pas le téléphone. Elle couvre toutes les gares desservies, plus environ 5 km.
  *
  * Les fichiers sont téléchargés dans files/carte-maj, vérifiés (SHA-256),
  * décompressés, puis mis en place par renommage : la carte affichée n'est jamais

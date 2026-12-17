@@ -33,15 +33,34 @@ class Prefs(context: Context) {
         get() = sp.getString("sort", null)
         set(v) = sp.edit().putString("sort", v).apply()
 
-    /** Compter en « litres de prout » de vache au lieu des grammes de CO₂. */
+    /** Compter en « litres de prout » de vache au lieu des grammes de CO₂ (option, désactivée par défaut). */
     var cowUnit: Boolean
-        get() = sp.getBoolean("cow_unit", true)
+        get() = sp.getBoolean("cow_unit", false)
         set(v) = sp.edit().putBoolean("cow_unit", v).apply()
 
-    /** Mode Écolo : retard accepté sur le plus rapide (5, 10, 15 ou 20 min). */
+    /** Mode Écolo : retard accepté sur le plus tôt (20, 25 ou 30 min). */
     var ecoSlack: Int
-        get() = sp.getInt("eco_slack", 10)
+        get() = sp.getInt("eco_slack", 20).coerceAtLeast(20)
         set(v) = sp.edit().putInt("eco_slack", v).apply()
+
+    /** Exclusion de l'optimisation de batterie déjà proposée au premier « Y aller ». */
+    var batteryAsked: Boolean
+        get() = sp.getBoolean("battery_asked", false)
+        set(v) = sp.edit().putBoolean("battery_asked", v).apply()
+
+    /** Notification à chaque succès débloqué (désactivée par défaut). */
+    var achievementNotif: Boolean
+        get() = sp.getBoolean("achievement_notif", false)
+        set(v) = sp.edit().putBoolean("achievement_notif", v).apply()
+
+    /**
+     * Nouveaux réglages par défaut du 17/12 (grammes de CO₂, Écolo à 20 min),
+     * appliqués une fois aux installations existantes.
+     */
+    fun migrateDefaults() {
+        if (sp.getInt("defaults_version", 1) >= 2) return
+        sp.edit().putBoolean("cow_unit", false).putInt("eco_slack", maxOf(20, sp.getInt("eco_slack", 20))).putInt("defaults_version", 2).apply()
+    }
 
     /** Bilan du soir en notification, et son heure. */
     var evening: Boolean

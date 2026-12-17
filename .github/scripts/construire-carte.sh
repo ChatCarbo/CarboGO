@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Construit la carte hors ligne de l'Île-de-France dans le dossier $1 :
+# Construit la carte hors ligne de l'Île-de-France et des gares desservies au-delà,
+# dans le dossier $1 :
 # - tuiles vectorielles au schéma OpenMapTiles (Planetiler, extrait OpenStreetMap
 #   Geofabrik), en un seul fichier PMTiles ;
 # - style « Liberty » d'OpenFreeMap (celui de la carte en ligne), sources, polices
@@ -12,11 +13,34 @@ mkdir -p "$out" "$work/pack/fonts" "$work/pack/sprites"
 
 curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/planetiler.jar" \
   https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+# Emprise : toutes les gares du paquet horaires publié (gares hors Île-de-France
+# comprises : Épernon, Creil, Château-Thierry…), plus une marge d'environ 5 km.
+gh release download donnees-v1 -p manifest.json -O "$work/donnees.json"
+net=$(jq -r '.files[] | select(.name == "network.sqlite") | .compressed_name // (.name + ".zst")' "$work/donnees.json")
+gh release download donnees-v1 -p "$net" -O "$work/network.sqlite.zst"
+zstd -q -d "$work/network.sqlite.zst" -o "$work/network.sqlite"
+bbox=$(sqlite3 -separator , "$work/network.sqlite" \
+  "SELECT printf('%.4f', MIN(lon) - 0.07), printf('%.4f', MIN(lat) - 0.045), printf('%.4f', MAX(lon) + 0.07), printf('%.4f', MAX(lat) + 0.045) FROM stations")
+echo "Emprise de la carte (lon/lat min, lon/lat max) : $bbox"
+
+# Extraits OpenStreetMap : l'Île-de-France et les régions voisines (anciennes
+# régions de Geofabrik, plus petites), réunis puis découpés à l'emprise.
 # Geofabrik refuse parfois les runners GitHub : miroir d'OpenStreetMap France en secours.
-curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/idf.osm.pbf" \
-  https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf \
-  || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/idf.osm.pbf" \
-    https://download.openstreetmap.fr/extracts/europe/france/ile_de_france-latest.osm.pbf
+fetch() { # $1 = nom Geofabrik, $2 = nom du miroir
+  curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/$1.osm.pbf" \
+    "https://download.geofabrik.de/europe/france/$1-latest.osm.pbf" \
+    || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/$1.osm.pbf" \
+      "https://download.openstreetmap.fr/extracts/europe/france/$2-latest.osm.pbf"
+}
+fetch ile-de-france ile_de_france
+fetch centre centre
+fetch picardie picardie
+fetch haute-normandie haute_normandie
+fetch champagne-ardenne champagne_ardenne
+fetch bourgogne bourgogne
+osmium merge --overwrite -o "$work/regions.osm.pbf" "$work"/{ile-de-france,centre,picardie,haute-normandie,champagne-ardenne,bourgogne}.osm.pbf
+osmium extract --overwrite -b "$bbox" -s smart -o "$work/idf.osm.pbf" "$work/regions.osm.pbf"
+rm -f "$work"/{ile-de-france,centre,picardie,haute-normandie,champagne-ardenne,bourgogne,regions}.osm.pbf
 
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=idf.osm.pbf --download \
   --output=pack/idf.pmtiles --maxzoom=14 --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
