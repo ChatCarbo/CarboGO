@@ -16,7 +16,7 @@ curl -fsSL --retry 3 -o "$work/idf.osm.pbf" \
   https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
 
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=idf.osm.pbf --download \
-  --output=pack/idf.pmtiles --maxzoom=14 --force --nodemap-type=array 2>&1 | tail -20)
+  --output=pack/idf.pmtiles --maxzoom=14 --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
