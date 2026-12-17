@@ -81,6 +81,14 @@ données, ni services Google.
   rendre, 3 min de plus si la station n'a qu'un vélo ou qu'une place.
 - Départs : voie ou quai et, quand l'exploitant l'indique, train long ou court,
   d'après les passages en direct PRIM.
+- Carte hors ligne (en test, en option) : Réglages → Carte hors ligne télécharge la
+  carte de l'Île-de-France (taille affichée avant), qui s'affiche ensuite sans réseau ;
+  plus aucune tuile n'est demandée en ligne. Construite chaque mois par la CI à partir
+  d'OpenStreetMap (extrait Geofabrik, tuiles vectorielles PMTiles au schéma
+  OpenMapTiles avec Planetiler), avec le même style Liberty d'OpenFreeMap que la
+  carte en ligne, ses polices et ses pictogrammes. Vérifiée chaque semaine, en Wi-Fi
+  sauf si le réseau mobile est autorisé. Hors de l'Île-de-France, le fond est vide.
+  Désactiver l'option supprime la carte du téléphone.
 - Affluence estimée (en test) : pour chaque étape en train, métro ou tram, la foule
   attendue à la gare de montée et la gare la plus chargée du parcours, de « calme » à
   « très chargée ». Calcul : entrées validées par jour (moyenne par type de jour :
@@ -101,7 +109,7 @@ données, ni services Google.
   ouverte.
 
 **Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
-essais en conditions réelles, puis la diffusion ; les étapes 1 à 5 sont faites) :
+essais en conditions réelles, puis la diffusion ; les étapes 1 à 6 sont faites) :
 
 1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
    automatiquement.
@@ -142,7 +150,7 @@ essais en conditions réelles, puis la diffusion ; les étapes 1 à 5 sont faite
 | 3. Guidage, notifications et navigation à pied | fait |
 | 4. Vélib | en test |
 | 5. Affluence et placement dans la rame | en test |
-| 6. Carte hors ligne | à faire |
+| 6. Carte hors ligne | en test |
 | 7. Export / import des données et badge forfait Navigo | à faire |
 | 8. Finitions (interface, succès, écritures du relais, recherche plus rapide) | à faire |
 | 9. Essais en conditions réelles et comparaison | à faire |
@@ -190,6 +198,11 @@ Le dossier `out/` contient (tailles du 11/12/2026 : 1,5 Mo + 7,9 Mo compressés)
 
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
+
+Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
+hors ligne ([`.github/scripts/construire-carte.sh`](.github/scripts/construire-carte.sh) :
+Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
+pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`.
 
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
@@ -292,6 +305,8 @@ antérieures restent sous GPL-3.0-or-later. Toute version modifiée proposée pa
 (par exemple le moteur RAPTOR ou le relais sur un serveur) doit en publier le code.
 
 Données horaires : Île-de-France Mobilités, publiées sous Licence Ouverte Etalab 2.0.
+Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0),
+style Liberty d'OpenFreeMap.
 Affluence : validations sur le réseau ferré, Île-de-France Mobilités, licence ODbL
 (certains trimestres sous Licence Ouverte Etalab 2.0) ; la table `crowd` du paquet de
 données qui en est tirée reste publique, sous la même licence.
