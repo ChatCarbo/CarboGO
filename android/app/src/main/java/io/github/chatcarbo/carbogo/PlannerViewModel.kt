@@ -183,6 +183,16 @@ data class PlannerState(
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
     val dataMobile: Boolean = false,
+    /** Carte hors ligne : option activée, style local (null = carte en ligne), version, état. */
+    val offlineMap: Boolean = false,
+    val offlineStyle: String? = null,
+    val offlineVersion: String? = null,
+    val offlineBusy: Boolean = false,
+    /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
+    val offlineProgress: Int? = null,
+    val offlineNote: String? = null,
+    /** Taille de la carte publiée, en octets (connue après la première vérification). */
+    val offlineSize: Long? = null,
     val lines: Map<UInt, LineInfo> = emptyMap(),
     val screen: Screen = Screen.HOME,
     // Position
@@ -343,11 +353,22 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dataUpdater = DataUpdater(app)
     private var dataJob: Job? = null
+    private val offlineMap = OfflineMap(app)
+    private var mapJob: Job? = null
 
     init {
         viewModelScope.launch {
+            val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
+            _state.update {
+                it.copy(
+                    offlineMap = prefs.offlineMap,
+                    offlineStyle = style,
+                    offlineVersion = if (style != null) offlineMap.installed()?.version else null,
+                )
+            }
             load(null)
             checkData(force = false)
+            checkOfflineMap(force = false)
         }
         // « Arrêter » dans la notification de guidage.
         viewModelScope.launch {
@@ -477,6 +498,64 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             _state.value.location?.let { refreshNearby(it) }
+        }
+    }
+
+    /** Active la carte hors ligne (téléchargement immédiat) ou la supprime du téléphone. */
+    fun setOfflineMap(on: Boolean) {
+        prefs.offlineMap = on
+        if (on) {
+            _state.update { it.copy(offlineMap = true) }
+            checkOfflineMap(force = true)
+        } else {
+            mapJob?.cancel()
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { offlineMap.remove() }
+                _state.update { it.copy(offlineMap = false, offlineStyle = null, offlineVersion = null, offlineBusy = false, offlineProgress = null, offlineNote = "Carte hors ligne supprimée du téléphone") }
+            }
+        }
+    }
+
+    /** Taille de la carte publiée, pour l'annoncer avant le téléchargement. */
+    fun loadOfflineMapSize() {
+        if (_state.value.offlineSize != null) return
+        viewModelScope.launch {
+            val size = withContext(Dispatchers.IO) { offlineMap.remote()?.size }
+            _state.update { it.copy(offlineSize = size) }
+        }
+    }
+
+    /**
+     * Met la carte hors ligne à jour : à la demande ([force], tout réseau), sinon une
+     * fois tous les 7 jours, en Wi-Fi ou si le réseau mobile est autorisé pour les horaires.
+     */
+    fun checkOfflineMap(force: Boolean) {
+        if (!prefs.offlineMap || mapJob?.isActive == true) return
+        if (!force && System.currentTimeMillis() - prefs.offlineMapCheckedAt < 7 * 24 * 3_600_000L) return
+        mapJob = viewModelScope.launch {
+            _state.update { it.copy(offlineBusy = true, offlineNote = if (force) "Téléchargement de la carte…" else it.offlineNote) }
+            val outcome = withContext(Dispatchers.IO) {
+                offlineMap.update(force || prefs.dataMobile) { pct -> _state.update { it.copy(offlineProgress = pct) } }
+            }
+            if (outcome !is OfflineMap.Outcome.Failed) prefs.offlineMapCheckedAt = System.currentTimeMillis()
+            // Option désactivée pendant le téléchargement : on ne garde rien.
+            if (!prefs.offlineMap) withContext(Dispatchers.IO) { offlineMap.remove() }
+            val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
+            val note = when (outcome) {
+                OfflineMap.Outcome.UpToDate -> "Carte hors ligne à jour"
+                is OfflineMap.Outcome.Installed -> "Carte hors ligne installée (${outcome.manifest.size / 1_000_000} Mo)"
+                is OfflineMap.Outcome.WaitingWifi -> "Nouvelle carte disponible (${outcome.manifest.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
+                is OfflineMap.Outcome.Failed -> "Carte hors ligne : ${outcome.reason}"
+            }
+            _state.update {
+                it.copy(
+                    offlineBusy = false,
+                    offlineProgress = null,
+                    offlineNote = note,
+                    offlineStyle = style,
+                    offlineVersion = if (style != null) offlineMap.installed()?.version else null,
+                )
+            }
         }
     }
 
@@ -1590,6 +1669,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             touch()
             startLive()
             checkData(force = false)
+            checkOfflineMap(force = false)
         } else {
             liveJob?.cancel()
             liveJob = null

@@ -77,6 +77,8 @@ fun MapPane(
     vehicle: Boolean = false,
     /** Hauteur (px) cachée en haut (bandeau de navigation), pour centrer la position en dessous. */
     topPaddingPx: Int = 0,
+    /** Style de la carte hors ligne ; null = carte en ligne d'OpenFreeMap. */
+    styleJson: String? = null,
 ) {
     val tap by rememberUpdatedState(onMarkerTap)
     val longPress by rememberUpdatedState(onLongPress)
@@ -113,7 +115,8 @@ fun MapPane(
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
             m.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(10.5).build()
-            m.setStyle(Style.Builder().fromUri(STYLE_URL)) { style ->
+            val builder = if (styleJson != null) Style.Builder().fromJson(styleJson) else Style.Builder().fromUri(STYLE_URL)
+            m.setStyle(builder) { style ->
                 style.addSource(GeoJsonSource(SOURCE))
                 style.addSource(GeoJsonSource(ME))
                 style.addSource(GeoJsonSource(SHAPES))
