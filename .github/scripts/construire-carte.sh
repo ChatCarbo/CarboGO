@@ -10,9 +10,9 @@ out=${1:-carte}
 work=$(mktemp -d)
 mkdir -p "$out" "$work/pack/fonts" "$work/pack/sprites"
 
-curl -fsSL --retry 3 -o "$work/planetiler.jar" \
+curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/planetiler.jar" \
   https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
-curl -fsSL --retry 3 -o "$work/idf.osm.pbf" \
+curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/idf.osm.pbf" \
   https://download.geofabrik.de/europe/france/ile-de-france-latest.osm.pbf
 
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=idf.osm.pbf --download \
@@ -20,7 +20,7 @@ curl -fsSL --retry 3 -o "$work/idf.osm.pbf" \
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
-curl -fsSL --retry 3 https://tiles.openfreemap.org/styles/liberty -o "$work/liberty.json"
+curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors https://tiles.openfreemap.org/styles/liberty -o "$work/liberty.json"
 vec=$(jq -r '.sources | to_entries[] | select(.value.type=="vector") | .key' "$work/liberty.json" | head -1)
 jq --arg vec "$vec" '
   .sources |= with_entries(select(.key == $vec))
@@ -35,7 +35,7 @@ jq --arg vec "$vec" '
 sprite=$(jq -r 'if (.sprite|type) == "array" then .sprite[0].url else .sprite end' "$work/liberty.json")
 for s in "" "@2x"; do
   for e in json png; do
-    curl -fsSL --retry 3 -o "$work/pack/sprites/ofm$s.$e" "$sprite$s.$e"
+    curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/pack/sprites/ofm$s.$e" "$sprite$s.$e"
   done
 done
 
