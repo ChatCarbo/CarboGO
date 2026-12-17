@@ -984,6 +984,30 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
 
 /** Réglages : horaires de la semaine (paquet publié chaque lundi, téléchargé par l'app). */
 @Composable
+private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadOfflineMapSize() }
+    Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    val size = s.offlineSize?.let { " (environ ${it / 1_000_000} Mo)" } ?: ""
+    SwitchRow("Télécharger la carte de l'Île-de-France$size", s.offlineMap, vm::setOfflineMap)
+    Hint(
+        "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
+            "Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +
+            "Hors de l'Île-de-France, le fond de carte est vide. Désactiver supprime la carte du téléphone.",
+    )
+    s.offlineProgress?.let { pct ->
+        androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        Hint("Téléchargement : $pct %")
+    }
+    if (s.offlineMap && !s.offlineBusy) {
+        OutlinedButton(onClick = { vm.checkOfflineMap(force = true) }) { Text("Vérifier maintenant", color = Navy) }
+    }
+    listOfNotNull(
+        s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "Carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
+        s.offlineNote,
+    ).forEach { Hint(it) }
+}
+
+@Composable
 private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Horaires", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     val range = if (s.dataStart != null && s.dataLast != null) {
@@ -1032,6 +1056,8 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             DataPrefs(s, vm)
             HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+            OfflineMapPrefs(s, vm)
+            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
             Text("CO₂ et prouts de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
             SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
             Hint("Mode Écolo : retard accepté sur le plus rapide")
@@ -1065,6 +1091,7 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
                     "Le conseil de placement compare la position des quais de la correspondance ; il ne connaît pas les sorties.",
             )
             Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
+            Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
             Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
             Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
             Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone.")

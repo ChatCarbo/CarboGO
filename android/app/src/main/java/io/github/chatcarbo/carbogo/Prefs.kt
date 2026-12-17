@@ -57,6 +57,16 @@ class Prefs(context: Context) {
         get() = sp.getLong("data_checked_at", 0L)
         set(v) = sp.edit().putLong("data_checked_at", v).apply()
 
+    /** Carte hors ligne activée (téléchargée et utilisée à la place de la carte en ligne). */
+    var offlineMap: Boolean
+        get() = sp.getBoolean("offline_map", false)
+        set(v) = sp.edit().putBoolean("offline_map", v).apply()
+
+    /** Dernière vérification de la carte hors ligne (ms depuis 1970). */
+    var offlineMapCheckedAt: Long
+        get() = sp.getLong("offline_map_checked_at", 0L)
+        set(v) = sp.edit().putLong("offline_map_checked_at", v).apply()
+
     /** Télécharger les nouveaux horaires aussi sur réseau mobile (sinon Wi-Fi seulement). */
     var dataMobile: Boolean
         get() = sp.getBoolean("data_mobile", false)
