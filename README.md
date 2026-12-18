@@ -4,8 +4,8 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-Spécification complète (fonctions, données, choix techniques, feuille de route) :
-[spécification CarboGO](https://claude.ai/artifact/314m23FZTQUp6tgNKiPpaC).
+Spécification à jour (fonctions, données, choix techniques, feuille de route) :
+[docs/SPECIFICATION.md](docs/SPECIFICATION.md).
 
 Application Android gratuite, rapide et sobre pour se déplacer dans toute
 l'Île-de-France (zones Navigo 1 à 5, Transilien compris). Les itinéraires sont
@@ -13,12 +13,29 @@ calculés sur le téléphone, sans réseau, avec le CO₂ économisé par rappor
 voiture. L'app n'a ni statistiques, ni collecte de
 données, ni services Google.
 
+<p align="center">
+  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="200">
+  <img src="docs/captures/02-rapide.png" alt="Onglet Rapide" width="200">
+  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="200">
+  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="200">
+</p>
+<p align="center">
+  <img src="docs/captures/05-detail.png" alt="Détail d'un trajet" width="200">
+  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="200">
+  <img src="docs/captures/07-succes.png" alt="Succès" width="200">
+</p>
+
+<sub>Captures de la version du 18/12/2026 (Nation → Gare Montparnasse, un lundi à
+8 h 40), calculées par l'app sur les vrais horaires IDFM. L'historique de CO₂ et les
+succès sont des données d'exemple ; le Vélib n'était pas joignable pendant la capture.
+Pour les refaire : [docs/captures](#captures-décran).</sub>
+
 ## Fonctions
 
 **Déjà dans l'app**
 
-- Tous les itinéraires possibles dans une seule liste « Suggérés » : métro, RER,
-  Transilien, TER, tram, câble et tous les bus.
+- Tous les itinéraires possibles : métro, RER, Transilien, TER, tram, câble et tous les
+  bus, plus la marche, le vélo et le Vélib.
 - Trois onglets de recherche, avec « Partir à » ou « Arriver à » un jour et une heure
   modifiables. Un trajet n'apparaît que dans un seul onglet :
   - Rapide : le temps de trajet le plus court parmi les départs des 20 prochaines
@@ -49,8 +66,8 @@ données, ni services Google.
   vaut : 0,668 g de méthane à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
   [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
   soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
-  Compteur de prout du jour, bilan du soir face à la voiture et six succès (Petite
-  vache, Vache verte, Reine des prés, Troupeau, Pâturage sans moteur, Mois au vert).
+  Compteur de prout du jour face à la voiture et six succès (Petite vache, Vache verte,
+  Reine des prés, Troupeau, Pâturage sans moteur, Mois au vert).
 - Lignes, modes et gares à éviter, pour une recherche ou de façon permanente. Une
   gare évitée n'est même pas traversée.
 - Choix des stations de départ et d'arrivée sur la carte. Un appui long sur la carte
@@ -181,7 +198,7 @@ essais en conditions réelles, puis la diffusion ; les étapes 1 à 7 sont faite
 | 6. Carte hors ligne | en test |
 | 7. Export / import des données et badge forfait Navigo | en test |
 | 8. Finitions (interface, succès, écritures du relais, recherche plus rapide) | à faire |
-| 9. Essais en conditions réelles et comparaison | à faire |
+| 9. Essais en conditions réelles et comparaison | en cours |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
 ## Organisation
@@ -223,6 +240,13 @@ Le dossier `out/` contient (tailles du 11/12/2026 : 1,5 Mo + 7,9 Mo compressés)
 | `*.zst` | versions compressées, publiées pour l'app |
 | `manifest.json` | format, identifiant de génération, version, jours couverts, tailles et empreintes SHA-256 (intégrité, pas authenticité) |
 | `rapport.md` | mesures : tailles, lignes ferrées, gares hors forfait Navigo, TER, affluence, temps de calcul |
+
+**Format des paquets : 2** (depuis l'audit de décembre 2026). Les deux fichiers portent le
+même identifiant de génération (`dataset_id`) : l'app refuse un mélange de deux paquets
+et revient à celui de l'APK. Les horaires gardent les restrictions de montée et de
+descente du GTFS, et `network.sqlite` les `trip_id` (temps réel). Une app qui lit le
+format 1 ne sait pas lire le format 2 : elle reste sur la release `donnees-v1`, qui n'est
+plus mise à jour.
 
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
@@ -333,6 +357,24 @@ Pour aller plus vite en développement, mettre `carbogo.abis=arm64-v8a` dans
 
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet
 Actions, artefact `apk`).
+
+## Captures d'écran
+
+Les captures du README sont faites sans émulateur : `CapturesTest` lance la vraie app
+sous Robolectric, avec le cœur Rust compilé pour l'ordinateur et le paquet de `out/`. La
+carte MapLibre ne s'affiche pas hors du téléphone : [`docs/captures/carte.mjs`](docs/captures/carte.mjs)
+peint ensuite dessous la carte hors ligne de la release `carte-v1` (MapLibre GL JS dans
+Chromium) et le trajet.
+
+```sh
+cd android
+./gradlew testDebugUnitTest -x cargoNdk -Pcarbogo.captures --tests '*CapturesTest*'
+# -Pcarbogo.from=… -Pcarbogo.to=… pour un autre trajet ; captures brutes dans docs/captures/brut/
+cd .. && npm i --prefix /tmp/carte-js maplibre-gl pmtiles playwright
+node docs/captures/carte.mjs docs/captures/brut <carte-idf dézippée> /tmp/carte-js/node_modules <sortie>
+```
+
+Sans `-Pcarbogo.captures`, le test est ignoré (CI).
 
 ## Tests
 

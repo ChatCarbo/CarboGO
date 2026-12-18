@@ -92,6 +92,25 @@ android {
         noCompress += "zst"
     }
 
+    testOptions {
+        unitTests {
+            // Captures d'écran (CapturesTest) : ressources et paquet horaires embarqués.
+            isIncludeAndroidResources = true
+            all { test ->
+                // Le cœur Rust de l'hôte (target/debug), chargé par JNA pendant les tests.
+                test.systemProperty("jna.library.path", File(repoRoot, "target/debug").path)
+                // ./gradlew testDebugUnitTest -Pcarbogo.captures --tests '*CapturesTest*'
+                if (project.hasProperty("carbogo.captures")) {
+                    test.systemProperty("carbogo.captures", File(repoRoot, "docs/captures/brut").path)
+                    test.systemProperty("roborazzi.test.record", "true")
+                    // Où Robolectric télécharge android-all (miroir au besoin).
+                    findProperty("carbogo.robolectricRepo")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
+                    listOf("from", "to").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
+                }
+            }
+        }
+    }
+
     dependenciesInfo {
         // F-Droid : pas de bloc de dépendances chiffré par Google dans l'APK.
         includeInApk = false
@@ -153,6 +172,14 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // Captures d'écran pour le README (CapturesTest), sans émulateur.
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("net.java.dev.jna:jna:5.19.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
