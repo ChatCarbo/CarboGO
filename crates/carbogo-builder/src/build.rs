@@ -3,10 +3,11 @@
 
 use crate::classify::{is_forced_out_of_navigo, is_navigo_zone, is_rail_name, mode_of};
 use crate::gtfs::{Gtfs, StopTime};
-use carbogo_raptor::format::{MAX_DAYS, StopRoute, Transfer};
+use carbogo_raptor::format::{MAX_DAYS, NO_DROP_OFF, NO_PICKUP, StopRoute, Transfer};
 use carbogo_raptor::{Mode, TimetableData};
 use chrono::NaiveDate;
 use std::collections::HashMap;
+use std::collections::HashSet;
 
 /// Vitesse de marche pour les correspondances : 4,5 km/h.
 pub const WALK_M_PER_MIN: f64 = 75.0;
@@ -55,6 +56,9 @@ pub struct Model {
     pub patterns: Vec<Pattern>,
     pub timetable: TimetableData,
     pub stats: Stats,
+    /// Le GTFS renseigne-t-il des zones tarifaires ? Sinon, le forfait Navigo des
+    /// gares est inconnu (`meta.navigo_zones` = « absentes »).
+    pub navigo_zones_known: bool,
     /// Position moyenne des quais (ou arrêts) de chaque ligne dans les gares ferrées,
     /// pour le conseil de placement dans la rame.
     pub quays: Vec<Quay>,
@@ -77,6 +81,26 @@ pub struct Stats {
     pub interpolated_times: usize,
     pub gtfs_transfers_kept: usize,
     pub station_transfers_added: usize,
+    /// Correspondances interdites (transfer_type 3), après expansion des zones d'arrêt.
+    pub transfers_forbidden: usize,
+    /// Courses écartées : horaires qui reculent d'un arrêt au suivant.
+    pub trips_rejected_times: usize,
+    /// Courses écartées : horaire illisible ou stop_sequence en double à la lecture.
+    pub trips_rejected_invalid: usize,
+    /// Courses écartées : décrites par frequencies.txt.
+    pub trips_rejected_frequencies: usize,
+    /// Courses écartées : elles desservent un arrêt sans coordonnées valides.
+    pub trips_rejected_coords: usize,
+    /// Départs antérieurs à l'arrivée au même arrêt, ramenés à l'arrivée.
+    pub times_dep_before_arr: usize,
+    /// Heures interpolées selon shape_dist_traveled (le reste : selon le rang de l'arrêt).
+    pub interpolated_by_distance: usize,
+    /// Positions où la montée ou la descente est interdite (pickup/drop_off_type 1).
+    pub restricted_positions: usize,
+    /// Positions sur réservation (pickup/drop_off_type 2 ou 3), traitées comme interdites.
+    pub on_demand_positions: usize,
+    /// Zones d'arrêt de même nom à moins de 400 m de plusieurs gares déjà créées.
+    pub ambiguous_merges: Vec<String>,
 }
 
 pub fn distance_m(a: (f64, f64), b: (f64, f64)) -> f64 {
@@ -173,14 +197,16 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         .collect();
 
     // 3. Horaires regroupés par course, triés, interpolés, en minutes.
+    let in_window = |trip: u32| {
+        let t = &g.trips[trip as usize];
+        route_line[t.route as usize].is_some() && service_bits[t.service as usize] != 0
+    };
+    let flagged = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(false);
     let mut sts: Vec<StopTime> = g
         .stop_times
         .iter()
         .copied()
-        .filter(|st| {
-            let t = &g.trips[st.trip as usize];
-            route_line[t.route as usize].is_some() && service_bits[t.service as usize] != 0
-        })
+        .filter(|st| in_window(st.trip))
         .collect();
     sts.sort_unstable_by_key(|st| (st.trip, st.seq));
 
@@ -191,25 +217,60 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         stops: Vec<u32>,
         arr: Vec<u16>,
         dep: Vec<u16>,
+        flags: Vec<u8>,
     }
     let mut trips: Vec<TripTimes> = Vec::new();
     for chunk in sts.chunk_by(|a, b| a.trip == b.trip) {
+        let trip = chunk[0].trip;
+        if flagged(&g.frequency_trip, trip) {
+            stats.trips_rejected_frequencies += 1;
+            continue;
+        }
+        if flagged(&g.invalid_trip, trip) || chunk.windows(2).any(|w| w[0].seq == w[1].seq) {
+            stats.trips_rejected_invalid += 1;
+            continue;
+        }
         if chunk.len() < 2 {
             continue;
         }
-        let t = &g.trips[chunk[0].trip as usize];
-        let (arr, dep, n_interp) = times_in_minutes(chunk);
-        stats.interpolated_times += n_interp;
-        let Some((arr, dep)) = arr.zip(dep) else {
+        if chunk
+            .iter()
+            .any(|st| !g.stops[st.stop as usize].has_coords())
+        {
+            stats.trips_rejected_coords += 1;
             continue;
+        }
+        let t = &g.trips[trip as usize];
+        let times = match times_in_minutes(chunk) {
+            Ok(t) => t,
+            Err(TimesError::Backwards) => {
+                stats.trips_rejected_times += 1;
+                continue;
+            }
+            Err(TimesError::Missing) => continue,
         };
+        stats.interpolated_times += times.interpolated;
+        stats.interpolated_by_distance += times.by_distance;
+        stats.times_dep_before_arr += times.dep_before_arr;
+        let flags: Vec<u8> = chunk
+            .iter()
+            .map(|st| {
+                stats.restricted_positions +=
+                    (st.pickup == 1) as usize + (st.drop_off == 1) as usize;
+                stats.on_demand_positions +=
+                    (st.pickup >= 2) as usize + (st.drop_off >= 2) as usize;
+                (if st.pickup != 0 { NO_PICKUP } else { 0 })
+                    | (if st.drop_off != 0 { NO_DROP_OFF } else { 0 })
+            })
+            .collect();
         trips.push(TripTimes {
             line: route_line[t.route as usize].unwrap(),
             calendar: service_bits[t.service as usize],
             shape: t.shape,
             stops: chunk.iter().map(|s| s.stop).collect(),
-            arr,
-            dep,
+            arr: times.arr,
+            dep: times.dep,
+            flags,
         });
     }
     drop(sts);
@@ -222,6 +283,8 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         .enumerate()
         .map(|(i, s)| (s.id.as_str(), i as u32))
         .collect();
+    // Gare regroupée par zone d'arrêt parente (parent_station) d'abord, puis par nom
+    // et proximité (règle des 400 m) pour les zones d'une même gare multimodale.
     let mut used_stop = vec![false; g.stops.len()];
     for t in &trips {
         for &s in &t.stops {
@@ -249,12 +312,21 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         let st = &g.stops[a as usize];
         let key = normalize_name(&st.name);
         let cands = by_name.entry(key).or_default();
-        let found = cands.iter().copied().find(|&c| {
-            distance_m(
-                (stations[c as usize].lat, stations[c as usize].lon),
-                (st.lat, st.lon),
-            ) < MERGE_RADIUS_M
-        });
+        let near: Vec<u32> = cands
+            .iter()
+            .copied()
+            .filter(|&c| {
+                distance_m(
+                    (stations[c as usize].lat, stations[c as usize].lon),
+                    (st.lat, st.lon),
+                ) < MERGE_RADIUS_M
+            })
+            .collect();
+        // Plusieurs gares candidates : le regroupement dépend de l'ordre de lecture.
+        if near.len() > 1 {
+            stats.ambiguous_merges.push(st.id.clone());
+        }
+        let found = near.first().copied();
         let idx = found.unwrap_or_else(|| {
             stations.push(Station {
                 stop_id: st.id.clone(),
@@ -314,6 +386,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         st.navigo =
             (!any_zone || !train_only || station_zone[i]) && !is_forced_out_of_navigo(&st.name);
     }
+    let navigo_zones_known = any_zone;
 
     // 6 bis. Quais : moyenne des arrêts GTFS d'une ligne dans une gare ferrée.
     let quays = quays_of(
@@ -347,6 +420,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             stops: &t.stops,
             arr: &t.arr,
             dep: &t.dep,
+            flags: &t.flags,
         })
         .collect();
     let line_mode = lines.iter().map(|l| l.mode as u32).collect();
@@ -359,6 +433,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         timetable,
         stats,
         quays,
+        navigo_zones_known,
     }
 }
 
@@ -405,44 +480,95 @@ fn quays_of<'a>(
     out
 }
 
-/// Convertit les heures d'une course en minutes : interpolation des heures
-/// manquantes, arrondi à la minute et heures croissantes le long de la course.
-fn times_in_minutes(chunk: &[StopTime]) -> (Option<Vec<u16>>, Option<Vec<u16>>, usize) {
+/// Horaires d'une course en minutes, prêts pour le paquet.
+#[derive(Debug, PartialEq)]
+pub struct TripMinutes {
+    pub arr: Vec<u16>,
+    pub dep: Vec<u16>,
+    pub interpolated: usize,
+    pub by_distance: usize,
+    pub dep_before_arr: usize,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum TimesError {
+    /// Première ou dernière heure absente : rien à interpoler.
+    Missing,
+    /// L'heure recule d'un arrêt au suivant (ou dépasse la plage du format).
+    Backwards,
+}
+
+/// Convertit les heures d'une course en minutes :
+/// - heures manquantes interpolées selon `shape_dist_traveled` quand il est
+///   renseigné et croissant, sinon selon le rang des arrêts ;
+/// - un départ antérieur à l'arrivée au même arrêt est ramené à l'arrivée
+///   (compté) ; une heure qui recule d'un arrêt au suivant écarte la course ;
+/// - arrondi prudent : arrivées à la minute supérieure, départs à la minute
+///   inférieure. Une correspondance possible en minutes l'est donc à la seconde
+///   près (08:00:25 → 08:01 n'attrape pas un départ 08:00:05 → 08:00).
+pub fn times_in_minutes(chunk: &[StopTime]) -> Result<TripMinutes, TimesError> {
     let n = chunk.len();
     let mut arr: Vec<Option<u32>> = chunk.iter().map(|s| s.arr.or(s.dep)).collect();
     let mut dep: Vec<Option<u32>> = chunk.iter().map(|s| s.dep.or(s.arr)).collect();
     if arr[0].is_none() || arr[n - 1].is_none() {
-        return (None, None, 0);
+        return Err(TimesError::Missing);
     }
-    let mut interp = 0;
+    let (mut interp, mut by_distance) = (0, 0);
     let mut i = 0;
     while i < n {
         if arr[i].is_none() {
             let prev = i - 1;
             let next = (i..n).find(|&j| arr[j].is_some()).unwrap();
             let (a, b) = (dep[prev].unwrap() as f64, arr[next].unwrap() as f64);
+            let dist = |k: usize| chunk[k].dist;
+            let use_dist = (prev..=next).all(|k| dist(k).is_some())
+                && (prev..next).all(|k| dist(k) <= dist(k + 1))
+                && dist(next) > dist(prev);
             for k in i..next {
-                let v = (a + (b - a) * (k - prev) as f64 / (next - prev) as f64).round() as u32;
+                let f = if use_dist {
+                    let (d0, d1) = (dist(prev).unwrap(), dist(next).unwrap());
+                    (dist(k).unwrap() - d0) / (d1 - d0)
+                } else {
+                    (k - prev) as f64 / (next - prev) as f64
+                };
+                let v = (a + (b - a) * f).round() as u32;
                 arr[k] = Some(v);
                 dep[k] = Some(v);
                 interp += 1;
+                by_distance += use_dist as usize;
             }
             i = next;
         }
         i += 1;
     }
-    let to_min = |s: u32| ((s + 30) / 60).min(u16::MAX as u32) as u16;
-    let mut a = Vec::with_capacity(n);
-    let mut d = Vec::with_capacity(n);
-    let mut last = 0u16;
+    let mut dep_before_arr = 0;
+    let (mut a, mut d) = (Vec::with_capacity(n), Vec::with_capacity(n));
     for k in 0..n {
-        let ak = to_min(arr[k].unwrap()).max(last);
-        let dk = to_min(dep[k].unwrap()).max(ak);
-        a.push(ak);
-        d.push(dk);
-        last = dk;
+        let ak = arr[k].unwrap();
+        let mut dk = dep[k].unwrap();
+        if dk < ak {
+            dk = ak;
+            dep_before_arr += 1;
+        }
+        if k > 0 && ak < dep[k - 1].unwrap().max(arr[k - 1].unwrap()) {
+            return Err(TimesError::Backwards);
+        }
+        dep[k] = Some(dk);
+        let am = ak.div_ceil(60);
+        let dm = dk / 60;
+        if am > u16::MAX as u32 || dm > u16::MAX as u32 {
+            return Err(TimesError::Backwards);
+        }
+        a.push(am as u16);
+        d.push(dm as u16);
     }
-    (Some(a), Some(d), interp)
+    Ok(TripMinutes {
+        arr: a,
+        dep: d,
+        interpolated: interp,
+        by_distance,
+        dep_before_arr,
+    })
 }
 
 pub struct RawTrip<'a> {
@@ -451,6 +577,8 @@ pub struct RawTrip<'a> {
     pub stops: &'a [u32],
     pub arr: &'a [u16],
     pub dep: &'a [u16],
+    /// `NO_PICKUP` / `NO_DROP_OFF` par position.
+    pub flags: &'a [u8],
 }
 
 /// Construit un paquet horaires à partir de courses déjà converties.
@@ -474,10 +602,16 @@ pub fn assemble(
         }
     }
 
-    // Courses identiques (même motif, mêmes heures) fusionnées : calendriers réunis.
-    let mut groups: HashMap<(u32, &[u32]), Vec<usize>> = HashMap::new();
+    // Courses identiques (même motif, mêmes restrictions, mêmes heures) fusionnées :
+    // calendriers réunis. Les restrictions font partie du motif : deux courses qui
+    // diffèrent par la montée ou la descente permise vont dans des routes distinctes.
+    type Key<'b> = (u32, &'b [u32], &'b [u8]);
+    let mut groups: HashMap<Key, Vec<usize>> = HashMap::new();
     for (i, t) in trips.iter().enumerate() {
-        groups.entry((t.line, t.stops)).or_default().push(i);
+        groups
+            .entry((t.line, t.stops, t.flags))
+            .or_default()
+            .push(i);
     }
     let mut keys: Vec<_> = groups.keys().copied().collect();
     keys.sort_unstable();
@@ -533,6 +667,7 @@ pub fn assemble(
         for r in sub {
             out.route_line.push(key.0);
             out.route_stops.extend(key.1.iter().map(|s| stop_map[s]));
+            out.route_stop_flags.extend_from_slice(key.2);
             for &(i, bits) in &r {
                 out.trip_calendar.push(cal(bits));
                 out.arrivals.extend_from_slice(trips[i].arr);
@@ -564,23 +699,61 @@ pub fn assemble(
         out.stop_routes_idx.push(out.stop_routes.len() as u32);
     }
 
-    // Correspondances : transfers.txt + arrêts d'une même gare.
+    // Correspondances : transfers.txt + arrêts d'une même gare. Une règle donnée
+    // pour une zone d'arrêt (parent_station) vaut pour tous ses arrêts. Les
+    // correspondances interdites (transfer_type 3) le restent, dans leur sens, et
+    // ne sont jamais recréées par la génération automatique.
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    {
+        let ids: HashMap<&str, u32> = g
+            .stops
+            .iter()
+            .enumerate()
+            .map(|(i, s)| (s.id.as_str(), i as u32))
+            .collect();
+        for (i, s) in g.stops.iter().enumerate() {
+            if let Some(&p) = s.parent.as_deref().and_then(|p| ids.get(p)) {
+                children.entry(p).or_default().push(i as u32);
+            }
+        }
+    }
+    let expand = |s: u32| -> Vec<u32> {
+        let mut v = vec![s];
+        if let Some(c) = children.get(&s) {
+            v.extend(c);
+        }
+        v.into_iter()
+            .filter_map(|x| stop_map.get(&x).copied())
+            .collect()
+    };
+    let mut forbidden: HashSet<(u32, u32)> = HashSet::new();
+    for t in g.transfers.iter().filter(|t| t.forbidden) {
+        for a in expand(t.from) {
+            for b in expand(t.to) {
+                forbidden.insert((a, b));
+            }
+        }
+    }
+    stats.transfers_forbidden = forbidden.len();
     let mut tr: Vec<HashMap<u32, u32>> = vec![HashMap::new(); n];
     let pos = |s: u32| (g.stops[s as usize].lat, g.stops[s as usize].lon);
     let add = |tr: &mut Vec<HashMap<u32, u32>>, a: u32, b: u32, m: u32| {
-        if a != b {
+        if a != b && !forbidden.contains(&(a, b)) {
             let e = tr[a as usize].entry(b).or_insert(m);
             *e = (*e).min(m);
         }
     };
-    for t in &g.transfers {
-        if let (Some(&a), Some(&b)) = (stop_map.get(&t.from), stop_map.get(&t.to)) {
-            let m = match t.seconds {
-                Some(s) => s.div_ceil(60).max(1),
-                None => walk_minutes(distance_m(pos(t.from), pos(t.to))),
-            };
-            add(&mut tr, a, b, m);
-            stats.gtfs_transfers_kept += 1;
+    for t in g.transfers.iter().filter(|t| !t.forbidden) {
+        for a in expand(t.from) {
+            for b in expand(t.to) {
+                let (sa, sb) = (stops[a as usize], stops[b as usize]);
+                let m = match t.seconds {
+                    Some(s) => s.div_ceil(60).max(1),
+                    None => walk_minutes(distance_m(pos(sa), pos(sb))),
+                };
+                add(&mut tr, a, b, m);
+                stats.gtfs_transfers_kept += 1;
+            }
         }
     }
     let mut by_station: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -593,7 +766,7 @@ pub fn assemble(
     for members in by_station.values() {
         for &a in members {
             for &b in members {
-                if a != b && !tr[a as usize].contains_key(&b) {
+                if a != b && !tr[a as usize].contains_key(&b) && !forbidden.contains(&(a, b)) {
                     let m =
                         walk_minutes(distance_m(pos(stops[a as usize]), pos(stops[b as usize])));
                     add(&mut tr, a, b, m.max(2));

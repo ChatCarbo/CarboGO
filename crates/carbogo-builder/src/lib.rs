@@ -17,7 +17,11 @@ use std::time::Instant;
 /// paquet horaires que les versions déjà installées de l'app ne savent pas lire :
 /// les paquets sont publiés par format (release `donnees-v<format>`), et l'app
 /// n'accepte que le sien (`CarboData.FORMAT`).
-pub const DATA_FORMAT: u32 = 1;
+///
+/// Format 2 (audit C13-C43) : paquet horaires version 2 (restrictions de montée et
+/// de descente, identifiant de génération), heures arrondies prudemment,
+/// `meta.dataset_id` et `meta.navigo_zones` dans la base réseau.
+pub const DATA_FORMAT: u32 = 2;
 
 /// Options de construction.
 pub struct Options {
@@ -54,9 +58,76 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         "Construction des paquets du {start} sur {} jours…",
         opts.days
     );
-    let model = build::build(&g, window);
+    let mut model = build::build(&g, window);
+    let dataset_id = dataset_id(&model);
+    model.timetable.dataset_id = dataset_id;
 
+    // Tout est écrit dans un dossier temporaire, vérifié, puis déplacé dans
+    // `opts.out` (manifeste en dernier) : un échec ne laisse pas de paquet mêlé.
     std::fs::create_dir_all(&opts.out)?;
+    let final_out = opts.out.clone();
+    let tmp_out = opts
+        .out
+        .join(format!(".construction-{}", std::process::id()));
+    if tmp_out.exists() {
+        std::fs::remove_dir_all(&tmp_out)?;
+    }
+    std::fs::create_dir_all(&tmp_out)?;
+    let result = write_all(opts, &g, &model, window, dataset_id, &tmp_out, t0);
+    if result.is_err() {
+        let _ = std::fs::remove_dir_all(&tmp_out);
+    }
+    result?;
+    for name in [
+        "network.sqlite",
+        "timetable.bin",
+        "network.sqlite.zst",
+        "timetable.bin.zst",
+        "rapport.md",
+        "manifest.json",
+    ] {
+        std::fs::rename(tmp_out.join(name), final_out.join(name))?;
+    }
+    std::fs::remove_dir_all(&tmp_out)?;
+    eprintln!(
+        "Terminé en {:.1} s. Rapport : {}",
+        t0.elapsed().as_secs_f64(),
+        final_out.join("rapport.md").display()
+    );
+    Ok(model)
+}
+
+/// Identifiant de génération : empreinte du paquet horaires et des
+/// identifiants de gares et de lignes, commune aux deux fichiers et au manifeste.
+pub fn dataset_id(m: &build::Model) -> u64 {
+    let mut tt = m.timetable.clone();
+    tt.dataset_id = 0;
+    let mut h = Sha256::new();
+    h.update(tt.to_bytes());
+    for s in &m.stations {
+        h.update(s.stop_id.as_bytes());
+        h.update([0]);
+    }
+    for l in &m.lines {
+        h.update(l.line_id.as_bytes());
+        h.update([0]);
+    }
+    let d = h.finalize();
+    let id = u64::from_le_bytes(d[..8].try_into().unwrap());
+    id.max(1)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_all(
+    opts: &Options,
+    g: &gtfs::Gtfs,
+    model: &build::Model,
+    window: build::Window,
+    dataset_id: u64,
+    out: &Path,
+    t0: Instant,
+) -> Result<()> {
+    let start = window.start;
     let generated = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let version = format!("{}-{}", start.format("%Y%m%d"), opts.days);
     let meta = [
@@ -67,6 +138,17 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         (
             "source",
             "Île-de-France Mobilités, GTFS, Licence Ouverte Etalab 2.0".to_string(),
+        ),
+        ("format", DATA_FORMAT.to_string()),
+        ("dataset_id", format!("{dataset_id:016x}")),
+        (
+            "navigo_zones",
+            if model.navigo_zones_known {
+                "renseignées"
+            } else {
+                "absentes"
+            }
+            .to_string(),
         ),
     ];
 
@@ -95,23 +177,27 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         }
     }
 
-    let net = opts.out.join("network.sqlite");
-    network::write(&net, &g, &model, &meta, crowd.as_ref())?;
-    let tt = opts.out.join("timetable.bin");
+    let net = out.join("network.sqlite");
+    network::write(&net, g, model, &meta, crowd.as_ref())?;
+    let tt = out.join("timetable.bin");
     std::fs::write(&tt, model.timetable.to_bytes())?;
 
-    // Vérifie que le paquet se relit.
+    // Vérifie que le paquet se relit (vérification complète) et que la base réseau
+    // est intègre et cohérente avec lui avant toute publication.
     let bytes = carbogo_raptor::format::AlignedBytes::new(&std::fs::read(&tt)?);
-    carbogo_raptor::Timetable::from_bytes(bytes.as_bytes())
-        .and_then(|t| t.validate_indices())
+    let timetable = carbogo_raptor::Timetable::from_bytes_checked(bytes.as_bytes())
         .with_context(|| format!("relecture de {}", tt.display()))?;
+    network::check(&net, &timetable)
+        .with_context(|| format!("vérification de {}", net.display()))?;
 
     let mut files = Vec::new();
     for p in [&net, &tt] {
         files.push(compress(p, opts.zstd_level)?);
     }
+    let _ = &t0;
     let manifest = serde_json::json!({
         "format": DATA_FORMAT,
+        "dataset_id": format!("{dataset_id:016x}"),
         "version": version,
         "generated_at": generated,
         "service_start": start.to_string(),
@@ -120,19 +206,15 @@ pub fn run(opts: &Options) -> Result<build::Model> {
         "files": files,
     });
     std::fs::write(
-        opts.out.join("manifest.json"),
+        out.join("manifest.json"),
         serde_json::to_string_pretty(&manifest)? + "\n",
     )?;
 
-    let mut rapport = report::render(&g, &model, window, &files, t0.elapsed());
-    rapport.push_str(&report::crowd(&model, crowd.as_ref()));
-    std::fs::write(opts.out.join("rapport.md"), &rapport)?;
-    eprintln!(
-        "Terminé en {:.1} s. Rapport : {}",
-        t0.elapsed().as_secs_f64(),
-        opts.out.join("rapport.md").display()
-    );
-    Ok(model)
+    let mut rapport = report::render(g, model, window, &files, t0.elapsed());
+    rapport.push_str(&report::diagnostics(g, model));
+    rapport.push_str(&report::crowd(model, crowd.as_ref()));
+    std::fs::write(out.join("rapport.md"), &rapport)?;
+    Ok(())
 }
 
 #[derive(serde::Serialize, Clone)]

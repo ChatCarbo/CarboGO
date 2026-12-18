@@ -54,7 +54,8 @@ pub fn render(g: &Gtfs, m: &Model, w: Window, files: &[FileInfo], elapsed: Durat
     if g.has_frequencies {
         let _ = writeln!(
             s,
-            "\n**Attention** : le jeu contient frequencies.txt, qui n'est pas encore pris en charge."
+            "\n**Attention** : le jeu contient frequencies.txt ; ses {} courses sont écartées (couverture partielle).",
+            g.diagnostics.frequency_trips
         );
     }
 
@@ -202,6 +203,126 @@ pub fn crowd(m: &Model, c: Option<&crate::validations::CrowdData>) -> String {
             let txt: String = l[0].iter().map(|v| char::from(b'0' + v)).collect();
             let _ = writeln!(s, "- {name}, semaine, de 0 h à 23 h : `{txt}`");
         }
+    }
+    s
+}
+
+/// Anomalies du GTFS et choix appliqués (audit C14-C33), pour la relecture humaine.
+pub fn diagnostics(g: &Gtfs, m: &Model) -> String {
+    let d = &g.diagnostics;
+    let st = &m.stats;
+    let mut s = String::new();
+    let _ = writeln!(s, "\n## Contrôles du GTFS\n");
+    let _ = writeln!(s, "| Contrôle | Nombre | Traitement |\n|---|---|---|");
+    let rows: [(&str, usize, &str); 16] = [
+        (
+            "Courses aux horaires qui reculent",
+            st.trips_rejected_times,
+            "écartées",
+        ),
+        (
+            "Courses à horaire illisible ou stop_sequence en double",
+            st.trips_rejected_invalid,
+            "écartées",
+        ),
+        (
+            "Courses de frequencies.txt",
+            st.trips_rejected_frequencies,
+            "écartées : pas de départs inventés",
+        ),
+        (
+            "Courses passant par un arrêt sans coordonnées",
+            st.trips_rejected_coords,
+            "écartées",
+        ),
+        (
+            "Arrêts sans coordonnées valides",
+            d.stops_bad_coords.len(),
+            "listés ci-dessous",
+        ),
+        (
+            "Arrêts complétés par leur zone d'arrêt",
+            d.stops_coords_from_parent,
+            "coordonnées du parent",
+        ),
+        (
+            "Lignes de stop_times.txt d'une course inconnue",
+            d.stop_times_unknown_trip,
+            "ignorées",
+        ),
+        (
+            "Départs avant l'arrivée au même arrêt",
+            st.times_dep_before_arr,
+            "départ ramené à l'arrivée",
+        ),
+        (
+            "Heures interpolées selon shape_dist_traveled",
+            st.interpolated_by_distance,
+            "le reste selon le rang",
+        ),
+        (
+            "Positions à montée ou descente interdite",
+            st.restricted_positions,
+            "respectées par le calcul",
+        ),
+        (
+            "Positions sur réservation (type 2 ou 3)",
+            st.on_demand_positions,
+            "traitées comme interdites",
+        ),
+        (
+            "Correspondances interdites (type 3)",
+            st.transfers_forbidden,
+            "jamais recréées",
+        ),
+        (
+            "Règles de correspondance propres à une ligne ou une course",
+            d.transfers_route_or_trip_specific,
+            "non appliquées",
+        ),
+        (
+            "Règles de correspondance vers un arrêt inconnu",
+            d.transfers_unknown_stop,
+            "ignorées",
+        ),
+        (
+            "Services sans calendrier",
+            d.services_without_calendar.len(),
+            "leurs courses ne circulent pas",
+        ),
+        (
+            "Regroupements de gares ambigus (même nom, 400 m)",
+            st.ambiguous_merges.len(),
+            "première gare candidate",
+        ),
+    ];
+    for (label, n, what) in rows {
+        let _ = writeln!(s, "| {label} | {n} | {what} |");
+    }
+    let list = |s: &mut String, title: &str, v: &[String]| {
+        if !v.is_empty() {
+            let shown: Vec<&str> = v.iter().take(20).map(String::as_str).collect();
+            let _ = writeln!(
+                s,
+                "\n{title} : {}{}",
+                shown.join(", "),
+                if v.len() > 20 { "…" } else { "" }
+            );
+        }
+    };
+    list(&mut s, "Arrêts sans coordonnées", &d.stops_bad_coords);
+    list(&mut s, "Horaires illisibles", &d.bad_times);
+    list(
+        &mut s,
+        "Services sans calendrier",
+        &d.services_without_calendar,
+    );
+    list(&mut s, "Regroupements ambigus", &st.ambiguous_merges);
+    if !m.navigo_zones_known {
+        let _ = writeln!(
+            s,
+            "\n**Forfait Navigo inconnu** : le GTFS ne renseigne aucune zone tarifaire ; l'app n'affiche pas le badge."
+        );
     }
     s
 }
