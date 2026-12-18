@@ -79,6 +79,8 @@ pub enum LegKind {
     Walk,
     /// Changement de quai dans une même gare.
     Transfer,
+    /// Vélo personnel jusqu'à la première gare (« Sobre », voir `Engine::suggest_sober`).
+    Bike,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -386,6 +388,129 @@ impl Engine {
             .collect())
     }
 
+    /// « Sobre » : trajets mixtes, à vélo (vélo personnel garé à la gare) ou à pied
+    /// jusqu'à une gare, puis en transport, avec au plus `SOFT_MAX` minutes de vélo
+    /// et de marche au départ et à l'arrivée. Les transports sans bus sont cherchés
+    /// d'abord (le bus émet le plus par km), puis tous modes. Triés par CO₂ puis
+    /// par heure d'arrivée ; une seule proposition par suite de lignes et par mode
+    /// d'accès. Vide si le départ n'est pas un point ou une gare connue.
+    pub fn suggest_sober(
+        &self,
+        from: Place,
+        to: Place,
+        opts: &PlanOptions,
+    ) -> Result<Vec<JourneyPlan>> {
+        /// Vélo et marche, au total, au départ et à l'arrivée (minutes).
+        const SOFT_MAX: u32 = 30;
+        /// Vélo à 15 km/h, comme la tuile « Vélo » de l'app.
+        const BIKE_M_MIN: f64 = 250.0;
+        /// Garer et attacher le vélo à la gare.
+        const PARK_MIN: u32 = 2;
+        const KEEP: usize = 4;
+        let tt = self.timetable();
+        let day = self.check_day(opts.epoch_day)?;
+        let Some((lat, lon)) = from.point().or_else(|| match from {
+            Place::Station(s) => self.network.station(s).map(|st| (st.lat, st.lon)),
+            _ => None,
+        }) else {
+            return Ok(Vec::new());
+        };
+        let targets = self.endpoints(&to, opts);
+        if targets.is_empty() {
+            return Ok(Vec::new());
+        }
+        let base_modes: Vec<Mode> = opts
+            .avoid_modes
+            .iter()
+            .filter_map(|&m| Mode::from_u32(m))
+            .collect();
+        let no_bus = {
+            let mut m = base_modes.clone();
+            m.push(Mode::Bus);
+            m
+        };
+        let mut raptor = Raptor::new(&tt);
+        let mut out: Vec<(bool, JourneyPlan)> = Vec::new();
+        for bike in [true, false] {
+            let speed = if bike { BIKE_M_MIN } else { opts.walk_speed };
+            let extra = if bike { PARK_MIN } else { 0 };
+            let radius = (SOFT_MAX - extra) as f64 * speed / 1.3;
+            let origins: Vec<(u32, u32)> = self
+                .network
+                .nearby(lat, lon, radius, 400)
+                .into_iter()
+                .map(|(s, d)| (s, walk_minutes(d, speed) + extra))
+                .filter(|&(_, m)| m <= SOFT_MAX)
+                .flat_map(|(s, m)| {
+                    self.station_stops
+                        .get(s as usize)
+                        .into_iter()
+                        .flatten()
+                        .map(move |&x| (x, m))
+                })
+                .collect();
+            if origins.is_empty() {
+                continue;
+            }
+            let query = Query {
+                origins,
+                targets: targets.clone(),
+                day,
+                depart: opts.minutes,
+                max_transfers: opts.max_transfers,
+            };
+            for modes in [&no_bus, &base_modes] {
+                let avoid = Avoid::new(&tt, &opts.avoid_lines, modes, &opts.avoid_stations);
+                for j in raptor.route(&query, &avoid) {
+                    let soft: u32 = j
+                        .legs
+                        .iter()
+                        .map(|l| match l {
+                            Leg::Access { minutes, .. } | Leg::Egress { minutes, .. } => *minutes,
+                            _ => 0,
+                        })
+                        .sum();
+                    if soft > SOFT_MAX || !j.rides().any(|_| true) {
+                        continue;
+                    }
+                    let mut plan = self.describe(&tt, &j, &Place::Point { lat, lon }, &to);
+                    if bike {
+                        // Le premier trajet à pied devient le vélo ; sans lui (gare au point de
+                        // départ), ce n'est pas un trajet mixte.
+                        match plan.legs.first_mut() {
+                            Some(l) if l.kind == LegKind::Walk && l.from_station.is_none() => {
+                                l.kind = LegKind::Bike
+                            }
+                            _ => continue,
+                        }
+                    }
+                    out.push((bike, plan));
+                }
+            }
+        }
+        // Le moins de CO₂ d'abord, puis l'arrivée ; une proposition par suite de lignes et par accès.
+        let mut scored: Vec<(f64, bool, JourneyPlan)> = out
+            .into_iter()
+            .map(|(b, p)| (self.co2(&p).trip_g, b, p))
+            .collect();
+        // Au gramme près : les 0,17 g/km du vélo ne départagent pas deux trajets.
+        scored.sort_by(|a, b| {
+            a.0.round()
+                .total_cmp(&b.0.round())
+                .then(a.2.arrive.cmp(&b.2.arrive))
+                .then(a.2.transfers.cmp(&b.2.transfers))
+        });
+        let mut seen = std::collections::HashSet::new();
+        Ok(scored
+            .into_iter()
+            .filter(|(_, b, p)| {
+                seen.insert((*b, p.legs.iter().filter_map(|l| l.line).collect::<Vec<_>>()))
+            })
+            .take(KEEP)
+            .map(|(_, _, p)| p)
+            .collect())
+    }
+
     /// « Arriver à » : `opts.minutes` est l'heure d'arrivée voulue. On mesure
     /// d'abord la durée du trajet le plus rapide, puis on cherche les départs
     /// des 40 minutes qui précèdent l'heure de départ nécessaire. Ne restent
@@ -618,6 +743,7 @@ impl Engine {
                     let g = match (l.kind, l.line.and_then(|i| self.network.line(i))) {
                         (LegKind::Ride, Some(line)) => Mode::from_u32(line.mode)
                             .map_or(0.0, |mode| m / 1000.0 * f.for_mode(mode)),
+                        (LegKind::Bike, _) => m / 1000.0 * f.bike,
                         _ => 0.0,
                     };
                     (m, g)

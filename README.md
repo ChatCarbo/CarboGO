@@ -27,7 +27,9 @@ données, ni services Google.
   - Écolo : le transport en commun qui émet le moins de CO₂, jusqu'à 20 min de plus
     que le trajet le plus tôt (écart réglable : 20, 25 ou 30 min) ;
   - Sobre : la marche, le vélo ou le Vélib d'abord s'ils prennent 30 min ou moins,
-    puis le moins de CO₂.
+    puis les trajets mixtes (vélo personnel ou marche jusqu'à une gare, puis
+    transports, avec 30 min au plus de vélo et de marche en tout, 2 min comptées
+    pour garer le vélo), puis le reste, le moins de CO₂ d'abord.
   Chaque trajet se compare au premier de la liste : « + 6 min mais − 85 % de CO₂ »
   ou « + 7 min · 2× plus de CO₂ ». Les trajets qui empruntent une ligne interrompue
   passent à la fin, et les contournements évitent toutes les lignes interrompues.

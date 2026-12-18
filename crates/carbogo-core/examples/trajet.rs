@@ -1,7 +1,7 @@
 //! Affiche les trajets proposés entre deux points, comme l'app (`suggest`).
 //!
 //! ```text
-//! cargo run --release -p carbogo-core --example trajet -- network.sqlite timetable.bin LAT LON LAT LON [HH:MM] [mardi|samedi|dimanche]
+//! cargo run --release -p carbogo-core --example trajet -- network.sqlite timetable.bin LAT LON LAT LON [HH:MM] [mardi|samedi|dimanche] [sobre]
 //! ```
 use carbogo_core::{Engine, Place, PlanOptions};
 use std::path::Path;
@@ -29,19 +29,25 @@ fn main() {
         minutes,
         ..PlanOptions::default()
     };
-    let plans = engine
-        .suggest(
-            Place::Point {
-                lat: f(2),
-                lon: f(3),
-            },
-            Place::Point {
-                lat: f(4),
-                lon: f(5),
-            },
-            &opts,
-        )
-        .expect("calcul");
+    let sober = a.get(8).is_some_and(|x| x == "sobre");
+    let call = if sober {
+        Engine::suggest_sober
+    } else {
+        Engine::suggest
+    };
+    let plans = call(
+        &engine,
+        Place::Point {
+            lat: f(2),
+            lon: f(3),
+        },
+        Place::Point {
+            lat: f(4),
+            lon: f(5),
+        },
+        &opts,
+    )
+    .expect("calcul");
     let name = |s: Option<u32>| {
         s.and_then(|i| engine.network.station(i))
             .map(|st| st.name.clone())
@@ -58,9 +64,14 @@ fn main() {
             .legs
             .iter()
             .map(|l| {
+                let what = if l.kind == carbogo_core::LegKind::Bike {
+                    "vélo".to_string()
+                } else {
+                    line(l.line)
+                };
                 format!(
                     "{} {}→{} ({}-{})",
-                    line(l.line),
+                    what,
                     name(l.from_station),
                     name(l.to_station),
                     hm(l.depart),
@@ -68,8 +79,9 @@ fn main() {
                 )
             })
             .collect();
+        let g = engine.co2(p).trip_g;
         println!(
-            "{}→{} ({} min, {} corresp.) : {}",
+            "{}→{} ({} min, {} corresp., {g:.0} g CO₂) : {}",
             hm(p.depart),
             hm(p.arrive),
             p.arrive - p.depart,

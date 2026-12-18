@@ -108,7 +108,8 @@ pub enum LegType {
     Ride,
     Walk,
     Transfer,
-    /// Vélo (personnel ou Vélib) : construit par l'app, jamais par le moteur.
+    /// Vélo (personnel ou Vélib) : construit par l'app, ou par le moteur pour
+    /// le vélo jusqu'à la gare des trajets mixtes de « Sobre ».
     Bike,
 }
 
@@ -266,6 +267,7 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
             LegKind::Ride => LegType::Ride,
             LegKind::Walk => LegType::Walk,
             LegKind::Transfer => LegType::Transfer,
+            LegKind::Bike => LegType::Bike,
         },
         line: l.line,
         from_station: l.from_station,
@@ -492,6 +494,17 @@ impl CarboGo {
             &self.engine,
             opts.epoch_day,
             self.engine.suggest(from, to, &opts)?,
+        ))
+    }
+
+    /// « Sobre » : vélo ou marche (au plus 30 min) jusqu'à une gare, puis
+    /// transport ; le moins de CO₂ d'abord (voir `Engine::suggest_sober`).
+    pub fn suggest_sober(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
+        let (from, to, opts) = split(request);
+        Ok(plan_infos(
+            &self.engine,
+            opts.epoch_day,
+            self.engine.suggest_sober(from, to, &opts)?,
         ))
     }
 

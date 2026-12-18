@@ -66,6 +66,7 @@ import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.sortPlans
 import io.github.chatcarbo.carbogo.fastestIndex
 import io.github.chatcarbo.carbogo.duration
+import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
 import io.github.chatcarbo.carbogo.SOBER_MAX_MIN
 import io.github.chatcarbo.carbogo.lateness
@@ -232,6 +233,28 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     },
                 )
                 items(soft, key = { "sobre-" + it.label }) { SoberCard(it, s) }
+            }
+            // Puis vélo ou marche jusqu'à une gare (30 min au plus), et transports, le moins de CO₂ d'abord.
+            if (s.soberPlans.isNotEmpty()) {
+                item(key = "sobre-mixte") {
+                    Text("Vélo ou marche, puis transports", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                }
+                itemsIndexed(s.soberPlans, key = { k, _ -> "sobre-mixte-$k" }) { k, plan ->
+                    val bike = bikeMinutes(plan)
+                    PlanCard(
+                        plan,
+                        s,
+                        vm,
+                        best = false,
+                        fastest = null,
+                        isFastest = false,
+                        isWorst = false,
+                        tag = if (bike > 0) "Vélo $bike min puis transports" else "À pied ${walkMinutes(plan)} min puis transports",
+                    ) { vm.selectSober(k) }
+                }
+                item(key = "sobre-autres") {
+                    Text("Transports seulement", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                }
             }
         }
         // Une seule carte par suite de lignes : les autres départs s'affichent dessous.
@@ -412,6 +435,8 @@ private fun PlanCard(
     onOther: (Int) -> Unit = {},
     /** « Évite RER B (interrompu) » pour un trajet de contournement. */
     note: String? = null,
+    /** Sobre : « Vélo 7 min puis transports ». */
+    tag: String? = null,
     onClick: () -> Unit,
 ) {
     val lines = s.lines
@@ -424,6 +449,7 @@ private fun PlanCard(
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             note?.let { Text(it.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AlertRed, letterSpacing = 0.6.sp) }
+            tag?.let { Text(it.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Co2Green, letterSpacing = 0.6.sp) }
             if (isFastest && s.plans.size > 1 && note == null) {
                 Text("LE PLUS RAPIDE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Forest, letterSpacing = 0.6.sp)
             }
@@ -853,7 +879,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
                 }
-                LegType.BIKE -> BikeStep(leg, index, s)
+                LegType.BIKE -> BikeStep(leg, index, s, to?.name)
             }
         }
     }
@@ -955,13 +981,19 @@ fun CrowdDots(level: Int) {
 
 /** Étape à vélo : Vélib (stations et disponibilités en direct) ou vélo personnel. */
 @Composable
-private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, s: PlannerState) {
+private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, s: PlannerState, toName: String? = null) {
     val v = s.tiles?.velib?.takeIf { s.selected == io.github.chatcarbo.carbogo.PlannerViewModel.VELIB_SELECTED }
     val ride = formatDuration((leg.arrive - leg.depart).toInt())
     val details = listOfNotNull(ride, formatDistance(leg.distanceM.toDouble()), "${formatCo2(leg.co2G.toInt())} CO₂").joinToString(" · ")
     if (v == null) {
         Text(if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-        Hint("À vélo : $details")
+        if (toName != null) {
+            // Sobre, trajet mixte : le vélo personnel jusqu'à la gare, puis les transports.
+            Hint("À vélo jusqu'à $toName : $details")
+            Hint("Compter 2 min pour garer et attacher le vélo.")
+        } else {
+            Hint("À vélo : $details")
+        }
     } else {
         Text("Station Vélib ${v.from.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Hint(
