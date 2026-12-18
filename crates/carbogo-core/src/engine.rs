@@ -653,10 +653,24 @@ impl Engine {
                 .min()
                 .unwrap_or(u32::MAX)
         };
-        if arrive_at(earliest, &mut query) > deadline {
-            return Ok(None);
-        }
-        let (mut lo, mut hi) = (earliest, deadline);
+        // Recherche exponentielle en remontant depuis l'heure voulue (fenêtres de
+        // 15, 30, 60… min) : le plus souvent quelques passes suffisent. Puis
+        // dichotomie entre le dernier départ qui convient et le premier qui ne
+        // convient pas.
+        let mut window = 15u32;
+        let mut too_late = deadline.saturating_add(1);
+        let mut lo = loop {
+            let t = deadline.saturating_sub(window).max(earliest);
+            if arrive_at(t, &mut query) <= deadline {
+                break t;
+            }
+            if t == earliest {
+                return Ok(None);
+            }
+            too_late = t;
+            window = window.saturating_mul(2);
+        };
+        let mut hi = too_late - 1;
         while lo < hi {
             let mid = lo + (hi - lo).div_ceil(2);
             if arrive_at(mid, &mut query) <= deadline {
