@@ -443,3 +443,72 @@ fn pas_de_conseil_sans_quai() {
         assert_eq!(t.placements(&plan)[0], None, "{sql}");
     }
 }
+
+/// C08 : dans « Sobre », la marche entre deux gares compte dans les 30 minutes de
+/// vélo et de marche ; le changement de quai dans une gare, non.
+#[test]
+fn sobre_compte_la_marche_entre_deux_gares() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = |n: &str, s: &str| std::fs::write(dir.path().join(n), s).unwrap();
+    w("agency.txt", "agency_id,agency_name\nA,RATP\n");
+    w(
+        "calendar.txt",
+        "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nS,1,1,1,1,1,1,1,20261201,20270131\n",
+    );
+    // A -> B en métro, 18 min à pied de B à C (transfers.txt), C -> D en métro.
+    w(
+        "stops.txt",
+        "stop_id,stop_name,stop_lat,stop_lon\na,Alpha,48.8500,2.3000\nb,Bravo,48.8500,2.3400\nc,Charlie,48.8600,2.3500\nd,Delta,48.8600,2.4000\n",
+    );
+    w(
+        "routes.txt",
+        "route_id,agency_id,route_short_name,route_type\nM1,A,1,1\nM2,A,2,1\n",
+    );
+    w(
+        "trips.txt",
+        "route_id,service_id,trip_id\nM1,S,t1\nM2,S,t2\n",
+    );
+    w(
+        "stop_times.txt",
+        "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n\
+         t1,08:20:00,08:20:00,a,1\nt1,08:30:00,08:30:00,b,2\n\
+         t2,09:00:00,09:00:00,c,1\nt2,09:10:00,09:10:00,d,2\n",
+    );
+    w(
+        "transfers.txt",
+        "from_stop_id,to_stop_id,transfer_type,min_transfer_time\nb,c,2,1080\n",
+    );
+    let out = build(dir.path(), start(0), false);
+    let e = open(out.path()).unwrap();
+    let delta = station(&e, "Delta");
+    let opts = PlanOptions {
+        epoch_day: day0(),
+        minutes: 8 * 60,
+        ..Default::default()
+    };
+    // Point à ~1 km d'Alpha : 18 min à pied (1,3 × 1 km à 75 m/min), 8 min à vélo
+    // avec le stationnement. À pied, 18 + 18 = 36 min > 30 : écarté. À vélo,
+    // 8 + 18 = 26 min : gardé.
+    let from = Place::Point {
+        lat: 48.8590,
+        lon: 2.3000,
+    };
+    let plans = e.suggest_sober(from, Place::Station(delta), &opts).unwrap();
+    assert!(!plans.is_empty());
+    assert!(
+        plans.iter().all(|p| p.legs[0].kind == LegKind::Bike),
+        "{plans:?}"
+    );
+    for p in &plans {
+        let soft: u32 = p
+            .legs
+            .iter()
+            .filter(|l| l.kind != LegKind::Ride)
+            .filter(|l| {
+                l.from_station.is_none() || l.to_station.is_none() || l.from_station != l.to_station
+            })
+            .map(|l| l.arrive - l.depart)
+            .sum();
+        assert!(soft <= 30, "{soft} min : {p:?}");
+    }
+}
