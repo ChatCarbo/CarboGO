@@ -199,6 +199,8 @@ data class PlannerState(
     val error: String? = null,
     val noData: Boolean = false,
     val dataVersion: String? = null,
+    /** Zones tarifaires connues dans le paquet ; sinon, aucun badge Navigo (C32). */
+    val navigoKnown: Boolean = true,
     /** Période des comptages de validations de l'affluence (« 2025-07-01/2026-03-31 »). */
     val crowdPeriod: String? = null,
     // Horaires de la semaine (paquet publié chaque lundi)
@@ -383,6 +385,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     private var core: CarboGo? = null
     private var searchJob: Job? = null
+    private var planJob: Job? = null
     private var avoidJob: Job? = null
     private var stationCache = HashMap<UInt, StationInfo>()
 
@@ -443,6 +446,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     noData = false,
                     lines = lines,
                     dataVersion = version,
+                    navigoKnown = c.navigoKnown(),
                     crowdPeriod = c.crowdPeriod(),
                     dataStart = manifest?.serviceStart,
                     dataLast = manifest?.lastDay,
@@ -934,7 +938,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
-        viewModelScope.launch {
+        // Une seule recherche à la fois (C43) : la précédente est annulée, et son
+        // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
+        // (withContext lève CancellationException au retour d'un travail annulé).
+        planJob?.cancel()
+        planJob = viewModelScope.launch {
             try {
                 val minutes = s.minutes ?: nowMinutes()
                 val tiles = tiles(from, to, minutes, s.arriveBy)
@@ -1362,15 +1370,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    /** Passage en direct qui correspond au départ prévu de l'étape (à 90 s près). */
+    /** Passage en direct qui correspond au départ prévu de l'étape (voir [LiveMatch]). */
     private fun liveVisit(leg: LegInfo, s: PlannerState): Visit? {
         val station = leg.fromStation ?: return null
         val lineId = leg.line?.let { s.lines[it] }?.id ?: return null
         val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(PARIS).toEpochSecond() + leg.depart.toLong() * 60
-        return s.live[station]?.visits.orEmpty()
-            .filter { it.line == lineId && it.aimedS != null }
-            .minByOrNull { kotlin.math.abs(it.aimedS!! - planned) }
-            ?.takeIf { kotlin.math.abs(it.aimedS!! - planned) <= 90 }
+        return LiveMatch.match(s.live[station]?.visits.orEmpty(), lineId, planned, this.station(leg.direction)?.name)
     }
 
     private fun nextRideSoon(): Boolean {

@@ -2,7 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import android.content.Context
 import android.net.ConnectivityManager
-import io.github.chatcarbo.carbogo.core.decompressZstd
+import io.github.chatcarbo.carbogo.core.decompressZstdChecked
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -73,9 +73,13 @@ class DataUpdater(private val context: Context) {
                 conn.inputStream.use { input ->
                     zst.outputStream().use { out ->
                         val buf = ByteArray(64 * 1024)
+                        var total = 0L
                         while (true) {
                             val n = input.read(buf)
                             if (n < 0) break
+                            total += n
+                            // Pas plus que la taille annoncée par le manifeste (C34).
+                            if (total > f.compressedSize) throw IOException("empreinte de ${f.compressedName} : trop long")
                             digest.update(buf, 0, n)
                             out.write(buf, 0, n)
                         }
@@ -86,9 +90,14 @@ class DataUpdater(private val context: Context) {
             }
             if (hex(digest.digest()) != f.compressedSha256) throw IOException("empreinte de ${f.compressedName}")
             val plain = File(dir, f.name)
-            decompressZstd(zst.path, plain.path)
+            // Décompression bornée à la taille annoncée, empreinte vérifiée avant
+            // que le fichier n'apparaisse sous son nom (C34).
+            try {
+                decompressZstdChecked(zst.path, plain.path, f.size.toULong(), f.sha256)
+            } catch (e: Exception) {
+                throw IOException("empreinte de ${f.name}", e)
+            }
             zst.delete()
-            if (sha256(plain) != f.sha256) throw IOException("empreinte de ${f.name}")
         }
         // Le manifeste en dernier : sa présence signale un paquet complet.
         val tmp = File(dir, "manifest.json.tmp")
@@ -119,19 +128,6 @@ class DataUpdater(private val context: Context) {
         } finally {
             conn.disconnect()
         }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                digest.update(buf, 0, n)
-            }
-        }
-        return hex(digest.digest())
     }
 
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }

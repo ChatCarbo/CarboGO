@@ -89,6 +89,9 @@ object PrimParse {
 
     fun areaNumber(id: String?): String? = id?.trimEnd(':')?.substringAfterLast(':')?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
 
+    /** Horodatage de période PRIM lisible (« 20261214T221500 »), sinon null. */
+    fun periodStamp(s: String?): String? = s?.trim()?.takeIf { Regex("\\d{8}T\\d{6}").matches(it) }
+
     private fun seconds(iso: String?): Long? = iso?.let { runCatching { Instant.parse(it).epochSecond }.getOrNull() }
 
     /** Train long ou court (VehicleFeatureRef ou JourneyNote), quand l'exploitant l'indique. */
@@ -188,7 +191,9 @@ object PrimParse {
             val ps = d.optJSONArray("applicationPeriods") ?: JSONArray()
             val periods = (0 until ps.length()).mapNotNull { k ->
                 val p = ps.optJSONObject(k) ?: return@mapNotNull null
-                p.optString("begin") to p.optString("end").ifEmpty { "99991231T235959" }
+                // Même règle que relay/src/prim.js (C40) : début illisible, déjà
+                // commencée ; fin absente, vide ou illisible, pas encore finie.
+                (periodStamp(p.optString("begin")) ?: "") to (periodStamp(p.optString("end")) ?: "99991231T235959")
             }.filter { it.second >= stamp }
             if (periods.isEmpty()) continue
             disruptions[id] = Disruption(

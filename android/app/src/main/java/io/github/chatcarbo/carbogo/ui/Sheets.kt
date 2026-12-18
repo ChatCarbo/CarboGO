@@ -478,7 +478,7 @@ private fun PlanCard(
                 )
             }
             PlanBar(plan, lines)
-            firstRide?.let { legLive(it, s) }?.match?.let { MatchStatus(it) }
+            firstRide?.let { legLive(it, s, vm.station(it.direction)?.name) }?.match?.let { MatchStatus(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     firstRide?.let { "Départ ${formatTime(it.depart)} · " } ?: "",
@@ -521,7 +521,7 @@ private fun PlanCard(
                     }
                 }
                 // Badge dès la liste si le trajet passe par une gare hors forfait (ex. Creil).
-                io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)?.let { NavigoBadge(it.name) }
+                if (s.navigoKnown) io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)?.let { NavigoBadge(it.name) }
             }
             if (others.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -606,7 +606,8 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
         if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
         if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }
-        if (io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
+        // Sans zones tarifaires dans le paquet, on ne sait pas : ni « couvert » ni « hors forfait » (C32).
+        if (s.navigoKnown && io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
             Box(Modifier.padding(top = 8.dp)) {
                 val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)
                 if (out != null) NavigoBadge(out.name) else NavigoCoveredBadge()
@@ -845,7 +846,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         ).joinToString(" · "),
                     )
                     if (line?.replacement == true) Hint("Bus de remplacement")
-                    LegLiveRow(leg, s)
+                    LegLiveRow(leg, s, vm.station(leg.direction)?.name)
                     if (canOpen) {
                         Text(
                             if (stopsOpen) "Masquer les arrêts ▴" else "Voir les ${leg.stations.size} arrêts et leurs heures ▾",
@@ -892,7 +893,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
  */
 @Composable
 private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color: Color) {
-    val delay = legLive(leg, s)?.match?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 120) ?: 0
+    val delay = legLive(leg, s, vm.station(leg.direction)?.name)?.match?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 120) ?: 0
     val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
     Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
         if (delay >= 2) Hint("Heures recalées sur le temps réel : + $delay min", Modifier.padding(bottom = 4.dp))
