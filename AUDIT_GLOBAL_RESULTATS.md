@@ -21,6 +21,7 @@ correction n'est dite validée qu'avec le test qui la couvre et son résultat ob
 | `cargo fmt --all -- --check` | propre | propre |
 | `npm test` (relais, `node --test`) | 4 réussis | **6 réussis, 0 échec** |
 | `LiveMatchTest` (JUnit 4, compilé avec `kotlinc` 2.2.21 hors Gradle) | n/a | **5 réussis** |
+| `./gradlew assembleDebug testDebugUnitTest` (SDK 37.2, NDK r30, JDK 21) | non exécutable (SDK inaccessible) | **BUILD SUCCESSFUL** : 3 APK (arm64-v8a, armeabi-v7a, x86_64), cœur Rust compilé pour les trois ABI, `LiveMatchTest` 5/5 ; 16 avertissements Kotlin, aucun dans le code modifié |
 
 Tests de reproduction lancés sur le code d'origine (copie de travail à `05c45d4`) :
 
@@ -36,15 +37,16 @@ Tests de reproduction lancés sur le code d'origine (copie de travail à `05c45d
 
 Commandes **non exécutées** et pourquoi :
 
-- `gradlew assembleDebug` et tests Android sur appareil : le SDK Android ne peut pas
-  être téléchargé dans ce conteneur (hôte `dl.google.com` refusé par le proxy). Le
-  code Kotlin modifié n'a donc **pas été compilé** dans son ensemble ; seul
-  `LiveMatch.kt` (pur Kotlin) l'a été, avec son test.
+- Tests Android sur appareil ou émulateur (tests instrumentés, sauvegarde réelle,
+  guidage) : pas d'appareil. L'app a été **compilée** (`assembleDebug`, après
+  autorisation de `dl.google.com`) et ses tests unitaires passent, mais elle n'a
+  pas été lancée. Les APK ont été construits sans paquet horaires (pas de `out/`).
 - Mesures sur le GTFS IDFM réel (C27, C31, performances) : hôte
   `eu.ftp.opendatasoft.com` refusé par le proxy.
-- Cible ARMv7 (C18) : pas d'émulateur ni d'appareil ; non testée.
-- Manifeste Android fusionné, requêtes réseau de l'APK, sauvegardes sur appareil
-  (C41, C42) : nécessitent un build et un appareil.
+- Cible ARMv7 (C18) : compilée (`armeabi-v7a`), mais pas exécutée (ni appareil ni émulateur).
+- Requêtes réseau de l'APK et sauvegardes sur appareil (C41, C42) : nécessitent un
+  appareil. Le manifeste fusionné a été relu : `allowBackup="true"`,
+  `dataExtractionRules` et `fullBackupContent` pointent bien vers les règles modifiées.
 
 ## Lots de corrections (commits locaux, non publiés)
 
@@ -81,7 +83,7 @@ Légende des statuts : **Corrigé** (anomalie confirmée, corrigée, testée) ;
 | C02 | Corrigé | Confirmée : sans trajet dans la fenêtre sondée, « Arriver à » ne proposait rien (12 h, dernier train à 9 h : aucun résultat au lieu de 9 h) | `core/src/engine.rs` `latest_departure` (nouveau : recherche exponentielle puis dichotomie, exacte car l'arrivée au plus tôt croît avec l'heure de départ) ; `suggest_arrive_by` réécrit dessus | `arriver_a_comparaison_avec_un_oracle` (9 cas dont premier train, aucun trajet, correspondance, dernier train lointain ; oracle minute par minute) | Réussi ; échoue sur l'ancien code (`None` au lieu de 540) | Pas de départ la veille de la date demandée (arrivée à 00:15 par un train de 23:50) : limite documentée. Pas de RAPTOR inverse. Monotonie non garantie au-delà de minuit à cause de l'horizon de 4 h sur les courses du lendemain. Temps de calcul non mesuré sur données réelles |
 | C03 | Corrigé | Confirmée : les courses du lendemain manquaient (23:50 → course de 00:15 absente) | `engine.rs` `departures`, `trip_stops`, `ride_leg` : décalages -1, 0, +1, conversion `query_minutes`, montée interdite ignorée | `departs_autour_de_minuit` (23:55, 00:15 = 1455, 25:00 = 60 la veille) ; `raptor` `course_du_lendemain_apres_minuit` | Réussis ; échouent sur l'ancien code | Dernier jour du paquet : pas de lendemain (pas d'erreur) |
 | C04 | Corrigé (lecture) | Établie par lecture : `plan` dédoublonnait sur (départ, arrivée, correspondances) puis retirait les égalités ; `suggest` sur la suite de lignes seule | `engine.rs` : `prune` (doublon exact = mêmes courses et positions ; dominance stricte), `exact_signature`, `commercial_signature` (ligne, montée, descente) dans `suggest` et `suggest_arrive_by` | `engine::tests::memes_heures_lignes_differentes` | Réussi | RAPTOR ne garde qu'un trajet par tour : deux alternatives de même coût n'apparaissent que par les passes d'évitement de `suggest`. Pas de test sur l'ancien code (fonction privée) |
-| C05 | Corrigé | Confirmée par lecture : aucune vérification de génération à l'ouverture | `format.rs` (en-tête `dataset_id`), `builder/src/lib.rs` (`dataset_id`, écriture dans un dossier temporaire puis renommages, manifeste en dernier), `engine.rs` `Engine::open` (égalité exigée), `CarboData.kt` (manifeste effacé avant installation, retour au paquet de l'APK si l'ouverture échoue) | `generations_melangees_refusees` (même nombre de gares, générations différentes, fichier tronqué) ; `builder` `generation_commune` | Réussis | Côté Android, non compilé ni testé sur appareil. L'empreinte n'authentifie pas l'origine |
+| C05 | Corrigé | Confirmée par lecture : aucune vérification de génération à l'ouverture | `format.rs` (en-tête `dataset_id`), `builder/src/lib.rs` (`dataset_id`, écriture dans un dossier temporaire puis renommages, manifeste en dernier), `engine.rs` `Engine::open` (égalité exigée), `CarboData.kt` (manifeste effacé avant installation, retour au paquet de l'APK si l'ouverture échoue) | `generations_melangees_refusees` (même nombre de gares, générations différentes, fichier tronqué) ; `builder` `generation_commune` | Réussis | Côté Android, compilé mais pas testé sur appareil. L'empreinte n'authentifie pas l'origine |
 | C06 | Corrigé (lecture) | Établie : `leg_crowd` lisait `times[0]` sans contrôle | `core/src/crowd.rs` `leg_crowd` : garde sur étape vide ou désalignée ; `crowd_level` sans débordement | `crowd::tests::etape_desalignee` | Réussi | Affluence = entrées en gare, pas occupation des rames (inchangé, déjà affiché ainsi) |
 | C07 | Corrigé | Confirmée : affluence corrompue acceptée (« 12 » lu comme profil) | `core/src/network.rs` `open` : tables optionnelles testées puis lues strictement, indices denses, coordonnées finies, références `station_lines`, 24 chiffres 0-4, collisions de zones → aucune gare | `base_reseau_incoherente_refusee` (6 corruptions) | Réussi ; échoue sur l'ancien code | Ancien schéma sans tables optionnelles : toujours accepté (voulu) |
 | C08 | Non modifié | Confirmée par lecture : « Sobre » ne compte que la marche et le vélo aux extrémités | Aucune : arbitrage produit nécessaire (compter ou non les correspondances à pied dans les 30 min) | Aucun | n/a | Décision à prendre par le mainteneur |
@@ -99,7 +101,7 @@ Légende des statuts : **Corrigé** (anomalie confirmée, corrigée, testée) ;
 | C15 | Corrigé | Confirmée (RAPTOR et constructeur) | `gtfs.rs`, `build.rs` (regroupement par motif et restrictions), `format.rs` `route_stop_flags`, `raptor.rs` `can_board` / `can_alight`, `engine.rs` | `montee_et_descente_interdites`, `restrictions_de_montee_et_descente` | Réussis ; échouent sur l'ancien code | `pickup_type` 2-3 (sur réservation) traités comme permis |
 | C16 | Partiel | Confirmée par lecture | Identité interne exacte (génération, motif, course, jour, positions) et génération transmise jusqu'à Kotlin | Tests C04, C10 | Réussis | **`trip_id` GTFS non conservés** : rapprochement exact avec PRIM impossible ; taille du paquet non mesurable ici |
 | C17 | Corrigé (lecture) | Établie : `Engine::open` n'appelait que `from_bytes` | `format.rs` `from_bytes_checked` / `validate_indices` (offsets CSR, références, calendriers, jours 1-32, horaires, dépassements) ; utilisé par le moteur et le constructeur | `verification_complete`, `mutations_sans_panique`, `lit_le_format_1` | Réussis | Pas de fuzzing continu (mutations déterministes seulement) |
-| C18 | Durci | Arithmétique non vérifiée sur tailles d'en-tête | `format.rs` `Cursor::take` (`checked_mul`, `checked_add`), `s+1`, `r+1` | `tailles_extremes` | Réussi | **ARMv7 non testé** |
+| C18 | Durci | Arithmétique non vérifiée sur tailles d'en-tête | `format.rs` `Cursor::take` (`checked_mul`, `checked_add`), `s+1`, `r+1` | `tailles_extremes` | Réussi | ARMv7 compilé, **pas exécuté** |
 | C19 | Corrigé | Confirmée : 08:00:25 → 08:00:05 proposé | `build.rs` `times_in_minutes` : arrivées arrondies vers le haut, départs vers le bas | `arrondi_prudent_a_la_seconde` ; `pipeline` (départ 08:04) | Réussis ; échoue sur l'ancien code | Une correspondance réelle de moins d'une minute peut disparaître (choix prudent) |
 | C20 | Corrigé | Confirmée : course du jour qui dépasse celle de la veille ignorée | `raptor.rs` : une course courante par jour de service | `courses_de_deux_jours_qui_se_depassent`, oracle croisé | Réussis ; échouent sur l'ancien code | — |
 | C21 | Corrigé (documentation) | Comportement : pas de marche en chaîne ; commentaire trompeur | Commentaire de tête de `raptor.rs` corrigé, politique documentée | `pas_de_marche_en_chaine` | Réussi | Choix produit maintenu |
@@ -113,7 +115,7 @@ Légende des statuts : **Corrigé** (anomalie confirmée, corrigée, testée) ;
 | C29 | Corrigé | Interpolation linéaire seulement | `build.rs` : `shape_dist_traveled` utilisé quand valide | `interpolation_par_distance` | Réussi | — |
 | C30 | Corrigé | Incohérences masquées par `max()` | `build.rs` : départ avant arrivée ramené et compté ; heures décroissantes = course écartée | `horaires_incoherents` | Réussi | — |
 | C31 | Partiel | « RER A » de remplacement mal classé | `classify.rs` `is_rail_name` : préfixes « RER » et « LIGNE » retirés | `classify::tests::bus_de_remplacement` | Réussi | **Non vérifié sur le GTFS réel** |
-| C32 | Corrigé | Absence de zones assimilée à « couvert » | Constructeur : `meta.navigo_zones` ; FFI `navigo_known` ; app : aucun badge (ni « couvert » ni « hors forfait ») si zones absentes | `forfait_inconnu_sans_zones` ; FFI `facade_bout_en_bout` | Réussis (Rust) | Partie Kotlin non compilée ; grille tarifaire officielle non reprise |
+| C32 | Corrigé | Absence de zones assimilée à « couvert » | Constructeur : `meta.navigo_zones` ; FFI `navigo_known` ; app : aucun badge (ni « couvert » ni « hors forfait ») si zones absentes | `forfait_inconnu_sans_zones` ; FFI `facade_bout_en_bout` | Réussis (Rust) | Partie Kotlin compilée, pas testée sur appareil ; grille tarifaire officielle non reprise |
 | C33 | Corrigé | `INSERT OR IGNORE` sur les zones | `builder/src/network.rs` : `INSERT` (collision = erreur), `check` (intégrité, références) ; dossier temporaire | `zone_ambigue_ignoree`, `generation_commune` | Réussis | — |
 
 **Affluence (P2) et A01.** `validations.rs` : lecture CSV (`;`, champs cités),
@@ -147,13 +149,13 @@ voir C16) ; A01 `ponderation_par_exploitant`. Tous réussis.
 | C40 | Corrigé | Confirmée : fin de période vide ou au mauvais format → perturbation en cours retirée | `relay/src/prim.js` `periodStamp`, `reduceDisruptions` ; `Realtime.kt` `PrimParse.periodStamp`, `bulkDisruptions` (même règle) | `info trafic : bornes et dates` (bornes exactes, périodes multiples, future, vide, illisible, changements d'heure) | Réussi ; échoue sur l'ancien code | Heure ambiguë du passage à l'heure d'hiver (02:00-03:00) : inhérente au format PRIM en heure locale |
 | C41 | Corrigé (lecture) | Établie : favoris (`carbogo.xml`), paquets, carte et info trafic partaient dans les sauvegardes, alors que `Prefs` annonce « Rien ne quitte le téléphone » | `backup_rules.xml`, `data_extraction_rules.xml` : favoris hors sauvegarde cloud (gardés pour le transfert direct sous Android 12+), fichiers recréables exclus ; export manuel inchangé | Aucun test automatique possible ici | XML vérifié (bien formé) | **Non vérifié sur appareil** ; sous Android 11 et avant, les favoris ne suivent plus un transfert (l'export manuel reste) |
 | C42 | Non modifié | Non confirmée : `GuideService` prend le wake lock avec délai de 3 h, le libère dans `onDestroy`, `START_NOT_STICKY` | Aucune | — | — | Consommation non mesurée sur appareil |
-| C43 | Corrigé (lecture) | Établie : `plan()` lançait une coroutine sans annuler la précédente ; un ancien résultat pouvait écraser le nouveau | `PlannerViewModel.kt` `plan` : `planJob` annulé à chaque recherche (le retour de `withContext` d'un travail annulé lève `CancellationException`) | Aucun test exécuté (Android non compilable ici) | — | L'appel natif en cours n'est pas interrompu (il finit en arrière-plan, résultat ignoré) |
+| C43 | Corrigé (lecture) | Établie : `plan()` lançait une coroutine sans annuler la précédente ; un ancien résultat pouvait écraser le nouveau | `PlannerViewModel.kt` `plan` : `planJob` annulé à chaque recherche (le retour de `withContext` d'un travail annulé lève `CancellationException`) | Compilé ; pas de test automatique (comportement de coroutines dans l'app) | — | L'appel natif en cours n'est pas interrompu (il finit en arrière-plan, résultat ignoré) |
 
 ## Ce qui reste à faire avant publication
 
-1. Compiler et tester l'app : `./gradlew assembleDebug` et `./gradlew testDebugUnitTest`
-   (le test `LiveMatchTest` et la dépendance JUnit sont ajoutés). Contrôler le
-   manifeste fusionné et une sauvegarde réelle (C41).
+1. Lancer l'app sur un téléphone avec un vrai paquet : installation du paquet v2,
+   mise à jour depuis `donnees-v2`, temps réel, sauvegarde réelle (C41). La
+   compilation et les tests unitaires passent déjà.
 2. Construire un paquet sur le GTFS IDFM réel : relire `rapport.md` (section
    « Contrôles du GTFS » : fréquences, services sans calendrier, regroupements
    ambigus, règles de correspondance ignorées) pour C27, C28, C31.
