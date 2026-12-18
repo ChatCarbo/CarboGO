@@ -42,6 +42,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -790,7 +792,15 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
             }
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Double tap sur une étape en véhicule : tous les arrêts, avec l'heure de passage (retour du 17/12).
+        var stopsOpen by remember(leg.depart, leg.line) { androidx.compose.runtime.mutableStateOf(false) }
+        val canOpen = leg.kind == LegType.RIDE && leg.stations.size >= 2 && leg.times.size == leg.stations.size
+        Column(
+            Modifier.weight(1f).padding(bottom = 16.dp).then(
+                if (canOpen) Modifier.pointerInput(leg.depart) { detectTapGestures(onDoubleTap = { stopsOpen = !stopsOpen }) } else Modifier,
+            ),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             when (leg.kind) {
                 LegType.RIDE -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -810,6 +820,16 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     )
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     LegLiveRow(leg, s)
+                    if (canOpen) {
+                        Text(
+                            if (stopsOpen) "Masquer les arrêts ▴" else "Voir les ${leg.stations.size} arrêts et leurs heures ▾",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Forest,
+                            modifier = Modifier.clickable { stopsOpen = !stopsOpen }.padding(vertical = 2.dp),
+                        )
+                        if (stopsOpen) StopsList(leg, s, vm, line?.let { lineColor(it) } ?: Forest)
+                    }
                     CrowdRow(leg, vm)
                     line?.let { LineAlerts(it, s) }
                     if (to != null && !to.navigo) NavigoBadge()
@@ -834,6 +854,58 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
                 }
                 LegType.BIKE -> BikeStep(leg, index, s)
+            }
+        }
+    }
+}
+
+/**
+ * Arrêts d'une étape en véhicule et heure de passage à chacun. Si le temps réel
+ * annonce un retard au départ, les heures sont décalées d'autant (l'horaire prévu
+ * reste barré à côté). Pendant le trajet, les arrêts déjà passés sont grisés.
+ */
+@Composable
+private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color: Color) {
+    val delay = legLive(leg, s)?.match?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 120) ?: 0
+    val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
+    Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
+        if (delay >= 2) Hint("Heures recalées sur le temps réel : + $delay min", Modifier.padding(bottom = 4.dp))
+        leg.stations.forEachIndexed { k, st ->
+            val planned = leg.times[k].toInt()
+            val at = planned + delay
+            val passed = now >= 0 && at < now
+            val ends = k == 0 || k == leg.stations.lastIndex
+            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(if (ends) 10.dp else 7.dp).background(if (passed) Hairline else color, CircleShape))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    formatTime(at.toUInt()),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = when {
+                        passed -> Muted
+                        delay >= 2 -> AlertRed
+                        else -> Ink
+                    },
+                    modifier = Modifier.width(46.dp),
+                )
+                if (delay >= 2) {
+                    Text(
+                        formatTime(planned.toUInt()),
+                        fontSize = 11.sp,
+                        color = Muted,
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                        modifier = Modifier.width(40.dp),
+                    )
+                }
+                Text(
+                    vm.station(st)?.name ?: "?",
+                    fontSize = 13.sp,
+                    fontWeight = if (ends) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (passed) Muted else Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

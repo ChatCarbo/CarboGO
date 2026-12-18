@@ -32,6 +32,9 @@ données, ni services Google.
   ou « + 7 min · 2× plus de CO₂ ». Les trajets qui empruntent une ligne interrompue
   passent à la fin, et les contournements évitent toutes les lignes interrompues.
 - Tuiles À pied, Vélo et Vélib, avec la durée estimée.
+- Détail d'un trajet : un double tap (ou « Voir les arrêts ») sur une étape en véhicule
+  affiche tous les arrêts avec leur heure de passage, recalée sur le temps réel quand un
+  retard est annoncé au départ ; pendant le trajet, les arrêts passés sont grisés.
 - CO₂ économisé par rapport à la voiture sur chaque trajet, calculé hors ligne avec
   les facteurs d'émission de l'ADEME (Base Empreinte). Compteur gardé uniquement sur
   le téléphone, bilan par mois et par an avec des équivalences du quotidien.
