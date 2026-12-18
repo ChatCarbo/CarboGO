@@ -34,9 +34,10 @@ import java.time.LocalDate
  *
  * Sans -Pcarbogo.captures, le test est ignoré (CI).
  */
+// SDK 34 : Robolectric demande Java 21 pour les SDK 35 et plus, la CI est en Java 17.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
 class CapturesTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
