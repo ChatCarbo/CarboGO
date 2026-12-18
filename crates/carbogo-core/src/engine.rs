@@ -55,6 +55,56 @@ pub struct PlanOptions {
     pub departures: u32,
 }
 
+/// Bornes des paramètres d'une recherche (C35) : au-delà, l'entrée est refusée
+/// plutôt que de donner un résultat vide ou un calcul démesuré.
+pub const MAX_WALK_M: f64 = 50_000.0;
+pub const MAX_SPEED_M_MIN: f64 = 2_000.0;
+pub const MAX_QUERY_MINUTES: u32 = 2 * 1440;
+pub const MAX_TRANSFERS: u8 = 10;
+pub const MAX_DEPARTURES: u32 = 20;
+pub const MAX_HORIZON: u32 = 1440;
+pub const MAX_PER_DIRECTION: usize = 50;
+
+/// Coordonnées utilisables : finies et dans les bornes du globe.
+pub fn valid_point(lat: f64, lon: f64) -> bool {
+    lat.is_finite()
+        && lon.is_finite()
+        && (-90.0..=90.0).contains(&lat)
+        && (-180.0..=180.0).contains(&lon)
+}
+
+impl PlanOptions {
+    /// Vérifie les paramètres (vitesse, rayon, heures, bornes) ; voir `MAX_*`.
+    pub fn validate(&self) -> Result<()> {
+        let bad = |m: &str| Err(Error::Invalid(format!("paramètre invalide : {m}")));
+        if !(self.walk_speed.is_finite()
+            && self.walk_speed > 0.0
+            && self.walk_speed <= MAX_SPEED_M_MIN)
+        {
+            return bad("vitesse de marche");
+        }
+        if !(self.max_walk_m.is_finite() && (0.0..=MAX_WALK_M).contains(&self.max_walk_m)) {
+            return bad("distance de marche");
+        }
+        if self.minutes > MAX_QUERY_MINUTES {
+            return bad("heure");
+        }
+        if self.max_transfers > MAX_TRANSFERS {
+            return bad("nombre de correspondances");
+        }
+        if self.departures > MAX_DEPARTURES {
+            return bad("nombre de départs");
+        }
+        Ok(())
+    }
+}
+
+impl PlanOptions {
+    fn with_minutes(self, minutes: u32) -> Self {
+        PlanOptions { minutes, ..self }
+    }
+}
+
 impl Default for PlanOptions {
     fn default() -> Self {
         PlanOptions {
@@ -127,13 +177,16 @@ pub struct PlanCo2 {
 }
 
 /// Un départ d'une course depuis une gare (prochains départs, composition manuelle).
+/// `route`, `trip`, `day_offset`, `pos` désignent la course dans le paquet horaires
+/// de la génération `dataset_id` : un départ d'une autre génération est refusé.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Departure {
     pub line: u32,
     /// Motif d'arrêts et rang de la course dans le paquet horaires.
     pub route: u32,
     pub trip: u32,
-    /// -1 : course de la veille qui circule après minuit.
+    /// Jour de service de la course par rapport à celui de la requête :
+    /// -1 veille (après minuit), 0 jour même, +1 lendemain.
     pub day_offset: i8,
     /// Position de la gare de montée dans le motif.
     pub pos: u32,
@@ -142,6 +195,14 @@ pub struct Departure {
     pub direction: u32,
     /// Minutes depuis minuit du jour de la requête.
     pub depart: u32,
+    /// Génération du paquet horaires (0 : paquet de format 1, sans identifiant).
+    pub dataset_id: u64,
+}
+
+/// Heure du repère d'un jour de service vers celui de la requête (C03) :
+/// `raw` + `day_offset` × 1 440, `None` si négative ou hors u32.
+pub fn query_minutes(raw: u32, day_offset: i8) -> Option<u32> {
+    u32::try_from(i64::from(raw) + i64::from(day_offset) * 1440).ok()
 }
 
 /// Arrêt desservi par une course après la montée.
@@ -166,7 +227,24 @@ impl Engine {
         // SAFETY : le fichier est remplacé de façon atomique (renommage) lors des
         // mises à jour et jamais modifié en place, donc la projection reste valide.
         let mmap = unsafe { Mmap::map(&file)? };
-        let tt = Timetable::from_bytes(&mmap)?;
+        // Vérification complète une fois par génération (C17) ; les requêtes
+        // relisent ensuite l'en-tête et les tailles en temps constant.
+        let tt = Timetable::from_bytes_checked(&mmap)?;
+        // Les deux fichiers doivent venir de la même génération (C05).
+        let meta_id = network.meta("dataset_id");
+        if tt.header.version >= 2 || meta_id.is_some() {
+            let expected = format!("{:016x}", tt.dataset_id());
+            if meta_id.as_deref() != Some(expected.as_str()) {
+                return Err(Error::Invalid(
+                    "paquet horaires et base réseau de générations différentes".into(),
+                ));
+            }
+        }
+        if tt.header.n_lines as usize != network.lines().len() {
+            return Err(Error::Invalid(
+                "paquet horaires et base réseau incompatibles (lignes)".into(),
+            ));
+        }
         let mut station_stops = vec![Vec::new(); network.stations().len()];
         for (stop, &st) in tt.stop_station.iter().enumerate() {
             match station_stops.get_mut(st as usize) {
@@ -188,6 +266,37 @@ impl Engine {
     fn timetable(&self) -> Timetable<'_> {
         // Déjà vérifié à l'ouverture.
         Timetable::from_bytes(&self.mmap).expect("paquet horaires vérifié à l'ouverture")
+    }
+
+    /// Identifiant de génération du paquet (0 pour un paquet de format 1).
+    pub fn dataset_id(&self) -> u64 {
+        self.timetable().dataset_id()
+    }
+
+    /// Vérifie qu'un lieu désigne des gares connues et des coordonnées valides.
+    fn check_place(&self, place: &Place) -> Result<()> {
+        let n = self.network.stations().len() as u32;
+        let ok = match place {
+            Place::Station(s) => *s < n,
+            Place::Point { lat, lon } => valid_point(*lat, *lon),
+            Place::Stations { lat, lon, stations } => {
+                valid_point(*lat, *lon) && stations.iter().all(|&s| s < n)
+            }
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(Error::Invalid(
+                "lieu invalide (gare inconnue ou coordonnées)".into(),
+            ))
+        }
+    }
+
+    fn check_request(&self, from: &Place, to: &Place, opts: &PlanOptions) -> Result<u32> {
+        opts.validate()?;
+        self.check_place(from)?;
+        self.check_place(to)?;
+        self.check_day(opts.epoch_day)
     }
 
     /// Premier et dernier jour couverts par les horaires (jours depuis 1970).
@@ -227,7 +336,7 @@ impl Engine {
     /// puis quelques départs suivants. Triés par heure d'arrivée.
     pub fn plan(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
         let tt = self.timetable();
-        let day = self.check_day(opts.epoch_day)?;
+        let day = self.check_request(&from, &to, opts)?;
         let modes: Vec<Mode> = opts
             .avoid_modes
             .iter()
@@ -249,18 +358,7 @@ impl Engine {
         if opts.departures > 0 {
             journeys.extend(raptor.successive(&query, &avoid, opts.departures as usize + 1));
         }
-        journeys.sort_by_key(|j| (j.arrive, j.transfers, std::cmp::Reverse(j.depart)));
-        journeys.dedup_by_key(|j| (j.depart, j.arrive, j.transfers));
-        // Retire les trajets dominés (partir plus tôt pour arriver plus tard avec autant de changements).
-        let mut kept: Vec<carbogo_raptor::Journey> = Vec::new();
-        for j in journeys {
-            if !kept
-                .iter()
-                .any(|k| k.depart >= j.depart && k.arrive <= j.arrive && k.transfers <= j.transfers)
-            {
-                kept.push(j);
-            }
-        }
+        let kept = prune(journeys);
         Ok(kept
             .iter()
             .map(|j| self.describe(&tt, j, &from, &to))
@@ -281,7 +379,7 @@ impl Engine {
         /// Marche maximale (m) au départ et à l'arrivée pour les trajets « marche courte ».
         const SHORT_WALK_M: f64 = 400.0;
         let tt = self.timetable();
-        let day = self.check_day(opts.epoch_day)?;
+        let day = self.check_request(&from, &to, opts)?;
         let base_modes: Vec<Mode> = opts
             .avoid_modes
             .iter()
@@ -362,11 +460,14 @@ impl Engine {
             i += 1;
         }
 
-        // Dédoublonnage : une même suite de lignes garde au plus deux départs.
+        // Dédoublonnage : une même signature commerciale (ligne, gare de montée,
+        // gare de descente de chaque étape) garde au plus deux départs ; deux
+        // branches ou gares de montée différentes d'une même ligne restent (C04).
         found.sort_by_key(|j| (j.arrive, j.transfers, std::cmp::Reverse(j.depart)));
-        let mut per_seq: std::collections::HashMap<Vec<u32>, Vec<u32>> = Default::default();
+        let mut per_seq: std::collections::HashMap<Vec<(u32, u32, u32)>, Vec<u32>> =
+            Default::default();
         found.retain(|j| {
-            let deps = per_seq.entry(lines_of(j)).or_default();
+            let deps = per_seq.entry(commercial_signature(&tt, j)).or_default();
             if deps.contains(&j.depart) || deps.len() >= 2 {
                 return false;
             }
@@ -408,7 +509,7 @@ impl Engine {
         const PARK_MIN: u32 = 2;
         const KEEP: usize = 4;
         let tt = self.timetable();
-        let day = self.check_day(opts.epoch_day)?;
+        let day = self.check_request(&from, &to, opts)?;
         let Some((lat, lon)) = from.point().or_else(|| match from {
             Place::Station(s) => self.network.station(s).map(|st| (st.lat, st.lon)),
             _ => None,
@@ -511,12 +612,84 @@ impl Engine {
             .collect())
     }
 
-    /// « Arriver à » : `opts.minutes` est l'heure d'arrivée voulue. On mesure
-    /// d'abord la durée du trajet le plus rapide, puis on cherche les départs
-    /// des 40 minutes qui précèdent l'heure de départ nécessaire. Ne restent
-    /// que les trajets arrivés à temps ; pour une même suite de lignes, le
-    /// départ le plus tardif. Tri : sans bus d'abord, puis départ le plus
-    /// tardif, puis correspondances.
+    /// Départ le plus tardif qui arrive au plus tard à `deadline` (C02), par
+    /// dichotomie sur l'heure de départ : l'arrivée au plus tôt est croissante avec
+    /// l'heure de départ (on peut toujours attendre), donc la recherche est exacte
+    /// pour les options données (correspondances, évitements, marche). `None` s'il
+    /// n'existe aucun trajet partant après `earliest` et arrivé à temps.
+    pub fn latest_departure(
+        &self,
+        from: &Place,
+        to: &Place,
+        opts: &PlanOptions,
+        earliest: u32,
+        deadline: u32,
+    ) -> Result<Option<u32>> {
+        let tt = self.timetable();
+        let day = self.check_request(from, to, opts)?;
+        let modes: Vec<Mode> = opts
+            .avoid_modes
+            .iter()
+            .filter_map(|&m| Mode::from_u32(m))
+            .collect();
+        let avoid = Avoid::new(&tt, &opts.avoid_lines, &modes, &opts.avoid_stations);
+        let mut query = Query {
+            origins: self.endpoints(from, opts),
+            targets: self.endpoints(to, opts),
+            day,
+            depart: earliest,
+            max_transfers: opts.max_transfers,
+        };
+        if query.origins.is_empty() || query.targets.is_empty() {
+            return Ok(None);
+        }
+        let mut raptor = Raptor::new(&tt);
+        let mut arrive_at = |t: u32, q: &mut Query| -> u32 {
+            q.depart = t;
+            raptor
+                .route(q, &avoid)
+                .iter()
+                .map(|j| j.arrive)
+                .min()
+                .unwrap_or(u32::MAX)
+        };
+        // Recherche exponentielle en remontant depuis l'heure voulue (fenêtres de
+        // 15, 30, 60… min) : le plus souvent quelques passes suffisent. Puis
+        // dichotomie entre le dernier départ qui convient et le premier qui ne
+        // convient pas.
+        let mut window = 15u32;
+        let mut too_late = deadline.saturating_add(1);
+        let mut lo = loop {
+            let t = deadline.saturating_sub(window).max(earliest);
+            if arrive_at(t, &mut query) <= deadline {
+                break t;
+            }
+            if t == earliest {
+                return Ok(None);
+            }
+            too_late = t;
+            window = window.saturating_mul(2);
+        };
+        let mut hi = too_late - 1;
+        while lo < hi {
+            let mid = lo + (hi - lo).div_ceil(2);
+            if arrive_at(mid, &mut query) <= deadline {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        Ok(Some(lo))
+    }
+
+    /// « Arriver à » : `opts.minutes` est l'heure d'arrivée voulue. Le départ le
+    /// plus tardif possible est trouvé exactement (`latest_departure`, depuis
+    /// minuit du jour demandé) ; on y ajoute les propositions « Suggérés » des
+    /// 40 minutes qui précèdent, pour la diversité. Ne restent que les trajets
+    /// arrivés à temps ; pour une même signature commerciale, le départ le plus
+    /// tardif. Tri : sans bus d'abord, puis départ le plus tardif, puis
+    /// correspondances. Limite : un départ la veille (avant minuit) n'est pas
+    /// représentable dans le repère du jour demandé.
     pub fn suggest_arrive_by(
         &self,
         from: Place,
@@ -529,13 +702,38 @@ impl Engine {
             minutes: m,
             ..opts.clone()
         };
-        // Durée du plus rapide, mesurée sur un départ deux heures plus tôt.
-        let probe = self.suggest(from.clone(), to.clone(), &at(deadline.saturating_sub(120)))?;
-        let Some(duration) = probe.iter().map(|p| p.arrive - p.depart).min() else {
+        self.check_request(&from, &to, opts)?;
+        let Some(latest) = self.latest_departure(&from, &to, opts, 0, deadline)? else {
             return Ok(Vec::new());
         };
-        let latest = deadline.saturating_sub(duration);
-        let mut found: Vec<JourneyPlan> = probe;
+        // Variante sans bus : souvent proposée en premier, avec son propre départ au plus tard.
+        let mut no_bus = opts.clone();
+        if !no_bus.avoid_modes.contains(&(Mode::Bus as u32)) {
+            no_bus.avoid_modes.push(Mode::Bus as u32);
+        }
+        let latest_no_bus = self.latest_departure(&from, &to, &no_bus, 0, deadline)?;
+        let mut found: Vec<JourneyPlan> = Vec::new();
+        found.extend(self.plan(
+            from.clone(),
+            to.clone(),
+            &PlanOptions {
+                departures: 0,
+                ..at(latest)
+            },
+        )?);
+        if let Some(t) = latest_no_bus {
+            found.extend(
+                self.plan(
+                    from.clone(),
+                    to.clone(),
+                    &PlanOptions {
+                        departures: 0,
+                        ..no_bus.clone()
+                    }
+                    .with_minutes(t),
+                )?,
+            );
+        }
         for back in [0, SPAN / 2] {
             found.extend(self.suggest(
                 from.clone(),
@@ -544,10 +742,9 @@ impl Engine {
             )?);
         }
         found.retain(|p| p.arrive <= deadline);
-        let seq = |p: &JourneyPlan| -> Vec<u32> { p.legs.iter().filter_map(|l| l.line).collect() };
         found.sort_by_key(|p| (std::cmp::Reverse(p.depart), p.arrive, p.transfers));
         let mut seen = std::collections::HashSet::new();
-        found.retain(|p| seen.insert(seq(p)));
+        found.retain(|p| seen.insert(plan_signature(p)));
         let has_bus = |p: &JourneyPlan| {
             p.legs
                 .iter()
@@ -570,7 +767,9 @@ impl Engine {
 
     /// Prochains départs d'une gare entre `minutes` et `minutes + horizon`,
     /// au plus `per_direction` par couple (ligne, terminus), triés par heure.
-    /// Sert à « Autour de moi » et à la composition manuelle d'un trajet.
+    /// Courses de la veille (après minuit), du jour et du lendemain, toutes dans
+    /// le repère du jour demandé (C03). Seules les positions où la montée est
+    /// permise comptent. Sert à « Autour de moi » et à la composition manuelle.
     pub fn departures(
         &self,
         station: u32,
@@ -581,30 +780,43 @@ impl Engine {
     ) -> Result<Vec<Departure>> {
         let tt = self.timetable();
         let day = self.check_day(epoch_day)?;
-        let station_of = |stop: u32| tt.stop_station[stop as usize];
-        let mut found: Vec<Departure> = Vec::new();
+        if minutes > MAX_QUERY_MINUTES || horizon > MAX_HORIZON || per_direction > MAX_PER_DIRECTION
+        {
+            return Err(Error::Invalid("paramètre invalide : départs".into()));
+        }
         let Some(stops) = self.station_stops.get(station as usize) else {
-            return Ok(found);
+            return Err(Error::Invalid("gare inconnue".into()));
         };
+        let station_of = |stop: u32| tt.stop_station[stop as usize];
+        let dataset_id = tt.dataset_id();
+        let (from, to) = (minutes, minutes + horizon);
+        let mut found: Vec<Departure> = Vec::new();
         for &stop in stops {
             for sr in tt.routes_at(stop as usize) {
                 let (r, p) = (sr.route as usize, sr.pos as usize);
                 let route_stops = tt.route_stops(r);
-                if p + 1 >= route_stops.len() {
-                    continue; // terminus : on ne monte pas
+                if p + 1 >= route_stops.len() || !tt.can_board(r, p) {
+                    continue; // terminus ou montée interdite
                 }
                 let direction = station_of(route_stops[route_stops.len() - 1]);
-                for (offset, d) in [(-1i8, day.checked_sub(1)), (0, Some(day))] {
-                    let Some(d) = d else { continue };
+                for offset in [-1i8, 0, 1] {
+                    let Some(d) = day.checked_add_signed(offset as i32) else {
+                        continue;
+                    };
                     if d >= tt.header.num_days.min(carbogo_raptor::format::MAX_DAYS) {
                         continue;
                     }
-                    let shift = if offset < 0 { 1440 } else { 0 };
-                    let (from, to) = (minutes + shift, minutes + horizon + shift);
                     let mut taken = 0;
+                    // Départs croissants avec k : les `per_direction` premiers suffisent.
                     for k in 0..tt.route_n_trips(r) {
-                        let dep = tt.departures[tt.time_index(r, k, p)] as u32;
-                        if dep < from || dep > to || !tt.trip_runs(r, k, d) {
+                        let raw = tt.departures[tt.time_index(r, k, p)] as u32;
+                        let Some(dep) = query_minutes(raw, offset) else {
+                            continue;
+                        };
+                        if dep > to {
+                            break;
+                        }
+                        if dep < from || !tt.trip_runs(r, k, d) {
                             continue;
                         }
                         found.push(Departure {
@@ -615,7 +827,8 @@ impl Engine {
                             pos: p as u32,
                             from_station: station,
                             direction,
-                            depart: dep - shift,
+                            depart: dep,
+                            dataset_id,
                         });
                         taken += 1;
                         if taken >= per_direction {
@@ -635,6 +848,29 @@ impl Engine {
         Ok(found)
     }
 
+    /// Vérifie qu'un départ vient de ce paquet et qu'il est cohérent (C10, C36) :
+    /// même génération, course et position existantes, ligne et gare de montée
+    /// conformes au paquet, montée permise.
+    fn check_departure(&self, tt: &Timetable, dep: &Departure) -> Result<usize> {
+        if dep.dataset_id != tt.dataset_id() {
+            return Err(Error::Invalid(
+                "course d'un autre paquet horaires : relancez la recherche".into(),
+            ));
+        }
+        let r = self.check_trip(tt, dep.route, dep.trip, dep.pos)?;
+        let stops = tt.route_stops(r);
+        if tt.route_line[r] != dep.line
+            || tt.stop_station[stops[dep.pos as usize] as usize] != dep.from_station
+            || !(-1..=1).contains(&dep.day_offset)
+            || !tt.can_board(r, dep.pos as usize)
+        {
+            return Err(Error::Invalid(
+                "départ incohérent avec le paquet horaires".into(),
+            ));
+        }
+        Ok(r)
+    }
+
     fn check_trip(&self, tt: &Timetable, route: u32, trip: u32, pos: u32) -> Result<usize> {
         let r = route as usize;
         if r >= tt.n_routes()
@@ -646,59 +882,69 @@ impl Engine {
         Ok(r)
     }
 
-    /// Arrêts suivants d'une course après la position `pos`, avec l'heure
-    /// d'arrivée dans le repère du jour de la requête.
+    /// Arrêts suivants d'une course après la position `pos` où l'on peut
+    /// descendre, avec l'heure d'arrivée dans le repère du jour de la requête.
     pub fn trip_stops(&self, dep: &Departure) -> Result<Vec<TripStop>> {
         let tt = self.timetable();
-        let r = self.check_trip(&tt, dep.route, dep.trip, dep.pos)?;
-        let shift = if dep.day_offset < 0 { 1440 } else { 0 };
+        let r = self.check_departure(&tt, dep)?;
         let stops = tt.route_stops(r);
-        Ok(((dep.pos as usize + 1)..stops.len())
-            .map(|p| TripStop {
-                station: tt.stop_station[stops[p] as usize],
-                pos: p as u32,
-                arrive: (tt.arrivals[tt.time_index(r, dep.trip as usize, p)] as u32)
-                    .saturating_sub(shift),
+        ((dep.pos as usize + 1)..stops.len())
+            .filter(|&p| tt.can_alight(r, p))
+            .map(|p| {
+                let raw = tt.arrivals[tt.time_index(r, dep.trip as usize, p)] as u32;
+                Ok(TripStop {
+                    station: tt.stop_station[stops[p] as usize],
+                    pos: p as u32,
+                    arrive: query_minutes(raw, dep.day_offset).ok_or_else(|| {
+                        Error::Invalid("heure hors du repère de la requête".into())
+                    })?,
+                })
             })
-            .collect())
+            .collect()
     }
 
     /// Étape « en véhicule » d'une course, de `dep.pos` jusqu'à `to_pos`.
     pub fn ride_leg(&self, dep: &Departure, to_pos: u32) -> Result<JourneyLeg> {
         let tt = self.timetable();
-        let r = self.check_trip(&tt, dep.route, dep.trip, to_pos)?;
+        let r = self.check_departure(&tt, dep)?;
+        self.check_trip(&tt, dep.route, dep.trip, to_pos)?;
         if to_pos <= dep.pos {
             return Err(Error::Invalid("arrêt de descente avant la montée".into()));
         }
-        let shift = if dep.day_offset < 0 { 1440 } else { 0 };
+        if !tt.can_alight(r, to_pos as usize) {
+            return Err(Error::Invalid("descente interdite à cet arrêt".into()));
+        }
         let stops = tt.route_stops(r);
         let station = |p: usize| tt.stop_station[stops[p] as usize];
         let k = dep.trip as usize;
+        let at = |raw: u16| {
+            query_minutes(raw as u32, dep.day_offset)
+                .ok_or_else(|| Error::Invalid("heure hors du repère de la requête".into()))
+        };
+        let times = (dep.pos as usize..=to_pos as usize)
+            .map(|p| {
+                let i = tt.time_index(r, k, p);
+                at(if p == dep.pos as usize {
+                    tt.departures[i]
+                } else {
+                    tt.arrivals[i]
+                })
+            })
+            .collect::<Result<Vec<u32>>>()?;
         Ok(JourneyLeg {
             kind: LegKind::Ride,
             line: Some(tt.route_line[r]),
             from_station: Some(station(dep.pos as usize)),
             to_station: Some(station(to_pos as usize)),
             direction: Some(station(stops.len() - 1)),
-            depart: (tt.departures[tt.time_index(r, k, dep.pos as usize)] as u32)
-                .saturating_sub(shift),
-            arrive: (tt.arrivals[tt.time_index(r, k, to_pos as usize)] as u32)
-                .saturating_sub(shift),
+            depart: times[0],
+            arrive: *times.last().unwrap(),
             stops: to_pos - dep.pos,
             path: (dep.pos as usize..=to_pos as usize)
                 .map(|p| self.station_pos(station(p)))
                 .collect(),
             stations: (dep.pos as usize..=to_pos as usize).map(station).collect(),
-            times: (dep.pos as usize..=to_pos as usize)
-                .map(|p| {
-                    let v = if p == dep.pos as usize {
-                        tt.departures[tt.time_index(r, k, p)]
-                    } else {
-                        tt.arrivals[tt.time_index(r, k, p)]
-                    };
-                    (v as u32).saturating_sub(shift)
-                })
-                .collect(),
+            times,
         })
     }
 
@@ -943,4 +1189,128 @@ fn walk_of(j: &carbogo_raptor::Journey) -> u32 {
             Leg::Ride { .. } => 0,
         })
         .sum()
+}
+
+/// Trie les trajets par arrivée, retire les doublons exacts (mêmes courses,
+/// mêmes positions, même accès) puis les trajets strictement dominés. Deux
+/// trajets aux mêmes heures par des lignes différentes restent (C04).
+fn prune(mut journeys: Vec<carbogo_raptor::Journey>) -> Vec<carbogo_raptor::Journey> {
+    journeys.sort_by_key(|j| (j.arrive, j.transfers, std::cmp::Reverse(j.depart)));
+    // Doublons : même trajet exact (mêmes courses, mêmes positions, même accès).
+    // Deux trajets aux mêmes heures par des lignes différentes restent (C04).
+    let mut seen = std::collections::HashSet::new();
+    journeys.retain(|j| seen.insert(exact_signature(j)));
+    // Retire les trajets dominés : partir plus tôt pour arriver plus tard avec
+    // autant de changements, avec au moins une inégalité stricte.
+    let mut kept: Vec<carbogo_raptor::Journey> = Vec::new();
+    for j in journeys {
+        if !kept.iter().any(|k| {
+            k.depart >= j.depart
+                && k.arrive <= j.arrive
+                && k.transfers <= j.transfers
+                && (k.depart > j.depart || k.arrive < j.arrive || k.transfers < j.transfers)
+        }) {
+            kept.push(j);
+        }
+    }
+    kept
+}
+
+/// Identité exacte d'un trajet : chaque étape (course, jour, positions, accès,
+/// marche), pour ne retirer que de vrais doublons.
+fn exact_signature(j: &carbogo_raptor::Journey) -> Vec<(u8, u32, u32, i8, u32, u32)> {
+    j.legs
+        .iter()
+        .map(|l| match *l {
+            Leg::Access { to, minutes } => (0, to, minutes, 0, 0, 0),
+            Leg::Ride {
+                route,
+                trip,
+                day_offset,
+                board_pos,
+                alight_pos,
+                ..
+            } => (1, route, trip, day_offset, board_pos, alight_pos),
+            Leg::Walk { from, to, minutes } => (2, from, to, 0, minutes, 0),
+            Leg::Egress { from, minutes } => (3, from, minutes, 0, 0, 0),
+        })
+        .collect()
+}
+
+/// Signature commerciale : (ligne, gare de montée, gare de descente) de chaque
+/// étape en véhicule ; deux départs de la même signature sont des « départs
+/// suivants » d'un même trajet.
+fn commercial_signature(tt: &Timetable, j: &carbogo_raptor::Journey) -> Vec<(u32, u32, u32)> {
+    j.rides()
+        .filter_map(|l| match *l {
+            Leg::Ride {
+                route, from, to, ..
+            } => Some((
+                tt.route_line[route as usize],
+                tt.stop_station[from as usize],
+                tt.stop_station[to as usize],
+            )),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Signature commerciale d'un trajet décrit (voir `commercial_signature`).
+fn plan_signature(p: &JourneyPlan) -> Vec<(u32, u32, u32)> {
+    p.legs
+        .iter()
+        .filter(|l| l.kind == LegKind::Ride)
+        .map(|l| {
+            (
+                l.line.unwrap_or(u32::MAX),
+                l.from_station.unwrap_or(u32::MAX),
+                l.to_station.unwrap_or(u32::MAX),
+            )
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use carbogo_raptor::Journey;
+
+    fn ride(route: u32) -> Journey {
+        Journey {
+            legs: vec![Leg::Ride {
+                route,
+                trip: 0,
+                day_offset: 0,
+                from: route * 2,
+                to: route * 2 + 1,
+                board_pos: 0,
+                alight_pos: 1,
+                depart: 480,
+                arrive: 490,
+            }],
+            depart: 480,
+            arrive: 490,
+            transfers: 0,
+        }
+    }
+
+    /// C04 : deux trajets aux mêmes heures par des courses différentes restent ;
+    /// un doublon exact et un trajet strictement dominé sont retirés.
+    #[test]
+    fn memes_heures_lignes_differentes() {
+        let mut late = ride(2);
+        late.depart = 470;
+        if let Leg::Ride { depart, .. } = &mut late.legs[0] {
+            *depart = 470;
+        }
+        let kept = prune(vec![ride(0), ride(1), ride(0), late]);
+        let routes: Vec<u32> = kept
+            .iter()
+            .map(|j| match j.legs[0] {
+                Leg::Ride { route, .. } => route,
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(routes, [0, 1]);
+    }
 }

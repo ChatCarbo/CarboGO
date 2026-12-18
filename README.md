@@ -213,10 +213,10 @@ Le dossier `out/` contient (tailles du 11/12/2026 : 1,5 Mo + 7,9 Mo compressés)
 
 | Fichier | Contenu |
 |---|---|
-| `network.sqlite` | lignes, gares (regroupées), recherche FTS5 sans accents, tracés, quais, affluence estimée |
-| `timetable.bin` | tous les horaires : métro, RER, Transilien, TER, tram, câble et tous les bus |
+| `network.sqlite` | lignes, gares (regroupées), index FTS5 des noms (la recherche de l'app se fait en mémoire sur les mots sans accents), tracés, quais, affluence estimée, identifiant de génération |
+| `timetable.bin` | tous les horaires : métro, RER, Transilien, TER, tram, câble et tous les bus ; format 2 : restrictions de montée et de descente, identifiant de génération commun avec `network.sqlite` |
 | `*.zst` | versions compressées, publiées pour l'app |
-| `manifest.json` | version, jours couverts, tailles et empreintes SHA-256 |
+| `manifest.json` | format, identifiant de génération, version, jours couverts, tailles et empreintes SHA-256 (intégrité, pas authenticité) |
 | `rapport.md` | mesures : tailles, lignes ferrées, gares hors forfait Navigo, TER, affluence, temps de calcul |
 
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
@@ -230,7 +230,7 @@ pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`.
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
 affiche le rapport dans le
-résumé de l'exécution et publie le paquet sur la release `donnees-v1`
+résumé de l'exécution et publie le paquet sur la release `donnees-v<format>` (`donnees-v2` depuis l'audit de décembre 2026)
 ([`.github/scripts/publier-donnees.sh`](.github/scripts/publier-donnees.sh)) :
 
 - fichiers nommés avec leur version, manifeste envoyé en dernier, la version
@@ -250,6 +250,19 @@ un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 rapides pour 0, 1, 2… correspondances, avec des lignes, modes et gares à éviter,
 et les courses de la veille qui circulent après minuit.
 
+Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
+
+- heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le
+  haut, départs vers le bas, pour ne jamais proposer une correspondance impossible ;
+- courses du lendemain prises en compte jusqu'à 4 h après l'heure de départ demandée ;
+- `pickup_type` / `drop_off_type` = 1 respectés, correspondances interdites
+  (`transfer_type` = 3) appliquées ; courses de `frequencies.txt` écartées (signalé
+  dans `rapport.md`) ;
+- « Arriver à » : départ le plus tardif exact pour les options données, mais pas de
+  départ la veille de la date demandée ;
+- le paquet ne garde pas les `trip_id` GTFS : le temps réel n'est rapproché que
+  prudemment (ligne, heure prévue à 90 s, destination), sans certitude.
+
 ```sh
 # temps de calcul sur un vrai paquet (médiane, 95e centile)
 cargo run --release -p carbogo-raptor --example mesure -- out/timetable.bin
@@ -266,7 +279,8 @@ téléphone ; paquet de 7 jours, un mardi) :
 **RAPTOR seul**, 1 000 requêtes entre gares tirées au hasard (756 avec un trajet) :
 14,8 ms en médiane, 23,5 ms au 95e centile, 30,1 ms au pire.
 
-**Recherche complète de l'app** sur des trajets types, médiane de 5 essais. « Partir à »
+**Recherche complète de l'app** sur des trajets types, médiane de 5 essais (mesures
+antérieures à l'audit de décembre 2026, qui a changé « Arriver à » : à refaire). « Partir à »
 enchaîne jusqu'à 18 passes RAPTOR (départs suivants, trajet sans bus, alternatives qui
 évitent chacune une ligne) ; « Arriver à » refait la recherche plusieurs fois pour
 trouver le départ le plus tardif.

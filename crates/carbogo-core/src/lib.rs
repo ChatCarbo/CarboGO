@@ -12,6 +12,7 @@ pub use co2::Co2Factors;
 pub use crowd::{CarPosition, Placement};
 pub use engine::{
     Departure, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanCo2, PlanOptions, TripStop,
+    query_minutes, valid_point,
 };
 pub use network::{Line, Network, Station, area_number};
 
@@ -36,10 +37,52 @@ pub fn distance_m(a: (f64, f64), b: (f64, f64)) -> f64 {
     let dla = la2 - la1;
     let dlo = (b.1 - a.1).to_radians();
     let h = (dla / 2.0).sin().powi(2) + la1.cos() * la2.cos() * (dlo / 2.0).sin().powi(2);
-    2.0 * r * h.sqrt().asin()
+    // Borne : les arrondis peuvent pousser h hors de [0, 1] pour deux points antipodaux.
+    2.0 * r * h.clamp(0.0, 1.0).sqrt().asin()
 }
 
-/// Minutes de marche estimées : distance × 1,3 à 4,5 km/h (75 m/min).
+/// Minutes de marche estimées : distance × 1,3 à `speed_m_per_min` (75 m/min =
+/// 4,5 km/h). Une distance nulle compte une minute (traverser la gare). Une
+/// vitesse ou une distance invalide (non finie, vitesse nulle ou négative) donne
+/// `u32::MAX` : jamais atteignable, plutôt qu'une durée fausse ; les entrées de
+/// l'app sont refusées avant (`PlanOptions::validate`).
 pub fn walk_minutes(dist_m: f64, speed_m_per_min: f64) -> u32 {
-    ((dist_m * 1.3 / speed_m_per_min).ceil() as u32).max(1)
+    if !(dist_m.is_finite()
+        && dist_m >= 0.0
+        && speed_m_per_min.is_finite()
+        && speed_m_per_min > 0.0)
+    {
+        return u32::MAX;
+    }
+    let m = (dist_m * 1.3 / speed_m_per_min).ceil();
+    if m >= u32::MAX as f64 {
+        u32::MAX
+    } else {
+        (m as u32).max(1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C09 : vitesses et distances invalides, distance nulle, points extrêmes.
+    #[test]
+    fn marche_et_distances() {
+        assert_eq!(walk_minutes(750.0, 75.0), 13);
+        assert_eq!(walk_minutes(0.0, 75.0), 1);
+        for (d, v) in [
+            (100.0, 0.0),
+            (100.0, -1.0),
+            (100.0, f64::NAN),
+            (f64::INFINITY, 75.0),
+            (-5.0, 75.0),
+        ] {
+            assert_eq!(walk_minutes(d, v), u32::MAX, "{d} {v}");
+        }
+        assert_eq!(distance_m((48.8, 2.3), (48.8, 2.3)), 0.0);
+        let antipode = distance_m((0.0, 0.0), (0.0, 180.0));
+        assert!((antipode - std::f64::consts::PI * 6_371_000.0).abs() < 1.0);
+        assert!(distance_m((90.0, 0.0), (-90.0, 0.0)).is_finite());
+    }
 }

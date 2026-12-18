@@ -25,16 +25,35 @@
 //! | line_mode          | u32                  | n_lines               |
 //! | arrivals           | u16 (minutes)        | n_times (+ bourrage)  |
 //! | departures         | u16 (minutes)        | n_times (+ bourrage)  |
+//! | route_stop_flags   | u8 (version 2)       | n_route_stops (+ b.)  |
+//!
+//! `route_stop_flags` (format 2) : restrictions GTFS par route et position,
+//! bit 0 = montée interdite (`pickup_type` ≠ 0), bit 1 = descente interdite
+//! (`drop_off_type` ≠ 0). Le constructeur sépare en routes distinctes les
+//! courses dont les restrictions diffèrent : elles valent donc pour toutes les
+//! courses de la route. Un paquet de format 1 n'a pas cette section (tout est
+//! permis) ni d'identifiant de génération (`dataset_id` nul).
 //!
 //! Les horaires de la course `k` (0 = première de la route) à la position `p`
 //! de la route `r` sont à `route_times_idx[r] + k * nb_arrêts(r) + p`.
 //! Les heures sont en minutes depuis minuit du jour de service et peuvent
-//! dépasser 1440 (courses après minuit, comme dans le GTFS).
+//! dépasser 1440 (courses après minuit, comme dans le GTFS). Le constructeur
+//! arrondit les arrivées à la minute supérieure et les départs à la minute
+//! inférieure : une correspondance possible en minutes l'est aussi à la seconde
+//! près. À un même arrêt, le départ peut donc précéder l'arrivée d'une minute.
 
 use bytemuck::{Pod, Zeroable};
 
 pub const MAGIC: [u8; 4] = *b"CGTT";
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
+/// Plus ancienne version encore lue (paquets déjà installés sur les téléphones).
+pub const MIN_VERSION: u32 = 1;
+/// Montée interdite à cette position de la route.
+pub const NO_PICKUP: u8 = 1;
+/// Descente interdite à cette position de la route.
+pub const NO_DROP_OFF: u8 = 2;
+/// Durée maximale d'une correspondance à pied (minutes), contrôlée à l'ouverture.
+pub const MAX_TRANSFER_MIN: u32 = 24 * 60;
 /// Nombre maximal de jours de service représentables (bits d'un `u32`).
 pub const MAX_DAYS: u32 = 32;
 
@@ -96,7 +115,17 @@ pub struct Header {
     pub n_transfers: u32,
     pub n_calendars: u32,
     pub n_lines: u32,
-    pub reserved: [u32; 3],
+    /// Identifiant de génération (format 2), commun au paquet horaires, à la base
+    /// réseau (`meta.dataset_id`) et au manifeste : deux fichiers de générations
+    /// différentes sont refusés ensemble. Mots de poids faible puis fort ; 0 en format 1.
+    pub dataset_id: [u32; 2],
+    pub reserved: u32,
+}
+
+impl Header {
+    pub fn dataset_id(&self) -> u64 {
+        self.dataset_id[0] as u64 | (self.dataset_id[1] as u64) << 32
+    }
 }
 
 /// Une route qui dessert un arrêt, et la position de l'arrêt dans cette route.
@@ -121,7 +150,7 @@ pub enum FormatError {
     Truncated,
     #[error("ce n'est pas un paquet horaires CarboGo")]
     BadMagic,
-    #[error("version de format {0} non prise en charge (attendu {VERSION})")]
+    #[error("version de format {0} non prise en charge (attendu {MIN_VERSION} à {VERSION})")]
     BadVersion(u32),
     #[error("données mal alignées en mémoire")]
     Misaligned,
@@ -148,6 +177,8 @@ pub struct Timetable<'a> {
     pub line_mode: &'a [u32],
     pub arrivals: &'a [u16],
     pub departures: &'a [u16],
+    /// Vide en format 1 (aucune restriction).
+    pub route_stop_flags: &'a [u8],
 }
 
 struct Cursor<'a> {
@@ -156,9 +187,13 @@ struct Cursor<'a> {
 }
 
 impl<'a> Cursor<'a> {
+    /// `n` éléments de type `T`, puis bourrage jusqu'au multiple de 4. Toutes les
+    /// tailles viennent de l'en-tête : calculs vérifiés, y compris sur 32 bits.
     fn take<T: Pod>(&mut self, n: usize) -> Result<&'a [T], FormatError> {
-        let bytes = n * size_of::<T>();
-        let padded = bytes.next_multiple_of(4);
+        let bytes = n
+            .checked_mul(size_of::<T>())
+            .ok_or(FormatError::Truncated)?;
+        let padded = bytes.checked_add(3).ok_or(FormatError::Truncated)? & !3;
         let end = self.pos.checked_add(padded).ok_or(FormatError::Truncated)?;
         if end > self.buf.len() {
             return Err(FormatError::Truncated);
@@ -181,31 +216,45 @@ impl<'a> Timetable<'a> {
         if header.magic != MAGIC {
             return Err(FormatError::BadMagic);
         }
-        if header.version != VERSION {
+        if !(MIN_VERSION..=VERSION).contains(&header.version) {
             return Err(FormatError::BadVersion(header.version));
         }
         let h = header;
         let (s, r) = (h.n_stops as usize, h.n_routes as usize);
+        let plus_one = |n: usize| n.checked_add(1).ok_or(FormatError::Truncated);
+        let (s1, r1) = (plus_one(s)?, plus_one(r)?);
         let mut c = Cursor { buf, pos: hsize };
-        let tt = Timetable {
+        let mut tt = Timetable {
             header,
             stop_station: c.take(s)?,
-            stop_routes_idx: c.take(s + 1)?,
+            stop_routes_idx: c.take(s1)?,
             stop_routes: c.take(h.n_stop_routes as usize)?,
-            transfers_idx: c.take(s + 1)?,
+            transfers_idx: c.take(s1)?,
             transfers: c.take(h.n_transfers as usize)?,
-            route_stops_idx: c.take(r + 1)?,
+            route_stops_idx: c.take(r1)?,
             route_stops: c.take(h.n_route_stops as usize)?,
-            route_trips_idx: c.take(r + 1)?,
+            route_trips_idx: c.take(r1)?,
             route_line: c.take(r)?,
-            route_times_idx: c.take(r + 1)?,
+            route_times_idx: c.take(r1)?,
             trip_calendar: c.take(h.n_trips as usize)?,
             calendars: c.take(h.n_calendars as usize)?,
             line_mode: c.take(h.n_lines as usize)?,
             arrivals: c.take(h.n_times as usize)?,
             departures: c.take(h.n_times as usize)?,
+            route_stop_flags: &[],
         };
+        if h.version >= 2 {
+            tt.route_stop_flags = c.take(h.n_route_stops as usize)?;
+        }
         tt.validate()?;
+        Ok(tt)
+    }
+
+    /// Lecture avec la vérification complète (`validate_indices`), à faire une
+    /// fois par génération, à l'ouverture du moteur ou avant publication.
+    pub fn from_bytes_checked(buf: &'a [u8]) -> Result<Self, FormatError> {
+        let tt = Self::from_bytes(buf)?;
+        tt.validate_indices()?;
         Ok(tt)
     }
 
@@ -230,35 +279,123 @@ impl<'a> Timetable<'a> {
         Ok(())
     }
 
-    /// Vérification complète des indices (parcourt tout le fichier). La lecture
-    /// ne fait que des contrôles de taille, en temps constant ; un indice faux
-    /// provoquerait au pire une panique, jamais une lecture hors du fichier.
-    /// Le constructeur de paquets appelle cette vérification avant publication.
+    /// Vérification complète (parcourt tout le fichier, une fois par génération) :
+    /// tableaux d'index (premier 0, croissants, dernier = taille), références
+    /// croisées, calendriers, modes, horaires croissants le long des courses et
+    /// sans dépassement entre courses d'une route. Après elle, aucun accesseur ne
+    /// peut paniquer ni lire hors du fichier, et RAPTOR peut chercher les courses
+    /// par dichotomie. La lecture simple (`from_bytes`) ne fait que les contrôles
+    /// de taille, en temps constant.
     pub fn validate_indices(&self) -> Result<(), FormatError> {
         use FormatError::Inconsistent as E;
-        let n_stops = self.header.n_stops;
+        let h = &self.header;
+        if h.num_days == 0 || h.num_days > MAX_DAYS {
+            return Err(E("nombre de jours hors de 1..=32"));
+        }
+        if h.start_day.checked_add(h.num_days).is_none() {
+            return Err(E("premier jour hors bornes"));
+        }
+        for (v, len, name) in [
+            (
+                self.stop_routes_idx,
+                self.stop_routes.len(),
+                "stop_routes_idx",
+            ),
+            (self.transfers_idx, self.transfers.len(), "transfers_idx"),
+            (
+                self.route_stops_idx,
+                self.route_stops.len(),
+                "route_stops_idx",
+            ),
+            (
+                self.route_trips_idx,
+                self.trip_calendar.len(),
+                "route_trips_idx",
+            ),
+            (self.route_times_idx, self.arrivals.len(), "route_times_idx"),
+        ] {
+            if !valid_offsets(v, len) {
+                return Err(E(name));
+            }
+        }
+        let n_stops = h.n_stops;
         if self.route_stops.iter().any(|&s| s >= n_stops) {
             return Err(E("route_stops hors bornes"));
         }
-        if self.transfers.iter().any(|t| t.to >= n_stops) {
+        if self
+            .transfers
+            .iter()
+            .any(|t| t.to >= n_stops || t.minutes > MAX_TRANSFER_MIN)
+        {
             return Err(E("transfers hors bornes"));
         }
-        if self.route_line.iter().any(|&l| l >= self.header.n_lines) {
+        if self.route_line.iter().any(|&l| l >= h.n_lines) {
             return Err(E("route_line hors bornes"));
         }
-        if self
-            .trip_calendar
-            .iter()
-            .any(|&c| c >= self.header.n_calendars)
-        {
+        if self.line_mode.iter().any(|&m| Mode::from_u32(m).is_none()) {
+            return Err(E("mode inconnu"));
+        }
+        if self.trip_calendar.iter().any(|&c| c >= h.n_calendars) {
             return Err(E("trip_calendar hors bornes"));
         }
-        for r in 0..self.header.n_routes as usize {
+        if h.num_days < 32 && self.calendars.iter().any(|&c| c >> h.num_days != 0) {
+            return Err(E("calendrier au-delà des jours couverts"));
+        }
+        if !self.route_stop_flags.is_empty()
+            && self.route_stop_flags.len() != self.route_stops.len()
+        {
+            return Err(E("route_stop_flags"));
+        }
+        // Chaque (route, position) une fois et une seule dans l'index par arrêt.
+        if self.stop_routes.len() != self.route_stops.len() {
+            return Err(E("stop_routes incomplet"));
+        }
+        let mut seen = vec![false; self.route_stops.len()];
+        for stop in 0..self.n_stops() {
+            for sr in self.routes_at(stop) {
+                let r = sr.route as usize;
+                if r >= self.n_routes() {
+                    return Err(E("stop_routes : route hors bornes"));
+                }
+                let stops = self.route_stops(r);
+                if sr.pos as usize >= stops.len() || stops[sr.pos as usize] as usize != stop {
+                    return Err(E("stop_routes incohérent avec route_stops"));
+                }
+                let g = self.route_stops_idx[r] as usize + sr.pos as usize;
+                if std::mem::replace(&mut seen[g], true) {
+                    return Err(E("stop_routes en double"));
+                }
+            }
+        }
+        for r in 0..self.n_routes() {
             let n_st = (self.route_stops_idx[r + 1] - self.route_stops_idx[r]) as usize;
             let n_tr = (self.route_trips_idx[r + 1] - self.route_trips_idx[r]) as usize;
             let n_ti = (self.route_times_idx[r + 1] - self.route_times_idx[r]) as usize;
-            if n_st * n_tr != n_ti {
+            if n_st < 2 || n_st.checked_mul(n_tr) != Some(n_ti) {
                 return Err(E("taille des horaires d'une route"));
+            }
+            let base = self.route_times_idx[r] as usize;
+            let (arr, dep) = (
+                &self.arrivals[base..base + n_ti],
+                &self.departures[base..base + n_ti],
+            );
+            for k in 0..n_tr {
+                let (a, d) = (
+                    &arr[k * n_st..(k + 1) * n_st],
+                    &dep[k * n_st..(k + 1) * n_st],
+                );
+                for p in 0..n_st {
+                    // Départ arrondi vers le bas, arrivée vers le haut : une minute d'écart au plus.
+                    if (d[p] as u32) + 1 < a[p] as u32 || (p + 1 < n_st && a[p + 1] < d[p]) {
+                        return Err(E("horaires décroissants le long d'une course"));
+                    }
+                }
+                if k > 0 {
+                    let prev = (k - 1) * n_st;
+                    if (0..n_st).any(|p| dep[prev + p] > d[p] || arr[prev + p] > a[p]) {
+                        return Err(E("courses qui se dépassent dans une route"));
+                    }
+                }
             }
         }
         Ok(())
@@ -306,6 +443,38 @@ impl<'a> Timetable<'a> {
     pub fn route_mode(&self, r: usize) -> Option<Mode> {
         Mode::from_u32(self.line_mode[self.route_line[r] as usize])
     }
+
+    #[inline]
+    fn stop_flags(&self, r: usize, p: usize) -> u8 {
+        if self.route_stop_flags.is_empty() {
+            0
+        } else {
+            self.route_stop_flags[self.route_stops_idx[r] as usize + p]
+        }
+    }
+
+    /// Peut-on monter à la position `p` de la route `r` (`pickup_type` GTFS) ?
+    #[inline]
+    pub fn can_board(&self, r: usize, p: usize) -> bool {
+        self.stop_flags(r, p) & NO_PICKUP == 0
+    }
+
+    /// Peut-on descendre à la position `p` de la route `r` (`drop_off_type` GTFS) ?
+    #[inline]
+    pub fn can_alight(&self, r: usize, p: usize) -> bool {
+        self.stop_flags(r, p) & NO_DROP_OFF == 0
+    }
+
+    pub fn dataset_id(&self) -> u64 {
+        self.header.dataset_id()
+    }
+}
+
+/// Tableau d'index CSR valide : premier 0, croissant, dernier = taille du tableau indexé.
+fn valid_offsets(offsets: &[u32], expected_len: usize) -> bool {
+    offsets.first() == Some(&0)
+        && offsets.windows(2).all(|w| w[0] <= w[1])
+        && offsets.last().is_some_and(|&v| v as usize == expected_len)
 }
 
 /// Contenu d'un paquet horaires en mémoire, prêt à être sérialisé.
@@ -328,6 +497,9 @@ pub struct TimetableData {
     pub line_mode: Vec<u32>,
     pub arrivals: Vec<u16>,
     pub departures: Vec<u16>,
+    /// Restrictions par route et position (`NO_PICKUP`, `NO_DROP_OFF`) ; vide = aucune.
+    pub route_stop_flags: Vec<u8>,
+    pub dataset_id: u64,
 }
 
 impl TimetableData {
@@ -346,7 +518,8 @@ impl TimetableData {
             n_transfers: self.transfers.len() as u32,
             n_calendars: self.calendars.len() as u32,
             n_lines: self.line_mode.len() as u32,
-            reserved: [0; 3],
+            dataset_id: [self.dataset_id as u32, (self.dataset_id >> 32) as u32],
+            reserved: 0,
         };
         let mut out = Vec::new();
         out.extend_from_slice(bytemuck::bytes_of(&header));
@@ -371,6 +544,11 @@ impl TimetableData {
         put(&mut out, &self.line_mode);
         put(&mut out, &self.arrivals);
         put(&mut out, &self.departures);
+        if self.route_stop_flags.is_empty() {
+            put(&mut out, &vec![0u8; self.route_stops.len()]);
+        } else {
+            put(&mut out, &self.route_stop_flags);
+        }
         out
     }
 }
@@ -418,6 +596,8 @@ mod tests {
             line_mode: vec![Mode::Metro as u32],
             arrivals: vec![480, 483, 487, 490, 493, 497],
             departures: vec![480, 484, 487, 490, 494, 497],
+            route_stop_flags: Vec::new(),
+            dataset_id: 0x0123_4567_89ab_cdef,
         }
     }
 
@@ -454,5 +634,139 @@ mod tests {
             Timetable::from_bytes(b.as_bytes()),
             Err(FormatError::BadMagic)
         ));
+    }
+
+    fn checked(d: &TimetableData) -> Result<(), FormatError> {
+        let b = AlignedBytes::new(&d.to_bytes());
+        Timetable::from_bytes_checked(b.as_bytes()).map(|_| ())
+    }
+
+    /// D01 / C17 : chaque incohérence est refusée par la vérification complète.
+    #[test]
+    fn verification_complete() {
+        assert!(checked(&sample()).is_ok());
+        type Mutation = Box<dyn Fn(&mut TimetableData)>;
+        let cases: Vec<(&str, Mutation)> = vec![
+            (
+                "offsets décroissants",
+                Box::new(|d| d.stop_routes_idx = vec![0, 2, 1, 3]),
+            ),
+            (
+                "premier offset non nul",
+                Box::new(|d| d.transfers_idx = vec![1, 1, 1, 1]),
+            ),
+            (
+                "StopRoute hors borne",
+                Box::new(|d| d.stop_routes[0].pos = 7),
+            ),
+            (
+                "StopRoute incohérent",
+                Box::new(|d| d.stop_routes.swap(0, 1)),
+            ),
+            (
+                "StopRoute route inconnue",
+                Box::new(|d| d.stop_routes[0].route = 9),
+            ),
+            ("calendrier inconnu", Box::new(|d| d.trip_calendar[1] = 5)),
+            (
+                "calendrier hors fenêtre",
+                Box::new(|d| d.calendars[0] = 1 << 20),
+            ),
+            ("0 jour", Box::new(|d| d.num_days = 0)),
+            ("33 jours", Box::new(|d| d.num_days = 33)),
+            ("horaires décroissants", Box::new(|d| d.arrivals[2] = 470)),
+            (
+                "courses qui se dépassent",
+                Box::new(|d| d.departures[3] = 470),
+            ),
+            (
+                "correspondance hors borne",
+                Box::new(|d| d.transfers[0].to = 3),
+            ),
+            (
+                "correspondance trop longue",
+                Box::new(|d| d.transfers[0].minutes = 100_000),
+            ),
+            ("mode inconnu", Box::new(|d| d.line_mode[0] = 99)),
+            ("ligne inconnue", Box::new(|d| d.route_line[0] = 1)),
+            ("arrêt inconnu", Box::new(|d| d.route_stops[2] = 3)),
+        ];
+        for (name, f) in cases {
+            let mut d = sample();
+            f(&mut d);
+            assert!(checked(&d).is_err(), "{name} accepté");
+        }
+    }
+
+    /// C18 : tailles extrêmes dans l'en-tête : erreur, jamais de dépassement.
+    #[test]
+    fn tailles_extremes() {
+        let bytes = sample().to_bytes();
+        for field in 4..13 {
+            for v in [u32::MAX, u32::MAX - 1, 1 << 31, 1 << 30] {
+                let mut b = bytes.clone();
+                b[field * 4..field * 4 + 4].copy_from_slice(&v.to_le_bytes());
+                let a = AlignedBytes::new(&b);
+                assert!(
+                    Timetable::from_bytes_checked(a.as_bytes()).is_err(),
+                    "champ {field} = {v}"
+                );
+            }
+        }
+    }
+
+    /// Ancien format 1 (sans restrictions ni identifiant) toujours lu.
+    #[test]
+    fn lit_le_format_1() {
+        let d = sample();
+        let mut b = d.to_bytes();
+        b[4..8].copy_from_slice(&1u32.to_le_bytes());
+        b[52..60].fill(0);
+        let flags = d.route_stops.len().next_multiple_of(4);
+        b.truncate(b.len() - flags);
+        let a = AlignedBytes::new(&b);
+        let tt = Timetable::from_bytes_checked(a.as_bytes()).unwrap();
+        assert_eq!(tt.header.version, 1);
+        assert!(tt.route_stop_flags.is_empty() && tt.can_board(0, 1) && tt.can_alight(0, 1));
+        assert_eq!(tt.dataset_id(), 0);
+        let a = AlignedBytes::new(&d.to_bytes());
+        assert_eq!(
+            Timetable::from_bytes(a.as_bytes()).unwrap().dataset_id(),
+            0x0123_4567_89ab_cdef
+        );
+    }
+
+    /// Mutations aléatoires d'un paquet valide : lecture vérifiée sans panique, et
+    /// un paquet accepté se parcourt sans panique.
+    #[test]
+    fn mutations_sans_panique() {
+        let base = sample().to_bytes();
+        let mut rng = crate::synth::Rng::new(5);
+        for _ in 0..20_000 {
+            let mut b = base.clone();
+            for _ in 0..rng.range(1, 4) {
+                let i = rng.range(0, b.len() as u32) as usize;
+                b[i] = rng.next_u64() as u8;
+            }
+            let cut = if rng.range(0, 10) == 0 {
+                rng.range(0, b.len() as u32) as usize
+            } else {
+                b.len()
+            };
+            let a = AlignedBytes::new(&b[..cut]);
+            if let Ok(tt) = Timetable::from_bytes_checked(a.as_bytes()) {
+                let mut r = crate::Raptor::new(&tt);
+                for s in 0..tt.n_stops() as u32 {
+                    let q = crate::Query {
+                        origins: vec![(s, 0)],
+                        targets: vec![((s + 1) % tt.n_stops() as u32, 1)],
+                        day: rng.range(0, tt.header.num_days),
+                        depart: rng.range(0, 1500),
+                        max_transfers: 3,
+                    };
+                    let _ = r.route(&q, &crate::Avoid::none(&tt));
+                }
+            }
+        }
     }
 }

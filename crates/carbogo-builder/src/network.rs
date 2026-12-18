@@ -134,7 +134,8 @@ pub fn write(
         }
         let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
         let mut sl = tx.prepare("INSERT INTO station_lines VALUES (?1, ?2)")?;
-        let mut sa = tx.prepare("INSERT OR IGNORE INTO station_areas VALUES (?1, ?2)")?;
+        // Une zone d'arrêt appartient à une seule gare : une collision est une erreur.
+        let mut sa = tx.prepare("INSERT INTO station_areas VALUES (?1, ?2)")?;
         for (i, s) in m.stations.iter().enumerate() {
             st.execute(params![i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo])?;
             for a in &s.areas {
@@ -169,6 +170,74 @@ pub fn write(
     tx.execute_batch("INSERT INTO stations_fts(stations_fts) VALUES ('rebuild');")?;
     tx.commit()?;
     db.execute_batch("PRAGMA optimize; VACUUM;")?;
+    Ok(())
+}
+
+/// Contrôles avant publication (C33) : intégrité SQLite, index denses, références
+/// des gares, lignes et zones, et accord avec le paquet horaires (identifiant de
+/// génération, gares des arrêts, lignes des routes).
+pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
+    use anyhow::{bail, ensure};
+    let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let ok: String = db.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
+    ensure!(ok == "ok", "intégrité SQLite : {ok}");
+    let count = |sql: &str| -> Result<i64> { Ok(db.query_row(sql, [], |r| r.get(0))?) };
+    let n_lines = count("SELECT COUNT(*) FROM lines")?;
+    let n_stations = count("SELECT COUNT(*) FROM stations")?;
+    ensure!(
+        count(
+            "SELECT COUNT(*) FROM lines WHERE line_idx < 0 OR line_idx >= (SELECT COUNT(*) FROM lines)"
+        )? == 0,
+        "line_idx non dense"
+    );
+    ensure!(
+        count(
+            "SELECT COUNT(*) FROM stations WHERE station_idx < 0 OR station_idx >= (SELECT COUNT(*) FROM stations)"
+        )? == 0,
+        "station_idx non dense"
+    );
+    for (sql, what) in [
+        (
+            "SELECT COUNT(*) FROM station_lines WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR line_idx NOT IN (SELECT line_idx FROM lines)",
+            "station_lines",
+        ),
+        (
+            "SELECT COUNT(*) FROM station_areas WHERE station_idx NOT IN (SELECT station_idx FROM stations)",
+            "station_areas",
+        ),
+        (
+            "SELECT COUNT(*) FROM quays WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR line_idx NOT IN (SELECT line_idx FROM lines)",
+            "quays",
+        ),
+        (
+            "SELECT COUNT(*) FROM crowd WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR length(levels) != 24 OR levels GLOB '*[^0-4]*'",
+            "crowd",
+        ),
+        (
+            "SELECT COUNT(*) FROM line_shapes WHERE line_idx NOT IN (SELECT line_idx FROM lines)",
+            "line_shapes",
+        ),
+        (
+            "SELECT COUNT(*) FROM stations WHERE NOT (lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180)",
+            "coordonnées des gares",
+        ),
+    ] {
+        ensure!(count(sql)? == 0, "références invalides dans {what}");
+    }
+    let id: String = db.query_row("SELECT value FROM meta WHERE key = 'dataset_id'", [], |r| {
+        r.get(0)
+    })?;
+    if id != format!("{:016x}", tt.dataset_id()) {
+        bail!("dataset_id différent entre network.sqlite ({id}) et timetable.bin");
+    }
+    ensure!(
+        tt.header.n_lines as i64 == n_lines,
+        "nombre de lignes différent du paquet horaires"
+    );
+    ensure!(
+        tt.stop_station.iter().all(|&s| (s as i64) < n_stations),
+        "arrêt rattaché à une gare inconnue"
+    );
     Ok(())
 }
 
@@ -279,29 +348,43 @@ fn enc(v: i64, out: &mut String) {
 
 /// Niveaux d'affluence par gare regroupée : les entrées des zones de
 /// correspondance d'une même gare s'additionnent.
+/// Les numéros de zone sont normalisés comme côté validations (dernier segment
+/// de l'identifiant) ; un numéro rattaché à deux gares différentes est
+/// ambigu et ignoré plutôt que fusionné. Les seuils sont recalculés sur les gares
+/// regroupées, la population réellement affichée.
 pub fn crowd_by_station(m: &Model, c: &CrowdData) -> Vec<(u32, [[u8; 24]; DAY_TYPES])> {
-    let mut by_zdc: HashMap<&str, u32> = HashMap::new();
+    let mut by_zdc: HashMap<&str, Option<u32>> = HashMap::new();
     for (i, s) in m.stations.iter().enumerate() {
         for a in s.areas.iter().chain(std::iter::once(&s.stop_id)) {
-            if let Some(n) = a.rsplit(':').next() {
-                by_zdc.insert(n, i as u32);
+            let n = a.trim_end_matches(':').rsplit(':').next().unwrap_or("");
+            if n.is_empty() {
+                continue;
+            }
+            let e = by_zdc.entry(n).or_insert(Some(i as u32));
+            if *e != Some(i as u32) {
+                *e = None;
             }
         }
     }
-    let mut sums: HashMap<u32, [[u32; 24]; DAY_TYPES]> = HashMap::new();
+    type Sums = ([[u32; 24]; DAY_TYPES], [[bool; 24]; DAY_TYPES]);
+    let mut sums: HashMap<u32, Sums> = HashMap::new();
     for z in &c.stations {
-        if let Some(&s) = by_zdc.get(z.zdc.as_str()) {
-            let e = sums.entry(s).or_insert([[0; 24]; DAY_TYPES]);
-            for t in 0..DAY_TYPES {
-                for h in 0..24 {
-                    e[t][h] += z.entries[t][h];
+        if let Some(&Some(s)) = by_zdc.get(z.zdc.as_str()) {
+            let e = sums
+                .entry(s)
+                .or_insert(([[0; 24]; DAY_TYPES], [[false; 24]; DAY_TYPES]));
+            for (t, (row, known)) in z.entries.iter().zip(&z.known).enumerate() {
+                for (h, (&v, &k)) in row.iter().zip(known).enumerate() {
+                    e.0[t][h] += v;
+                    e.1[t][h] |= k;
                 }
             }
         }
     }
+    let thresholds = validations::thresholds_of(sums.values().map(|s| &s.0));
     let mut out: Vec<_> = sums
         .into_iter()
-        .map(|(s, e)| (s, validations::levels_of(&e, c.thresholds)))
+        .map(|(s, (e, k))| (s, validations::levels_of(&e, &k, thresholds)))
         .collect();
     out.sort_by_key(|x| x.0);
     out
@@ -310,6 +393,47 @@ pub fn crowd_by_station(m: &Model, c: &CrowdData) -> Vec<(u32, [[u8; 24]; DAY_TY
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Une zone rattachée à deux gares (identifiants qui se terminent pareil) est
+    /// ambiguë : pas d'affluence attribuée plutôt qu'une fusion.
+    #[test]
+    fn zone_ambigue_ignoree() {
+        use crate::build::{Model, Station, Stats};
+        let st = |id: &str, areas: &[&str]| Station {
+            stop_id: id.into(),
+            areas: areas.iter().map(|a| a.to_string()).collect(),
+            name: id.into(),
+            lat: 48.8,
+            lon: 2.3,
+            navigo: true,
+            lines: vec![],
+        };
+        let m = Model {
+            lines: vec![],
+            stations: vec![
+                st("IDFM:1", &["IDFM:71264"]),
+                st("IDFM:2", &["STIF:StopArea:SP:71264:"]),
+                st("IDFM:3", &["IDFM:5"]),
+            ],
+            patterns: vec![],
+            timetable: Default::default(),
+            stats: Stats::default(),
+            quays: vec![],
+            navigo_zones_known: true,
+        };
+        let z = |zdc: &str| crate::validations::Crowd {
+            zdc: zdc.into(),
+            levels: [[0; 24]; DAY_TYPES],
+            entries: [[100; 24]; DAY_TYPES],
+            known: [[true; 24]; DAY_TYPES],
+        };
+        let c = CrowdData {
+            stations: vec![z("71264"), z("5")],
+            ..Default::default()
+        };
+        let out = crowd_by_station(&m, &c);
+        assert_eq!(out.iter().map(|x| x.0).collect::<Vec<_>>(), vec![2]);
+    }
 
     #[test]
     fn polyline_reference_google() {

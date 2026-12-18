@@ -2,7 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import android.content.Context
 import io.github.chatcarbo.carbogo.core.CarboGo
-import io.github.chatcarbo.carbogo.core.decompressZstd
+import io.github.chatcarbo.carbogo.core.decompressZstdChecked
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -78,8 +78,13 @@ data class DataManifest(
  * retrouvés par les zones d'arrêt IDFM et l'identifiant des lignes.
  */
 object CarboData {
-    /** Format de paquet lu par cette version de l'app (DATA_FORMAT du builder). */
-    const val FORMAT = 1
+    /**
+     * Format de paquet lu par cette version de l'app (DATA_FORMAT du builder).
+     * Format 2 : identifiant de génération commun aux deux fichiers, restrictions
+     * de montée et de descente. Un paquet installé de format 1 est remplacé par
+     * celui de l'APK ; la release « donnees-v1 » reste pour les anciennes versions.
+     */
+    const val FORMAT = 2
     private val FILES = listOf("network.sqlite", "timetable.bin")
 
     private fun dir(context: Context) = File(context.filesDir, "data")
@@ -123,7 +128,15 @@ object CarboData {
         val best = listOfNotNull(current, bundled, staged).maxWithOrNull(DataManifest.ORDER) ?: return null
         if (current != null && best.raw == current.raw) {
             if (staged != null && !staged.newerThan(current)) stagingDir(context).deleteRecursively()
-            return CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+            try {
+                return CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+            } catch (e: Exception) {
+                // Paquet installé illisible ou fichiers de générations différentes (C05) :
+                // on revient à celui de l'APK.
+                if (bundled == null) throw e
+                installBundled(context)
+                return CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+            }
         }
 
         // Le paquet change : on note d'abord les gares et lignes des favoris et évitements.
@@ -154,6 +167,9 @@ object CarboData {
     private fun installStaged(context: Context, m: DataManifest) {
         val src = stagingDir(context)
         val d = dir(context)
+        // Manifeste effacé d'abord : une installation interrompue entre les deux
+        // renommages ne passe pas pour un paquet complet (C05).
+        File(d, "manifest.json").delete()
         for (name in FILES) {
             if (!File(src, name).renameTo(File(d, name))) throw IOException("installation de $name")
         }
@@ -164,13 +180,20 @@ object CarboData {
     private fun installBundled(context: Context) {
         val d = dir(context)
         val raw = context.assets.open("data/manifest.json").bufferedReader().use { it.readText() }
+        val m = DataManifest.parse(raw) ?: throw IOException("manifeste de l'APK illisible")
+        File(d, "manifest.json").delete()
         for (name in FILES) {
+            val f = m.files.firstOrNull { it.name == name } ?: throw IOException("$name absent du manifeste")
             val tmp = File(context.cacheDir, "$name.zst")
-            context.assets.open("data/$name.zst").use { input ->
-                tmp.outputStream().use { input.copyTo(it) }
+            try {
+                context.assets.open("data/$name.zst").use { input ->
+                    tmp.outputStream().use { input.copyTo(it) }
+                }
+                // Taille et empreinte vérifiées avant de remplacer le fichier (C34).
+                decompressZstdChecked(tmp.path, File(d, name).path, f.size.toULong(), f.sha256)
+            } finally {
+                tmp.delete()
             }
-            decompressZstd(tmp.path, File(d, name).path)
-            tmp.delete()
         }
         writeManifest(d, raw)
     }

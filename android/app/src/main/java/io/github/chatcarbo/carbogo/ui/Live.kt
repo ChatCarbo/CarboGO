@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Disruption
+import io.github.chatcarbo.carbogo.LiveMatch
 import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
@@ -80,15 +81,15 @@ private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
 
 fun clock(epochS: Long): String = Instant.ofEpochSecond(epochS).atZone(PARIS).format(HM)
 
-fun legLive(leg: LegInfo, s: PlannerState): LegLive? {
+/** [terminus] : nom du terminus de l'étape, pour écarter un train de sens inverse (C39). */
+fun legLive(leg: LegInfo, s: PlannerState, terminus: String?): LegLive? {
     if (s.dayOffset != 0) return null
     val station = leg.fromStation ?: return null
     val lineId = leg.line?.let { s.lines[it]?.id } ?: return null
     val visits = s.live[station]?.visits?.filter { it.line == lineId } ?: return null
     if (visits.isEmpty()) return null
     val planned = LocalDate.now(PARIS).atStartOfDay(PARIS).plusMinutes(leg.depart.toLong()).toEpochSecond()
-    val match = visits.filter { it.aimedS != null }.minByOrNull { kotlin.math.abs(it.aimedS!! - planned) }
-        ?.takeIf { kotlin.math.abs(it.aimedS!! - planned) <= 90 }
+    val match = LiveMatch.match(visits, lineId, planned, terminus)
     val now = System.currentTimeMillis() / 1000
     return LegLive(match, visits.filter { !it.cancelled && it.expectedS >= now - 30 }.take(3))
 }
@@ -111,8 +112,8 @@ fun MatchStatus(v: Visit) {
 
 /** Ligne temps réel d'une étape dans le détail : état du départ et prochains passages. */
 @Composable
-fun LegLiveRow(leg: LegInfo, s: PlannerState) {
-    val live = legLive(leg, s)
+fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
+    val live = legLive(leg, s, terminus)
     val station = leg.fromStation
     when {
         live != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

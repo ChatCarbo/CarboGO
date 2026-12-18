@@ -114,6 +114,12 @@ export function parisStamp(date = new Date()) {
   return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}${p.second}`;
 }
 
+/** Horodatage de période PRIM lisible (« 20261214T221500 »), sinon null. */
+export function periodStamp(s) {
+  const t = String(s ?? "").trim();
+  return /^\d{8}T\d{6}$/.test(t) ? t : null;
+}
+
 /**
  * Info trafic globale (disruptions_bulk v2) réduite :
  * { v, updated, disruptions: { id: { sev, cause, title, msg, periods } },
@@ -125,7 +131,9 @@ export function reduceDisruptions(json, now = new Date()) {
   const disruptions = {};
   for (const d of json?.disruptions ?? []) {
     const periods = (d.applicationPeriods ?? [])
-      .map((p) => [p.begin ?? "", p.end ?? "99991231T235959"])
+      // Début illisible : déjà commencée ; fin absente, vide ou illisible : pas
+      // encore finie. Une comparaison de chaînes sur un autre format serait fausse (C40).
+      .map((p) => [periodStamp(p.begin) ?? "", periodStamp(p.end) ?? "99991231T235959"])
       .filter(([, end]) => end >= stamp);
     if (!d.id || !periods.length) continue;
     disruptions[d.id] = {

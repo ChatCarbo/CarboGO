@@ -94,3 +94,89 @@ test("train long ou court", () => {
   assert.equal(trainLength({ JourneyNote: [] }), null);
   assert.equal(trainLength({}), null);
 });
+
+// C40 : bornes des périodes, dates absentes ou illisibles, périodes multiples,
+// changement d'heure.
+test("info trafic : bornes et dates", () => {
+  const now = new Date("2026-12-14T21:00:00Z"); // 20261214T220000 à Paris
+  const d = (id, periods) => ({ id, severity: "DISTURBED", title: id, applicationPeriods: periods });
+  const out = reduceDisruptions(
+    {
+      disruptions: [
+        d("fin-a-l-instant", [{ begin: "20261214T200000", end: "20261214T220000" }]),
+        d("finie-une-seconde-avant", [{ begin: "20261214T200000", end: "20261214T215959" }]),
+        d("debut-a-l-instant", [{ begin: "20261214T220000", end: "20261214T230000" }]),
+        d("future", [{ begin: "20261220T000000", end: "20261221T000000" }]),
+        d("fin-vide", [{ begin: "20261214T200000", end: "" }]),
+        d("fin-absente", [{ begin: "20261214T200000" }]),
+        d("fin-illisible", [{ begin: "20261214T200000", end: "2026-12-14T21:00:00" }]),
+        d("debut-illisible", [{ begin: "demain", end: "20261214T230000" }]),
+        d("plusieurs", [
+          { begin: "20261201T000000", end: "20261202T000000" },
+          { begin: "20261215T000000", end: "20261216T000000" },
+        ]),
+        d("sans-periode", []),
+      ],
+      lines: [],
+    },
+    now,
+  );
+  assert.deepEqual(Object.keys(out.disruptions).sort(), [
+    "debut-a-l-instant",
+    "debut-illisible",
+    "fin-a-l-instant",
+    "fin-absente",
+    "fin-illisible",
+    "fin-vide",
+    "future",
+    "plusieurs",
+  ]);
+  // Période terminée retirée, période à venir gardée ; dates illisibles bornées
+  // prudemment (déjà commencée, pas encore finie).
+  assert.deepEqual(out.disruptions.plusieurs.periods, [["20261215T000000", "20261216T000000"]]);
+  assert.deepEqual(out.disruptions["fin-illisible"].periods, [["20261214T200000", "99991231T235959"]]);
+  assert.deepEqual(out.disruptions["debut-illisible"].periods, [["", "20261214T230000"]]);
+  // Heure de Paris aux changements d'heure (mars : +1 h -> +2 h ; octobre : retour à +1 h).
+  assert.equal(parisStamp(new Date("2026-03-29T00:59:59Z")), "20260329T015959");
+  assert.equal(parisStamp(new Date("2026-03-29T01:00:00Z")), "20260329T030000");
+  assert.equal(parisStamp(new Date("2026-10-25T00:30:00Z")), "20261025T023000");
+  assert.equal(parisStamp(new Date("2026-10-25T01:30:00Z")), "20261025T023000");
+});
+
+// C39 : deux trains de la même ligne et destination à quelques minutes, sans
+// heure prévue, supprimé sans heure attendue, doublon, changement de quai.
+test("prochains passages : cas limites", () => {
+  const nowS = Date.parse("2026-12-14T07:00:00Z") / 1000;
+  const v = (call, extra = {}) => ({
+    MonitoredVehicleJourney: { LineRef: { value: "STIF:Line::C01742:" }, DestinationName: [{ value: "Chessy" }], MonitoredCall: call, ...extra },
+  });
+  const json = {
+    Siri: {
+      ServiceDelivery: {
+        StopMonitoringDelivery: [
+          {
+            MonitoredStopVisit: [
+              v({ AimedDepartureTime: "2026-12-14T07:05:00Z", ExpectedDepartureTime: "2026-12-14T07:06:00Z", DeparturePlatformName: { value: "1" } }),
+              v({ AimedDepartureTime: "2026-12-14T07:08:00Z", ExpectedDepartureTime: "2026-12-14T07:08:00Z", DeparturePlatformName: { value: "2" } }),
+              v({ ExpectedDepartureTime: "2026-12-14T07:10:00Z" }),
+              v({ AimedDepartureTime: "2026-12-14T07:12:00Z", DepartureStatus: "cancelled" }),
+              v({ AimedDepartureTime: "2026-12-14T07:05:00Z", ExpectedDepartureTime: "2026-12-14T07:06:00Z", DeparturePlatformName: { value: "1" } }),
+              v({}),
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const out = reduceStopMonitoring(json, nowS);
+  const at = (iso) => Date.parse(iso) / 1000;
+  // Les deux trains proches restent distincts, chacun avec son quai.
+  const two = out.filter((x) => x.a === at("2026-12-14T07:05:00Z") || x.a === at("2026-12-14T07:08:00Z"));
+  assert.deepEqual(two.map((x) => x.q).sort(), ["1", "1", "2"]);
+  // Sans heure prévue : a = null, heure estimée gardée.
+  assert.ok(out.some((x) => x.a === null && x.e === at("2026-12-14T07:10:00Z")));
+  // Supprimé sans heure attendue : gardé, à l'heure prévue, avec son état.
+  assert.ok(out.some((x) => x.s === "cancelled" && x.e === at("2026-12-14T07:12:00Z")));
+  // Sans aucune heure : ignoré.
+  assert.equal(out.length, 5);
+});

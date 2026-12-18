@@ -30,8 +30,42 @@ pub struct Params {
     pub days: u32,
 }
 
+/// Masque des `days` premiers jours (32 jours : tous les bits).
+pub fn all_days(days: u32) -> u32 {
+    if days >= 32 {
+        u32::MAX
+    } else {
+        (1u32 << days) - 1
+    }
+}
+
+/// Paramètres sensés : sinon le générateur produirait un paquet invalide.
+pub fn check(p: &Params) -> Result<(), &'static str> {
+    if p.days == 0 || p.days > crate::format::MAX_DAYS {
+        return Err("days doit être dans 1..=32");
+    }
+    if p.routes > 0 && p.stops < 2 {
+        return Err("il faut au moins 2 arrêts");
+    }
+    if p.stops_per_route.0 < 2 || p.stops_per_route.0 > p.stops_per_route.1 {
+        return Err("stops_per_route : 2 <= min <= max");
+    }
+    if p.trips_per_route.0 > p.trips_per_route.1 {
+        return Err("trips_per_route : min <= max");
+    }
+    // Pire cas : départ 1 500 min, 30 min d'intervalle, 6 min par arrêt.
+    let worst = 1500u64 + p.trips_per_route.1 as u64 * 30 + p.stops_per_route.1 as u64 * 7;
+    if worst > u16::MAX as u64 {
+        return Err("horaires au-delà de u16");
+    }
+    Ok(())
+}
+
 /// Réseau aléatoire valide : courses sans dépassement, horaires croissants.
+/// Quelques routes circulent la nuit (départs après 24 h), certaines positions
+/// interdisent la montée ou la descente, et les correspondances sont dirigées.
 pub fn network(p: &Params, seed: u64) -> TimetableData {
+    check(p).expect("paramètres du réseau synthétique");
     let mut rng = Rng::new(seed);
     let n = p.stops as usize;
     let mut d = TimetableData {
@@ -41,9 +75,10 @@ pub fn network(p: &Params, seed: u64) -> TimetableData {
     };
     d.stop_station = (0..p.stops).collect();
     d.calendars = vec![
-        (1 << p.days) - 1,
-        0b0101_0101_0101_0101 & ((1 << p.days) - 1),
+        all_days(p.days),
+        0x5555_5555 & all_days(p.days),
         0b1,
+        1 << (p.days - 1),
     ];
     d.line_mode = (0..p.routes)
         .map(|i| Mode::ALL[(i % 7) as usize] as u32)
@@ -66,8 +101,27 @@ pub fn network(p: &Params, seed: u64) -> TimetableData {
         let hops: Vec<u16> = (1..len).map(|_| rng.range(1, 6) as u16).collect();
         let dwell: Vec<u16> = (0..len).map(|_| rng.range(0, 2) as u16).collect();
         let n_trips = rng.range(p.trips_per_route.0, p.trips_per_route.1 + 1);
-        let mut start = rng.range(300, 600) as u16;
+        // Une route sur huit circule la nuit, à cheval sur minuit.
+        let night = rng.range(0, 8) == 0;
+        let mut start = if night {
+            rng.range(1300, 1500)
+        } else {
+            rng.range(300, 600)
+        } as u16;
         let headway = rng.range(3, 30) as u16;
+        if night && start >= 1440 + 5 {
+            // Course rapide du petit matin, qu'une course de la veille partie
+            // plus tôt (dans le repère du jour) peut dépasser : cas R02.
+            let mut t = start - 1440 + rng.range(0, 5) as u16;
+            for i in 0..len as usize {
+                if i > 0 {
+                    t += 1;
+                }
+                d.arrivals.push(t);
+                d.departures.push(t);
+            }
+            d.trip_calendar.push(rng.range(0, 4));
+        }
         for _ in 0..n_trips {
             let mut t = start;
             for i in 0..len as usize {
@@ -78,8 +132,16 @@ pub fn network(p: &Params, seed: u64) -> TimetableData {
                 t += dwell[i];
                 d.departures.push(t);
             }
-            d.trip_calendar.push(rng.range(0, 3));
+            d.trip_calendar.push(rng.range(0, 4));
             start += headway;
+        }
+        // Restrictions : une position sur dix interdit la montée ou la descente.
+        for _ in 0..len {
+            d.route_stop_flags.push(match rng.range(0, 20) {
+                0 => crate::format::NO_PICKUP,
+                1 => crate::format::NO_DROP_OFF,
+                _ => 0,
+            });
         }
         for (pos, &s) in stops.iter().enumerate() {
             by_stop[s as usize].push(StopRoute {

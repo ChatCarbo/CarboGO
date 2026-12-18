@@ -154,10 +154,28 @@ pub struct Route {
 pub struct Stop {
     pub id: String,
     pub name: String,
+    /// Coordonnées ; `NaN` si absentes, illisibles ou hors bornes (voir `has_coords`),
+    /// complétées par celles de la zone d'arrêt parente quand elle en a.
     pub lat: f64,
     pub lon: f64,
     pub parent: Option<String>,
     pub zone_id: String,
+}
+
+impl Stop {
+    pub fn has_coords(&self) -> bool {
+        valid_coords(self.lat, self.lon)
+    }
+}
+
+/// Coordonnées finies, dans les bornes du globe, et pas le point (0, 0) que
+/// produisent les champs vides de certains exports.
+pub fn valid_coords(lat: f64, lon: f64) -> bool {
+    lat.is_finite()
+        && lon.is_finite()
+        && (-90.0..=90.0).contains(&lat)
+        && (-180.0..=180.0).contains(&lon)
+        && !(lat == 0.0 && lon == 0.0)
 }
 
 #[derive(Debug, Clone)]
@@ -176,6 +194,11 @@ pub struct StopTime {
     pub stop: u32,
     pub arr: Option<u32>,
     pub dep: Option<u32>,
+    /// `pickup_type` et `drop_off_type` GTFS (0 régulier, 1 interdit, 2 et 3 sur réservation).
+    pub pickup: u8,
+    pub drop_off: u8,
+    /// `shape_dist_traveled`, s'il est renseigné (interpolation des heures manquantes).
+    pub dist: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -183,6 +206,31 @@ pub struct GtfsTransfer {
     pub from: u32,
     pub to: u32,
     pub seconds: Option<u32>,
+    /// `transfer_type` 3 : correspondance impossible de `from` vers `to` (sens unique).
+    pub forbidden: bool,
+}
+
+/// Anomalies relevées à la lecture, reprises dans `rapport.md`.
+#[derive(Debug, Default, Clone)]
+pub struct Diagnostics {
+    /// Arrêts aux coordonnées absentes ou invalides (sans parent pour les compléter).
+    pub stops_bad_coords: Vec<String>,
+    /// Arrêts complétés par les coordonnées de leur zone d'arrêt parente.
+    pub stops_coords_from_parent: usize,
+    /// Horaires illisibles (« 8:65 », « 25:00:00:00 »…) : la course est écartée.
+    pub bad_times: Vec<String>,
+    /// stop_sequence en double dans une course : la course est écartée.
+    pub duplicate_sequences: usize,
+    /// Lignes de stop_times.txt dont la course est inconnue.
+    pub stop_times_unknown_trip: usize,
+    /// Services utilisés par des courses mais absents de calendar.txt et calendar_dates.txt.
+    pub services_without_calendar: Vec<String>,
+    /// Courses décrites par frequencies.txt : écartées (pas de départs inventés).
+    pub frequency_trips: usize,
+    /// Règles de transfers.txt propres à une ligne ou une course (non appliquées).
+    pub transfers_route_or_trip_specific: usize,
+    /// Règles de transfers.txt vers des arrêts inconnus.
+    pub transfers_unknown_stop: usize,
 }
 
 /// Calendrier d'un service : jours de la semaine et dates d'exception.
@@ -225,14 +273,38 @@ pub struct Gtfs {
     /// Tracés `shapes.txt` (lat, lon) triés, s'ils existent.
     pub shapes: Vec<Vec<(f64, f64)>>,
     pub has_frequencies: bool,
+    /// Courses de frequencies.txt (horaires-types, sans départs exacts).
+    pub frequency_trip: Vec<bool>,
+    /// Courses écartées à la lecture (horaire illisible, stop_sequence en double).
+    pub invalid_trip: Vec<bool>,
+    pub diagnostics: Diagnostics,
 }
 
-pub fn parse_time(s: &str) -> Option<u32> {
-    let mut it = s.split(':');
-    let h: u32 = it.next()?.trim().parse().ok()?;
-    let m: u32 = it.next()?.parse().ok()?;
-    let sec: u32 = it.next().map_or(Some(0), |x| x.parse().ok())?;
-    Some(h * 3600 + m * 60 + sec)
+/// Heure GTFS « HH:MM:SS » (heures au-delà de 24 permises) en secondes depuis
+/// minuit. `Ok(None)` : champ vide (heure à interpoler) ; `Err` : champ illisible.
+pub fn parse_time(s: &str) -> std::result::Result<Option<u32>, String> {
+    let s = s.trim();
+    if s.is_empty() {
+        return Ok(None);
+    }
+    let bad = || format!("heure illisible : « {s} »");
+    let parts: Vec<&str> = s.split(':').collect();
+    if parts.len() != 3
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err(bad());
+    }
+    let n = |x: &str| x.parse::<u32>().map_err(|_| bad());
+    let (h, m, sec) = (n(parts[0])?, n(parts[1])?, n(parts[2])?);
+    if m >= 60 || sec >= 60 || parts[1].len() != 2 || parts[2].len() != 2 {
+        return Err(bad());
+    }
+    h.checked_mul(3600)
+        .and_then(|v| v.checked_add(m * 60 + sec))
+        .map(Some)
+        .ok_or_else(bad)
 }
 
 fn parse_color(s: &str, default: u32) -> u32 {
@@ -278,7 +350,16 @@ impl Gtfs {
                 t.opt("route_sort_order"),
             );
             t.for_each(|r| {
-                route_ids.insert(r.s(id).to_string(), g.routes.len() as u32);
+                let rid = r.s(id);
+                if rid.is_empty() {
+                    bail!("route_id vide");
+                }
+                if route_ids
+                    .insert(rid.to_string(), g.routes.len() as u32)
+                    .is_some()
+                {
+                    bail!("route_id en double : {rid}");
+                }
                 g.routes.push(Route {
                     id: r.s(id).to_string(),
                     agency_id: r.os(ag).to_string(),
@@ -304,18 +385,52 @@ impl Gtfs {
             );
             let (par, zone) = (t.opt("parent_station"), t.opt("zone_id"));
             t.for_each(|r| {
-                stop_ids.insert(r.s(id).to_string(), g.stops.len() as u32);
+                let sid = r.s(id);
+                if sid.is_empty() {
+                    bail!("stop_id vide");
+                }
+                if stop_ids
+                    .insert(sid.to_string(), g.stops.len() as u32)
+                    .is_some()
+                {
+                    bail!("stop_id en double : {sid}");
+                }
                 let parent = r.os(par);
+                let (la, lo) = (
+                    r.s(lat).parse::<f64>().unwrap_or(f64::NAN),
+                    r.s(lon).parse::<f64>().unwrap_or(f64::NAN),
+                );
+                let ok = valid_coords(la, lo);
                 g.stops.push(Stop {
-                    id: r.s(id).to_string(),
+                    id: sid.to_string(),
                     name: r.s(name).to_string(),
-                    lat: r.s(lat).parse().unwrap_or(0.0),
-                    lon: r.s(lon).parse().unwrap_or(0.0),
+                    lat: if ok { la } else { f64::NAN },
+                    lon: if ok { lo } else { f64::NAN },
                     parent: (!parent.is_empty()).then(|| parent.to_string()),
                     zone_id: r.os(zone).to_string(),
                 });
                 Ok(())
             })?;
+            // Coordonnées manquantes : celles de la zone d'arrêt parente, sinon diagnostic.
+            for i in 0..g.stops.len() {
+                if g.stops[i].has_coords() {
+                    continue;
+                }
+                let from_parent = g.stops[i]
+                    .parent
+                    .as_deref()
+                    .and_then(|p| stop_ids.get(p))
+                    .map(|&p| (g.stops[p as usize].lat, g.stops[p as usize].lon))
+                    .filter(|&(la, lo)| valid_coords(la, lo));
+                match from_parent {
+                    Some((la, lo)) => {
+                        g.stops[i].lat = la;
+                        g.stops[i].lon = lo;
+                        g.diagnostics.stops_coords_from_parent += 1;
+                    }
+                    None => g.diagnostics.stops_bad_coords.push(g.stops[i].id.clone()),
+                }
+            }
         }
 
         let mut service_ids: HashMap<String, u32> = HashMap::new();
@@ -346,8 +461,11 @@ impl Gtfs {
                 for (k, &c) in days.iter().enumerate() {
                     sv.weekdays[k] = r.s(c) == "1";
                 }
-                sv.start = parse_date(r.s(s));
-                sv.end = parse_date(r.s(e));
+                sv.start = Some(parse_date(r.s(s)).context("start_date illisible")?);
+                sv.end = Some(parse_date(r.s(e)).context("end_date illisible")?);
+                if sv.start > sv.end {
+                    bail!("start_date après end_date");
+                }
                 Ok(())
             })?;
         }
@@ -412,8 +530,17 @@ impl Gtfs {
                 let Some(&route) = route_ids.get(r.s(rid)) else {
                     bail!("route_id inconnu : {}", r.s(rid))
                 };
+                let trip_id = r.s(tid);
+                if trip_id.is_empty() {
+                    bail!("trip_id vide");
+                }
                 let svc = service(&mut g, r.s(sid));
-                trip_ids.insert(r.s(tid).to_string(), g.trips.len() as u32);
+                if trip_ids
+                    .insert(trip_id.to_string(), g.trips.len() as u32)
+                    .is_some()
+                {
+                    bail!("trip_id en double : {trip_id}");
+                }
                 g.trips.push(Trip {
                     route,
                     service: svc,
@@ -423,6 +550,27 @@ impl Gtfs {
             })?;
         }
 
+        // Services sans calendrier ni exception : leurs courses ne circulent jamais.
+        {
+            let mut used = vec![false; g.services.len()];
+            for t in &g.trips {
+                used[t.service as usize] = true;
+            }
+            let mut names: Vec<(&String, &u32)> = service_ids.iter().collect();
+            names.sort();
+            for (name, &i) in names {
+                let sv = &g.services[i as usize];
+                if used[i as usize]
+                    && sv.start.is_none()
+                    && sv.added.is_empty()
+                    && sv.removed.is_empty()
+                {
+                    g.diagnostics.services_without_calendar.push(name.clone());
+                }
+            }
+        }
+
+        g.invalid_trip = vec![false; g.trips.len()];
         {
             let t = src.required("stop_times.txt")?;
             let (tid, arr, dep, sid, seq) = (
@@ -432,19 +580,53 @@ impl Gtfs {
                 t.col("stop_id")?,
                 t.col("stop_sequence")?,
             );
+            let (pu, dro, dist) = (
+                t.opt("pickup_type"),
+                t.opt("drop_off_type"),
+                t.opt("shape_dist_traveled"),
+            );
+            let flag = |v: &str| -> Result<u8> {
+                match v {
+                    "" | "0" => Ok(0),
+                    "1" | "2" | "3" => Ok(v.as_bytes()[0] - b'0'),
+                    _ => bail!("pickup_type/drop_off_type inconnu : {v}"),
+                }
+            };
+            let diag = &mut g.diagnostics;
+            let invalid = &mut g.invalid_trip;
+            let stop_times = &mut g.stop_times;
             t.for_each(|r| {
                 let Some(&trip) = trip_ids.get(r.s(tid)) else {
+                    diag.stop_times_unknown_trip += 1;
                     return Ok(());
                 };
                 let Some(&stop) = stop_ids.get(r.s(sid)) else {
                     bail!("stop_id inconnu : {}", r.s(sid))
                 };
-                g.stop_times.push(StopTime {
+                let (a, d) = (parse_time(r.s(arr)), parse_time(r.s(dep)));
+                let (a, d) = match (a, d) {
+                    (Ok(a), Ok(d)) => (a, d),
+                    (Err(e), _) | (_, Err(e)) => {
+                        if diag.bad_times.len() < 20 {
+                            diag.bad_times.push(format!("{} : {e}", r.s(tid)));
+                        }
+                        invalid[trip as usize] = true;
+                        (None, None)
+                    }
+                };
+                stop_times.push(StopTime {
                     trip,
                     seq: r.s(seq).parse().context("stop_sequence")?,
                     stop,
-                    arr: parse_time(r.s(arr)),
-                    dep: parse_time(r.s(dep)),
+                    arr: a,
+                    dep: d,
+                    pickup: flag(r.os(pu))?,
+                    drop_off: flag(r.os(dro))?,
+                    dist: r
+                        .os(dist)
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|v| v.is_finite() && *v >= 0.0),
                 });
                 Ok(())
             })?;
@@ -457,23 +639,53 @@ impl Gtfs {
                 t.opt("min_transfer_time"),
             );
             let ty = t.opt("transfer_type");
+            // Règles propres à une ligne ou une course : hors du modèle par arrêt.
+            let specific: Vec<usize> =
+                ["from_route_id", "to_route_id", "from_trip_id", "to_trip_id"]
+                    .iter()
+                    .filter_map(|c| t.opt(c))
+                    .collect();
+            let diag = &mut g.diagnostics;
+            let transfers = &mut g.transfers;
             t.for_each(|r| {
-                // transfer_type 3 = correspondance impossible.
-                if r.os(ty) == "3" {
+                if specific.iter().any(|&c| !r.s(c).is_empty()) {
+                    diag.transfers_route_or_trip_specific += 1;
                     return Ok(());
                 }
-                if let (Some(&a), Some(&b)) = (stop_ids.get(r.s(f)), stop_ids.get(r.s(to))) {
-                    g.transfers.push(GtfsTransfer {
+                let forbidden = match r.os(ty) {
+                    "" | "0" | "1" | "2" => false,
+                    // transfer_type 3 = correspondance impossible, dans ce sens-là.
+                    "3" => true,
+                    // 4 et 5 (rester à bord) : pas de correspondance à pied à créer.
+                    "4" | "5" => return Ok(()),
+                    v => bail!("transfer_type inconnu : {v}"),
+                };
+                match (stop_ids.get(r.s(f)), stop_ids.get(r.s(to))) {
+                    (Some(&a), Some(&b)) => transfers.push(GtfsTransfer {
                         from: a,
                         to: b,
                         seconds: r.os(mt).parse().ok(),
-                    });
+                        forbidden,
+                    }),
+                    _ => diag.transfers_unknown_stop += 1,
                 }
                 Ok(())
             })?;
         }
 
-        g.has_frequencies = src.csv("frequencies.txt")?.is_some();
+        g.frequency_trip = vec![false; g.trips.len()];
+        if let Some(t) = src.csv("frequencies.txt")? {
+            g.has_frequencies = true;
+            let tid = t.col("trip_id")?;
+            let freq = &mut g.frequency_trip;
+            t.for_each(|r| {
+                if let Some(&i) = trip_ids.get(r.s(tid)) {
+                    freq[i as usize] = true;
+                }
+                Ok(())
+            })?;
+            g.diagnostics.frequency_trips = g.frequency_trip.iter().filter(|&&b| b).count();
+        }
         Ok(g)
     }
 }
@@ -482,11 +694,40 @@ impl Gtfs {
 mod tests {
     use super::*;
 
+    /// C25 : heures valides, absentes et illisibles distinguées.
     #[test]
     fn heures_gtfs() {
-        assert_eq!(parse_time("08:05:30"), Some(8 * 3600 + 5 * 60 + 30));
-        assert_eq!(parse_time("25:00:00"), Some(25 * 3600));
-        assert_eq!(parse_time(" 7:05:00"), Some(7 * 3600 + 300));
-        assert_eq!(parse_time(""), None);
+        assert_eq!(parse_time("08:05:30"), Ok(Some(8 * 3600 + 5 * 60 + 30)));
+        assert_eq!(parse_time("25:00:00"), Ok(Some(25 * 3600)));
+        assert_eq!(parse_time(" 7:05:00"), Ok(Some(7 * 3600 + 300)));
+        assert_eq!(parse_time(""), Ok(None));
+        for bad in [
+            "08:65:00",
+            "08:05:60",
+            "08:05",
+            "08:05:00:00",
+            "8h05",
+            "-1:00:00",
+            "08:5:00",
+            "99999999999:00:00",
+            "08: 05:00",
+        ] {
+            assert!(parse_time(bad).is_err(), "{bad} accepté");
+        }
+    }
+
+    /// C23 : coordonnées absentes, illisibles ou hors bornes.
+    #[test]
+    fn coordonnees() {
+        assert!(valid_coords(48.85, 2.35));
+        for (la, lo) in [
+            (f64::NAN, 2.0),
+            (48.0, f64::INFINITY),
+            (91.0, 2.0),
+            (48.0, 181.0),
+            (0.0, 0.0),
+        ] {
+            assert!(!valid_coords(la, lo), "{la} {lo}");
+        }
     }
 }

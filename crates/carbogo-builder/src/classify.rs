@@ -47,10 +47,16 @@ fn rail(rer_name: &str, sn_up: &str, agency_name: &str) -> Option<Mode> {
     }
 }
 
-/// Nom d'une ligne de RER ou de Transilien (sert à repérer les bus de remplacement).
+/// Nom d'une ligne de RER ou de Transilien (sert à repérer les bus de remplacement),
+/// préfixé ou non (« A », « RER A », « Ligne P »).
 pub fn is_rail_name(short_name: &str) -> bool {
     let n = short_name.trim().to_uppercase();
-    RER.contains(&n.as_str()) || TRANSILIEN.contains(&n.as_str())
+    let n = n
+        .strip_prefix("RER ")
+        .or_else(|| n.strip_prefix("LIGNE "))
+        .unwrap_or(&n)
+        .trim();
+    RER.contains(&n) || TRANSILIEN.contains(&n)
 }
 
 /// Gares hors forfait Navigo que le GTFS dote pourtant d'une zone tarifaire,
@@ -132,5 +138,9 @@ mod tests {
         assert!(is_rail_name("p"));
         assert!(!is_rail_name("38"));
         assert!(!is_rail_name("N01"));
+        // C31 : bus de remplacement nommé avec le préfixe.
+        assert!(is_rail_name("RER B"));
+        assert!(is_rail_name("Ligne N"));
+        assert!(!is_rail_name("RER"));
     }
 }

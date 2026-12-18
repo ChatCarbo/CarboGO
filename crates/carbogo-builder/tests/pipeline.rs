@@ -139,8 +139,8 @@ fn paquet_horaires() {
     );
     assert_eq!(
         tt.departures[tt.time_index(r, 0, 1)],
-        8 * 60 + 5,
-        "08:04:30 arrondi à 08:05"
+        8 * 60 + 4,
+        "départ 08:04:30 arrondi à la minute inférieure (C19)"
     );
     assert_eq!(
         tt.arrivals[tt.time_index(r, 1, 1)],
@@ -242,4 +242,47 @@ fn affluence_et_quais() {
     }));
     let rapport = std::fs::read_to_string(dir.path().join("rapport.md")).unwrap();
     assert!(rapport.contains("## Affluence estimée"));
+}
+
+/// C05 / C33 / D02 : même identifiant de génération dans les trois fichiers, base
+/// vérifiée, aucun dossier temporaire laissé.
+#[test]
+fn generation_commune() {
+    let (dir, _) = build();
+    let bytes = load(&dir, "timetable.bin");
+    let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+    assert_eq!(tt.header.version, carbogo_raptor::format::VERSION);
+    let id = format!("{:016x}", tt.dataset_id());
+    assert_ne!(tt.dataset_id(), 0);
+    let db = Connection::open(dir.path().join("network.sqlite")).unwrap();
+    let meta: String = db
+        .query_row("SELECT value FROM meta WHERE key = 'dataset_id'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(meta, id);
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("manifest.json")).unwrap())
+            .unwrap();
+    assert_eq!(manifest["dataset_id"], id.as_str());
+    assert_eq!(manifest["format"], carbogo_builder::DATA_FORMAT);
+    assert!(std::fs::read_dir(dir.path()).unwrap().all(|e| {
+        !e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".construction")
+    }));
+    carbogo_builder::network::check(&dir.path().join("network.sqlite"), &tt).unwrap();
+    // Une base d'une autre génération est refusée.
+    drop(db);
+    let db = Connection::open(dir.path().join("network.sqlite")).unwrap();
+    db.execute(
+        "UPDATE meta SET value = '0000000000000001' WHERE key = 'dataset_id'",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    assert!(carbogo_builder::network::check(&dir.path().join("network.sqlite"), &tt).is_err());
+    let rapport = std::fs::read_to_string(dir.path().join("rapport.md")).unwrap();
+    assert!(rapport.contains("## Contrôles du GTFS"));
 }

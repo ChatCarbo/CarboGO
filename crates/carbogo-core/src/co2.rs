@@ -61,7 +61,10 @@ impl Co2Factors {
                 "fart_litre" => &mut self.fart_litre,
                 _ => continue,
             };
-            if v.is_finite() && *v >= 0.0 {
+            // Un facteur négatif ou non fini est ignoré ; le litre de prout sert de
+            // diviseur dans l'app : il doit être strictement positif (C11).
+            let ok = v.is_finite() && (*v > 0.0 || (*v == 0.0 && k != "fart_litre"));
+            if ok {
                 *slot = *v;
             }
         }
@@ -83,13 +86,15 @@ impl Co2Factors {
     }
 }
 
-/// Grammes économisés, arrondis à 10 g ; 0 si le trajet n'économise rien.
+/// Grammes économisés, arrondis à 10 g ; 0 si le trajet n'économise rien ou si
+/// un bilan n'est pas un nombre fini. C'est l'écart avec un scénario voiture, pas
+/// une émission évitée mesurée.
 pub fn saved_g(car_g: f64, trip_g: f64) -> u32 {
     let s = car_g - trip_g;
-    if s <= 0.0 {
+    if !s.is_finite() || s <= 0.0 {
         0
     } else {
-        ((s / 10.0).round() * 10.0) as u32
+        ((s / 10.0).round() * 10.0).min(u32::MAX as f64) as u32
     }
 }
 
@@ -119,5 +124,23 @@ mod tests {
         assert_eq!(f.bus, 95.0);
         assert_eq!(f.for_mode(Mode::Bus), 95.0);
         assert_eq!(f.for_mode(Mode::Cable), f.tram);
+    }
+
+    /// C11 : facteurs invalides ignorés, litre de prout strictement positif.
+    #[test]
+    fn facteurs_invalides() {
+        let d = Co2Factors::default();
+        let f = d.with(&[
+            ("fart_litre".into(), 0.0),
+            ("car".into(), f64::NAN),
+            ("bus".into(), -3.0),
+            ("bike".into(), 0.0),
+        ]);
+        assert_eq!(
+            (f.fart_litre, f.car, f.bus, f.bike),
+            (d.fart_litre, d.car, d.bus, 0.0)
+        );
+        assert_eq!(saved_g(f64::NAN, 1.0), 0);
+        assert_eq!(saved_g(f64::INFINITY, 1.0), 0);
     }
 }
