@@ -80,6 +80,12 @@ fun MapPane(
     /** Style de la carte hors ligne ; null = carte en ligne d'OpenFreeMap. */
     styleJson: String? = null,
 ) {
+    // Aperçus et captures d'écran (CapturesTest) : pas de MapLibre natif hors du
+    // téléphone ; la zone reste transparente et le fond de carte est ajouté ensuite.
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+        androidx.compose.foundation.layout.Box(modifier)
+        return
+    }
     val tap by rememberUpdatedState(onMarkerTap)
     val longPress by rememberUpdatedState(onLongPress)
     val doubleTap by rememberUpdatedState(onDoubleTap)
