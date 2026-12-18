@@ -29,14 +29,18 @@ fn brute_force(tt: &Timetable, q: &Query) -> u32 {
         for r in 0..tt.n_routes() {
             let stops = tt.route_stops(r);
             for k in 0..tt.route_n_trips(r) {
-                for (off, day) in [(-1440i64, q.day.wrapping_sub(1)), (0, q.day)] {
+                for (off, day) in [
+                    (-1440i64, q.day.wrapping_sub(1)),
+                    (0, q.day),
+                    (1440, q.day + 1),
+                ] {
                     if day >= tt.header.num_days || !tt.trip_runs(r, k, day) {
                         continue;
                     }
                     let mut boarded = false;
                     for p in 0..stops.len() {
                         let s = stops[p] as usize;
-                        if boarded {
+                        if boarded && tt.can_alight(r, p) {
                             let a = tt.arrivals[tt.time_index(r, k, p)] as i64 + off;
                             if a >= 0 && (a as u32) < veh[s] {
                                 veh[s] = a as u32;
@@ -44,7 +48,8 @@ fn brute_force(tt: &Timetable, q: &Query) -> u32 {
                             }
                         }
                         let d = tt.departures[tt.time_index(r, k, p)] as i64 + off;
-                        if any[s] != INF && any[s] as i64 <= d {
+                        let horizon = off <= 0 || d <= q.depart as i64 + 240;
+                        if tt.can_board(r, p) && horizon && any[s] != INF && any[s] as i64 <= d {
                             boarded = true;
                         }
                     }
@@ -117,7 +122,7 @@ fn raptor_egale_la_relaxation() {
     let mut checked = 0;
     for seed in 0..40 {
         let bytes = AlignedBytes::new(&network(&params, seed).to_bytes());
-        let tt = Timetable::from_bytes(bytes.as_bytes()).unwrap();
+        let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
         let mut raptor = Raptor::new(&tt);
         let mut rng = Rng::new(seed + 1000);
         for _ in 0..25 {
@@ -127,8 +132,12 @@ fn raptor_egale_la_relaxation() {
                     (rng.range(0, 60), rng.range(0, 5)),
                 ],
                 targets: vec![(rng.range(0, 60), rng.range(0, 5))],
-                day: 1,
-                depart: rng.range(250, 700),
+                day: rng.range(0, 3),
+                depart: if rng.range(0, 3) == 0 {
+                    rng.range(1300, 1500)
+                } else {
+                    rng.range(0, 700)
+                },
                 max_transfers: 20,
             };
             let expected = brute_force(&tt, &q);
@@ -146,7 +155,101 @@ fn raptor_egale_la_relaxation() {
         }
     }
     assert!(
-        checked > 200,
+        checked > 150,
         "trop peu de requêtes avec solution : {checked}"
     );
+}
+
+/// Vérifie chaque étape en véhicule contre le paquet : la course circule ce
+/// jour-là, les heures annoncées sont celles du paquet, la chronologie est tenue.
+fn check_rides(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
+    let mut t = q.depart;
+    for leg in &j.legs {
+        match *leg {
+            Leg::Access { minutes, .. }
+            | Leg::Walk { minutes, .. }
+            | Leg::Egress { minutes, .. } => t += minutes,
+            Leg::Ride {
+                route,
+                trip,
+                day_offset,
+                board_pos,
+                alight_pos,
+                depart,
+                arrive,
+                ..
+            } => {
+                let (r, k) = (route as usize, trip as usize);
+                let day = q.day as i64 + day_offset as i64;
+                assert!(
+                    day >= 0 && tt.trip_runs(r, k, day as u32),
+                    "course hors service"
+                );
+                assert!(tt.can_board(r, board_pos as usize), "montée interdite");
+                assert!(tt.can_alight(r, alight_pos as usize), "descente interdite");
+                let shift = day_offset as i64 * 1440;
+                let d = tt.departures[tt.time_index(r, k, board_pos as usize)] as i64 + shift;
+                let a = tt.arrivals[tt.time_index(r, k, alight_pos as usize)] as i64 + shift;
+                assert_eq!(
+                    (depart as i64, arrive as i64),
+                    (d, a),
+                    "heures différentes du paquet"
+                );
+                assert!(depart >= t, "montée avant d'être arrivé à l'arrêt : {j:?}");
+                t = arrive;
+            }
+        }
+    }
+}
+
+#[test]
+fn reconstruction_chronologique_sur_reseaux_denses() {
+    let params = Params {
+        stops: 40,
+        routes: 40,
+        stops_per_route: (3, 10),
+        trips_per_route: (2, 20),
+        transfers_per_stop: 4,
+        days: 3,
+    };
+    for seed in 0..300 {
+        let bytes = AlignedBytes::new(&network(&params, seed).to_bytes());
+        let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+        let mut raptor = Raptor::new(&tt);
+        let mut rng = Rng::new(seed + 7000);
+        for _ in 0..30 {
+            let q = Query {
+                origins: vec![(rng.range(0, 40), rng.range(0, 5))],
+                targets: vec![(rng.range(0, 40), rng.range(0, 5)), (rng.range(0, 40), 0)],
+                day: rng.range(0, 3),
+                depart: rng.range(0, 1500),
+                max_transfers: 8,
+            };
+            for j in raptor.route(&q, &Avoid::none(&tt)) {
+                check_journey(&tt, &q, &j);
+                check_rides(&tt, &q, &j);
+            }
+        }
+    }
+}
+
+/// D03 : un paquet de 32 jours se construit, se valide, et le jour 31 circule.
+#[test]
+fn calendrier_de_32_jours() {
+    let params = Params {
+        stops: 10,
+        routes: 4,
+        stops_per_route: (2, 4),
+        trips_per_route: (1, 3),
+        transfers_per_stop: 1,
+        days: 32,
+    };
+    let data = network(&params, 3);
+    assert_eq!(data.calendars[0], u32::MAX);
+    assert_eq!(data.calendars[3], 1 << 31);
+    let bytes = AlignedBytes::new(&data.to_bytes());
+    let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+    assert!((0..tt.n_routes()).any(|r| (0..tt.route_n_trips(r)).any(|k| tt.trip_runs(r, k, 31))));
+    assert!(!tt.trip_runs(0, 0, 32));
+    assert!(carbogo_raptor::synth::check(&Params { days: 33, ..params }).is_err());
 }

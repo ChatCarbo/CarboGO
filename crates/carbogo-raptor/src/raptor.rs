@@ -7,11 +7,34 @@
 //! Les évitements (lignes, modes, gares) sont des masques de bits consultés
 //! pendant le balayage : une route masquée n'est jamais parcourue, et une gare
 //! masquée ne permet ni de monter, ni de descendre, ni de marcher depuis ou vers
-//! elle (les trains la traversent quand même).
+//! elle. Une course qui la dessert est coupée à cet arrêt : on ne peut pas y
+//! rester à bord pour la traverser. Une gare traversée sans arrêt n'apparaît pas
+//! dans les motifs GTFS : son évitement physique n'est pas garanti.
+//!
+//! Restrictions GTFS : la montée n'a lieu qu'aux positions où `pickup_type`
+//! l'autorise, la descente qu'aux positions où `drop_off_type` l'autorise (les
+//! autres arrêts restent traversés).
+//!
+//! Jours de service : une course peut appartenir à la veille (après minuit,
+//! horaires au-delà de 24 h), au jour de la requête, ou au lendemain si elle part
+//! moins de `NEXT_DAY_HORIZON` minutes après l'heure demandée. Chaque jour garde
+//! sa propre course courante pendant le balayage d'une route, car des courses de
+//! jours différents peuvent se dépasser.
+//!
+//! Correspondances à pied : une seule à la fois entre deux véhicules (pas de
+//! chaîne A → B → C) ; le constructeur fournit les liens directs nécessaires
+//! (transfers.txt et arrêts d'une même gare).
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
 
 pub const UNREACHED: u32 = u32::MAX;
+/// Les courses du lendemain sont prises si elles partent moins de 4 h après
+/// l'heure de départ demandée (par exemple à 0 h 15 pour une recherche à 23 h 50).
+pub const NEXT_DAY_HORIZON: u32 = 240;
+/// Décalages de jour de service essayés : veille, jour même, lendemain.
+const OFFSETS: [i8; 3] = [-1, 0, 1];
+/// Correspondances au plus, quelle que soit la requête.
+pub const MAX_TRANSFERS: usize = 32;
 
 /// Ensemble de bits de taille fixe.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,7 +134,8 @@ pub enum Leg {
         route: u32,
         /// Indice de la course dans la route.
         trip: u32,
-        /// -1 si la course appartient au jour de service précédent (après minuit).
+        /// Jour de service de la course par rapport à celui de la requête :
+        /// -1 veille (après minuit), 0 jour même, +1 lendemain.
         day_offset: i8,
         from: u32,
         to: u32,
@@ -154,6 +178,9 @@ enum RideLabel {
         day_offset: i8,
         board_pos: u32,
         alight_pos: u32,
+        /// Tour où l'arrêt de montée avait l'heure utilisée pour monter : la
+        /// reconstruction repart exactement de ce label.
+        board_round: u8,
     },
 }
 
@@ -178,6 +205,9 @@ pub struct Raptor<'a> {
     best_ride: Vec<u32>,
     /// Meilleure arrivée avec au plus `k - 1` véhicules, figée au début du tour `k`.
     prev_best: Vec<u32>,
+    /// Tour où `best` a été atteint, et sa copie figée avec `prev_best`.
+    best_round: Vec<u8>,
+    prev_round: Vec<u8>,
     marked: BitSet,
     route_from: Vec<u32>,
     routes_touched: Vec<u32>,
@@ -194,6 +224,8 @@ impl<'a> Raptor<'a> {
             best: vec![UNREACHED; tt.n_stops()],
             prev_best: vec![UNREACHED; tt.n_stops()],
             best_ride: vec![UNREACHED; tt.n_stops()],
+            best_round: vec![0; tt.n_stops()],
+            prev_round: vec![0; tt.n_stops()],
             marked: BitSet::new(tt.n_stops()),
             route_from: vec![u32::MAX; tt.n_routes()],
             routes_touched: Vec::new(),
@@ -229,52 +261,58 @@ impl<'a> Raptor<'a> {
         self.ride[k][s].min(self.walk[k][s])
     }
 
-    /// Première course de la route `r` qu'on peut prendre à la position `p`
-    /// à partir de l'heure `t` (minutes, jour de la requête). Cherche aussi
-    /// dans les courses de la veille qui circulent après minuit.
-    fn earliest_trip(&self, r: usize, p: usize, t: u32, day: u32) -> Option<(u32, i8, u32)> {
+    /// Première course du jour de service `day + offset` qu'on peut prendre à la
+    /// position `p` de la route `r` à partir de l'heure `t` (minutes, repère du
+    /// jour de la requête). Renvoie la course et son départ dans ce repère.
+    fn earliest_trip(
+        &self,
+        r: usize,
+        p: usize,
+        t: u32,
+        day: u32,
+        offset: i8,
+        depart: u32,
+    ) -> Option<(u32, u32)> {
         let tt = self.tt;
+        let d = day.checked_add_signed(offset as i32)?;
+        if d >= tt.header.num_days.min(MAX_DAYS) {
+            return None;
+        }
+        let shift = offset as i64 * 1440;
+        let local = t as i64 - shift; // heure dans le repère du jour de service d
+        if local > u16::MAX as i64 {
+            return None;
+        }
+        let local = local.max(0) as u32;
         let n_trips = tt.route_n_trips(r);
-        let mut best: Option<(u32, i8, u32)> = None;
-        for (offset, d) in [(-1i8, day.checked_sub(1)), (0, Some(day))] {
-            let Some(d) = d else { continue };
-            if d >= tt.header.num_days.min(MAX_DAYS) {
-                continue;
-            }
-            let shift = if offset < 0 { 1440 } else { 0 };
-            if t + shift > u16::MAX as u32 {
-                continue;
-            }
-            let local = t + shift; // heure dans le repère du jour de service d
-            // Les départs à la position p sont croissants avec k (pas de dépassement).
-            let (mut lo, mut hi) = (0usize, n_trips);
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                if (tt.departures[tt.time_index(r, mid, p)] as u32) < local {
-                    lo = mid + 1;
-                } else {
-                    hi = mid;
-                }
-            }
-            for k in lo..n_trips {
-                let dep = tt.departures[tt.time_index(r, k, p)] as u32;
-                if best.is_some_and(|b| dep - shift >= b.2) {
-                    break;
-                }
-                if tt.trip_runs(r, k, d) {
-                    best = Some((k as u32, offset, dep - shift));
-                    break;
-                }
+        // Les départs à la position p sont croissants avec k (pas de dépassement, vérifié à l'ouverture).
+        let (mut lo, mut hi) = (0usize, n_trips);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            if (tt.departures[tt.time_index(r, mid, p)] as u32) < local {
+                lo = mid + 1;
+            } else {
+                hi = mid;
             }
         }
-        best
+        for k in lo..n_trips {
+            let dep = tt.departures[tt.time_index(r, k, p)] as i64 + shift;
+            if offset > 0 && dep > depart as i64 + NEXT_DAY_HORIZON as i64 {
+                return None;
+            }
+            if tt.trip_runs(r, k, d) {
+                return Some((k as u32, dep as u32));
+            }
+        }
+        None
     }
 
     /// Calcule les trajets Pareto-optimaux (heure d'arrivée × correspondances).
     /// Le premier trajet est celui qui arrive le plus tôt avec le moins de véhicules.
     pub fn route(&mut self, q: &Query, avoid: &Avoid) -> Vec<Journey> {
         let tt = self.tt;
-        let rounds = q.max_transfers as usize + 2; // tour 0 = origine, puis 1 tour par véhicule
+        // Tour 0 = origine, puis 1 tour par véhicule ; borné pour que le tour tienne dans un u8.
+        let rounds = (q.max_transfers as usize).min(MAX_TRANSFERS) + 2;
         self.reset(rounds);
 
         let mut target_walk: Vec<Option<u32>> = vec![None; tt.n_stops()];
@@ -305,6 +343,7 @@ impl<'a> Raptor<'a> {
                 self.ride[0][s] = t;
                 self.ride_label[0][s] = RideLabel::Origin { walk: w };
                 self.best[s] = t;
+                self.best_round[s] = 0;
                 self.best_ride[s] = t;
                 self.marked.set(s);
             }
@@ -319,6 +358,7 @@ impl<'a> Raptor<'a> {
 
         for k in 1..rounds {
             self.prev_best.copy_from_slice(&self.best);
+            self.prev_round.copy_from_slice(&self.best_round);
             // Routes à parcourir, depuis la première position marquée.
             self.routes_touched.clear();
             for s in 0..tt.n_stops() {
@@ -349,45 +389,65 @@ impl<'a> Raptor<'a> {
                 let start = self.route_from[r] as usize;
                 self.route_from[r] = u32::MAX;
                 let stops = tt.route_stops(r);
-                // (course, décalage de jour, position de montée)
-                let mut current: Option<(u32, i8, u32)> = None;
+                // Course courante de chaque jour de service (veille, jour même,
+                // lendemain) : (course, position de montée, tour du label de montée).
+                let mut current: [Option<(u32, u32, u8)>; 3] = [None; 3];
                 for (p, &s) in stops.iter().enumerate().skip(start) {
                     let s = s as usize;
                     if avoid.stop_avoided(s) {
                         // Gare évitée : on ne la traverse pas non plus, la course est coupée ici.
-                        current = None;
+                        current = [None; 3];
                         continue;
                     }
-                    if let Some((trip, off, board)) = current {
-                        let arr = (tt.arrivals[tt.time_index(r, trip as usize, p)] as i64
-                            + off as i64 * 1440)
-                            .max(0) as u32;
-                        if arr < self.best_ride[s].min(best_target) {
+                    if tt.can_alight(r, p) {
+                        let mut best_here: Option<(u32, usize)> = None;
+                        for (i, c) in current.iter().enumerate() {
+                            if let Some((trip, _, _)) = *c {
+                                let arr = (tt.arrivals[tt.time_index(r, trip as usize, p)] as i64
+                                    + OFFSETS[i] as i64 * 1440)
+                                    .max(0) as u32;
+                                if best_here.is_none_or(|(a, _)| arr < a) {
+                                    best_here = Some((arr, i));
+                                }
+                            }
+                        }
+                        if let Some((arr, i)) = best_here
+                            && arr < self.best_ride[s].min(best_target)
+                            && let Some((trip, board, board_round)) = current[i]
+                        {
                             self.ride[k][s] = arr;
                             self.ride_label[k][s] = RideLabel::Ride {
                                 route: r as u32,
                                 trip,
-                                day_offset: off,
+                                day_offset: OFFSETS[i],
                                 board_pos: board,
                                 alight_pos: p as u32,
+                                board_round,
                             };
                             self.best_ride[s] = arr;
-                            self.best[s] = self.best[s].min(arr);
+                            if arr < self.best[s] {
+                                self.best[s] = arr;
+                                self.best_round[s] = k as u8;
+                            }
                             self.marked.set(s);
                         }
                     }
                     // Peut-on monter dans une course plus tôt ici ?
                     let prev = self.prev_best[s];
-                    if prev != UNREACHED {
-                        let cur_dep = current.map(|(trip, off, _)| {
-                            tt.departures[tt.time_index(r, trip as usize, p)] as i64
-                                + off as i64 * 1440
-                        });
-                        if cur_dep.is_none_or(|d| prev as i64 <= d)
-                            && let Some((trip, off, dep)) = self.earliest_trip(r, p, prev, q.day)
-                            && cur_dep.is_none_or(|d| (dep as i64) < d)
-                        {
-                            current = Some((trip, off, p as u32));
+                    if prev != UNREACHED && tt.can_board(r, p) {
+                        for (i, c) in current.iter_mut().enumerate() {
+                            let off = OFFSETS[i];
+                            let cur_dep = c.map(|(trip, _, _)| {
+                                tt.departures[tt.time_index(r, trip as usize, p)] as i64
+                                    + off as i64 * 1440
+                            });
+                            if cur_dep.is_none_or(|d| prev as i64 <= d)
+                                && let Some((trip, dep)) =
+                                    self.earliest_trip(r, p, prev, q.day, off, q.depart)
+                                && cur_dep.is_none_or(|d| (dep as i64) < d)
+                            {
+                                *c = Some((trip, p as u32, self.prev_round[s]));
+                            }
                         }
                     }
                 }
@@ -453,6 +513,7 @@ impl<'a> Raptor<'a> {
                         minutes: tr.minutes,
                     };
                     self.best[to] = t;
+                    self.best_round[to] = k as u8;
                     self.marked.set(to);
                 }
             }
@@ -468,7 +529,7 @@ impl<'a> Raptor<'a> {
             .filter_map(|&(s, _)| {
                 let w = target_walk[s as usize]?;
                 let t = self.tau(k, s as usize);
-                (t != UNREACHED).then_some((s as usize, w, t + w))
+                (t != UNREACHED).then(|| (s as usize, w, t + w))
             })
             .min_by_key(|x| x.2)?;
         let mut legs = vec![Leg::Egress {
@@ -506,6 +567,7 @@ impl<'a> Raptor<'a> {
                     day_offset,
                     board_pos,
                     alight_pos,
+                    board_round,
                 } => {
                     let r = route as usize;
                     let stops = tt.route_stops(r);
@@ -523,7 +585,8 @@ impl<'a> Raptor<'a> {
                         arrive: t(tt.arrivals[tt.time_index(r, trip as usize, alight_pos as usize)]),
                     });
                     s = stops[board_pos as usize] as usize;
-                    round -= 1;
+                    // Label exact utilisé pour monter (et jamais le tour courant).
+                    round = (board_round as usize).min(round.checked_sub(1)?);
                 }
             }
         }
@@ -753,5 +816,309 @@ mod tests {
         let tt = Timetable::from_bytes(b.as_bytes()).unwrap();
         let mut r = Raptor::new(&tt);
         assert!(r.route(&q(1, 0, 600), &Avoid::none(&tt)).is_empty());
+    }
+
+    /// Réseau de test générique : (ligne, arrêts, courses [(arrivée, départ)],
+    /// calendrier de chaque course, restrictions par position), correspondances.
+    struct R {
+        line: u32,
+        stops: Vec<u32>,
+        trips: Vec<(Vec<(u16, u16)>, u32)>,
+        flags: Vec<u8>,
+    }
+
+    fn make(n_stops: u32, routes: &[R], transfers: &[(u32, u32, u32)], days: u32) -> AlignedBytes {
+        let mut d = TimetableData {
+            start_day: 0,
+            num_days: days,
+            dataset_id: 42,
+            ..Default::default()
+        };
+        d.stop_station = (0..n_stops).collect();
+        d.route_stops_idx.push(0);
+        d.route_trips_idx.push(0);
+        d.route_times_idx.push(0);
+        let mut by_stop = vec![Vec::new(); n_stops as usize];
+        let mut cals: Vec<u32> = Vec::new();
+        for (r, rt) in routes.iter().enumerate() {
+            d.route_line.push(rt.line);
+            for (p, &s) in rt.stops.iter().enumerate() {
+                by_stop[s as usize].push(StopRoute {
+                    route: r as u32,
+                    pos: p as u32,
+                });
+            }
+            d.route_stops.extend(&rt.stops);
+            if rt.flags.is_empty() {
+                d.route_stop_flags
+                    .extend(std::iter::repeat_n(0, rt.stops.len()));
+            } else {
+                d.route_stop_flags.extend(&rt.flags);
+            }
+            for (t, cal) in &rt.trips {
+                let c = cals.iter().position(|x| x == cal).unwrap_or_else(|| {
+                    cals.push(*cal);
+                    cals.len() - 1
+                });
+                d.trip_calendar.push(c as u32);
+                for &(a, b) in t {
+                    d.arrivals.push(a);
+                    d.departures.push(b);
+                }
+            }
+            d.route_stops_idx.push(d.route_stops.len() as u32);
+            d.route_trips_idx.push(d.trip_calendar.len() as u32);
+            d.route_times_idx.push(d.arrivals.len() as u32);
+        }
+        d.calendars = cals;
+        d.stop_routes_idx.push(0);
+        for v in by_stop {
+            d.stop_routes.extend(v);
+            d.stop_routes_idx.push(d.stop_routes.len() as u32);
+        }
+        d.transfers_idx.push(0);
+        for s in 0..n_stops {
+            for &(a, b, m) in transfers {
+                if a == s {
+                    d.transfers.push(Transfer { to: b, minutes: m });
+                }
+            }
+            d.transfers_idx.push(d.transfers.len() as u32);
+        }
+        let lines = routes.iter().map(|r| r.line).max().unwrap_or(0) + 1;
+        d.line_mode = vec![Mode::Rer as u32; lines as usize];
+        AlignedBytes::new(&d.to_bytes())
+    }
+
+    fn one(from: u32, to: u32, day: u32, depart: u32) -> Query {
+        Query {
+            origins: vec![(from, 0)],
+            targets: vec![(to, 0)],
+            day,
+            depart,
+            max_transfers: 4,
+        }
+    }
+
+    /// R02 / C20 : une course de la veille (24 h 10 → 25 h 00) et une course du jour
+    /// (0 h 20 → 0 h 30) dans la même route. La première part plus tôt mais arrive
+    /// plus tard : il faut garder les deux jours pendant le balayage.
+    #[test]
+    fn courses_de_deux_jours_qui_se_depassent() {
+        let b = make(
+            2,
+            &[R {
+                line: 0,
+                stops: vec![0, 1],
+                trips: vec![
+                    (vec![(20, 20), (30, 30)], 0b10),
+                    (vec![(1450, 1450), (1500, 1500)], 0b01),
+                ],
+                flags: vec![],
+            }],
+            &[],
+            2,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut r = Raptor::new(&tt);
+        let res = r.route(&one(0, 1, 1, 5), &Avoid::none(&tt));
+        assert_eq!(res.iter().map(|j| j.arrive).min(), Some(30));
+        assert!(matches!(
+            res[0].legs[1],
+            Leg::Ride {
+                day_offset: 0,
+                depart: 20,
+                arrive: 30,
+                ..
+            }
+        ));
+    }
+
+    /// C03 / C20 : à 23 h 50, la course du lendemain à 0 h 15 (1 455 dans le repère
+    /// de la requête) est trouvée ; à 8 h, rien du lendemain (horizon de 4 h).
+    #[test]
+    fn course_du_lendemain_apres_minuit() {
+        let b = make(
+            2,
+            &[R {
+                line: 0,
+                stops: vec![0, 1],
+                trips: vec![(vec![(15, 15), (40, 40)], 0b10)],
+                flags: vec![],
+            }],
+            &[],
+            2,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut r = Raptor::new(&tt);
+        let res = r.route(&one(0, 1, 0, 1430), &Avoid::none(&tt));
+        assert_eq!(res.len(), 1);
+        assert_eq!((res[0].depart, res[0].arrive), (1455, 1480));
+        assert!(matches!(res[0].legs[1], Leg::Ride { day_offset: 1, .. }));
+        assert!(r.route(&one(0, 1, 0, 480), &Avoid::none(&tt)).is_empty());
+        // Dernier jour du paquet : pas de lendemain.
+        assert!(r.route(&one(0, 1, 1, 1430), &Avoid::none(&tt)).is_empty());
+    }
+
+    /// R05 / C15 : montée interdite en B, descente interdite en C ; les arrêts
+    /// restent traversés.
+    #[test]
+    fn montee_et_descente_interdites() {
+        use crate::format::{NO_DROP_OFF, NO_PICKUP};
+        let b = make(
+            4,
+            &[R {
+                line: 0,
+                stops: vec![0, 1, 2, 3],
+                trips: vec![(vec![(480, 480), (485, 485), (490, 490), (495, 495)], 1)],
+                flags: vec![0, NO_PICKUP, NO_DROP_OFF, 0],
+            }],
+            &[],
+            1,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        assert!(!tt.can_board(0, 1) && tt.can_alight(0, 1));
+        assert!(tt.can_board(0, 2) && !tt.can_alight(0, 2));
+        let mut r = Raptor::new(&tt);
+        let none = Avoid::none(&tt);
+        assert!(
+            r.route(&one(1, 3, 0, 470), &none).is_empty(),
+            "montée interdite en B"
+        );
+        assert!(
+            r.route(&one(0, 2, 0, 470), &none).is_empty(),
+            "descente interdite en C"
+        );
+        assert_eq!(r.route(&one(0, 1, 0, 470), &none)[0].arrive, 485);
+        let res = r.route(&one(0, 3, 0, 470), &none);
+        assert_eq!(res[0].arrive, 495, "B et C sont traversés");
+        assert_eq!(r.route(&one(2, 3, 0, 470), &none)[0].arrive, 495);
+    }
+
+    /// R07 / C21 : une seule correspondance à pied entre deux véhicules. Avec
+    /// A → B (3 min) et B → C (4 min) sans lien A → C, on ne monte pas à C.
+    #[test]
+    fn pas_de_marche_en_chaine() {
+        let b = make(
+            5,
+            &[
+                R {
+                    line: 0,
+                    stops: vec![4, 0],
+                    trips: vec![(vec![(470, 470), (475, 475)], 1)],
+                    flags: vec![],
+                },
+                R {
+                    line: 1,
+                    stops: vec![2, 3],
+                    trips: vec![(vec![(500, 500), (510, 510)], 1)],
+                    flags: vec![],
+                },
+            ],
+            &[(0, 1, 3), (1, 2, 4)],
+            1,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut r = Raptor::new(&tt);
+        assert!(r.route(&one(4, 3, 0, 460), &Avoid::none(&tt)).is_empty());
+    }
+
+    /// R08 : arrêt répété dans une boucle (A, B, A, C) : positions de montée et de
+    /// descente exactes et cohérentes avec les arrêts annoncés.
+    #[test]
+    fn arret_repete_dans_une_boucle() {
+        let b = make(
+            3,
+            &[R {
+                line: 0,
+                stops: vec![0, 1, 0, 2],
+                trips: vec![(vec![(480, 480), (485, 485), (490, 490), (495, 495)], 1)],
+                flags: vec![],
+            }],
+            &[],
+            1,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut r = Raptor::new(&tt);
+        for (from, to, depart, arrive) in [(1, 2, 485, 495), (0, 2, 480, 495), (1, 0, 485, 490)] {
+            let res = r.route(&one(from, to, 0, 470), &Avoid::none(&tt));
+            let Leg::Ride {
+                from: f,
+                to: t,
+                board_pos,
+                alight_pos,
+                depart: d,
+                arrive: a,
+                ..
+            } = res[0].legs[1]
+            else {
+                panic!("pas d'étape en véhicule")
+            };
+            let stops = tt.route_stops(0);
+            assert_eq!(
+                (stops[board_pos as usize], stops[alight_pos as usize]),
+                (f, t)
+            );
+            assert_eq!((f, t, d, a), (from, to, depart, arrive));
+            assert!(alight_pos > board_pos);
+        }
+    }
+
+    /// C13 : la reconstruction repart du label exact de montée, même quand l'arrêt
+    /// a reçu ensuite une arrivée plus tardive en véhicule.
+    #[test]
+    fn reconstruction_depuis_le_label_de_montee() {
+        // Tour 1 : A -> X (8h00-8h05), marche X -> S (2 min) : S à 8h07.
+        // Tour 2 : A -> Y (8h00-8h05) puis Y -> S (8h10-8h20) : S à 8h20 en véhicule.
+        // S -> T part à 8h10 : la montée utilise S à 8h07 (tour 1, à pied).
+        let b = make(
+            6,
+            &[
+                R {
+                    line: 0,
+                    stops: vec![0, 1],
+                    trips: vec![(vec![(480, 480), (485, 485)], 1)],
+                    flags: vec![],
+                },
+                R {
+                    line: 1,
+                    stops: vec![0, 4],
+                    trips: vec![(vec![(480, 480), (485, 485)], 1)],
+                    flags: vec![],
+                },
+                R {
+                    line: 2,
+                    stops: vec![4, 2],
+                    trips: vec![(vec![(490, 490), (500, 500)], 1)],
+                    flags: vec![],
+                },
+                R {
+                    line: 3,
+                    stops: vec![2, 3],
+                    trips: vec![(vec![(490, 490), (510, 510)], 1)],
+                    flags: vec![],
+                },
+            ],
+            &[(1, 2, 2)],
+            1,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut r = Raptor::new(&tt);
+        let res = r.route(&one(0, 3, 0, 470), &Avoid::none(&tt));
+        let j = res.iter().min_by_key(|j| j.arrive).unwrap();
+        assert_eq!(j.arrive, 510);
+        let mut t = j.depart;
+        for l in &j.legs {
+            match *l {
+                Leg::Ride { depart, arrive, .. } => {
+                    assert!(depart >= t);
+                    t = arrive;
+                }
+                Leg::Access { minutes, .. }
+                | Leg::Walk { minutes, .. }
+                | Leg::Egress { minutes, .. } => t += minutes,
+            }
+        }
+        assert_eq!(t, j.arrive);
     }
 }
