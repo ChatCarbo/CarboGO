@@ -544,3 +544,42 @@ fn placement_pour_la_correspondance() {
     let (_, peak) = e.leg_crowd(&plan.legs[0], epoch(2026, 12, 16)).unwrap();
     assert_eq!(peak, (4, gdl));
 }
+
+#[test]
+fn sobre_velo_ou_marche_puis_transports() {
+    let (_d, e) = engine();
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: 7 * 60 + 45,
+        ..Default::default()
+    };
+    // À ~1,2 km de Châtelet : à pied ou à vélo jusqu'à une gare, puis métro ou RER.
+    let plans = e
+        .suggest_sober(
+            Place::Point {
+                lat: 48.8650,
+                lon: 2.3340,
+            },
+            Place::Station(station(&e, "Nation")),
+            &opts,
+        )
+        .unwrap();
+    assert!(!plans.is_empty());
+    assert!(plans.iter().any(|p| p.legs[0].kind == LegKind::Bike));
+    let mut last = 0.0;
+    for p in &plans {
+        assert!(matches!(p.legs[0].kind, LegKind::Bike | LegKind::Walk));
+        assert!(p.legs.iter().any(|l| l.kind == LegKind::Ride));
+        let soft: u32 = p
+            .legs
+            .iter()
+            .filter(|l| l.from_station.is_none() || l.to_station.is_none())
+            .filter(|l| l.kind != LegKind::Ride)
+            .map(|l| l.arrive - l.depart)
+            .sum();
+        assert!(soft <= 31, "{p:?}");
+        let g = e.co2(p).trip_g.round();
+        assert!(g >= last, "tri par CO₂");
+        last = g;
+    }
+}

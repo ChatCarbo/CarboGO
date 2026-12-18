@@ -47,12 +47,15 @@ enum class SortMode(val label: String) {
 
 /** Minutes de marche d'un trajet. */
 fun walkMinutes(plan: PlanInfo): Int =
-    plan.legs.filter { it.kind != LegType.RIDE }.sumOf { (it.arrive - it.depart).toInt() }
+    plan.legs.filter { it.kind != LegType.RIDE && it.kind != LegType.BIKE }.sumOf { (it.arrive - it.depart).toInt() }
 
 fun usesBus(plan: PlanInfo, lines: Map<UInt, LineInfo>): Boolean =
     plan.legs.any { leg -> leg.kind == LegType.RIDE && leg.line?.let { lines[it]?.mode } == 4u }
 
 /** Durée porte à porte d'un trajet (min). */
+fun bikeMinutes(plan: PlanInfo): Int =
+    plan.legs.filter { it.kind == LegType.BIKE }.sumOf { (it.arrive - it.depart).toInt() }
+
 fun duration(plan: PlanInfo): Int = plan.arrive.toInt() - plan.depart.toInt()
 
 /** Fenêtre de « Rapide » : départs dans les 20 min qui suivent l'heure demandée (arrivées dans les 20 min avant, en « Arriver à »). */
@@ -244,6 +247,8 @@ data class PlannerState(
     /** Jours après aujourd'hui (0 = aujourd'hui), dans la limite du paquet horaires. */
     val dayOffset: Int = 0,
     val plans: List<PlanInfo> = emptyList(),
+    /** Sobre : vélo ou marche (≤ 30 min) jusqu'à une gare, puis transports ; le moins de CO₂ d'abord. */
+    val soberPlans: List<PlanInfo> = emptyList(),
     val selected: Int = 0,
     val sort: SortMode = SortMode.RAPIDE,
     val tiles: Tiles? = null,
@@ -323,6 +328,7 @@ data class PlannerState(
         PlannerViewModel.WALK_SELECTED -> tiles?.walk
         PlannerViewModel.BIKE_SELECTED -> tiles?.bike
         PlannerViewModel.VELIB_SELECTED -> tiles?.velib?.plan
+        in Int.MIN_VALUE..PlannerViewModel.SOBER_SELECTED -> soberPlans.getOrNull(PlannerViewModel.SOBER_SELECTED - selected)
         else -> plans.getOrNull(selected)
     }
     /** Trajet choisi, marches remplacées par le chemin réel dans les rues quand il est connu. */
@@ -522,7 +528,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     toText = if (to == null) "" else it.toText,
                     fromStations = emptySet(), toStations = emptySet(),
                     tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
-                    plans = emptyList(), tiles = null, live = emptyMap(), detours = emptyMap(),
+                    plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), detours = emptyMap(),
                     dataNote = "Nouveaux horaires installés",
                 )
             }
@@ -782,7 +788,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 fromStations = emptySet(), toStations = emptySet(),
                 tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                 minutes = null, arriveBy = false, dayOffset = 0,
-                plans = emptyList(), tiles = null, error = null,
+                plans = emptyList(), soberPlans = emptyList(), tiles = null, error = null,
                 suggestions = emptyList(), addresses = emptyList(),
                 editing = Field.FROM,
             )
@@ -937,8 +943,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
-                _state.update { it.copy(plans = plans, selected = 0, searching = false, detours = emptyMap(), live = emptyMap()) }
+                _state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap()) }
                 touch()
+                addSober(c, from, to, minutes, s, plans)
                 addDetours(c, from, to, minutes, s, plans)
                 refreshLive()
             } catch (e: CarboException) {
@@ -948,10 +955,24 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     msg
                 }
-                _state.update { it.copy(plans = emptyList(), searching = false, error = text) }
+                _state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, error = text) }
             }
         }
     }
+
+    /**
+     * Sobre : vélo ou marche jusqu'à une gare (au plus 30 min en tout), puis transports.
+     * Calculé après la liste principale pour ne pas la retarder ; pas en « Arriver à ».
+     */
+    private suspend fun addSober(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>) {
+        if (s.arriveBy) return
+        val found = runCatching {
+            withContext(Dispatchers.Default) { c.suggestSober(request(from, to, minutes, s)) }
+        }.getOrNull().orEmpty()
+        _state.update { st -> if (st.plans !== plans) st else st.copy(soberPlans = found) }
+    }
+
+    fun selectSober(k: Int) = select(SOBER_SELECTED - k)
 
     /** Trajet entièrement à pied, estimé à vol d'oiseau × 1,3 à 4,5 km/h, jusqu'à 1 h 30. */
     private fun walkPlan(from: PlaceArg, to: PlaceArg, at: Int, arriveBy: Boolean): PlanInfo? {
@@ -2122,6 +2143,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         const val WALK_SELECTED = -1
         const val BIKE_SELECTED = -2
         const val VELIB_SELECTED = -3
+        /** Trajets mixtes de Sobre : -100 pour le premier, -101 pour le deuxième… */
+        const val SOBER_SELECTED = -100
         /** Le paquet horaires couvre 14 jours : aujourd'hui et les 13 suivants. */
         const val MAX_DAYS_AHEAD = 13
     }
