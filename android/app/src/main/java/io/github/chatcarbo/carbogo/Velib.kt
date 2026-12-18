@@ -136,13 +136,25 @@ class VelibClient(context: Context) {
 }
 
 /**
+ * CO₂ économisé (g) : voiture arrondie à 10 g moins trajet arrondi à 10 g, comme
+ * le cœur Rust (CO2-04) : la marche, le vélo et le Vélib mécanique, dont les
+ * émissions tiennent en quelques dixièmes de gramme, économisent autant.
+ */
+fun savedCo2G(car: Double, trip: Double): Int {
+    if (!car.isFinite() || !trip.isFinite()) return 0
+    fun r(g: Double) = kotlin.math.round(g.coerceAtLeast(0.0) / 10.0) * 10.0
+    return (r(car) - r(trip)).coerceAtLeast(0.0).toInt()
+}
+
+/**
  * Calcul hors ligne d'un trajet à Vélib (ou à vélo personnel), à vol
- * d'oiseau × 1,3 comme la tuile À pied : marche à 75 m/min (4,5 km/h), vélo à
- * 250 m/min (15 km/h), conventions de la spec.
+ * d'oiseau × 1,3 comme le trajet À pied : marche à 75 m/min (4,5 km/h), vélo à
+ * 200 m/min (12 km/h, vitesse moyenne en ville, feux compris ; retour TRJ-01 du
+ * 18/12 : à 15 km/h, 15 min là où Citymapper en compte 22).
  */
 object BikePlanner {
     private const val WALK_M_MIN = 75.0
-    private const val BIKE_M_MIN = 250.0
+    const val BIKE_M_MIN = 200.0
     private const val DETOUR = 1.3
     /** Distance à pied maximale jusqu'à une station, et nombre de stations essayées de chaque côté. */
     private const val MAX_WALK_M = 800.0
@@ -168,16 +180,19 @@ object BikePlanner {
             stations = emptyList(),
             times = emptyList(),
             distanceM = d.toUInt(),
-            co2G = (d / 1000 * co2PerKm).toUInt(),
+            co2G = kotlin.math.round(d / 1000 * co2PerKm).toUInt(),
         )
     }
 
+    /** Vélo personnel : une minute pour le détacher, une pour l'attacher. */
+    const val OWN_BIKE_LOCK_MIN = 2
+
     /** Vélo personnel, porte à porte. */
     fun ownBike(a: GeoPoint, b: GeoPoint, at: Int, arriveBy: Boolean, co2PerKm: Double, carG: Double, saved: (Double, Double) -> Int, fromSt: UInt?, toSt: UInt?): PlanInfo {
-        val m = bikeMin(distanceM(a, b))
+        val m = bikeMin(distanceM(a, b)) + OWN_BIKE_LOCK_MIN
         val start = if (arriveBy) (at - m).coerceAtLeast(0) else at
         val l = leg(LegType.BIKE, a, b, start, m, co2PerKm, fromSt, toSt)
-        return PlanInfo(l.depart, l.arrive, 0u, listOf(l), l.co2G, carG.toUInt(), saved(carG, l.co2G.toDouble()).toUInt())
+        return PlanInfo(l.depart, l.arrive, 0u, listOf(l), l.co2G, carG.toUInt(), saved(carG, distanceM(a, b) * DETOUR / 1000 * co2PerKm).toUInt())
     }
 
     /**
@@ -231,8 +246,9 @@ object BikePlanner {
             add(leg(LegType.BIKE, s.point, e.point, start + w1, ride, if (electric) ebikeCo2 else mechanicalCo2, null, null))
             if (w2 > 0) add(leg(LegType.WALK, e.point, b, start + w1 + ride, w2, 0.0, null, toSt))
         }
-        val co2 = legs.sumOf { it.co2G.toInt() }.toUInt()
-        val plan = PlanInfo(legs.first().depart, legs.last().arrive, 0u, legs, co2, carG.toUInt(), saved(carG, co2.toDouble()).toUInt())
+        val rideG = distanceM(s.point, e.point) * DETOUR / 1000 * (if (electric) ebikeCo2 else mechanicalCo2)
+        val co2 = kotlin.math.round(rideG).toUInt()
+        val plan = PlanInfo(legs.first().depart, legs.last().arrive, 0u, legs, co2, carG.toUInt(), saved(carG, rideG).toUInt())
         return VelibTrip(plan, s, e, st, status[e.id], electric)
     }
 }

@@ -217,6 +217,16 @@ pub struct TripStopInfo {
     pub arrive: u32,
 }
 
+/// Prochain passage d'une ligne entre deux gares (voir `CarboGo::next_rides`).
+#[derive(uniffi::Record)]
+pub struct NextRideInfo {
+    /// Minutes depuis minuit du jour de la requête.
+    pub depart: u32,
+    pub arrive: u32,
+    /// Terminus de la course.
+    pub direction: u32,
+}
+
 #[derive(uniffi::Record)]
 pub struct WalkOption {
     pub station: u32,
@@ -738,6 +748,29 @@ impl CarboGo {
     /// (« 2025-07-01/2026-03-31 »), absente si le paquet n'en a pas.
     pub fn crowd_period(&self) -> Option<String> {
         self.engine.network.meta("crowd_period")
+    }
+
+    /// Prochains passages de `line` de `from` vers `to`, avec l'heure d'arrivée,
+    /// au plus `count` dans les 2 heures après `minutes`.
+    pub fn next_rides(
+        &self,
+        from: u32,
+        to: u32,
+        line: u32,
+        epoch_day: u32,
+        minutes: u32,
+        count: u32,
+    ) -> Result<Vec<NextRideInfo>, CarboError> {
+        Ok(self
+            .engine
+            .next_rides(from, to, line, epoch_day, minutes, count.min(50) as usize)?
+            .into_iter()
+            .map(|(d, arrive)| NextRideInfo {
+                depart: d.depart,
+                arrive,
+                direction: d.direction,
+            })
+            .collect())
     }
 
     /// Étape à pied entre deux gares (durée de la correspondance du paquet horaires).

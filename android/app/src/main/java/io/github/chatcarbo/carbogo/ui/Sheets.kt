@@ -63,8 +63,9 @@ import io.github.chatcarbo.carbogo.Co2Equivalent
 import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.SortMode
-import io.github.chatcarbo.carbogo.sortPlans
-import io.github.chatcarbo.carbogo.fastestIndex
+import io.github.chatcarbo.carbogo.ResultTabs
+import io.github.chatcarbo.carbogo.SOFT_MAX_MIN
+import io.github.chatcarbo.carbogo.soberExtras
 import io.github.chatcarbo.carbogo.duration
 import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
@@ -109,8 +110,9 @@ private fun transfersLabel(n: UInt): String = when (n.toInt()) {
 
 // ------------------------------------------------------------------ résultats
 
+/** En-tête des résultats : trajet, heure et onglets. Il défile avec la liste (INS-09). */
 @Composable
-fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
+private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTabs, shown: SortMode) {
     val context = LocalContext.current
     Text(
         "${endpointName(s.from)} → ${endpointName(s.to)}",
@@ -170,109 +172,111 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
             Text("+15m", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(15) }.padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
-    // Modes de recherche en onglets : réordonnent la même liste sans la vider.
+    // Onglets (retour du 18/12) : Rapide, Confort seulement s'il diffère de Rapide, Écolo.
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SortMode.entries.forEach { m -> ModeTab(m, s.sort == m, Modifier.weight(1f)) { vm.chooseSort(m) } }
+        SortMode.entries.filter { it != SortMode.CONFORT || tabs.confort.isNotEmpty() }
+            .forEach { m -> ModeTab(m, shown == m, Modifier.weight(1f)) { vm.chooseSort(m) } }
     }
     Hint(
-        when (s.sort) {
-            SortMode.RAPIDE -> "Le temps de trajet le plus court, parmi les départs des $RAPID_WINDOW_MIN prochaines minutes."
-            SortMode.CONFORT -> "Le moins de correspondances, puis le moins de marche."
-            SortMode.ECOLO -> "Le transport en commun qui émet le moins de CO₂, jusqu'à ${s.ecoSlack} min de plus que le plus tôt."
-            SortMode.SOBRE -> "À pied ou à vélo d'abord (jusqu'à $SOBER_MAX_MIN min), puis le moins de CO₂."
+        when (shown) {
+            SortMode.RAPIDE -> "Le temps de trajet le plus court, parmi les départs des $RAPID_WINDOW_MIN prochaines minutes. La feuille signale le trajet qui émet le moins de CO₂." +
+                if (tabs.confort.isEmpty() && s.plans.size > 1) " Aucun trajet plus confortable que le plus rapide." else ""
+            SortMode.CONFORT -> "Moins de correspondances ou de marche que le plus rapide."
+            SortMode.ECOLO -> "À pied, à vélo, en Vélib, ou à vélo ou à pied jusqu'aux transports ($SOBER_MAX_MIN min au plus)."
         },
         Modifier.padding(bottom = 8.dp),
     )
-    // Tuiles des modes sans transport en commun.
-    s.tiles?.let { t ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            t.walk?.let { w -> Tile("À pied", formatDuration((w.arrive - w.depart).toInt()), Modifier.weight(1f), t.walkSavedG, s, vm::selectWalk) }
-            t.bike?.let { b -> Tile("Vélo", formatDuration((b.arrive - b.depart).toInt()), Modifier.weight(1f), t.bikeSavedG, s, vm::selectBike) }
-            val v = t.velib
-            when {
-                v != null -> Tile(
-                    "Vélib",
-                    formatDuration((v.plan.arrive - v.plan.depart).toInt()),
-                    Modifier.weight(1f),
-                    v.plan.savedCo2G.toInt(),
-                    s,
-                    vm::selectVelib,
-                    note = v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""} dispo" },
-                )
-                t.velibChecked -> Tile("Vélib", "—", Modifier.weight(1f), 0, s, null, note = "pas de station proche")
-                else -> Tile("Vélib", "…", Modifier.weight(1f), 0, s, null)
-            }
-        }
-    }
     AvoidRecall(s, vm)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
-        s.plans.isEmpty() && !s.searching && s.error == null -> Hint(
+        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> Hint(
             if (s.arriveBy) "Aucun trajet n'arrive à temps avec ces critères." else "Aucun trajet en transport en commun avec ces critères.",
             Modifier.padding(vertical = 12.dp),
         )
     }
+}
+
+@Composable
+fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     val at = s.minutes ?: vm.nowMinutes()
-    val fastest = fastestIndex(s.plans, s.arriveBy, at)
+    val tabs = remember(s.plans, s.lineAlerts, s.arriveBy, at) { vm.tabs(s) }
+    // Confort disparu (rien de plus confortable) : on montre Rapide.
+    val shown = if (s.sort == SortMode.CONFORT && tabs.confort.isEmpty()) SortMode.RAPIDE else s.sort
     val worstG = s.plans.maxOfOrNull { it.co2G } ?: 0u
     val worstUnique = s.plans.count { it.co2G == worstG } == 1 && s.plans.size > 1
-    // Changer de mode remonte en haut de la liste : sans cela, la liste gardait
-    // la carte visible et cachait le nouveau premier trajet (retour du 14/12).
+    val groups = when (shown) {
+        SortMode.RAPIDE -> tabs.rapide
+        SortMode.CONFORT -> tabs.confort
+        SortMode.ECOLO -> emptyList()
+    }
+    // Changer d'onglet, ou un nouvel ordre (ligne interrompue connue après coup,
+    // contournement ajouté), remonte en haut : sinon la liste restait calée sur
+    // l'ancienne première carte, et un trajet passé à la fin semblait en tête
+    // (retour du 18/12, bus 277 « trafic interrompu »).
     val listState = rememberLazyListState()
-    LaunchedEffect(s.sort, s.plans) { listState.scrollToItem(0) }
+    val order = groups.map { g -> g.first().index }
+    LaunchedEffect(shown, order) { listState.scrollToItem(0) }
+    // Tout le panneau défile, en-tête compris (INS-09) : les cartes ne sont plus
+    // coincées sous un bloc fixe quand la police est grande ou les évitements nombreux.
     LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Sobre : marche, vélo et Vélib d'abord s'ils prennent au plus 30 min.
-        if (s.sort == SortMode.SOBRE) {
+        item(key = "entete") { Column { ResultsHeader(s, vm, tabs, shown) } }
+        if (shown == SortMode.ECOLO) {
+            // Écolo : marche, vélo et Vélib (jusqu'à 1 h 30), puis vélo ou marche jusqu'aux transports.
             s.tiles?.let { t ->
+                val velibNote = { v: io.github.chatcarbo.carbogo.VelibTrip ->
+                    v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""} dispo" + if (v.electric) " (électriques)" else "" }
+                }
                 val soft = listOfNotNull(
-                    t.walk?.takeIf { duration(it) <= SOBER_MAX_MIN }?.let { SoftTrip("À pied", it, t.walkSavedG, null, vm::selectWalk) },
-                    t.bike?.takeIf { duration(it) <= SOBER_MAX_MIN }?.let { SoftTrip("À vélo", it, t.bikeSavedG, null, vm::selectBike) },
-                    t.velib?.takeIf { duration(it.plan) <= SOBER_MAX_MIN }?.let { v ->
-                        SoftTrip("En Vélib", v.plan, v.plan.savedCo2G.toInt(), v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""} dispo" }, vm::selectVelib)
+                    t.walk?.takeIf { duration(it) <= SOFT_MAX_MIN }?.let { SoftTrip("À pied", it, t.walkSavedG, null, vm::selectWalk) },
+                    t.bike?.takeIf { duration(it) <= SOFT_MAX_MIN }?.let { SoftTrip("À vélo", it, t.bikeSavedG, null, vm::selectBike) },
+                    t.velib?.takeIf { duration(it.plan) <= SOFT_MAX_MIN }?.let { v ->
+                        SoftTrip("En Vélib", v.plan, v.plan.savedCo2G.toInt(), velibNote(v), vm::selectVelib)
                     },
-                )
-                items(soft, key = { "sobre-" + it.label }) { SoberCard(it, s) }
+                ).sortedBy { duration(it.plan) }
+                items(soft, key = { "ecolo-" + it.label }) { SoberCard(it, s) }
+                if (t.velib == null) {
+                    item(key = "ecolo-velib") {
+                        Hint(if (t.velibChecked) "Vélib : pas de station proche." else "Vélib : recherche des stations…")
+                    }
+                }
             }
-            // Puis vélo ou marche jusqu'à une gare (30 min au plus), et transports, le moins de CO₂ d'abord.
-            if (s.soberPlans.isNotEmpty()) {
-                item(key = "sobre-mixte") {
+            val extras = soberExtras(s.soberPlans, s.plans)
+            if (extras.isNotEmpty()) {
+                item(key = "ecolo-mixte") {
                     Text("Vélo ou marche, puis transports", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Muted, modifier = Modifier.padding(top = 4.dp))
                 }
-                itemsIndexed(s.soberPlans, key = { k, _ -> "sobre-mixte-$k" }) { k, plan ->
+                items(extras, key = { "ecolo-mixte-${it.index}" }) { (k, plan) ->
                     val bike = bikeMinutes(plan)
                     PlanCard(
                         plan,
                         s,
                         vm,
                         best = false,
-                        fastest = null,
+                        fastest = tabs.top?.value,
                         isFastest = false,
                         isWorst = false,
                         tag = if (bike > 0) "Vélo $bike min puis transports" else "À pied ${walkMinutes(plan)} min puis transports",
                     ) { vm.selectSober(k) }
                 }
-                item(key = "sobre-autres") {
-                    Text("Transports seulement", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Muted, modifier = Modifier.padding(top = 4.dp))
-                }
             }
         }
         // Une seule carte par suite de lignes : les autres départs s'affichent dessous.
         // Les trajets qui empruntent une ligne interrompue passent à la fin, contournements compris.
-        val blocked = { p: PlanInfo -> p.legs.any { leg -> leg.line?.let { s.lineAlerts[it] } == io.github.chatcarbo.carbogo.Severity.BLOCKING } }
-        val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy, at, blocked)
-        val groups = ordered.groupBy { (_, p) -> p.legs.mapNotNull { it.line } }.values.toList()
-        val first = ordered.firstOrNull()
+        val first = groups.firstOrNull()?.first()
         items(groups, key = { it.first().index }) { group ->
             val (i, plan) = group.first()
+            // Confort se compare au plus rapide ; Rapide, à sa première carte.
+            val ref = if (shown == SortMode.CONFORT) tabs.top else first
             PlanCard(
                 plan,
                 s,
                 vm,
-                best = i == first?.index,
-                fastest = first?.value?.takeIf { i != first.index },
-                isFastest = group.any { it.index == fastest },
+                best = shown == SortMode.RAPIDE && i == first?.index,
+                fastest = ref?.value?.takeIf { i != ref.index },
+                isFastest = group.any { it.index == tabs.top?.index },
                 isWorst = worstUnique && plan.co2G == worstG,
+                greenest = group.any { it.index == tabs.greenest },
                 others = group.drop(1).sortedBy { it.value.depart },
                 onOther = { vm.select(it) },
                 note = s.detours[i],
@@ -430,6 +434,8 @@ private fun PlanCard(
     fastest: PlanInfo?,
     isFastest: Boolean,
     isWorst: Boolean,
+    /** Le trajet en transport qui émet le moins de CO₂ : une feuille (retour du 18/12). */
+    greenest: Boolean = false,
     /** Autres départs de la même suite de lignes. */
     others: List<IndexedValue<PlanInfo>> = emptyList(),
     onOther: (Int) -> Unit = {},
@@ -450,8 +456,18 @@ private fun PlanCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             note?.let { Text(it.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AlertRed, letterSpacing = 0.6.sp) }
             tag?.let { Text(it.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Co2Green, letterSpacing = 0.6.sp) }
-            if (isFastest && s.plans.size > 1 && note == null) {
-                Text("LE PLUS RAPIDE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Forest, letterSpacing = 0.6.sp)
+            val fastestTag = isFastest && s.plans.size > 1 && note == null
+            if (fastestTag || greenest) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (fastestTag) Text("LE PLUS RAPIDE", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Forest, letterSpacing = 0.6.sp)
+                    if (greenest) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(CarboIcons.Leaf, null, tint = Co2Green, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text("LE PLUS ÉCOLO", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Co2Green, letterSpacing = 0.6.sp)
+                        }
+                    }
+                }
             }
             // Ligne interrompue sur ce trajet : prévenir avant même d'ouvrir le détail.
             plan.legs.mapNotNull { it.line }.distinct()
@@ -821,6 +837,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
         Spacer(Modifier.width(12.dp))
         // Double tap sur une étape en véhicule : tous les arrêts, avec l'heure de passage (retour du 17/12).
         var stopsOpen by remember(leg.depart, leg.line) { androidx.compose.runtime.mutableStateOf(false) }
+        var ridesOpen by remember(leg.depart, leg.line) { androidx.compose.runtime.mutableStateOf(false) }
         val canOpen = leg.kind == LegType.RIDE && leg.stations.size >= 2 && leg.times.size == leg.stations.size
         Column(
             Modifier.weight(1f).padding(bottom = 16.dp).then(
@@ -833,7 +850,8 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
-                        line?.let { LineBadge(it) }
+                        // Un appui sur la ligne : ses prochains passages (retour du 18/12, comme Citymapper).
+                        line?.let { Box(Modifier.clickable { ridesOpen = !ridesOpen }) { LineBadge(it) } }
                     }
                     val direction = vm.station(leg.direction)?.name
                     Hint(
@@ -856,6 +874,16 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                             modifier = Modifier.clickable { stopsOpen = !stopsOpen }.padding(vertical = 2.dp),
                         )
                         if (stopsOpen) StopsList(leg, s, vm, line?.let { lineColor(it) } ?: Forest)
+                    }
+                    if (line != null && leg.fromStation != null && leg.toStation != null) {
+                        Text(
+                            if (ridesOpen) "Masquer les prochains passages ▴" else "Prochains passages et heures d'arrivée ▾",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Forest,
+                            modifier = Modifier.clickable { ridesOpen = !ridesOpen }.padding(vertical = 2.dp),
+                        )
+                        if (ridesOpen) NextRides(leg, s, vm)
                     }
                     CrowdRow(leg, vm)
                     line?.let { LineAlerts(it, s) }
@@ -883,6 +911,50 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                 LegType.BIKE -> BikeStep(leg, index, s, to?.name)
             }
         }
+    }
+}
+
+/**
+ * Prochains passages de la ligne d'une étape, de la gare de montée à celle de
+ * descente, avec l'heure d'arrivée (horaires du paquet, hors ligne) ; le départ
+ * du trajet est en gras. Comme dans Citymapper (retour du 18/12).
+ */
+@Composable
+private fun NextRides(leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
+    val rides by androidx.compose.runtime.produceState<List<io.github.chatcarbo.carbogo.core.NextRideInfo>?>(null, leg.depart, leg.line, leg.fromStation, leg.toStation) {
+        value = vm.nextRides(leg)
+    }
+    val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
+    Column(Modifier.padding(top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        val list = rides
+        when {
+            list == null -> Hint("Recherche des prochains passages…")
+            list.isEmpty() -> Hint("Aucun autre passage dans les 2 heures.")
+            else -> list.forEach { r ->
+                val mine = r.depart == leg.depart && r.arrive == leg.arrive
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${formatTime(r.depart)} → ${formatTime(r.arrive)}",
+                        fontSize = 13.sp,
+                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
+                        color = Ink,
+                        modifier = Modifier.width(110.dp),
+                    )
+                    Text(
+                        listOfNotNull(
+                            formatDuration((r.arrive - r.depart).toInt()),
+                            vm.station(r.direction)?.name?.let { "direction $it" },
+                            if (mine) "ce trajet" else if (now >= 0) (r.depart.toInt() - now).takeIf { it >= 0 }?.let { "dans $it min" } else null,
+                        ).joinToString(" · "),
+                        fontSize = 12.sp,
+                        color = if (mine) Forest else Muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (!list.isNullOrEmpty()) Hint("Horaires prévus ; le temps réel du prochain départ est affiché plus haut.")
     }
 }
 
@@ -1307,12 +1379,6 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
     Text("CO₂ et succès", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     SwitchRow("Compter en litres de prout (unité ludique)", s.cowUnit, vm::setCowUnit)
-    Hint("Mode Écolo : temps accepté en plus du trajet le plus tôt")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(20, 25, 30).forEach { m ->
-            FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
-        }
-    }
     SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
     SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
     if (s.evening) {

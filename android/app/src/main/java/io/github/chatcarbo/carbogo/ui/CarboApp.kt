@@ -127,7 +127,12 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         }
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides s.lineAlerts) { BoxWithConstraints(Modifier.fillMaxSize()) {
             // Pendant le suivi, le panneau du détail se réduit pour laisser voir la carte centrée.
-            val fraction = if (s.screen == Screen.DETAIL && s.following && !s.guideExpanded) 0.3f else sheetFraction(s.screen)
+            val fraction = when {
+                s.screen == Screen.DETAIL && s.following && !s.guideExpanded -> 0.3f
+                // Résultats agrandis : la carte s'efface derrière la liste (INS-09).
+                s.screen == Screen.RESULTS && s.resultsExpanded -> 0.94f
+                else -> sheetFraction(s.screen)
+            }
             val navShown = s.screen == Screen.DETAIL && s.following && s.nav != null
             val density = LocalDensity.current
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
@@ -167,7 +172,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.SEARCH -> SearchScreen(s, vm)
                 Screen.RESULTS -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
-                    Sheet(fraction) { ResultsSheet(s, vm) }
+                    Sheet(fraction, onResize = vm::setResultsExpanded) { ResultsSheet(s, vm) }
                 }
                 Screen.DETAIL -> {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)

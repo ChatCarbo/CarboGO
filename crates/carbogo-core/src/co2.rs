@@ -86,15 +86,22 @@ impl Co2Factors {
     }
 }
 
-/// Grammes économisés, arrondis à 10 g ; 0 si le trajet n'économise rien ou si
-/// un bilan n'est pas un nombre fini. C'est l'écart avec un scénario voiture, pas
-/// une émission évitée mesurée.
+/// Grammes économisés : voiture arrondie à 10 g moins trajet arrondi à 10 g ;
+/// 0 si le trajet n'économise rien ou si un bilan n'est pas un nombre fini.
+/// Arrondir chaque bilan avant la différence (CO2-04, retour du 18/12) donne la
+/// même économie à la marche, au vélo et au Vélib mécanique, dont les quelques
+/// dixièmes de gramme ne font plus basculer l'arrondi. C'est l'écart avec un
+/// scénario voiture, pas une émission évitée mesurée.
 pub fn saved_g(car_g: f64, trip_g: f64) -> u32 {
-    let s = car_g - trip_g;
-    if !s.is_finite() || s <= 0.0 {
+    if !car_g.is_finite() || !trip_g.is_finite() {
+        return 0;
+    }
+    let r = |g: f64| (g.max(0.0) / 10.0).round() * 10.0;
+    let s = r(car_g) - r(trip_g);
+    if s <= 0.0 {
         0
     } else {
-        ((s / 10.0).round() * 10.0).min(u32::MAX as f64) as u32
+        s.min(u32::MAX as f64) as u32
     }
 }
 
@@ -116,6 +123,18 @@ mod tests {
         let rer = 13.0 * f.for_mode(Mode::Rer);
         assert_eq!(saved_g(car, rer), 1720);
         assert_eq!(saved_g(100.0, 200.0), 0);
+    }
+
+    /// CO2-04 : marche (0 g), vélo (0,6 g) et Vélib mécanique donnent la même
+    /// économie, même quand la voiture tombe sur la limite d'arrondi (505 g).
+    #[test]
+    fn marche_et_velo_meme_economie() {
+        for car in [505.0, 504.9, 495.0, 1234.5] {
+            assert_eq!(saved_g(car, 0.0), saved_g(car, 0.6), "voiture {car} g");
+            assert_eq!(saved_g(car, 0.0), saved_g(car, 4.9), "voiture {car} g");
+        }
+        // Le Vélib électrique (11 g/km) émet vraiment : 3 km, 33 g, 30 g de moins.
+        assert_eq!(saved_g(505.0, 0.0) - saved_g(505.0, 33.0), 30);
     }
 
     #[test]
