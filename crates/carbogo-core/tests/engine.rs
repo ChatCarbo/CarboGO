@@ -587,3 +587,95 @@ fn sobre_velo_ou_marche_puis_transports() {
         last = g;
     }
 }
+
+/// Prochains passages d'une ligne (retour du 18/12, comme Citymapper) : les
+/// courses suivantes du métro 1 de Châtelet à Nation, avec l'heure d'arrivée.
+#[test]
+fn prochains_passages_d_une_ligne() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let m1 = e
+        .network
+        .lines()
+        .iter()
+        .find(|l| l.short_name == "1")
+        .unwrap()
+        .idx;
+    let rides = e
+        .next_rides(chatelet, nation, m1, epoch(2026, 12, 14), 7 * 60 + 55, 5)
+        .unwrap();
+    let times: Vec<(u32, u32)> = rides.iter().map(|(d, a)| (d.depart, *a)).collect();
+    assert_eq!(times, [(8 * 60, 8 * 60 + 9), (8 * 60 + 5, 8 * 60 + 15)]);
+    assert!(rides.iter().all(|(d, _)| d.line == m1));
+    // Au plus `count`, et rien après l'horizon.
+    let one = e
+        .next_rides(chatelet, nation, m1, epoch(2026, 12, 14), 7 * 60 + 55, 1)
+        .unwrap();
+    assert_eq!(one.len(), 1);
+    let none = e
+        .next_rides(chatelet, nation, m1, epoch(2026, 12, 14), 8 * 60 + 6, 5)
+        .unwrap();
+    assert!(none.is_empty());
+}
+
+/// TRJ-02 (retour du 18/12) : un trajet battu sur tous les plans par un autre
+/// n'est plus proposé (« RER C puis T1 » à côté de « RER C puis marche », qui
+/// part à la même heure et arrive plus tôt sans correspondance).
+#[test]
+fn trajets_domines_ecartes() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let line = |name: &str| {
+        e.network
+            .lines()
+            .iter()
+            .find(|l| l.short_name == name && l.mode != 4)
+            .unwrap()
+            .idx
+    };
+    let pos = |s: u32| {
+        let st = e.network.station(s).unwrap();
+        (st.lat, st.lon)
+    };
+    let ride = |l: u32, depart: u32, arrive: u32| JourneyLeg {
+        kind: LegKind::Ride,
+        line: Some(l),
+        from_station: Some(chatelet),
+        to_station: Some(nation),
+        direction: Some(nation),
+        depart,
+        arrive,
+        stops: 2,
+        path: vec![pos(chatelet), pos(nation)],
+        stations: vec![chatelet, nation],
+        times: vec![depart, arrive],
+        trip_id: None,
+        service_day: None,
+    };
+    let plan = |legs: Vec<JourneyLeg>, transfers: u32| JourneyPlan {
+        depart: legs[0].depart,
+        arrive: legs.last().unwrap().arrive,
+        transfers,
+        legs,
+    };
+    let fast = plan(vec![ride(line("A"), 482, 487)], 0);
+    // Part plus tôt, arrive plus tard, même ligne : battu.
+    let slow = plan(vec![ride(line("A"), 480, 500)], 0);
+    // Métro : arrive plus tard mais émet moins que le RER, il reste.
+    let metro = plan(vec![ride(line("1"), 480, 489)], 0);
+    // Même départ et même arrivée que le rapide, une correspondance de plus : battu.
+    let mut twice = ride(line("A"), 484, 487);
+    twice.path = vec![pos(nation), pos(nation)];
+    let detour = plan(vec![ride(line("A"), 482, 484), twice], 1);
+    // Copie exacte d'un autre : rien ne le bat strictement, il reste (ROUT-16).
+    let kept = e.drop_dominated(vec![
+        fast.clone(),
+        slow,
+        metro.clone(),
+        detour,
+        fast.clone(),
+    ]);
+    assert_eq!(kept, vec![fast.clone(), metro, fast]);
+}

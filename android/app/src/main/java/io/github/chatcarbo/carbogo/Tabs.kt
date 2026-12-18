@@ -1,0 +1,95 @@
+package io.github.chatcarbo.carbogo
+
+import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.PlanInfo
+
+/**
+ * Onglets des résultats (retour de ChatCarbo du 18/12) :
+ * - Rapide : le temps de trajet le plus court d'abord ;
+ * - Confort : seulement les trajets avec moins de correspondances ou nettement
+ *   moins de marche que le plus rapide ; l'onglet disparaît s'il n'y en a aucun ;
+ * - Écolo (l'ancien « Sobre ») : à pied, à vélo, en Vélib, et vélo ou marche
+ *   jusqu'aux transports.
+ * L'ancien onglet « Écolo » des transports en commun est remplacé par une
+ * feuille sur le trajet qui émet le moins de CO₂, là où il apparaît.
+ */
+enum class SortMode(val label: String) {
+    RAPIDE("Rapide"),
+    CONFORT("Confort"),
+    ECOLO("Écolo"),
+}
+
+/** Onglet enregistré : l'ancien « Sobre » devient « Écolo ». */
+fun sortModeOf(name: String?): SortMode? = when (name) {
+    null -> null
+    "SOBRE" -> SortMode.ECOLO
+    else -> SortMode.entries.firstOrNull { it.name == name }
+}
+
+/** Suite de lignes d'un trajet : une carte par suite, les autres départs dessous. */
+fun lineSeq(plan: PlanInfo): List<UInt> = plan.legs.mapNotNull { it.line }
+
+/** Confort : au moins 3 min de marche en moins que le plus rapide, à correspondances égales. */
+const val COMFORT_WALK_GAIN = 3
+
+/**
+ * Répartition de la liste « Suggérés » entre Rapide et Confort, sans doublon :
+ * chaque suite de lignes n'apparaît que dans un onglet.
+ */
+data class ResultTabs(
+    /** Cartes de Rapide : chaque groupe est une suite de lignes, ses départs par ordre de Rapide. */
+    val rapide: List<List<IndexedValue<PlanInfo>>>,
+    /** Cartes de Confort, le plus confortable d'abord ; vide = pas d'onglet Confort. */
+    val confort: List<List<IndexedValue<PlanInfo>>>,
+    /** Trajet de référence (le plus rapide hors lignes interrompues), pour les comparaisons. */
+    val top: IndexedValue<PlanInfo>?,
+    /** Trajet en transport qui émet le moins de CO₂ : il porte la feuille. */
+    val greenest: Int?,
+)
+
+fun resultTabs(
+    plans: List<PlanInfo>,
+    arriveBy: Boolean = false,
+    at: Int? = null,
+    blocked: (PlanInfo) -> Boolean = { false },
+): ResultTabs {
+    val ordered = sortPlans(plans, SortMode.RAPIDE, arriveBy, at, blocked)
+    // groupBy garde l'ordre de première apparition : le premier groupe contient le plus rapide.
+    val groups = ordered.groupBy { lineSeq(it.value) }.values.toList()
+    val top = ordered.firstOrNull { !blocked(it.value) } ?: ordered.firstOrNull()
+    val ref = top?.value
+    fun comfier(p: PlanInfo): Boolean = ref != null && !blocked(p) && (
+        p.transfers < ref.transfers ||
+            (p.transfers == ref.transfers && walkMinutes(p) + COMFORT_WALK_GAIN <= walkMinutes(ref))
+        )
+    val (confort, rapide) = groups.partition { g -> g.none { it.index == top?.index } && comfier(g.first().value) }
+    val time = compareBy<List<IndexedValue<PlanInfo>>> { g ->
+        if (arriveBy) -g.first().value.depart.toInt() else g.first().value.arrive.toInt()
+    }
+    val candidates = plans.withIndex().filter { !blocked(it.value) }
+    val greenest = candidates.minByOrNull { it.value.co2G }
+        ?.takeIf { g -> candidates.size > 1 && candidates.any { it.value.co2G > g.value.co2G } }
+        // À égalité de CO₂, la feuille va au premier dans l'ordre de Rapide.
+        ?.let { g -> ordered.first { !blocked(it.value) && it.value.co2G == g.value.co2G }.index }
+    return ResultTabs(
+        rapide = rapide,
+        confort = confort.sortedWith(
+            compareBy<List<IndexedValue<PlanInfo>>>({ it.first().value.transfers }, { walkMinutes(it.first().value) }).then(time),
+        ),
+        top = top,
+        greenest = greenest,
+    )
+}
+
+/**
+ * Trajets mixtes de l'onglet Écolo qui ne répètent pas un trajet déjà proposé
+ * en Rapide ou Confort : un trajet à pied puis en transport sur la même suite
+ * de lignes y est déjà.
+ */
+fun soberExtras(sober: List<PlanInfo>, plans: List<PlanInfo>): List<IndexedValue<PlanInfo>> {
+    val known = plans.map(::lineSeq).toSet()
+    return sober.withIndex().filter { (_, p) -> p.legs.any { it.kind == LegType.BIKE } || lineSeq(p) !in known }
+}
+
+/** Marche, vélo ou Vélib affichés dans Écolo jusqu'à 1 h 30. */
+const val SOFT_MAX_MIN = 90

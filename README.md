@@ -19,21 +19,25 @@ données, ni services Google.
 
 - Tous les itinéraires possibles dans une seule liste « Suggérés » : métro, RER,
   Transilien, TER, tram, câble et tous les bus.
-- Quatre modes de recherche, avec « Partir à » ou « Arriver à » un jour et une heure
-  modifiables :
+- Trois onglets de recherche, avec « Partir à » ou « Arriver à » un jour et une heure
+  modifiables. Un trajet n'apparaît que dans un seul onglet :
   - Rapide : le temps de trajet le plus court parmi les départs des 20 prochaines
     minutes ;
-  - Confort : le moins de correspondances, puis le moins de marche ;
-  - Écolo : le transport en commun qui émet le moins de CO₂, jusqu'à 20 min de plus
-    que le trajet le plus tôt (écart réglable : 20, 25 ou 30 min) ;
-  - Sobre : la marche, le vélo ou le Vélib d'abord s'ils prennent 30 min ou moins,
-    puis les trajets mixtes (vélo personnel ou marche jusqu'à une gare, puis
-    transports, avec 30 min au plus de vélo et de marche en tout, 2 min comptées
-    pour garer le vélo), puis le reste, le moins de CO₂ d'abord.
-  Chaque trajet se compare au premier de la liste : « + 6 min mais − 85 % de CO₂ »
+  - Confort : les trajets avec moins de correspondances, ou au moins 3 min de marche
+    en moins, que le plus rapide ; l'onglet n'apparaît que s'il y en a ;
+  - Écolo : à pied, à vélo (12 km/h) ou en Vélib, puis les trajets mixtes (vélo
+    personnel ou marche jusqu'à une gare, puis transports, avec 30 min au plus de vélo
+    et de marche en tout, 2 min comptées pour garer le vélo).
+  Une feuille « Le plus écolo » signale le trajet en transport qui émet le moins de
+  CO₂. Chaque trajet se compare au premier de la liste : « + 6 min mais − 85 % de CO₂ »
   ou « + 7 min · 2× plus de CO₂ ». Les trajets qui empruntent une ligne interrompue
   passent à la fin, et les contournements évitent toutes les lignes interrompues.
-- Tuiles À pied, Vélo et Vélib, avec la durée estimée.
+  Un trajet battu sur tous les plans (départ, arrivée, correspondances, marche, CO₂)
+  n'est pas proposé.
+- Tout le panneau des résultats défile ; sa poignée l'agrandit pour masquer la carte.
+- Prochains passages : un appui sur la ligne d'une étape (ou « Prochains passages »)
+  affiche les départs suivants de cette ligne et leur heure d'arrivée, comme dans
+  Citymapper.
 - Détail d'un trajet : un double tap (ou « Voir les arrêts ») sur une étape en véhicule
   affiche tous les arrêts avec leur heure de passage, recalée sur le temps réel quand un
   retard est annoncé au départ ; pendant le trajet, les arrêts passés sont grisés.
@@ -94,8 +98,9 @@ données, ni services Google.
   et inversement. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
   du service piéton IGN) et reste du chemin. Position posée sur le chemin à moins de
   25 m ; une position réseau est ignorée si le GPS a répondu il y a moins de 10 s.
-- Vélo et Vélib (en test) : la tuile Vélo (vélo personnel, 15 km/h) s'ouvre comme
-  la marche, avec le chemin IGN et le guidage. La tuile Vélib choisit les stations à
+- Vélo et Vélib (en test), dans l'onglet Écolo : le Vélo (vélo personnel, 12 km/h, plus
+  2 min pour le détacher et l'attacher) s'ouvre comme la marche, avec le chemin IGN et
+  le guidage. Le Vélib choisit les stations à
   moins de 800 m de chaque bout, avec des vélos (mécaniques ou électriques) au départ
   et des places libres à l'arrivée, d'après le flux GBFS public de Vélib Métropole lu
   directement par le téléphone (stations gardées un jour, disponibilités relues chaque
@@ -166,7 +171,7 @@ essais en conditions réelles, puis la diffusion ; les étapes 1 à 7 sont faite
 | Renommage CarboGO | fait |
 | Localisation instantanée | fait |
 | CO₂ économisé, « Y aller » et recalcul du trajet | fait |
-| Modes Rapide / Confort / Écolo / Sobre, litres de prout, succès | fait |
+| Onglets Rapide / Confort / Écolo, feuille « Le plus écolo », litres de prout, succès | fait |
 | Marche guidée en temps réel | fait |
 | 1. Temps réel PRIM, perturbations et contournements | fait |
 | 2. Horaires hebdomadaires (routine automatique) | fait |
@@ -260,7 +265,7 @@ Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
   dans `rapport.md`) ;
 - « Arriver à » : départ le plus tardif exact pour les options données, mais pas de
   départ la veille de la date demandée ;
-- « Sobre » : au plus 30 min de vélo et de marche en tout, correspondances à pied
+- « Écolo » (trajets mixtes) : au plus 30 min de vélo et de marche en tout, correspondances à pied
   entre deux gares comprises (pas les changements de quai) ;
 - `network.sqlite` garde les `trip_id` GTFS de chaque course (table `trip_ids`) ; le
   temps réel prend la course de même référence SIRI quand elle existe, sinon un

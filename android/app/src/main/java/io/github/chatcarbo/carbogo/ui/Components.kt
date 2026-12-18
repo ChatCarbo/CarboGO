@@ -150,7 +150,7 @@ fun BoxScope.Sheet(fraction: Float?, onResize: ((Boolean?) -> Unit)? = null, con
                     Modifier
                         .fillMaxWidth()
                         .height(28.dp)
-                        .semantics { contentDescription = "Agrandir ou réduire le panneau du trajet" }
+                        .semantics { contentDescription = "Agrandir ou réduire le panneau" }
                         .pointerInput(Unit) { detectTapGestures(onTap = { resize(null) }) }
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
