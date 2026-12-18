@@ -72,11 +72,13 @@ pub fn words(s: &str) -> Vec<String> {
             'û' | 'ù' | 'ü' | 'ú' => 'u',
             'ç' => 'c',
             'ÿ' => 'y',
-            'œ' => 'o',
             c if c.is_alphanumeric() => c,
             _ => ' ',
         })
-        .collect();
+        .collect::<String>()
+        // Ligatures : « Œuvre », « Lætitia » s'écrivent aussi « oeuvre », « laetitia ».
+        .replace('œ', "oe")
+        .replace('æ', "ae");
     folded
         .split_whitespace()
         .map(|w| match w {
@@ -92,6 +94,20 @@ pub fn words(s: &str) -> Vec<String> {
 pub fn area_number(id: &str) -> Option<&str> {
     let num = id.trim_end_matches(':').rsplit(':').next()?;
     (!num.is_empty() && num.bytes().all(|b| b.is_ascii_digit())).then_some(num)
+}
+
+/// La table existe-t-elle ? Les paquets plus anciens n'ont pas toutes les tables :
+/// une table absente est normale, mais une table présente et illisible est une erreur.
+fn has_table(db: &Connection, name: &str) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = ?1",
+        [name],
+        |r| r.get::<_, i64>(0),
+    )? > 0)
+}
+
+fn invalid(m: &str) -> crate::Error {
+    crate::Error::Invalid(format!("base réseau invalide : {m}"))
 }
 
 fn cell(lat: f64, lon: f64) -> (i32, i32) {
@@ -140,6 +156,20 @@ impl Network {
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        // Index denses (C07) : chaque ligne et chaque gare à sa place dans le vecteur.
+        if lines.iter().enumerate().any(|(i, l)| l.idx as usize != i) {
+            return Err(invalid("line_idx non contigus"));
+        }
+        if stations
+            .iter()
+            .enumerate()
+            .any(|(i, s)| s.idx as usize != i)
+        {
+            return Err(invalid("station_idx non contigus"));
+        }
+        if stations.iter().any(|s| !crate::valid_point(s.lat, s.lon)) {
+            return Err(invalid("coordonnées de gare"));
+        }
         {
             let mut st = db.prepare(
                 "SELECT station_idx, line_idx FROM station_lines ORDER BY station_idx, line_idx",
@@ -147,8 +177,12 @@ impl Network {
             let mut rows = st.query([])?;
             while let Some(r) = rows.next()? {
                 let (s, l): (u32, u32) = (r.get(0)?, r.get(1)?);
-                if let Some(station) = stations.get_mut(s as usize) {
-                    station.lines.push(l);
+                if l as usize >= lines.len() {
+                    return Err(invalid("station_lines : ligne inconnue"));
+                }
+                match stations.get_mut(s as usize) {
+                    Some(station) => station.lines.push(l),
+                    None => return Err(invalid("station_lines : gare inconnue")),
                 }
             }
         }
@@ -157,23 +191,23 @@ impl Network {
             grid.entry(cell(s.lat, s.lon)).or_default().push(s.idx);
         }
         // Facteurs CO₂ du paquet ; un paquet plus ancien n'a pas la table.
-        let rows: Vec<(String, f64)> = db
-            .prepare("SELECT key, g_per_km FROM co2_factors")
-            .and_then(|mut st| {
-                st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            })
-            .unwrap_or_default();
+        let rows: Vec<(String, f64)> = if has_table(&db, "co2_factors")? {
+            db.prepare("SELECT key, g_per_km FROM co2_factors")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        } else {
+            Vec::new()
+        };
         let co2 = crate::co2::Co2Factors::default().with(&rows);
         let search_names = stations.iter().map(|s| words(&s.name)).collect();
         // Zones d'arrêt ; un paquet plus ancien n'a que la zone principale.
-        let mut pairs: Vec<(String, u32)> = db
-            .prepare("SELECT stop_id, station_idx FROM station_areas")
-            .and_then(|mut st| {
-                st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-            })
-            .unwrap_or_default();
+        let mut pairs: Vec<(String, u32)> = if has_table(&db, "station_areas")? {
+            db.prepare("SELECT stop_id, station_idx FROM station_areas")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        } else {
+            Vec::new()
+        };
         if pairs.is_empty() {
             pairs = db
                 .prepare("SELECT stop_id, station_idx FROM stations")?
@@ -181,37 +215,74 @@ impl Network {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
         }
         let mut areas = vec![Vec::new(); stations.len()];
-        let mut area_station = HashMap::new();
+        // Numéro de zone -> gare ; `None` si deux gares le revendiquent (ambigu :
+        // pas de rapprochement plutôt qu'une fusion arbitraire).
+        let mut claims: HashMap<String, Option<u32>> = HashMap::new();
         for (id, s) in pairs {
-            if let Some(a) = areas.get_mut(s as usize) {
-                if let Some(num) = area_number(&id) {
-                    area_station.insert(num.to_string(), s);
+            let Some(a) = areas.get_mut(s as usize) else {
+                return Err(invalid("station_areas : gare inconnue"));
+            };
+            if let Some(num) = area_number(&id) {
+                let e = claims.entry(num.to_string()).or_insert(Some(s));
+                if *e != Some(s) {
+                    *e = None;
                 }
-                a.push(id);
+            }
+            a.push(id);
+        }
+        let area_station: HashMap<String, u32> = claims
+            .into_iter()
+            .filter_map(|(k, v)| v.map(|s| (k, s)))
+            .collect();
+        // Affluence et quais ; un paquet plus ancien n'a pas ces tables.
+        let mut crowd: HashMap<(u32, u8), [u8; 24]> = HashMap::new();
+        if has_table(&db, "crowd")? {
+            let rows = db
+                .prepare("SELECT station_idx, day_type, levels FROM crowd")?
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, u32>(0)?,
+                        r.get::<_, u8>(1)?,
+                        r.get::<_, String>(2)?,
+                    ))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            for (s, t, text) in rows {
+                // Exactement 24 chiffres de 0 à 4 (C07), pour une gare et un type de jour connus.
+                if text.len() != 24 || !text.bytes().all(|b| (b'0'..=b'4').contains(&b)) {
+                    return Err(invalid("crowd : niveaux"));
+                }
+                if s as usize >= stations.len() || t > 2 {
+                    return Err(invalid("crowd : gare ou type de jour"));
+                }
+                let mut l = [0u8; 24];
+                for (h, b) in text.bytes().enumerate() {
+                    l[h] = b - b'0';
+                }
+                crowd.insert((s, t), l);
             }
         }
-        // Affluence et quais ; un paquet plus ancien n'a pas ces tables.
-        let crowd: HashMap<(u32, u8), [u8; 24]> = db
-            .prepare("SELECT station_idx, day_type, levels FROM crowd")
-            .and_then(|mut st| {
-                st.query_map([], |r| {
-                    let text: String = r.get(2)?;
-                    let mut l = [0u8; 24];
-                    for (h, b) in text.bytes().take(24).enumerate() {
-                        l[h] = b.saturating_sub(b'0').min(4);
-                    }
-                    Ok(((r.get(0)?, r.get(1)?), l))
+        let mut quays: HashMap<(u32, u32), (f64, f64)> = HashMap::new();
+        if has_table(&db, "quays")? {
+            let rows = db
+                .prepare("SELECT station_idx, line_idx, lat, lon FROM quays")?
+                .query_map([], |r| {
+                    Ok((
+                        (r.get::<_, u32>(0)?, r.get::<_, u32>(1)?),
+                        (r.get(2)?, r.get(3)?),
+                    ))
                 })?
-                .collect::<rusqlite::Result<HashMap<_, _>>>()
-            })
-            .unwrap_or_default();
-        let quays: HashMap<(u32, u32), (f64, f64)> = db
-            .prepare("SELECT station_idx, line_idx, lat, lon FROM quays")
-            .and_then(|mut st| {
-                st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))?
-                    .collect::<rusqlite::Result<HashMap<_, _>>>()
-            })
-            .unwrap_or_default();
+                .collect::<rusqlite::Result<Vec<((u32, u32), (f64, f64))>>>()?;
+            for ((s, l), (lat, lon)) in rows {
+                if s as usize >= stations.len()
+                    || l as usize >= lines.len()
+                    || !crate::valid_point(lat, lon)
+                {
+                    return Err(invalid("quays"));
+                }
+                quays.insert((s, l), (lat, lon));
+            }
+        }
         Ok(Network {
             crowd,
             quays,
@@ -319,13 +390,27 @@ impl Network {
             .collect())
     }
 
-    /// Gares dans un rayon donné, de la plus proche à la plus lointaine.
+    /// Gares dans un rayon donné, de la plus proche à la plus lointaine. Le
+    /// nombre de cases parcourues en longitude tient compte de la latitude (une
+    /// case de 0,005° fait ~370 m d'est en ouest à Paris, pas 555 m) (C01).
+    /// Coordonnées ou rayon invalides : aucune gare ; rayon borné à 50 km.
     pub fn nearby(&self, lat: f64, lon: f64, radius_m: f64, limit: usize) -> Vec<(u32, f64)> {
-        let reach = (radius_m / 111_000.0 / CELL_DEG).ceil() as i32 + 1;
+        if !crate::valid_point(lat, lon)
+            || !radius_m.is_finite()
+            || radius_m < 0.0
+            || lat.abs() > 85.0
+        {
+            return Vec::new();
+        }
+        let radius_m = radius_m.min(crate::engine::MAX_WALK_M);
+        const M_PER_DEG: f64 = 111_000.0;
+        let reach_lat = (radius_m / M_PER_DEG / CELL_DEG).ceil() as i32 + 1;
+        let reach_lon =
+            (radius_m / (M_PER_DEG * lat.to_radians().cos()) / CELL_DEG).ceil() as i32 + 1;
         let (cy, cx) = cell(lat, lon);
         let mut out = Vec::new();
-        for dy in -reach..=reach {
-            for dx in -reach..=reach {
+        for dy in -reach_lat..=reach_lat {
+            for dx in -reach_lon..=reach_lon {
                 if let Some(v) = self.grid.get(&(cy + dy, cx + dx)) {
                     for &i in v {
                         let s = &self.stations[i as usize];

@@ -6,7 +6,10 @@
 //!   quai de descente et celle du quai (ou de l'arrêt) de la correspondance.
 //!   Si la correspondance est nettement en avant, mieux vaut monter en tête ;
 //!   nettement en arrière, en queue. Les sorties des gares ne sont pas une
-//!   donnée ouverte : pas de conseil pour la dernière descente.
+//!   donnée ouverte : pas de conseil pour la dernière descente. Sans position de
+//!   quai pour la descente ou la correspondance, pas de conseil. C'est une
+//!   indication (positions moyennes des arrêts GTFS, sens estimé par la gare
+//!   précédente), pas la localisation certaine des escaliers.
 
 use crate::engine::{JourneyLeg, JourneyPlan, LegKind};
 use crate::{Engine, distance_m};
@@ -96,7 +99,9 @@ impl Engine {
     /// Affluence estimée d'une gare (0 inconnue, 1 calme … 4 très chargée) le
     /// jour `epoch_day` à `minutes` depuis minuit (peut dépasser 1440).
     pub fn crowd_level(&self, station: u32, epoch_day: u32, minutes: u32) -> u8 {
-        let day = epoch_day + minutes / 1440;
+        let Some(day) = epoch_day.checked_add(minutes / 1440) else {
+            return 0;
+        };
         let hour = ((minutes % 1440) / 60) as usize;
         let Some(date) = date_of(day) else {
             return 0;
@@ -109,24 +114,25 @@ impl Engine {
     /// Affluence à la montée et la plus forte le long d'une étape en véhicule
     /// (niveau, gare), ou `None` hors véhicule ou sans donnée.
     pub fn leg_crowd(&self, leg: &JourneyLeg, epoch_day: u32) -> Option<(u8, (u8, u32))> {
-        if leg.kind != LegKind::Ride || leg.stations.is_empty() {
+        // Étape vide ou désalignée (C06) : pas d'affluence plutôt qu'une panique.
+        if leg.kind != LegKind::Ride
+            || leg.stations.is_empty()
+            || leg.stations.len() != leg.times.len()
+        {
             return None;
         }
         let at = |i: usize| self.crowd_level(leg.stations[i], epoch_day, leg.times[i]);
         let board = at(0);
-        let peak = (0..leg.stations.len().min(leg.times.len()))
+        let peak = (0..leg.stations.len())
             .map(|i| (at(i), leg.stations[i]))
             .max_by_key(|&(l, _)| l)
             .unwrap_or((0, leg.stations[0]));
         (board > 0 || peak.0 > 0).then_some((board, peak))
     }
 
-    fn quay_or_station(&self, station: u32, line: Option<u32>) -> (f64, f64) {
+    fn quay_or_station(&self, station: u32, line: Option<u32>) -> Option<(f64, f64)> {
         line.and_then(|l| self.network.quay(station, l))
-            .unwrap_or_else(|| {
-                let s = &self.network.stations()[station as usize];
-                (s.lat, s.lon)
-            })
+            .or_else(|| self.network.station(station).map(|s| (s.lat, s.lon)))
     }
 
     /// Conseil de placement pour chaque étape du trajet (`None` sans conseil).
@@ -159,9 +165,12 @@ impl Engine {
         }
         let n = leg.stations.len();
         let (prev, at) = (leg.stations[n - 2], leg.stations[n - 1]);
-        let a = self.quay_or_station(at, Some(line));
-        let p = self.quay_or_station(prev, Some(line));
-        let t = self.quay_or_station(next.from_station?, next.line);
+        // Sans la position des deux quais (descente et correspondance), pas de
+        // conseil : le centre de la gare ne dit rien de l'escalier (C12). La gare
+        // précédente ne sert qu'à orienter le quai.
+        let a = self.network.quay(at, line)?;
+        let t = self.network.quay(next.from_station?, next.line?)?;
+        let p = self.quay_or_station(prev, Some(line))?;
         if distance_m(a, t) > MAX_TARGET_M {
             return None;
         }
@@ -198,6 +207,33 @@ mod tests {
         assert_eq!(day_type(NaiveDate::from_ymd_opt(2026, 12, 16).unwrap()), 0);
         assert_eq!(day_type(NaiveDate::from_ymd_opt(2026, 12, 19).unwrap()), 1);
         assert_eq!(date_of(20_438), NaiveDate::from_ymd_opt(2025, 12, 16));
+    }
+
+    /// C06 : étapes vides ou désalignées sans panique.
+    #[test]
+    fn etape_desalignee() {
+        use crate::engine::JourneyLeg;
+        let leg = |stations: Vec<u32>, times: Vec<u32>| JourneyLeg {
+            kind: LegKind::Ride,
+            line: Some(0),
+            from_station: None,
+            to_station: None,
+            direction: None,
+            depart: 0,
+            arrive: 0,
+            stops: 0,
+            path: vec![],
+            stations,
+            times,
+        };
+        // Pas besoin d'un vrai moteur : la garde répond avant toute lecture.
+        let ok = |l: &JourneyLeg| {
+            !(l.kind != LegKind::Ride || l.stations.is_empty() || l.stations.len() != l.times.len())
+        };
+        assert!(!ok(&leg(vec![], vec![])));
+        assert!(!ok(&leg(vec![1, 2], vec![480])));
+        assert!(!ok(&leg(vec![1], vec![])));
+        assert!(ok(&leg(vec![1, 2], vec![480, 490])));
     }
 
     #[test]

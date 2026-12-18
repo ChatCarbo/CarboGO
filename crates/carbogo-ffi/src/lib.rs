@@ -187,7 +187,7 @@ pub struct Co2FactorsInfo {
 /// Départ d'une course depuis une gare. Les champs `route`, `trip`,
 /// `day_offset` et `pos` identifient la course : on les renvoie tels quels à
 /// `trip_stops` et `ride_leg`.
-#[derive(uniffi::Record)]
+#[derive(uniffi::Record, Clone, Copy)]
 pub struct DepartureInfo {
     pub line: u32,
     pub route: u32,
@@ -197,6 +197,10 @@ pub struct DepartureInfo {
     pub from_station: u32,
     pub direction: u32,
     pub depart: u32,
+    /// Génération du paquet horaires d'où vient la course (C10, C36) : un
+    /// départ d'une autre génération est refusé par `trip_stops` et `ride_leg`.
+    #[uniffi(default = 0)]
+    pub dataset_id: u64,
 }
 
 #[derive(uniffi::Record)]
@@ -212,24 +216,125 @@ pub struct WalkOption {
     pub minutes: u32,
 }
 
-/// Décompresse un paquet `.zst` vers `dst`, de façon atomique : écriture dans
-/// `dst.tmp` puis renommage, pour ne jamais laisser un fichier à moitié écrit.
-#[uniffi::export]
-pub fn decompress_zstd(src: String, dst: String) -> Result<(), CarboError> {
-    let fail = |e: std::io::Error| CarboError::Failure {
+/// Plafond local de taille décompressée, indépendant du manifeste (C34) :
+/// les paquets actuels font quelques dizaines de Mo.
+pub const MAX_DECOMPRESSED: u64 = 1 << 30;
+
+/// Fichier temporaire unique, dans le dossier de `dst` (même système de
+/// fichiers, donc renommage atomique), effacé s'il n'a pas été installé.
+struct TempFile(std::path::PathBuf);
+
+impl TempFile {
+    fn beside(dst: &Path) -> TempFile {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let name = format!(
+            "{}.{}-{}-{nanos}.tmp",
+            dst.file_name()
+                .map_or("paquet".into(), |n| n.to_string_lossy()),
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        );
+        TempFile(dst.with_file_name(name))
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn to_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Décompresse `src` vers `dst` de façon atomique (C34) : flux borné (au plus
+/// `limit` octets, un octet de plus est refusé), fichier temporaire unique
+/// effacé sur toute erreur, `sync_all` puis renommage. Si `expected` est donné,
+/// la taille et le SHA-256 du contenu décompressé doivent correspondre avant
+/// le renommage : `dst` n'est jamais remplacé par un fichier non vérifié.
+fn decompress(
+    src: &str,
+    dst: &str,
+    limit: u64,
+    expected: Option<(u64, &str)>,
+) -> Result<(), CarboError> {
+    use sha2::Digest;
+    use std::io::{Read, Write};
+    let fail = |e: String| CarboError::Failure {
         message: format!("décompression de {src} : {e}"),
     };
-    let tmp = format!("{dst}.tmp");
+    let io = |e: std::io::Error| fail(e.to_string());
+    let tmp = TempFile::beside(Path::new(dst));
+    let mut hasher = sha2::Sha256::new();
+    let mut total: u64 = 0;
     {
-        let input = std::io::BufReader::new(std::fs::File::open(&src).map_err(fail)?);
-        let mut out = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(fail)?);
-        zstd::stream::copy_decode(input, &mut out).map_err(fail)?;
-        use std::io::Write;
-        out.flush().map_err(fail)?;
-        out.get_ref().sync_all().map_err(fail)?;
+        let input = std::io::BufReader::new(std::fs::File::open(src).map_err(io)?);
+        let mut reader = zstd::stream::read::Decoder::new(input)
+            .map_err(io)?
+            .take(limit.saturating_add(1));
+        let mut out = std::io::BufWriter::new(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&tmp.0)
+                .map_err(io)?,
+        );
+        let mut buf = vec![0u8; 1 << 16];
+        loop {
+            let n = reader.read(&mut buf).map_err(io)?;
+            if n == 0 {
+                break;
+            }
+            total += n as u64;
+            if total > limit {
+                return Err(fail(format!("plus de {limit} octets")));
+            }
+            hasher.update(&buf[..n]);
+            out.write_all(&buf[..n]).map_err(io)?;
+        }
+        out.flush().map_err(io)?;
+        out.get_ref().sync_all().map_err(io)?;
     }
-    std::fs::rename(&tmp, &dst).map_err(fail)?;
+    if let Some((size, sha)) = expected {
+        if total != size {
+            return Err(fail(format!("{total} octets au lieu de {size}")));
+        }
+        let got = to_hex(&hasher.finalize());
+        if !got.eq_ignore_ascii_case(sha) {
+            return Err(fail("empreinte SHA-256 différente du manifeste".into()));
+        }
+    }
+    std::fs::rename(&tmp.0, dst).map_err(io)?;
     Ok(())
+}
+
+/// Décompresse un paquet `.zst` vers `dst`, de façon atomique, avec le plafond
+/// local `MAX_DECOMPRESSED` (voir `decompress_zstd_checked`).
+#[uniffi::export]
+pub fn decompress_zstd(src: String, dst: String) -> Result<(), CarboError> {
+    decompress(&src, &dst, MAX_DECOMPRESSED, None)
+}
+
+/// Comme `decompress_zstd`, en vérifiant la taille et le SHA-256 du contenu
+/// décompressé annoncés par le manifeste avant de remplacer `dst` (C34).
+#[uniffi::export]
+pub fn decompress_zstd_checked(
+    src: String,
+    dst: String,
+    expected_size: u64,
+    sha256: String,
+) -> Result<(), CarboError> {
+    if expected_size > MAX_DECOMPRESSED {
+        return Err(CarboError::Failure {
+            message: format!("taille annoncée trop grande : {expected_size} octets"),
+        });
+    }
+    decompress(&src, &dst, expected_size, Some((expected_size, &sha256)))
 }
 
 #[derive(uniffi::Object)]
@@ -258,6 +363,7 @@ fn departure(d: &DepartureInfo) -> Departure {
         from_station: d.from_station,
         direction: d.direction,
         depart: d.depart,
+        dataset_id: d.dataset_id,
     }
 }
 
@@ -308,11 +414,29 @@ fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
     (place(request.from), place(request.to), opts)
 }
 
+/// Conversion prudente d'une valeur flottante (m, g) vers u32 : arrondie, 0 si
+/// elle n'est pas finie ou négative, bornée à `u32::MAX` (C38).
+fn to_u32(x: f64) -> u32 {
+    if x.is_finite() && x > 0.0 {
+        x.round().min(u32::MAX as f64) as u32
+    } else {
+        0
+    }
+}
+
+fn to_i32(x: f64) -> i32 {
+    if x.is_finite() {
+        x.round().clamp(i32::MIN as f64, i32::MAX as f64) as i32
+    } else {
+        0
+    }
+}
+
 fn plan_infos(
     engine: &Engine,
     epoch_day: u32,
     plans: Vec<carbogo_core::JourneyPlan>,
-) -> Vec<PlanInfo> {
+) -> Result<Vec<PlanInfo>, CarboError> {
     plans
         .into_iter()
         .map(|p| {
@@ -323,7 +447,20 @@ fn plan_infos(
                 .iter()
                 .map(|l| engine.leg_crowd(l, epoch_day))
                 .collect();
-            PlanInfo {
+            // Les enrichissements doivent couvrir chaque étape : un `zip` tronquerait
+            // le trajet sans le dire (C38).
+            let n = p.legs.len();
+            if co2.legs.len() != n || places.len() != n || crowds.len() != n {
+                return Err(CarboError::Failure {
+                    message: format!(
+                        "trajet incohérent : {n} étapes, {} CO₂, {} placements, {} affluences",
+                        co2.legs.len(),
+                        places.len(),
+                        crowds.len()
+                    ),
+                });
+            }
+            Ok(PlanInfo {
                 depart: p.depart,
                 arrive: p.arrive,
                 transfers: p.transfers,
@@ -333,8 +470,8 @@ fn plan_infos(
                     .zip(&co2.legs)
                     .zip(places.iter().zip(&crowds))
                     .map(|((l, &(m, g)), (place, crowd))| LegInfo {
-                        distance_m: m.round() as u32,
-                        co2_g: g.round() as u32,
+                        distance_m: to_u32(m),
+                        co2_g: to_u32(g),
                         crowd_board: crowd.map_or(0, |c| c.0),
                         crowd_peak: crowd.map_or(0, |c| c.1.0),
                         crowd_peak_station: crowd.map(|c| c.1.1),
@@ -343,14 +480,14 @@ fn plan_infos(
                             CarPosition::Middle => 2,
                             CarPosition::Back => 3,
                         }),
-                        placement_m: place.map_or(0, |p| p.offset_m.round() as i32),
+                        placement_m: place.map_or(0, |p| to_i32(p.offset_m)),
                         ..leg_info(l)
                     })
                     .collect(),
-                co2_g: co2.trip_g.round() as u32,
-                car_co2_g: co2.car_g.round() as u32,
+                co2_g: to_u32(co2.trip_g),
+                car_co2_g: to_u32(co2.car_g),
                 saved_co2_g: co2.saved_g,
-            }
+            })
         })
         .collect()
 }
@@ -374,6 +511,19 @@ impl CarboGo {
 
     pub fn data_version(&self) -> Option<String> {
         self.engine.network.meta("version")
+    }
+
+    /// Génération du paquet (identifiant commun aux deux fichiers ; 0 pour un
+    /// paquet de format 1).
+    pub fn dataset_id(&self) -> u64 {
+        self.engine.dataset_id()
+    }
+
+    /// Les zones tarifaires des gares sont-elles connues (C32) ? Sinon le champ
+    /// `navigo` des gares ne permet pas de conclure et l'app n'affiche pas de
+    /// badge « hors forfait » ni de certitude « couvert ».
+    pub fn navigo_known(&self) -> bool {
+        self.engine.network.meta("navigo_zones").as_deref() != Some("absentes")
     }
 
     pub fn service_days(&self) -> ServiceDays {
@@ -443,9 +593,12 @@ impl CarboGo {
             .collect())
     }
 
+    /// Gares dans un rayon (au plus 50 km et 200 gares) ; coordonnées ou rayon
+    /// invalides : aucune gare (C35).
     pub fn nearby(&self, lat: f64, lon: f64, radius_m: f64, limit: u32) -> Vec<NearbyStation> {
+        const MAX_NEARBY: u32 = 200;
         let net = &self.engine.network;
-        net.nearby(lat, lon, radius_m, limit as usize)
+        net.nearby(lat, lon, radius_m, limit.min(MAX_NEARBY) as usize)
             .into_iter()
             .filter_map(|(i, d)| {
                 net.station(i).map(|s| NearbyStation {
@@ -479,33 +632,33 @@ impl CarboGo {
 
     pub fn plan(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(
+        plan_infos(
             &self.engine,
             opts.epoch_day,
             self.engine.plan(from, to, &opts)?,
-        ))
+        )
     }
 
     /// Liste « Suggérés » : toutes les possibilités, sans bus d'abord, chacune
     /// par heure d'arrivée (voir `Engine::suggest`).
     pub fn suggest(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(
+        plan_infos(
             &self.engine,
             opts.epoch_day,
             self.engine.suggest(from, to, &opts)?,
-        ))
+        )
     }
 
     /// « Sobre » : vélo ou marche (au plus 30 min) jusqu'à une gare, puis
     /// transport ; le moins de CO₂ d'abord (voir `Engine::suggest_sober`).
     pub fn suggest_sober(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(
+        plan_infos(
             &self.engine,
             opts.epoch_day,
             self.engine.suggest_sober(from, to, &opts)?,
-        ))
+        )
     }
 
     /// « Arriver à » : `request.minutes` est l'heure d'arrivée voulue ; les
@@ -513,11 +666,11 @@ impl CarboGo {
     /// `Engine::suggest_arrive_by`).
     pub fn suggest_arrive_by(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        Ok(plan_infos(
+        plan_infos(
             &self.engine,
             opts.epoch_day,
             self.engine.suggest_arrive_by(from, to, &opts)?,
-        ))
+        )
     }
 
     /// Prochains départs d'une gare dans les `horizon` minutes suivantes.
@@ -542,6 +695,7 @@ impl CarboGo {
                 from_station: d.from_station,
                 direction: d.direction,
                 depart: d.depart,
+                dataset_id: d.dataset_id,
             })
             .collect())
     }
@@ -566,7 +720,7 @@ impl CarboGo {
     }
 
     /// Affluence estimée d'une gare (0 inconnue, 1 calme … 4 très chargée) le jour
-    /// `epoch_day` à `minutes` depuis minuit.
+    /// `epoch_day` à `minutes` depuis minuit. Gare ou heure invalide : 0 (inconnue).
     pub fn crowd_level(&self, station: u32, epoch_day: u32, minutes: u32) -> u8 {
         self.engine.crowd_level(station, epoch_day, minutes)
     }
@@ -605,6 +759,142 @@ mod tests {
                 dir.path().join("b").display().to_string()
             )
             .is_err()
+        );
+    }
+
+    fn sha(b: &[u8]) -> String {
+        use sha2::Digest;
+        to_hex(&sha2::Sha256::digest(b))
+    }
+
+    fn leftovers(dir: &Path) -> Vec<String> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".tmp"))
+            .collect()
+    }
+
+    /// C34 : flux invalide, taille dépassée, empreinte incorrecte : erreur, aucun
+    /// temporaire restant, ancien fichier intact ; deux appels simultanés sur la
+    /// même cible n'entrent pas en collision.
+    #[test]
+    fn decompression_verifiee() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = |n: &str| dir.path().join(n).display().to_string();
+        let data = vec![7u8; 100_000];
+        std::fs::write(p("a.zst"), zstd::encode_all(&data[..], 3).unwrap()).unwrap();
+        std::fs::write(p("a"), b"ancien").unwrap();
+        let bad = [
+            (data.len() as u64 - 1, sha(&data)),
+            (data.len() as u64 + 1, sha(&data)),
+            (data.len() as u64, sha(b"autre")),
+            (MAX_DECOMPRESSED + 1, sha(&data)),
+        ];
+        for (size, h) in bad {
+            assert!(decompress_zstd_checked(p("a.zst"), p("a"), size, h).is_err());
+            assert_eq!(std::fs::read(p("a")).unwrap(), b"ancien");
+            assert!(leftovers(dir.path()).is_empty());
+        }
+        // Flux corrompu.
+        let mut z = zstd::encode_all(&data[..], 3).unwrap();
+        let mid = z.len() / 2;
+        z.truncate(mid);
+        std::fs::write(p("c.zst"), &z).unwrap();
+        assert!(decompress_zstd(p("c.zst"), p("a")).is_err());
+        assert_eq!(std::fs::read(p("a")).unwrap(), b"ancien");
+        assert!(leftovers(dir.path()).is_empty());
+        // Plafond local, indépendant du manifeste.
+        assert!(decompress(&p("a.zst"), &p("a"), 1000, None).is_err());
+        assert!(leftovers(dir.path()).is_empty());
+        // Correct.
+        decompress_zstd_checked(
+            p("a.zst"),
+            p("a"),
+            data.len() as u64,
+            sha(&data).to_uppercase(),
+        )
+        .unwrap();
+        assert_eq!(std::fs::read(p("a")).unwrap(), data);
+        // Concurrence : temporaires distincts, résultat complet.
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    decompress_zstd_checked(p("a.zst"), p("b"), data.len() as u64, sha(&data))
+                        .unwrap()
+                });
+            }
+        });
+        assert_eq!(std::fs::read(p("b")).unwrap(), data);
+        assert!(leftovers(dir.path()).is_empty());
+    }
+
+    /// C38 : conversions flottantes bornées.
+    #[test]
+    fn conversions_bornees() {
+        assert_eq!(to_u32(f64::NAN), 0);
+        assert_eq!(to_u32(-3.0), 0);
+        assert_eq!(to_u32(f64::INFINITY), 0);
+        assert_eq!(to_u32(1e20), u32::MAX);
+        assert_eq!(to_u32(2.5), 3);
+        assert_eq!(to_i32(-80.4), -80);
+        assert_eq!(to_i32(f64::NAN), 0);
+        assert_eq!(to_i32(-1e20), i32::MIN);
+    }
+
+    /// C10 / C36 / C38 : la façade transmet la génération des départs et la
+    /// redemande ; les trajets convertis ont une valeur par étape.
+    #[test]
+    fn facade_bout_en_bout() {
+        let dir = tempfile::tempdir().unwrap();
+        let fixtures = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../carbogo-builder/tests/fixtures"
+        );
+        carbogo_builder::run(&carbogo_builder::Options {
+            gtfs: format!("{fixtures}/mini").into(),
+            out: dir.path().to_path_buf(),
+            start: chrono::NaiveDate::from_ymd_opt(2026, 12, 14).unwrap(),
+            days: 3,
+            zstd_level: 1,
+            validations: None,
+        })
+        .unwrap();
+        let p = |n: &str| dir.path().join(n).display().to_string();
+        let c = CarboGo::open(p("network.sqlite"), p("timetable.bin")).unwrap();
+        assert_ne!(c.dataset_id(), 0);
+        assert!(c.navigo_known());
+        let chat = c.search("Châtelet".into(), 1).unwrap()[0].idx;
+        let nation = c.search("Nation".into(), 1).unwrap()[0].idx;
+        let day = c.service_days().first;
+        let deps = c.departures(chat, day, 7 * 60 + 59, 60, 2).unwrap();
+        assert!(deps.iter().all(|d| d.dataset_id == c.dataset_id()));
+        let d = &deps[0];
+        let same = |dataset_id| DepartureInfo { dataset_id, ..*d };
+        assert!(c.trip_stops(same(d.dataset_id)).is_ok());
+        assert!(c.trip_stops(same(d.dataset_id ^ 1)).is_err());
+        assert!(c.departures(u32::MAX, day, 480, 60, 2).is_err());
+        assert!(c.nearby(f64::NAN, 2.3, 800.0, 6).is_empty());
+        assert_eq!(c.crowd_level(u32::MAX, u32::MAX, u32::MAX), 0);
+        let plans = c
+            .plan(PlanRequest {
+                from: PlaceArg::Station { idx: chat },
+                to: PlaceArg::Station { idx: nation },
+                epoch_day: day,
+                minutes: 7 * 60 + 59,
+                max_transfers: 4,
+                avoid_lines: vec![],
+                avoid_modes: vec![],
+                avoid_stations: vec![],
+                walk_speed: 75.0,
+                max_walk_m: 1000.0,
+                departures: 3,
+            })
+            .unwrap();
+        assert!(!plans.is_empty());
+        assert!(
+            plans.iter().all(|p| !p.legs.is_empty()
+                && p.legs.iter().all(|l| l.distance_m > 0 || l.line.is_none()))
         );
     }
 }

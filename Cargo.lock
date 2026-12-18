@@ -284,7 +284,10 @@ dependencies = [
 name = "carbogo-ffi"
 version = "0.1.0"
 dependencies = [
+ "carbogo-builder",
  "carbogo-core",
+ "chrono",
+ "sha2",
  "tempfile",
  "thiserror",
  "uniffi",
