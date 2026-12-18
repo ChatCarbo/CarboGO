@@ -19,16 +19,24 @@ données, ni services Google.
 
 - Tous les itinéraires possibles dans une seule liste « Suggérés » : métro, RER,
   Transilien, TER, tram, câble et tous les bus.
-- Quatre modes de recherche : Rapide (par heure d'arrivée), Confort (moins de
-  correspondances), Écolo (le moins de CO₂ parmi les trajets à 10 min au plus du plus
-  rapide, écart réglable de 5 à 20 min) et Sobre (le moins émetteur), avec « Partir à » ou « Arriver à » une heure
-  modifiable. Chaque trajet se compare au plus rapide : « + 6 min mais − 85 % de CO₂ ».
+- Quatre modes de recherche, avec « Partir à » ou « Arriver à » un jour et une heure
+  modifiables :
+  - Rapide : le temps de trajet le plus court parmi les départs des 20 prochaines
+    minutes ;
+  - Confort : le moins de correspondances, puis le moins de marche ;
+  - Écolo : le transport en commun qui émet le moins de CO₂, jusqu'à 20 min de plus
+    que le trajet le plus tôt (écart réglable : 20, 25 ou 30 min) ;
+  - Sobre : la marche, le vélo ou le Vélib d'abord s'ils prennent 30 min ou moins,
+    puis le moins de CO₂.
+  Chaque trajet se compare au premier de la liste : « + 6 min mais − 85 % de CO₂ »
+  ou « + 7 min · 2× plus de CO₂ ». Les trajets qui empruntent une ligne interrompue
+  passent à la fin, et les contournements évitent toutes les lignes interrompues.
 - Tuiles À pied, Vélo et Vélib, avec la durée estimée.
 - CO₂ économisé par rapport à la voiture sur chaque trajet, calculé hors ligne avec
   les facteurs d'émission de l'ADEME (Base Empreinte). Compteur gardé uniquement sur
   le téléphone, bilan par mois et par an avec des équivalences du quotidien.
-- Litres de prout : une unité ludique, avec la vache qui pète, pour compter le CO₂
-  évité. Par convention de jeu, le prout compte comme du méthane pur, et un litre
+- Litres de prout (option, désactivée par défaut) : une unité ludique, avec la vache
+  qui pète, pour compter le CO₂ évité. Par convention de jeu, le prout compte comme du méthane pur, et un litre
   vaut : 0,668 g de méthane à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
   [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
   soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
@@ -93,10 +101,11 @@ données, ni services Google.
 - Carte hors ligne (en test, en option) : Réglages → Carte hors ligne télécharge la
   carte de l'Île-de-France (taille affichée avant), qui s'affiche ensuite sans réseau ;
   plus aucune tuile n'est demandée en ligne. Construite chaque mois par la CI à partir
-  d'OpenStreetMap (extrait Geofabrik, tuiles vectorielles PMTiles au schéma
+  d'OpenStreetMap (extraits Geofabrik de l'Île-de-France et des régions voisines, tuiles vectorielles PMTiles au schéma
   OpenMapTiles avec Planetiler), avec le même style Liberty d'OpenFreeMap que la
   carte en ligne, ses polices et ses pictogrammes. Vérifiée chaque semaine, en Wi-Fi
-  sauf si le réseau mobile est autorisé. Hors de l'Île-de-France, le fond est vide.
+  sauf si le réseau mobile est autorisé. Elle couvre toutes les gares desservies, y
+  compris hors Île-de-France (Épernon, Creil, Château-Thierry…), plus environ 5 km.
   Désactiver l'option supprime la carte du téléphone.
 - Affluence estimée (en test) : pour chaque étape en train, métro ou tram, la foule
   attendue à la gare de montée et la gare la plus chargée du parcours, de « calme » à

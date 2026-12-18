@@ -63,6 +63,9 @@ import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.sortPlans
 import io.github.chatcarbo.carbogo.fastestIndex
+import io.github.chatcarbo.carbogo.duration
+import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
+import io.github.chatcarbo.carbogo.SOBER_MAX_MIN
 import io.github.chatcarbo.carbogo.lateness
 import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.formatLitres
@@ -81,6 +84,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -112,45 +117,54 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-    // « Partir à / Arriver à » puis l'heure, modifiable d'un toucher.
+    // Maquette de ChatCarbo (17/12) : « Partir à | Arriver à » sur toute la largeur,
+    // puis « Aujourd'hui · Maintenant ▾ » et « −15m | +15m » : tout tient sans défiler.
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).background(Mist, RoundedCornerShape(18.dp)).padding(3.dp)) {
+        Segment("Partir à", !s.arriveBy, Modifier.weight(1f)) { vm.setArriveBy(false) }
+        Segment("Arriver à", s.arriveBy, Modifier.weight(1f)) { vm.setArriveBy(true) }
+    }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+        Modifier.fillMaxWidth().padding(top = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.background(Mist, RoundedCornerShape(18.dp)).padding(3.dp)) {
-            Segment("Partir à", !s.arriveBy) { vm.setArriveBy(false) }
-            Segment("Arriver à", s.arriveBy) { vm.setArriveBy(true) }
-        }
         val shown = s.minutes ?: vm.nowMinutes()
-        SmallChip(if (s.minutes == null) "Maintenant ✎" else "${formatTime(shown.toUInt())} ✎", true) {
-            TimePickerDialog(context, { _, h, m -> vm.setTime(h * 60 + m) }, shown / 60 % 24, shown % 60, true).show()
-        }
         val day = java.time.LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
-        SmallChip(dayLabel(s.dayOffset, day) + " ▾", s.dayOffset > 0) {
-            DatePickerDialog(context, { _, y, mo, d ->
-                vm.setDay(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt())
-            }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
-                val zone = java.time.ZoneId.systemDefault()
-                datePicker.minDate = java.time.LocalDate.now(PARIS).atStartOfDay(zone).toInstant().toEpochMilli()
-                datePicker.maxDate = java.time.LocalDate.now(PARIS).plusDays(PlannerViewModel.MAX_DAYS_AHEAD.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
-            }.show()
+        val custom = s.minutes != null || s.dayOffset > 0
+        val label = dayLabel(s.dayOffset, day) + " · " + if (s.minutes == null) "Maintenant" else formatTime(shown.toUInt())
+        Surface(
+            onClick = {
+                // Le jour, puis l'heure.
+                DatePickerDialog(context, { _, y, mo, d ->
+                    val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt()
+                    TimePickerDialog(context, { _, h, m -> vm.setWhen(offset, h * 60 + m) }, shown / 60 % 24, shown % 60, true).show()
+                }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
+                    val zone = java.time.ZoneId.systemDefault()
+                    datePicker.minDate = java.time.LocalDate.now(PARIS).atStartOfDay(zone).toInstant().toEpochMilli()
+                    datePicker.maxDate = java.time.LocalDate.now(PARIS).plusDays(PlannerViewModel.MAX_DAYS_AHEAD.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+                }.show()
+            },
+            shape = RoundedCornerShape(18.dp),
+            color = Mist,
+            modifier = Modifier.weight(1f),
+        ) {
+            Row(Modifier.padding(start = 12.dp, end = 6.dp).height(38.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (custom) {
+                    // ✕ : retour à « Maintenant ».
+                    Text("✕", fontSize = 14.sp, color = Muted, modifier = Modifier.clickable { vm.resetTime() }.padding(horizontal = 8.dp, vertical = 6.dp))
+                } else {
+                    Text("▾", fontSize = 13.sp, color = Muted, modifier = Modifier.padding(horizontal = 6.dp))
+                }
+            }
         }
-        // « ‹ −15m | +15m › » d'un seul bloc, puis « Maintenant » (maquette de ChatCarbo).
         Row(
-            Modifier.border(1.dp, Hairline, RoundedCornerShape(18.dp)).background(Color.White, RoundedCornerShape(18.dp)),
+            Modifier.border(1.dp, Hairline, RoundedCornerShape(18.dp)).background(Color.White, RoundedCornerShape(18.dp)).height(38.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("‹ −15m", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(-15) }.padding(horizontal = 12.dp, vertical = 8.dp))
+            Text("−15m", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(-15) }.padding(horizontal = 12.dp, vertical = 8.dp))
             Box(Modifier.width(1.dp).height(20.dp).background(Hairline))
-            Text("+15m ›", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(15) }.padding(horizontal = 12.dp, vertical = 8.dp))
-        }
-        Surface(onClick = vm::resetTime, shape = RoundedCornerShape(18.dp), color = Mist) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(CarboIcons.Timer, null, tint = Forest, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Maintenant", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink)
-            }
+            Text("+15m", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.clickable { vm.shiftTime(15) }.padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
     // Modes de recherche en onglets : réordonnent la même liste sans la vider.
@@ -159,10 +173,10 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     }
     Hint(
         when (s.sort) {
-            SortMode.RAPIDE -> "Le plus rapide d'abord."
-            SortMode.CONFORT -> "Moins de correspondances, puis moins de marche."
-            SortMode.ECOLO -> "Le moins de CO₂ parmi les trajets à ${s.ecoSlack} min ou moins du plus rapide."
-            SortMode.SOBRE -> "Le moins de CO₂, quel que soit le temps."
+            SortMode.RAPIDE -> "Le temps de trajet le plus court, parmi les départs des $RAPID_WINDOW_MIN prochaines minutes."
+            SortMode.CONFORT -> "Le moins de correspondances, puis le moins de marche."
+            SortMode.ECOLO -> "Le transport en commun qui émet le moins de CO₂, jusqu'à ${s.ecoSlack} min de plus que le plus tôt."
+            SortMode.SOBRE -> "À pied ou à vélo d'abord (jusqu'à $SOBER_MAX_MIN min), puis le moins de CO₂."
         },
         Modifier.padding(bottom = 8.dp),
     )
@@ -196,7 +210,8 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
             Modifier.padding(vertical = 12.dp),
         )
     }
-    val fastest = fastestIndex(s.plans, s.arriveBy)
+    val at = s.minutes ?: vm.nowMinutes()
+    val fastest = fastestIndex(s.plans, s.arriveBy, at)
     val worstG = s.plans.maxOfOrNull { it.co2G } ?: 0u
     val worstUnique = s.plans.count { it.co2G == worstG } == 1 && s.plans.size > 1
     // Changer de mode remonte en haut de la liste : sans cela, la liste gardait
@@ -204,18 +219,33 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     val listState = rememberLazyListState()
     LaunchedEffect(s.sort, s.plans) { listState.scrollToItem(0) }
     LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Sobre : marche, vélo et Vélib d'abord s'ils prennent au plus 30 min.
+        if (s.sort == SortMode.SOBRE) {
+            s.tiles?.let { t ->
+                val soft = listOfNotNull(
+                    t.walk?.takeIf { duration(it) <= SOBER_MAX_MIN }?.let { SoftTrip("À pied", it, t.walkSavedG, null, vm::selectWalk) },
+                    t.bike?.takeIf { duration(it) <= SOBER_MAX_MIN }?.let { SoftTrip("À vélo", it, t.bikeSavedG, null, vm::selectBike) },
+                    t.velib?.takeIf { duration(it.plan) <= SOBER_MAX_MIN }?.let { v ->
+                        SoftTrip("En Vélib", v.plan, v.plan.savedCo2G.toInt(), v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""} dispo" }, vm::selectVelib)
+                    },
+                )
+                items(soft, key = { "sobre-" + it.label }) { SoberCard(it, s) }
+            }
+        }
         // Une seule carte par suite de lignes : les autres départs s'affichent dessous.
-        // Trajets de contournement d'une ligne interrompue en tête de liste.
-        val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy).sortedBy { it.index !in s.detours }
+        // Les trajets qui empruntent une ligne interrompue passent à la fin, contournements compris.
+        val blocked = { p: PlanInfo -> p.legs.any { leg -> leg.line?.let { s.lineAlerts[it] } == io.github.chatcarbo.carbogo.Severity.BLOCKING } }
+        val ordered = sortPlans(s.plans, s.sort, s.ecoSlack, s.arriveBy, at, blocked)
         val groups = ordered.groupBy { (_, p) -> p.legs.mapNotNull { it.line } }.values.toList()
+        val first = ordered.firstOrNull()
         items(groups, key = { it.first().index }) { group ->
             val (i, plan) = group.first()
             PlanCard(
                 plan,
                 s,
                 vm,
-                best = i == ordered.first().index,
-                fastest = fastest?.let { s.plans[it] }?.takeIf { i != fastest },
+                best = i == first?.index,
+                fastest = first?.value?.takeIf { i != first.index },
                 isFastest = group.any { it.index == fastest },
                 isWorst = worstUnique && plan.co2G == worstG,
                 others = group.drop(1).sortedBy { it.value.depart },
@@ -227,14 +257,15 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun Segment(text: String, on: Boolean, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(15.dp), color = if (on) Color.White else Color.Transparent) {
+private fun Segment(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(15.dp), color = if (on) Color.White else Color.Transparent, modifier = modifier) {
         Text(
             text,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
             color = if (on) Forest else Muted,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
         )
     }
 }
@@ -325,6 +356,34 @@ private fun Tile(title: String, value: String, modifier: Modifier, savedG: Int, 
     }
 }
 
+private class SoftTrip(val label: String, val plan: PlanInfo, val savedG: Int, val note: String?, val open: () -> Unit)
+
+/** « Sobre » : la marche, le vélo ou le Vélib en tête quand ils prennent 30 min ou moins. */
+@Composable
+private fun SoberCard(t: SoftTrip, s: PlannerState) {
+    Surface(
+        onClick = t.open,
+        shape = RoundedCornerShape(16.dp),
+        color = Co2Soft,
+        modifier = Modifier.fillMaxWidth().border(1.5.dp, Co2Green, RoundedCornerShape(16.dp)),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(t.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(
+                    "Départ ${formatTime(t.plan.depart)} · arrivée ${formatTime(t.plan.arrive)}" + (t.note?.let { " · $it" } ?: ""),
+                    fontSize = 13.sp,
+                    color = Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (t.savedG > 0) Amount(t.savedG, s, prefix = "− ", fontSize = 12.sp)
+            }
+            Text(formatDuration(duration(t.plan)), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+        }
+    }
+}
+
 @Composable
 private fun SmallChip(text: String, active: Boolean, onClick: () -> Unit) {
     Surface(
@@ -342,7 +401,7 @@ private fun PlanCard(
     s: PlannerState,
     vm: PlannerViewModel,
     best: Boolean,
-    /** Le plus rapide, pour la ligne de comparaison ; null pour le plus rapide lui-même. */
+    /** Le premier trajet de la liste, pour la ligne de comparaison ; null pour lui-même. */
     fastest: PlanInfo?,
     isFastest: Boolean,
     isWorst: Boolean,
@@ -452,33 +511,36 @@ private fun PlanCard(
 }
 
 /**
- * Écart avec le plus rapide : « + 6 min mais − 45 % de CO₂ », puis, en litres
- * de prout, « 3 L de prout au lieu de 20 L ».
+ * Écart avec le premier trajet de la liste : « + 7 min · 2× plus de CO₂ » ou
+ * « + 6 min mais − 45 % de CO₂ », puis, en litres de prout, « 3 L de prout au lieu de 20 L ».
  */
 @Composable
 private fun Comparison(plan: PlanInfo, f: PlanInfo, s: PlannerState) {
     val late = lateness(plan, f, s.arriveBy)
     val fg = f.co2G.toInt()
     val pg = plan.co2G.toInt()
-    val pct = if (fg > 0) ((pg - fg) * 100.0 / fg).roundToInt() else 0
     val time = when {
         late > 0 -> "+ $late min"
         late < 0 -> "− ${-late} min"
         else -> "Même heure"
     }
     val co2 = when {
-        pct < 0 -> "${if (late > 0) " mais" else ","} − ${-pct} % de CO₂"
-        pct > 0 -> " · + $pct % de CO₂"
-        else -> ""
+        fg <= 0 || pg == fg -> ""
+        pg < fg -> "${if (late > 0) " mais" else ","} − ${((fg - pg) * 100.0 / fg).roundToInt()} % de CO₂"
+        pg >= 2 * fg -> {
+            val r = pg.toDouble() / fg
+            " · " + (if (r < 10) String.format(java.util.Locale.FRANCE, "%.1f", r).replace(",0", "") else r.roundToInt().toString()) + "× plus de CO₂"
+        }
+        else -> " · + ${((pg - fg) * 100.0 / fg).roundToInt()} % de CO₂"
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(time + co2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (pct < 0) Co2Green else Muted)
+        Text(time + co2, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (pg < fg) Co2Green else Muted)
         if (s.cowUnit && pg != fg) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CowIcon(15.dp)
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    "${formatPets(pg, s.fartLitre)} au lieu de ${formatLitres(fg, s.fartLitre)}, par rapport au plus rapide",
+                    "${formatPets(pg, s.fartLitre)} au lieu de ${formatLitres(fg, s.fartLitre)}, par rapport au premier trajet",
                     fontSize = 12.sp,
                     color = Muted,
                 )
@@ -554,13 +616,18 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
     } else if (s.arrivedSavedG == null) {
         val context = LocalContext.current
         // Bilan du soir et succès : la permission est demandée au premier « Y aller » (Android 13 et plus).
-        val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.startFollowing() }
+        // Puis, une seule fois, l'exclusion de l'optimisation de batterie (guidage écran éteint).
+        val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            vm.startFollowing()
+            if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
+        }
         Button(
             onClick = {
                 if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(context)) {
                     notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     vm.startFollowing()
+                    if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
                 }
             },
             colors = ButtonDefaults.buttonColors(containerColor = Forest),
@@ -996,7 +1063,7 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     Hint(
         "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
             "Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +
-            "Hors de l'Île-de-France, le fond de carte est vide. Désactiver supprime la carte du téléphone.",
+            "Elle couvre l'Île-de-France et les gares desservies au-delà (Épernon, Creil, Château-Thierry…), avec une marge d'environ 5 km. Désactiver supprime la carte du téléphone.",
     )
     s.offlineProgress?.let { pct ->
         androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
@@ -1009,6 +1076,29 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
         s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "Carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
         s.offlineNote,
     ).forEach { Hint(it) }
+}
+
+/** Réglages : guidage écran éteint (optimisation de batterie). */
+@Composable
+private fun GuidePrefs() {
+    val context = LocalContext.current
+    // Relu au retour sur l'écran (après la fenêtre du système).
+    var ignoring by remember { androidx.compose.runtime.mutableStateOf(io.github.chatcarbo.carbogo.Battery.ignoring(context)) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ignoring = io.github.chatcarbo.carbogo.Battery.ignoring(context)
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    Text("Guidage", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    if (ignoring) {
+        Hint("CarboGO n'est pas limité par l'optimisation de batterie : les alertes « Descends à la prochaine » partent aussi téléphone dans la poche.")
+    } else {
+        Hint("Certains téléphones coupent le guidage quand l'écran est éteint. Excluez CarboGO de l'optimisation de batterie pour recevoir « Descends à la prochaine » téléphone dans la poche. Le guidage ne tourne que pendant « Y aller ».")
+        OutlinedButton(onClick = { io.github.chatcarbo.carbogo.Battery.request(context) }) { Text("Ne plus limiter CarboGO", color = Navy) }
+    }
 }
 
 /** Réglages : export et import des données (changer de téléphone sans rien perdre). */
@@ -1069,69 +1159,107 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     listOfNotNull(s.dataNote, checked).forEach { Hint(it) }
 }
 
-/** Écran « Réglages » : CO₂ et prouts de vache, bilan du soir, accès aux évitements, À propos. */
+/** Écran « Réglages », avec un onglet « À propos » à part (retour du 17/12). */
 @Composable
 fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
-        Column(
-            Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.statusBarsPadding()) {
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
-                Text("Réglages", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(if (tab == 0) "Réglages" else "À propos", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
             }
-            OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
+            Row(Modifier.padding(horizontal = 18.dp).fillMaxWidth().background(Mist, RoundedCornerShape(18.dp)).padding(3.dp)) {
+                Segment("Réglages", tab == 0, Modifier.weight(1f)) { tab = 0 }
+                Segment("À propos", tab == 1, Modifier.weight(1f)) { tab = 1 }
             }
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            RealtimePrefs(s, vm)
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            DataPrefs(s, vm)
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            OfflineMapPrefs(s, vm)
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            BackupPrefs(s, vm)
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            Text("CO₂ et prouts de vache", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-            SwitchRow("Compter en litres de prout", s.cowUnit, vm::setCowUnit)
-            Hint("Mode Écolo : retard accepté sur le plus rapide")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(5, 10, 15, 20).forEach { m ->
-                    FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
-                }
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (tab == 0) SettingsTab(s, vm) else AboutTab(s)
+                Spacer(Modifier.height(24.dp))
             }
-            SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
-            if (s.evening) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(19, 20, 21, 22).forEach { h ->
-                        FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
-                    }
-                }
-            }
-            HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-            Text("À propos", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-            Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
-            Hint(
-                "1 litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e, par convention de jeu : le prout compte comme du méthane pur " +
-                    "(0,668 g de méthane par litre à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
-                    "Les seuils des succès sont aussi des choix de jeu.",
-            )
-            Hint("Temps réel et info trafic : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
-            Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
-            Hint(
-                "Affluence estimée : validations sur le réseau ferré publiées par Île-de-France Mobilités (licences ODbL et ouverte Etalab)" +
-                    (s.crowdPeriod?.let { p -> " · comptages du ${p.replace("/", " au ")}" } ?: "") +
-                    ". Ce sont les entrées en gare, moyennées par heure (semaine hors vacances, samedi, dimanche et fêtes), pas l'occupation des trains. " +
-                    "Le conseil de placement compare la position des quais de la correspondance ; il ne connaît pas les sorties.",
-            )
-            Hint("Badge « forfait Navigo » : d'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.")
-            Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
-            Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
-            Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
-            Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
-            Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.")
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
+
+@Composable
+private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
+    OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
+        Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
+    }
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    RealtimePrefs(s, vm)
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    GuidePrefs()
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    DataPrefs(s, vm)
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    OfflineMapPrefs(s, vm)
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    BackupPrefs(s, vm)
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    Text("CO₂ et succès", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    SwitchRow("Compter en litres de prout (unité ludique)", s.cowUnit, vm::setCowUnit)
+    Hint("Mode Écolo : temps accepté en plus du trajet le plus tôt")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(20, 25, 30).forEach { m ->
+            FilterChip(selected = s.ecoSlack == m, onClick = { vm.setEcoSlack(m) }, label = { Text("$m min") })
+        }
+    }
+    SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
+    SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
+    if (s.evening) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(19, 20, 21, 22).forEach { h ->
+                FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
+            }
+        }
+    }
+}
+
+/** Onglet « À propos » : contact par GitHub, version, sources et licences. */
+@Composable
+private fun AboutTab(s: PlannerState) {
+    val context = LocalContext.current
+    fun open(url: String) {
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+    }
+    Text("CarboGO", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Hint("Vos trajets en Île-de-France, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
+    Button(onClick = { open(GITHUB_ISSUES) }, colors = ButtonDefaults.buttonColors(containerColor = Forest), modifier = Modifier.fillMaxWidth()) {
+        Text("M'écrire / signaler un problème")
+    }
+    Hint("Ouvre la page des tickets du projet sur GitHub (compte GitHub gratuit nécessaire pour écrire).")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = { open(GITHUB_REPO) }) { Text("Code source", color = Navy) }
+        OutlinedButton(onClick = { open(GITHUB_PROFILE) }) { Text("ChatCarbo sur GitHub", color = Navy) }
+    }
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    Text("Sources et licences", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
+    Hint(
+        "1 litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e, par convention de jeu : le prout compte comme du méthane pur " +
+            "(0,668 g de méthane par litre à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
+            "Les seuils des succès sont aussi des choix de jeu.",
+    )
+    Hint("Temps réel et info trafic : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
+    Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
+    Hint(
+        "Affluence estimée : validations sur le réseau ferré publiées par Île-de-France Mobilités (licences ODbL et ouverte Etalab)" +
+            (s.crowdPeriod?.let { p -> " · comptages du ${p.replace("/", " au ")}" } ?: "") +
+            ". Ce sont les entrées en gare, moyennées par heure (semaine hors vacances, samedi, dimanche et fêtes), pas l'occupation des trains. " +
+            "Le conseil de placement compare la position des quais de la correspondance ; il ne connaît pas les sorties.",
+    )
+    Hint("Badge « forfait Navigo » : d'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.")
+    Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
+    Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
+    Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
+    Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
+    Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.")
+}
+
+private const val GITHUB_REPO = "https://github.com/ChatCarbo/CarboGO"
+private const val GITHUB_ISSUES = "https://github.com/ChatCarbo/CarboGO/issues"
+private const val GITHUB_PROFILE = "https://github.com/ChatCarbo"

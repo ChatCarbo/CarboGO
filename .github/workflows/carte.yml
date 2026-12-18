@@ -31,7 +31,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '25' }
+      - name: Outils OpenStreetMap
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool sqlite3 zstd
       - name: Construire la carte
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/construire-carte.sh carte
       - name: Publier pour les téléphones
         if: github.event_name == 'schedule' || inputs.publish

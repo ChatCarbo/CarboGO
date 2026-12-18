@@ -52,17 +52,21 @@ object Guidance {
         // « · monte en queue de rame » pour la correspondance suivante.
         val place = { l: LegInfo -> Crowd.placement(l)?.let { " · monte $it" }.orEmpty() }
 
+        // Retard annoncé en direct au départ de l'étape (min) : les heures théoriques
+        // sont décalées d'autant, pour ne pas dire « Descends à la prochaine » trop tôt.
+        val delay = { l: LegInfo -> visit(l)?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 60) ?: 0 }
+
         // Alertes de départ : la prochaine montée, deux minutes avant.
         legs.forEachIndexed { i, l ->
             if (l.kind != LegType.RIDE) return@forEachIndexed
-            val dep = l.depart.toInt()
+            val dep = l.depart.toInt() + delay(l)
             val key = "depart-$i"
-            if (key !in fired && now in (dep - DEPART_WARN)..dep && current(legs, now, position) <= i) {
+            if (key !in fired && now in (dep - DEPART_WARN)..dep && current(legs, now, position, delay) <= i) {
                 alerts += GuideAlert(key, "${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}${quay(l)}${place(l)}")
             }
         }
 
-        val i = current(legs, now, position)
+        val i = current(legs, now, position, delay)
         if (i >= legs.size) {
             return GuideState(legs.lastIndex, "Arrivée", "Vous êtes arrivé à ${formatTime(plan.arrive)}.", alerts = alerts)
         }
@@ -71,7 +75,7 @@ object Guidance {
         val thenRide = nextRide?.let { "puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}${quay(it)}" }
         return when (leg.kind) {
             LegType.RIDE -> {
-                val dep = leg.depart.toInt()
+                val dep = leg.depart.toInt() + delay(leg)
                 if (now < dep) {
                     val wait = dep - now
                     GuideState(
@@ -81,7 +85,8 @@ object Guidance {
                         alerts = alerts,
                     )
                 } else {
-                    val at = position(leg, now, position)
+                    val late = delay(leg)
+                    val at = position(leg, now - late, position)
                     val left = (leg.stations.size - 1 - at).coerceAtLeast(1)
                     val to = name(leg.toStation)
                     val text = if (left <= 1) {
@@ -90,7 +95,10 @@ object Guidance {
                         "Descends à $to dans $left arrêts (${formatTime(leg.arrive)}) · prochain arrêt : ${name(leg.stations.getOrNull(at + 1))}"
                     }
                     val key = "prochaine-$i"
-                    if (left <= 1 && key !in fired && now <= leg.arrive.toInt() + 1) {
+                    // Une minute avant l'arrivée au plus tard : les horaires à la minute peuvent
+                    // donner la même heure à l'avant-dernière gare et au terminus de l'étape.
+                    val soon = left <= 1 || now - late >= leg.arrive.toInt() - 1
+                    if (soon && key !in fired && now - late <= leg.arrive.toInt() + 1) {
                         alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide?.let { " · $it" } ?: ""))
                     }
                     GuideState(i, "${line(leg.line)} ${dir(leg)}", text, stopsLeft = left, alerts = alerts)
@@ -136,9 +144,11 @@ object Guidance {
      * En véhicule, le GPS peut avancer l'horaire (train en avance, ou gare déjà
      * atteinte), jamais le reculer.
      */
-    private fun current(legs: List<LegInfo>, now: Int, p: GeoPoint?): Int {
+    private fun current(legs: List<LegInfo>, now: Int, p: GeoPoint?, delay: (LegInfo) -> Int = { 0 }): Int {
         for ((i, l) in legs.withIndex()) {
-            if (now < l.arrive.toInt()) {
+            // En véhicule, l'étape dure jusqu'à l'arrivée retardée (+1 min pour laisser partir l'alerte).
+            val end = l.arrive.toInt() + if (l.kind == LegType.RIDE) delay(l) + 1 else 0
+            if (now < end) {
                 if (l.kind == LegType.RIDE && p != null && now >= l.depart.toInt() && l.stations.size >= 2) {
                     // Descendu à la gare d'arrivée et déjà ailleurs : étape suivante.
                     val end = l.path.last()

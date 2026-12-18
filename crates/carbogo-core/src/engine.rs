@@ -276,6 +276,8 @@ impl Engine {
         const WINDOW: u32 = 20;
         const MAX_DISTINCT: usize = 10;
         const SLOWER_MAX: u32 = 30;
+        /// Marche maximale (m) au départ et à l'arrivée pour les trajets « marche courte ».
+        const SHORT_WALK_M: f64 = 400.0;
         let tt = self.timetable();
         let day = self.check_day(opts.epoch_day)?;
         let base_modes: Vec<Mode> = opts
@@ -322,6 +324,26 @@ impl Engine {
         );
         // 2. Sans bus.
         found.extend(raptor.route(&query, &avoid_with(&[], &[Mode::Bus])));
+        // 2 bis. Marche courte au départ et à l'arrivée : une longue marche vers une
+        // gare plus lointaine arrive souvent aussi tôt sans correspondance et cache
+        // les trajets qui y vont en transport (retour du 18/12 : Porte de Saint-Ouen →
+        // Les Grésillons ne proposait que « 17 min à pied puis RER C », jamais
+        // « T3b puis RER C » ni « 13, 14 puis RER C »).
+        if opts.max_walk_m > SHORT_WALK_M {
+            let short = PlanOptions {
+                max_walk_m: SHORT_WALK_M,
+                ..opts.clone()
+            };
+            let near = Query {
+                origins: self.endpoints(&from, &short),
+                targets: self.endpoints(&to, &short),
+                ..query.clone()
+            };
+            if !near.origins.is_empty() && !near.targets.is_empty() {
+                found.extend(raptor.route(&near, &base));
+                found.extend(raptor.route(&near, &avoid_with(&[], &[Mode::Bus])));
+            }
+        }
         // 3. Alternatives : interdire la ligne principale de chaque trajet.
         let mut banned: Vec<u32> = Vec::new();
         let mut i = 0;
