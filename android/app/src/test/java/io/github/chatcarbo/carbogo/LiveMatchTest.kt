@@ -49,6 +49,19 @@ class LiveMatchTest {
     }
 
     @Test
+    fun referenceDeCourseExacte() {
+        // La référence exacte l'emporte, même loin de l'heure prévue (retard affiché).
+        val a = v(t, "Chessy").copy(journey = "A")
+        val b = v(t + 600, "Chessy", t + 900).copy(journey = "B")
+        assertEquals(b, LiveMatch.match(listOf(a, b), line, t, "Chessy", "B"))
+        // Référence absente des passages : règles prudentes.
+        assertEquals(a, LiveMatch.match(listOf(a, b), line, t, "Chessy", "Z"))
+        // Deux passages avec la même référence : pas de certitude, règles prudentes.
+        val b2 = v(t + 30, "Chessy").copy(journey = "B")
+        assertEquals(a, LiveMatch.match(listOf(a, b, b2), line, t, "Chessy", "B"))
+    }
+
+    @Test
     fun destinationInconnue() {
         val x = v(t, "")
         assertEquals(x, LiveMatch.match(listOf(x), line, t, "Chessy"))

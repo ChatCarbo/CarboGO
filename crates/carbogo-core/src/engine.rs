@@ -154,6 +154,11 @@ pub struct JourneyLeg {
     /// pour le guidage. Vides pour la marche.
     pub stations: Vec<u32>,
     pub times: Vec<u32>,
+    /// En véhicule : `trip_id` GTFS de la course et son jour de service (jours
+    /// depuis 1970), quand le paquet les garde et qu'une seule course GTFS
+    /// correspond (C16). Sert à reconnaître la course dans le temps réel.
+    pub trip_id: Option<String>,
+    pub service_day: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -239,6 +244,14 @@ impl Engine {
                     "paquet horaires et base réseau de générations différentes".into(),
                 ));
             }
+        }
+        if network
+            .max_trip()?
+            .is_some_and(|t| t as usize >= tt.trip_calendar.len())
+        {
+            return Err(Error::Invalid(
+                "paquet horaires et base réseau incompatibles (courses)".into(),
+            ));
         }
         if tt.header.n_lines as usize != network.lines().len() {
             return Err(Error::Invalid(
@@ -361,7 +374,7 @@ impl Engine {
         let kept = prune(journeys);
         Ok(kept
             .iter()
-            .map(|j| self.describe(&tt, j, &from, &to))
+            .map(|j| self.describe(&tt, day, j, &from, &to))
             .collect())
     }
 
@@ -485,13 +498,15 @@ impl Engine {
         found.sort_by_key(|j| (has_bus(j), j.arrive, j.transfers, walk_of(j)));
         Ok(found
             .iter()
-            .map(|j| self.describe(&tt, j, &from, &to))
+            .map(|j| self.describe(&tt, day, j, &from, &to))
             .collect())
     }
 
     /// « Sobre » : trajets mixtes, à vélo (vélo personnel garé à la gare) ou à pied
     /// jusqu'à une gare, puis en transport, avec au plus `SOFT_MAX` minutes de vélo
-    /// et de marche au départ et à l'arrivée. Les transports sans bus sont cherchés
+    /// et de marche en tout : au départ (stationnement du vélo compris), à l'arrivée
+    /// et aux correspondances à pied entre deux gares (C08). Un changement de quai
+    /// dans une même gare ne compte pas. Les transports sans bus sont cherchés
     /// d'abord (le bus émet le plus par km), puis tous modes. Triés par CO₂ puis
     /// par heure d'arrivée ; une seule proposition par suite de lignes et par mode
     /// d'accès. Vide si le départ n'est pas un point ou une gare connue.
@@ -501,7 +516,7 @@ impl Engine {
         to: Place,
         opts: &PlanOptions,
     ) -> Result<Vec<JourneyPlan>> {
-        /// Vélo et marche, au total, au départ et à l'arrivée (minutes).
+        /// Vélo et marche, au total, au départ, à l'arrivée et entre deux gares (minutes).
         const SOFT_MAX: u32 = 30;
         /// Vélo à 15 km/h, comme la tuile « Vélo » de l'app.
         const BIKE_M_MIN: f64 = 250.0;
@@ -568,13 +583,19 @@ impl Engine {
                         .iter()
                         .map(|l| match l {
                             Leg::Access { minutes, .. } | Leg::Egress { minutes, .. } => *minutes,
+                            Leg::Walk { from, to, minutes }
+                                if tt.stop_station[*from as usize]
+                                    != tt.stop_station[*to as usize] =>
+                            {
+                                *minutes
+                            }
                             _ => 0,
                         })
                         .sum();
                     if soft > SOFT_MAX || !j.rides().any(|_| true) {
                         continue;
                     }
-                    let mut plan = self.describe(&tt, &j, &Place::Point { lat, lon }, &to);
+                    let mut plan = self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to);
                     if bike {
                         // Le premier trajet à pied devient le vélo ; sans lui (gare au point de
                         // départ), ce n'est pas un trajet mixte.
@@ -945,6 +966,9 @@ impl Engine {
                 .collect(),
             stations: (dep.pos as usize..=to_pos as usize).map(station).collect(),
             times,
+            // Le départ ne porte pas la date de la requête : pas d'identité GTFS ici.
+            trip_id: None,
+            service_day: None,
         })
     }
 
@@ -1013,6 +1037,7 @@ impl Engine {
     fn describe(
         &self,
         tt: &Timetable,
+        day: u32,
         j: &carbogo_raptor::Journey,
         from: &Place,
         to: &Place,
@@ -1039,6 +1064,8 @@ impl Engine {
                             path: vec![(lat, lon), self.station_pos(s)],
                             stations: Vec::new(),
                             times: Vec::new(),
+                            trip_id: None,
+                            service_day: None,
                         });
                     }
                     t += minutes;
@@ -1075,6 +1102,10 @@ impl Engine {
                         .iter()
                         .map(|&s| station(s))
                         .collect();
+                    // Jour de service de la course : celui de la requête décalé (C16).
+                    let service = day.checked_add_signed(day_offset as i32);
+                    let global = tt.route_trips_idx[route as usize] + trip;
+                    let trip_id = service.and_then(|d| self.network.trip_id(global, d));
                     legs.push(JourneyLeg {
                         kind: LegKind::Ride,
                         line: Some(tt.route_line[route as usize]),
@@ -1087,6 +1118,8 @@ impl Engine {
                         path,
                         stations: served,
                         times,
+                        trip_id,
+                        service_day: service.map(|d| tt.header.start_day + d),
                     });
                     t = arrive;
                 }
@@ -1112,6 +1145,8 @@ impl Engine {
                         path: vec![self.station_pos(sa), self.station_pos(sb)],
                         stations: Vec::new(),
                         times: Vec::new(),
+                        trip_id: None,
+                        service_day: None,
                     });
                     t += minutes;
                 }
@@ -1135,6 +1170,8 @@ impl Engine {
                             path: vec![self.station_pos(s), (lat, lon)],
                             stations: Vec::new(),
                             times: Vec::new(),
+                            trip_id: None,
+                            service_day: None,
                         });
                     }
                     t += minutes;

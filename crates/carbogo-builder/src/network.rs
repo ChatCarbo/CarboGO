@@ -64,6 +64,13 @@ CREATE TABLE quays (                  -- position moyenne des quais d'une ligne 
     PRIMARY KEY (station_idx, line_idx)
 ) WITHOUT ROWID;
 
+CREATE TABLE trip_ids (               -- courses GTFS d'origine de chaque course du paquet (C16)
+    trip INTEGER NOT NULL,            -- rang global de la course dans timetable.bin
+    days INTEGER NOT NULL,            -- jours de service (bit 0 = premier jour du paquet)
+    trip_id TEXT NOT NULL,            -- trip_id du GTFS
+    PRIMARY KEY (trip, trip_id)
+) WITHOUT ROWID;
+
 CREATE TABLE crowd (                  -- affluence estimée en gare (validations IDFM)
     station_idx INTEGER NOT NULL,
     day_type INTEGER NOT NULL,        -- 0 semaine, 1 samedi, 2 dimanche et fêtes
@@ -143,6 +150,12 @@ pub fn write(
             }
             for &l in &s.lines {
                 sl.execute(params![i as i64, l])?;
+            }
+        }
+        let mut st = tx.prepare("INSERT INTO trip_ids VALUES (?1, ?2, ?3)")?;
+        for (trip, sources) in m.trip_sources.iter().enumerate() {
+            for (id, days) in sources {
+                st.execute(params![trip as i64, *days as i64, id])?;
             }
         }
         let mut st = tx.prepare("INSERT INTO quays VALUES (?1, ?2, ?3, ?4)")?;
@@ -238,6 +251,13 @@ pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
         tt.stop_station.iter().all(|&s| (s as i64) < n_stations),
         "arrêt rattaché à une gare inconnue"
     );
+    let n_trips = tt.trip_calendar.len() as i64;
+    let bad_trips: i64 = db.query_row(
+        "SELECT COUNT(*) FROM trip_ids WHERE trip < 0 OR trip >= ?1 OR days <= 0 OR trip_id = ''",
+        [n_trips],
+        |r| r.get(0),
+    )?;
+    ensure!(bad_trips == 0, "références invalides dans trip_ids");
     Ok(())
 }
 
@@ -420,6 +440,7 @@ mod tests {
             stats: Stats::default(),
             quays: vec![],
             navigo_zones_known: true,
+            trip_sources: Vec::new(),
         };
         let z = |zdc: &str| crate::validations::Crowd {
             zdc: zdc.into(),

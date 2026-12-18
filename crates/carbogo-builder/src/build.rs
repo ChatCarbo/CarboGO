@@ -59,6 +59,9 @@ pub struct Model {
     /// Le GTFS renseigne-t-il des zones tarifaires ? Sinon, le forfait Navigo des
     /// gares est inconnu (`meta.navigo_zones` = « absentes »).
     pub navigo_zones_known: bool,
+    /// Courses GTFS d'origine de chaque course du paquet (dans l'ordre des courses
+    /// du paquet) : (`trip_id` GTFS, jours de service dans la fenêtre).
+    pub trip_sources: Vec<Vec<(String, u32)>>,
     /// Position moyenne des quais (ou arrêts) de chaque ligne dans les gares ferrées,
     /// pour le conseil de placement dans la rame.
     pub quays: Vec<Quay>,
@@ -211,6 +214,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
     sts.sort_unstable_by_key(|st| (st.trip, st.seq));
 
     struct TripTimes {
+        source: u32,
         line: u32,
         calendar: u32,
         shape: Option<u32>,
@@ -264,6 +268,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             })
             .collect();
         trips.push(TripTimes {
+            source: trip,
             line: route_line[t.route as usize].unwrap(),
             calendar: service_bits[t.service as usize],
             shape: t.shape,
@@ -415,6 +420,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
     let input: Vec<RawTrip> = trips
         .iter()
         .map(|t| RawTrip {
+            source: t.source,
             line: t.line,
             calendar: t.calendar,
             stops: &t.stops,
@@ -424,7 +430,16 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         })
         .collect();
     let line_mode = lines.iter().map(|l| l.mode as u32).collect();
-    let timetable = assemble(g, &input, &stop_station, line_mode, window, &mut stats);
+    let mut trip_sources = Vec::new();
+    let timetable = assemble(
+        g,
+        &input,
+        &stop_station,
+        line_mode,
+        window,
+        &mut stats,
+        &mut trip_sources,
+    );
 
     Model {
         lines,
@@ -434,6 +449,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         stats,
         quays,
         navigo_zones_known,
+        trip_sources,
     }
 }
 
@@ -572,6 +588,8 @@ pub fn times_in_minutes(chunk: &[StopTime]) -> Result<TripMinutes, TimesError> {
 }
 
 pub struct RawTrip<'a> {
+    /// Indice de la course dans `Gtfs::trips`.
+    pub source: u32,
     pub line: u32,
     pub calendar: u32,
     pub stops: &'a [u32],
@@ -589,6 +607,7 @@ pub fn assemble(
     line_mode: Vec<u32>,
     window: Window,
     stats: &mut Stats,
+    sources: &mut Vec<Vec<(String, u32)>>,
 ) -> TimetableData {
     // Arrêts du paquet, indexés densément.
     let mut stop_map: HashMap<u32, u32> = HashMap::new();
@@ -638,19 +657,28 @@ pub fn assemble(
     for key in keys {
         let mut idxs = groups.remove(&key).unwrap();
         idxs.sort_by(|&a, &b| (trips[a].dep, trips[a].arr).cmp(&(trips[b].dep, trips[b].arr)));
-        // Fusion des doublons.
+        // Fusion des doublons ; chaque course fusionnée garde ses courses GTFS
+        // d'origine et leurs jours (C16).
         let mut merged: Vec<(usize, u32)> = Vec::new();
+        let mut origin: Vec<Vec<(u32, u32)>> = Vec::new();
         for i in idxs {
+            let src = (trips[i].source, trips[i].calendar);
             match merged.last_mut() {
                 Some((j, bits))
                     if trips[*j].arr == trips[i].arr && trips[*j].dep == trips[i].dep =>
                 {
                     *bits |= trips[i].calendar;
+                    origin.last_mut().unwrap().push(src);
                     stats.trips_merged += 1;
                 }
-                _ => merged.push((i, trips[i].calendar)),
+                _ => {
+                    merged.push((i, trips[i].calendar));
+                    origin.push(vec![src]);
+                }
             }
         }
+        let mut origin_of: HashMap<usize, Vec<(u32, u32)>> =
+            merged.iter().map(|m| m.0).zip(origin).collect();
         // Découpage en routes sans dépassement (exigence de RAPTOR).
         let mut sub: Vec<Vec<(usize, u32)>> = Vec::new();
         for m in merged {
@@ -669,6 +697,14 @@ pub fn assemble(
             out.route_stops.extend(key.1.iter().map(|s| stop_map[s]));
             out.route_stop_flags.extend_from_slice(key.2);
             for &(i, bits) in &r {
+                sources.push(
+                    origin_of
+                        .remove(&i)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .map(|(t, days)| (g.trips[t as usize].id.clone(), days))
+                        .collect(),
+                );
                 out.trip_calendar.push(cal(bits));
                 out.arrivals.extend_from_slice(trips[i].arr);
                 out.departures.extend_from_slice(trips[i].dep);

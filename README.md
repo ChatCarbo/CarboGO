@@ -260,8 +260,11 @@ Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
   dans `rapport.md`) ;
 - « Arriver à » : départ le plus tardif exact pour les options données, mais pas de
   départ la veille de la date demandée ;
-- le paquet ne garde pas les `trip_id` GTFS : le temps réel n'est rapproché que
-  prudemment (ligne, heure prévue à 90 s, destination), sans certitude.
+- « Sobre » : au plus 30 min de vélo et de marche en tout, correspondances à pied
+  entre deux gares comprises (pas les changements de quai) ;
+- `network.sqlite` garde les `trip_id` GTFS de chaque course (table `trip_ids`) ; le
+  temps réel prend la course de même référence SIRI quand elle existe, sinon un
+  rapprochement prudent (ligne, heure prévue à 90 s, destination), sans certitude.
 
 ```sh
 # temps de calcul sur un vrai paquet (médiane, 95e centile)

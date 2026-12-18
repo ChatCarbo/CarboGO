@@ -112,6 +112,14 @@ pub fn dataset_id(m: &build::Model) -> u64 {
         h.update(l.line_id.as_bytes());
         h.update([0]);
     }
+    for (trip, sources) in m.trip_sources.iter().enumerate() {
+        for (id, days) in sources {
+            h.update((trip as u32).to_le_bytes());
+            h.update(days.to_le_bytes());
+            h.update(id.as_bytes());
+            h.update([0]);
+        }
+    }
     let d = h.finalize();
     let id = u64::from_le_bytes(d[..8].try_into().unwrap());
     id.max(1)

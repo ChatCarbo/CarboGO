@@ -180,6 +180,8 @@ pub fn valid_coords(lat: f64, lon: f64) -> bool {
 
 #[derive(Debug, Clone)]
 pub struct Trip {
+    /// `trip_id` du GTFS, gardé pour le temps réel (C16).
+    pub id: String,
     pub route: u32,
     pub service: u32,
     pub shape: Option<u32>,
@@ -542,6 +544,7 @@ impl Gtfs {
                     bail!("trip_id en double : {trip_id}");
                 }
                 g.trips.push(Trip {
+                    id: trip_id.to_string(),
                     route,
                     service: svc,
                     shape: shape_ids.get(r.os(shp)).copied(),
