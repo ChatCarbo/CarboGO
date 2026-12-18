@@ -89,7 +89,7 @@ fun legLive(leg: LegInfo, s: PlannerState, terminus: String?): LegLive? {
     val visits = s.live[station]?.visits?.filter { it.line == lineId } ?: return null
     if (visits.isEmpty()) return null
     val planned = LocalDate.now(PARIS).atStartOfDay(PARIS).plusMinutes(leg.depart.toLong()).toEpochSecond()
-    val match = LiveMatch.match(visits, lineId, planned, terminus)
+    val match = LiveMatch.match(visits, lineId, planned, terminus, leg.tripId)
     val now = System.currentTimeMillis() / 1000
     return LegLive(match, visits.filter { !it.cancelled && it.expectedS >= now - 30 }.take(3))
 }

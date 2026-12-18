@@ -9,6 +9,10 @@ import kotlin.math.abs
  * course GTFS et PRIM ne les donne pas sous la même forme : on ne peut pas
  * rapprocher une course exactement. On s'en tient donc à des règles prudentes,
  * et sans certitude, aucun passage n'est attribué (ni retard ni suppression) :
+ * - si l'étape porte le `trip_id` GTFS de sa course (C16) et qu'un seul passage
+ *   de la ligne porte exactement cette référence, c'est lui ; l'égalité des
+ *   identifiants GTFS et SIRI n'est pas garantie par IDFM, d'où les règles
+ *   suivantes sinon ;
  * - même ligne et heure prévue à 90 s près ;
  * - destination compatible avec le terminus de l'étape quand les deux sont connus
  *   (un train en sens inverse à la même heure n'est pas « le nôtre ») ;
@@ -45,7 +49,11 @@ object LiveMatch {
     }
 
     /** Passage correspondant au départ prévu à [plannedS] (secondes depuis 1970), ou null. */
-    fun match(visits: List<Visit>, lineId: String, plannedS: Long, terminus: String?): Visit? {
+    fun match(visits: List<Visit>, lineId: String, plannedS: Long, terminus: String?, tripId: String? = null): Visit? {
+        if (tripId != null) {
+            val exact = visits.filter { it.line == lineId && it.journey == tripId }.distinct()
+            if (exact.size == 1) return exact[0]
+        }
         val near = visits.filter { v ->
             v.line == lineId && v.aimedS != null && abs(v.aimedS - plannedS) <= TOLERANCE_S &&
                 sameDirection(v.destination, terminus)

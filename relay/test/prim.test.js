@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { areaNumber, lineId, parisStamp, plainText, reduceDisruptions, reduceStopMonitoring, severity, trainLength, val } from "../src/prim.js";
+import { areaNumber, journeyRef, lineId, parisStamp, plainText, reduceDisruptions, reduceStopMonitoring, severity, trainLength, val } from "../src/prim.js";
 
 test("identifiants", () => {
   assert.equal(lineId("STIF:Line::C01742:"), "IDFM:C01742");
@@ -179,4 +179,21 @@ test("prochains passages : cas limites", () => {
   assert.ok(out.some((x) => x.s === "cancelled" && x.e === at("2026-12-14T07:12:00Z")));
   // Sans aucune heure : ignoré.
   assert.equal(out.length, 5);
+});
+
+// C16 : la référence de course SIRI est transmise quand PRIM la donne.
+test("référence de course", () => {
+  const nowS = Date.parse("2026-12-14T07:00:00Z") / 1000;
+  const visit = (extra) => ({
+    MonitoredVehicleJourney: {
+      LineRef: { value: "STIF:Line::C01742:" },
+      MonitoredCall: { AimedDepartureTime: "2026-12-14T07:05:00Z" },
+      ...extra,
+    },
+  });
+  const json = (v) => ({ Siri: { ServiceDelivery: { StopMonitoringDelivery: [{ MonitoredStopVisit: [v] }] } } });
+  const framed = visit({ FramedVehicleJourneyRef: { DataFrameRef: { value: "2026-12-14" }, DatedVehicleJourneyRef: "SNCF:VJ:123" } });
+  assert.equal(reduceStopMonitoring(json(framed), nowS)[0].j, "SNCF:VJ:123");
+  assert.equal(journeyRef({ DatedVehicleJourneyRef: [{ value: "RATP:VJ:9" }] }), "RATP:VJ:9");
+  assert.equal("j" in reduceStopMonitoring(json(visit({})), nowS)[0], false);
 });

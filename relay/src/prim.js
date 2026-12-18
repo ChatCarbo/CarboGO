@@ -29,7 +29,8 @@ const seconds = (iso) => (iso ? Math.floor(Date.parse(iso) / 1000) || null : nul
 
 /**
  * Prochains passages d'une zone d'arrêt (stop-monitoring) :
- * [{ l: ligne, d: destination, a: heure prévue, e: heure estimée (s epoch), s: état, q: quai, t?: "long" | "court" }]
+ * [{ l: ligne, d: destination, a: heure prévue, e: heure estimée (s epoch), s: état, q: quai, t?: "long" | "court",
+ *    j?: référence de la course (DatedVehicleJourneyRef), pour la reconnaître exactement (C16) }]
  * triés par heure, passés de plus d'une minute retirés, 30 au plus.
  */
 export function reduceStopMonitoring(json, nowS = Math.floor(Date.now() / 1000)) {
@@ -50,10 +51,16 @@ export function reduceStopMonitoring(json, nowS = Math.floor(Date.now() / 1000))
       s: (c.DepartureStatus ?? c.ArrivalStatus ?? "").toLowerCase() || null,
       q: val(c.ArrivalPlatformName) ?? val(c.DeparturePlatformName),
       ...(trainLength(j) ? { t: trainLength(j) } : {}),
+      ...(journeyRef(j) ? { j: journeyRef(j) } : {}),
     });
   }
   out.sort((x, y) => x.e - y.e);
   return out.slice(0, 30);
+}
+
+/** Référence de la course SIRI (FramedVehicleJourneyRef.DatedVehicleJourneyRef), ou null. */
+export function journeyRef(j) {
+  return val(j?.FramedVehicleJourneyRef?.DatedVehicleJourneyRef) ?? val(j?.DatedVehicleJourneyRef) ?? null;
 }
 
 /**

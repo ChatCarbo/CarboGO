@@ -505,6 +505,8 @@ fn placement_pour_la_correspondance() {
         path: Vec::new(),
         times: vec![480; s.len()],
         stations: s,
+        trip_id: None,
+        service_day: None,
     };
     let transfer = JourneyLeg {
         kind: LegKind::Transfer,
@@ -518,6 +520,8 @@ fn placement_pour_la_correspondance() {
         path: Vec::new(),
         stations: Vec::new(),
         times: Vec::new(),
+        trip_id: None,
+        service_day: None,
     };
     let plan = JourneyPlan {
         depart: 480,

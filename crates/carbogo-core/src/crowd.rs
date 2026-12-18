@@ -225,6 +225,8 @@ mod tests {
             path: vec![],
             stations,
             times,
+            trip_id: None,
+            service_day: None,
         };
         // Pas besoin d'un vrai moteur : la garde répond avant toute lecture.
         let ok = |l: &JourneyLeg| {

@@ -34,6 +34,8 @@ const CELL_DEG: f64 = 0.005;
 
 pub struct Network {
     db: Mutex<Connection>,
+    /// La base garde-t-elle les `trip_id` GTFS (table `trip_ids`, C16) ?
+    trip_ids: bool,
     lines: Vec<Line>,
     stations: Vec<Station>,
     grid: HashMap<(i32, i32), Vec<u32>>,
@@ -283,7 +285,22 @@ impl Network {
                 quays.insert((s, l), (lat, lon));
             }
         }
+        // Courses GTFS d'origine (C16) : lues à la demande, contrôlées ici.
+        let trip_ids = has_table(&db, "trip_ids")?;
+        if trip_ids {
+            let bad: i64 = db.query_row(
+                "SELECT COUNT(*) FROM trip_ids WHERE typeof(trip) != 'integer' OR trip < 0 \
+                 OR typeof(days) != 'integer' OR days <= 0 OR days > 4294967295 \
+                 OR typeof(trip_id) != 'text' OR trip_id = ''",
+                [],
+                |r| r.get(0),
+            )?;
+            if bad > 0 {
+                return Err(invalid("trip_ids"));
+            }
+        }
         Ok(Network {
+            trip_ids,
             crowd,
             quays,
             db: Mutex::new(db),
@@ -436,6 +453,41 @@ impl Network {
             .map(|r| r.map(|b| String::from_utf8_lossy(&b).into_owned()))
             .collect::<rusqlite::Result<_>>()?;
         Ok(v)
+    }
+
+    /// Plus grand rang de course cité par `trip_ids` (vérifié par le moteur).
+    pub(crate) fn max_trip(&self) -> Result<Option<u32>> {
+        if !self.trip_ids {
+            return Ok(None);
+        }
+        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let m: Option<i64> = db.query_row("SELECT MAX(trip) FROM trip_ids", [], |r| r.get(0))?;
+        Ok(m.map(|v| u32::try_from(v).unwrap_or(u32::MAX)))
+    }
+
+    /// `trip_id` GTFS de la course `trip` (rang global dans le paquet horaires)
+    /// le jour de service `day` (0 = premier jour du paquet), si le paquet le
+    /// garde (C16). Plusieurs courses GTFS identiques le même jour : aucune
+    /// (pas de choix arbitraire).
+    pub fn trip_id(&self, trip: u32, day: u32) -> Option<String> {
+        if !self.trip_ids || day >= 32 {
+            return None;
+        }
+        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let mut st = db
+            .prepare_cached(
+                "SELECT trip_id FROM trip_ids WHERE trip = ?1 AND (days >> ?2) & 1 = 1 LIMIT 2",
+            )
+            .ok()?;
+        let ids: Vec<String> = st
+            .query_map(rusqlite::params![trip, day], |r| r.get(0))
+            .ok()?
+            .collect::<rusqlite::Result<_>>()
+            .ok()?;
+        match ids.as_slice() {
+            [one] => Some(one.clone()),
+            _ => None,
+        }
     }
 
     pub fn meta(&self, key: &str) -> Option<String> {

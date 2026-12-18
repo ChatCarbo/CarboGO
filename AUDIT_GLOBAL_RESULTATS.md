@@ -16,11 +16,11 @@ correction n'est dite validée qu'avec le test qui la couvre et son résultat ob
 
 | Commande | Avant (05c45d4) | Après |
 |---|---|---|
-| `cargo test --workspace` | 51 réussis | **96 réussis, 0 échec** |
+| `cargo test --workspace` | 51 réussis | **98 réussis, 0 échec** (96 avec la PR #37, +2 pour C08 et C16) |
 | `cargo clippy --workspace --all-targets -- -D warnings` | 2 avertissements (`needless_range_loop`, builder `network.rs`) | **0 avertissement** |
 | `cargo fmt --all -- --check` | propre | propre |
-| `npm test` (relais, `node --test`) | 4 réussis | **6 réussis, 0 échec** |
-| `LiveMatchTest` (JUnit 4, compilé avec `kotlinc` 2.2.21 hors Gradle) | n/a | **5 réussis** |
+| `npm test` (relais, `node --test`) | 4 réussis | **7 réussis, 0 échec** |
+| `LiveMatchTest` (JUnit 4, compilé avec `kotlinc` 2.2.21 hors Gradle) | n/a | **6 réussis** |
 | `./gradlew assembleDebug testDebugUnitTest` (SDK 37.2, NDK r30, JDK 21) | non exécutable (SDK inaccessible) | **BUILD SUCCESSFUL** : 3 APK (arm64-v8a, armeabi-v7a, x86_64), cœur Rust compilé pour les trois ABI, `LiveMatchTest` 5/5 ; 16 avertissements Kotlin, aucun dans le code modifié |
 
 Tests de reproduction lancés sur le code d'origine (copie de travail à `05c45d4`) :
@@ -86,7 +86,7 @@ Légende des statuts : **Corrigé** (anomalie confirmée, corrigée, testée) ;
 | C05 | Corrigé | Confirmée par lecture : aucune vérification de génération à l'ouverture | `format.rs` (en-tête `dataset_id`), `builder/src/lib.rs` (`dataset_id`, écriture dans un dossier temporaire puis renommages, manifeste en dernier), `engine.rs` `Engine::open` (égalité exigée), `CarboData.kt` (manifeste effacé avant installation, retour au paquet de l'APK si l'ouverture échoue) | `generations_melangees_refusees` (même nombre de gares, générations différentes, fichier tronqué) ; `builder` `generation_commune` | Réussis | Côté Android, compilé mais pas testé sur appareil. L'empreinte n'authentifie pas l'origine |
 | C06 | Corrigé (lecture) | Établie : `leg_crowd` lisait `times[0]` sans contrôle | `core/src/crowd.rs` `leg_crowd` : garde sur étape vide ou désalignée ; `crowd_level` sans débordement | `crowd::tests::etape_desalignee` | Réussi | Affluence = entrées en gare, pas occupation des rames (inchangé, déjà affiché ainsi) |
 | C07 | Corrigé | Confirmée : affluence corrompue acceptée (« 12 » lu comme profil) | `core/src/network.rs` `open` : tables optionnelles testées puis lues strictement, indices denses, coordonnées finies, références `station_lines`, 24 chiffres 0-4, collisions de zones → aucune gare | `base_reseau_incoherente_refusee` (6 corruptions) | Réussi ; échoue sur l'ancien code | Ancien schéma sans tables optionnelles : toujours accepté (voulu) |
-| C08 | Non modifié | Confirmée par lecture : « Sobre » ne compte que la marche et le vélo aux extrémités | Aucune : arbitrage produit nécessaire (compter ou non les correspondances à pied dans les 30 min) | Aucun | n/a | Décision à prendre par le mainteneur |
+| C08 | Corrigé | Confirmée par lecture puis par test : « Sobre » ne comptait que la marche et le vélo aux extrémités ; un trajet à 36 min de marche était proposé | Décision de ChatCarbo (18/12) : `engine.rs` `suggest_sober` compte aussi la marche entre deux gares différentes ; un changement de quai dans une même gare ne compte pas ; le stationnement du vélo (2 min) reste compté | `tests/audit.rs` `sobre_compte_la_marche_entre_deux_gares` | Réussi ; échoue sur l'ancien code | Le filtre s'applique après RAPTOR : un trajet admissible plus lent peut ne pas être proposé si le plus rapide dépasse le plafond |
 | C09 | Corrigé | Confirmée : vitesse de marche nulle acceptée | `engine.rs` `PlanOptions::validate`, `check_place`, `check_request` ; `lib.rs` `walk_minutes`, `distance_m` (clamp) | `parametres_invalides` (NaN, infini, 0, négatif, `u32::MAX`, gare inconnue) ; `marche_et_distances` | Réussis ; échoue sur l'ancien code | Le choix manuel de gares (`Place::Stations`) outrepasse toujours le rayon de marche (comportement conservé) |
 | C10 | Corrigé (lecture) | Établie : un départ d'un ancien paquet était accepté | `engine.rs` `check_departure` (génération, gare, terminus, montée permise) ; `Departure.dataset_id` | `depart_d_une_autre_generation_refuse` | Réussi | Kotlin n'appelle pas `trip_stops` ni `ride_leg` aujourd'hui |
 | C11 | Partiel | Confirmée : `fart_litre` ≤ 0 accepté comme diviseur | `core/src/co2.rs` `with`, `saved_g` | `co2::tests::facteurs_invalides` ; tests de référence conservés | Réussis | Distances entre gares et voiture à 1,3 × vol d'oiseau inchangées (tracés par mission non disponibles) |
@@ -99,7 +99,7 @@ Légende des statuts : **Corrigé** (anomalie confirmée, corrigée, testée) ;
 | C13 | Durci | Non reproduite (test ciblé et 9 000 requêtes aléatoires) | `raptor.rs` : le label de montée garde son tour exact (`board_round`), reconstruction depuis ce tour | `reconstruction_depuis_le_label_de_montee`, `croise.rs` `reconstruction_chronologique_sur_reseaux_denses` (300 graines) | Réussis | — |
 | C14 | Corrigé | Confirmée : trajet proposé via `transfer_type` 3 | `gtfs.rs` (lecture, types 4-5 et règles par ligne ou course comptées et ignorées), `build.rs` (interdictions étendues aux arrêts de la gare, jamais recréées) | `correspondance_interdite_dans_une_gare`, `trajet_par_une_correspondance_interdite` | Réussis ; échoue sur l'ancien code | Règles par ligne ou course non appliquées (comptées dans `rapport.md`) |
 | C15 | Corrigé | Confirmée (RAPTOR et constructeur) | `gtfs.rs`, `build.rs` (regroupement par motif et restrictions), `format.rs` `route_stop_flags`, `raptor.rs` `can_board` / `can_alight`, `engine.rs` | `montee_et_descente_interdites`, `restrictions_de_montee_et_descente` | Réussis ; échouent sur l'ancien code | `pickup_type` 2-3 (sur réservation) traités comme permis |
-| C16 | Partiel | Confirmée par lecture | Identité interne exacte (génération, motif, course, jour, positions) et génération transmise jusqu'à Kotlin | Tests C04, C10 | Réussis | **`trip_id` GTFS non conservés** : rapprochement exact avec PRIM impossible ; taille du paquet non mesurable ici |
+| C16 | Corrigé | Confirmée par lecture : les `trip_id` GTFS étaient perdus | Décision de ChatCarbo (18/12) : `gtfs.rs` garde le `trip_id` ; `build.rs` `assemble` garde les courses GTFS d'origine de chaque course fusionnée et leurs jours ; nouvelle table `trip_ids` de `network.sqlite` (comprise dans le `dataset_id`, contrôlée à la construction et à l'ouverture) ; `JourneyLeg` / `LegInfo` portent `trip_id` et `service_day` ; relais et app transmettent la référence SIRI (`j`) ; `LiveMatch` prend la course de même référence si elle est seule | `identite_gtfs_des_courses` (courses fusionnées de deux jours, doublon le même jour = aucune, table incohérente refusée, ancienne base acceptée), FFI `facade_bout_en_bout`, relais `référence de course`, `LiveMatchTest.referenceDeCourseExacte` | Réussis | **L'égalité entre `trip_id` GTFS et `DatedVehicleJourneyRef` SIRI n'est pas vérifiée sur les données IDFM** : sans égalité, le rapprochement prudent (C39) s'applique. Taille ajoutée au paquet non mesurée ici (voir `rapport.md` du workflow). Table optionnelle : pas de changement de format ; `ride_leg` ne porte pas d'identité |
 | C17 | Corrigé (lecture) | Établie : `Engine::open` n'appelait que `from_bytes` | `format.rs` `from_bytes_checked` / `validate_indices` (offsets CSR, références, calendriers, jours 1-32, horaires, dépassements) ; utilisé par le moteur et le constructeur | `verification_complete`, `mutations_sans_panique`, `lit_le_format_1` | Réussis | Pas de fuzzing continu (mutations déterministes seulement) |
 | C18 | Durci | Arithmétique non vérifiée sur tailles d'en-tête | `format.rs` `Cursor::take` (`checked_mul`, `checked_add`), `s+1`, `r+1` | `tailles_extremes` | Réussi | ARMv7 compilé, **pas exécuté** |
 | C19 | Corrigé | Confirmée : 08:00:25 → 08:00:05 proposé | `build.rs` `times_in_minutes` : arrivées arrondies vers le haut, départs vers le bas | `arrondi_prudent_a_la_seconde` ; `pipeline` (départ 08:04) | Réussis ; échoue sur l'ancien code | Une correspondance réelle de moins d'une minute peut disparaître (choix prudent) |
@@ -133,8 +133,7 @@ R05 `montee_et_descente_interdites` ; R06 `arrondi_prudent_a_la_seconde` ; R07
 `gare_evitee_non_traversee` ; D01 `tailles_extremes`, `mutations_sans_panique` ;
 D02 `generations_melangees_refusees` ; D03 `calendrier_de_32_jours` ; G01
 `heure_illisible`, `coordonnees_invalides`, `identifiants_en_double` ; G02
-`LiveMatchTest` (aucun rapprochement arbitraire ; identité `trip_id` non conservée,
-voir C16) ; A01 `ponderation_par_exploitant`. Tous réussis.
+`LiveMatchTest`, `identite_gtfs_des_courses` (aucun rapprochement arbitraire ; `trip_id` conservés, voir C16) ; A01 `ponderation_par_exploitant`. Tous réussis.
 
 ### Audit 3 : FFI, Android, relais (C34-C43)
 
@@ -160,6 +159,6 @@ voir C16) ; A01 `ponderation_par_exploitant`. Tous réussis.
    « Contrôles du GTFS » : fréquences, services sans calendrier, regroupements
    ambigus, règles de correspondance ignorées) pour C27, C28, C31.
 3. Refaire les mesures de temps (« Arriver à » a changé) avec le workflow **Mesures**.
-4. Décider C08 (marche des correspondances dans « Sobre ») et, si utile, conserver
-   les `trip_id` (C16) pour un rapprochement temps réel exact.
-5. Les commits sont locaux : rien n'a été poussé ni publié sur GitHub.
+4. Vérifier sur des réponses PRIM réelles si `DatedVehicleJourneyRef` reprend le
+   `trip_id` GTFS (C16) ; sinon, établir la correspondance avant de s'y fier.
+5. Mesurer la taille ajoutée par la table `trip_ids` (rapport du workflow Données).

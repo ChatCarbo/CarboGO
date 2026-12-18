@@ -154,6 +154,13 @@ pub struct LegInfo {
     pub placement: u8,
     #[uniffi(default = 0)]
     pub placement_m: i32,
+    /// En véhicule : `trip_id` GTFS de la course et jour de service (jours depuis
+    /// 1970), quand le paquet les garde sans ambiguïté (C16), pour reconnaître la
+    /// course dans le temps réel.
+    #[uniffi(default = None)]
+    pub trip_id: Option<String>,
+    #[uniffi(default = None)]
+    pub service_day: Option<u32>,
 }
 
 #[derive(uniffi::Record)]
@@ -396,6 +403,8 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
         crowd_peak_station: None,
         placement: 0,
         placement_m: 0,
+        trip_id: l.trip_id,
+        service_day: l.service_day,
     }
 }
 
@@ -892,6 +901,12 @@ mod tests {
             })
             .unwrap();
         assert!(!plans.is_empty());
+        // C16 : identité GTFS des courses transmise à l'app.
+        assert!(plans.iter().any(|p| {
+            p.legs
+                .iter()
+                .any(|l| l.trip_id.is_some() && l.service_day == Some(day))
+        }));
         assert!(
             plans.iter().all(|p| !p.legs.is_empty()
                 && p.legs.iter().all(|l| l.distance_m > 0 || l.line.is_none()))

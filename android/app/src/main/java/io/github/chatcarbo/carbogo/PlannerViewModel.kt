@@ -1375,7 +1375,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val station = leg.fromStation ?: return null
         val lineId = leg.line?.let { s.lines[it] }?.id ?: return null
         val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(PARIS).toEpochSecond() + leg.depart.toLong() * 60
-        return LiveMatch.match(s.live[station]?.visits.orEmpty(), lineId, planned, this.station(leg.direction)?.name)
+        return LiveMatch.match(s.live[station]?.visits.orEmpty(), lineId, planned, this.station(leg.direction)?.name, leg.tripId)
     }
 
     private fun nextRideSoon(): Boolean {

@@ -427,6 +427,8 @@ fn pas_de_conseil_sans_quai() {
         path: Vec::new(),
         times: vec![480; s.len()],
         stations: s,
+        trip_id: None,
+        service_day: None,
     };
     let plan = JourneyPlan {
         depart: 480,
@@ -511,4 +513,73 @@ fn sobre_compte_la_marche_entre_deux_gares() {
             .sum();
         assert!(soft <= 30, "{soft} min : {p:?}");
     }
+}
+
+/// C16 : chaque étape en véhicule garde le `trip_id` GTFS de sa course pour son
+/// jour de service, y compris quand des courses identiques de jours différents
+/// sont fusionnées ; deux courses GTFS identiques le même jour : aucun choix.
+#[test]
+fn identite_gtfs_des_courses() {
+    let dir = tempfile::tempdir().unwrap();
+    let w = |n: &str, s: &str| std::fs::write(dir.path().join(n), s).unwrap();
+    w("agency.txt", "agency_id,agency_name\nA,RATP\n");
+    w(
+        "calendar_dates.txt",
+        "service_id,date,exception_type\nL,20261214,1\nM,20261215,1\nX,20261216,1\n",
+    );
+    w(
+        "stops.txt",
+        "stop_id,stop_name,stop_lat,stop_lon\na,Alpha,48.85,2.30\nb,Bravo,48.86,2.31\n",
+    );
+    w(
+        "routes.txt",
+        "route_id,agency_id,route_short_name,route_type\nM1,A,1,1\n",
+    );
+    w(
+        "trips.txt",
+        "route_id,service_id,trip_id\nM1,L,lundi\nM1,M,mardi\nM1,X,mercredi-1\nM1,X,mercredi-2\n",
+    );
+    let mut st = String::from("trip_id,arrival_time,departure_time,stop_id,stop_sequence\n");
+    for t in ["lundi", "mardi", "mercredi-1", "mercredi-2"] {
+        st.push_str(&format!(
+            "{t},08:00:00,08:00:00,a,1\n{t},08:10:00,08:10:00,b,2\n"
+        ));
+    }
+    w("stop_times.txt", &st);
+    let out = build(dir.path(), start(0), false);
+    let e = open(out.path()).unwrap();
+    let (a, b) = (station(&e, "Alpha"), station(&e, "Bravo"));
+    let ride = |d: u32| {
+        let opts = PlanOptions {
+            epoch_day: day0() + d,
+            minutes: 7 * 60 + 50,
+            ..Default::default()
+        };
+        let p = e.plan(Place::Station(a), Place::Station(b), &opts).unwrap();
+        p[0].legs
+            .iter()
+            .find(|l| l.kind == LegKind::Ride)
+            .map(|l| (l.trip_id.clone(), l.service_day))
+            .unwrap()
+    };
+    assert_eq!(ride(0), (Some("lundi".into()), Some(day0())));
+    assert_eq!(ride(1), (Some("mardi".into()), Some(day0() + 1)));
+    assert_eq!(ride(2), (None, Some(day0() + 2)));
+    // Table incohérente avec le paquet horaires : refusée.
+    assert!(tamper(out.path(), "INSERT INTO trip_ids VALUES (999, 1, 'x')").is_err());
+    assert!(tamper(out.path(), "INSERT INTO trip_ids VALUES (0, 0, 'y')").is_err());
+    // Ancien paquet sans la table : accepté, sans identité.
+    let old = tamper(out.path(), "DROP TABLE trip_ids").unwrap();
+    let p = old
+        .plan(
+            Place::Station(a),
+            Place::Station(b),
+            &PlanOptions {
+                epoch_day: day0(),
+                minutes: 470,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(p[0].legs.iter().all(|l| l.trip_id.is_none()));
 }

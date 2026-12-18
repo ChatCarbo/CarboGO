@@ -29,6 +29,8 @@ data class Visit(
     val platform: String?,
     /** « long » ou « court » quand l'exploitant l'indique, sinon null. */
     val length: String? = null,
+    /** Référence SIRI de la course (DatedVehicleJourneyRef), si PRIM la donne (C16). */
+    val journey: String? = null,
 ) {
     val cancelled: Boolean get() = status == "cancelled" || status == "missed" || status == "notexpected"
     /** Retard en minutes, si l'heure prévue est connue. */
@@ -129,6 +131,8 @@ object PrimParse {
                 status = (c.optString("DepartureStatus").ifEmpty { c.optString("ArrivalStatus") }).lowercase().ifEmpty { null },
                 platform = value(c.opt("ArrivalPlatformName")) ?: value(c.opt("DeparturePlatformName")),
                 length = trainLength(j),
+                journey = value(j.optJSONObject("FramedVehicleJourneyRef")?.opt("DatedVehicleJourneyRef"))
+                    ?: value(j.opt("DatedVehicleJourneyRef")),
             )
         }
         return out.sortedBy { it.expectedS }.take(30)
@@ -147,6 +151,7 @@ object PrimParse {
                 status = if (o.isNull("s")) null else o.optString("s").lowercase(),
                 platform = if (o.isNull("q")) null else o.optString("q"),
                 length = o.optString("t").takeIf { it == "long" || it == "court" },
+                journey = if (o.isNull("j")) null else o.optString("j").ifEmpty { null },
             )
         }
     }
