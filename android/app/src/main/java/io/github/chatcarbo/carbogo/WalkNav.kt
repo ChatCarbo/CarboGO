@@ -16,8 +16,6 @@ data class WalkNav(
     val street: String?,
     val remainingM: Int,
     val minutes: Int,
-    /** Consigne à suivre tout de suite (demi-tour) : « Maintenant » au lieu d'une distance. */
-    val now: Boolean = false,
 )
 
 /** Projection d'un point sur un chemin : distance parcourue (m), point projeté, écart (m). */
@@ -28,14 +26,11 @@ object WalkNavigator {
     const val SNAP_M = 25.0
 
     /**
-     * Au-delà, le voyageur a quitté le chemin : la consigne ne reste pas figée
-     * sur la manœuvre d'avant (retour terrain du 19/12), elle montre la
-     * direction du chemin le temps du recalcul.
+     * Au-delà, le voyageur a quitté le chemin : pendant le recalcul, la consigne
+     * dit « Recalcul du chemin… » au lieu de rester figée sur la manœuvre d'avant.
+     * Jamais de demi-tour imposé (retours terrain du 19/12).
      */
     const val OFF_M = 30.0
-
-    /** Écart entre le cap de marche et le sens du chemin au-delà duquel on dit « Fais demi-tour ». */
-    const val UTURN_DEG = 120.0
 
     fun compute(
         path: List<GeoPoint>,
@@ -44,28 +39,17 @@ object WalkNavigator {
         dest: String,
         /** Minutes par mètre, d'après la durée prévue de la marche. */
         pace: Double,
-        /** Cap de marche mesuré (degrés, 0 = nord), null s'il n'est pas connu. */
-        heading: Float? = null,
+        /** Un nouveau chemin est en cours de calcul depuis la position. */
+        rerouting: Boolean = false,
     ): WalkNav? {
         if (path.size < 2) return null
         val fix = project(p, path)
         val total = length(path)
         val remaining = (total - fix.along).coerceAtLeast(0.0)
         val minutes = kotlin.math.ceil(remaining * pace).toInt().coerceAtLeast(1)
-        // Hors du chemin : direction du point le plus proche du chemin, et sa distance.
-        if (fix.offM > OFF_M) {
-            val turn = heading?.let { relative(it.toDouble(), bearing(p, fix.point)) } ?: 0
-            return WalkNav(snapTurn(turn), fix.offM.toInt(), "Rejoins le chemin", "Recalcul du chemin…", remaining.toInt(), minutes)
-        }
-        // Sur le chemin mais dans l'autre sens : demi-tour d'abord.
-        if (heading != null && remaining > 15) {
-            val ahead = pointAt(path, fix.along + 15)
-            val diff = relative(heading.toDouble(), bearing(fix.point, ahead))
-            if (kotlin.math.abs(diff) > UTURN_DEG) {
-                val street = steps.firstOrNull { project(it.at, path).along <= fix.along + 3 }?.let { streetName(it.name) }
-                    ?: steps.firstOrNull()?.let { streetName(it.name) }
-                return WalkNav(180, 0, "Fais demi-tour", street, remaining.toInt(), minutes, now = true)
-            }
+        // Hors du chemin, nouveau chemin en calcul : pas de flèche vers l'ancien chemin.
+        if (fix.offM > OFF_M && rerouting) {
+            return WalkNav(0, 0, "Recalcul du chemin…", null, remaining.toInt(), minutes)
         }
         // Prochaine manœuvre : la première étape (hors départ) encore devant.
         val next = steps.drop(1).map { it to project(it.at, path).along }
@@ -140,11 +124,22 @@ object WalkNavigator {
         return d.toInt()
     }
 
-    /** Angle arrondi aux flèches connues (0, ±45, ±90, ±135, 180). */
-    private fun snapTurn(a: Int): Int {
-        val r = (Math.round(a / 45.0) * 45).toInt()
-        return if (r == -180) 180 else r
+    /** Point à `meters` mètres de `p`, au cap `bearingDeg` (0 = nord). */
+    fun offset(p: GeoPoint, bearingDeg: Double, meters: Double): GeoPoint {
+        val a = Math.toRadians(bearingDeg)
+        val k = cos(Math.toRadians(p.lat))
+        return GeoPoint(p.lat + meters * kotlin.math.cos(a) / 110_540.0, p.lon + meters * kotlin.math.sin(a) / (111_320.0 * k))
     }
+
+    /**
+     * Chemin recalculé : on garde celui qui part devant soi (par un point à 40 m
+     * dans le sens de marche) s'il ne rallonge pas de plus de 150 m ou 25 %.
+     */
+    fun preferForward(directM: Double, forwardM: Double): Boolean =
+        forwardM <= directM + maxOf(150.0, directM * 0.25)
+
+    /** Distance devant soi du point de passage d'un chemin recalculé. */
+    const val AHEAD_M = 40.0
 
     /** Point du chemin à `along` mètres du début. */
     fun pointAt(path: List<GeoPoint>, along: Double): GeoPoint {
@@ -200,14 +195,14 @@ enum class WalkOff { ON, OFF, UNSURE }
  * hors du chemin au-delà de 30 m quand la position est assez précise pour l'affirmer,
  * sur le chemin à moins de 20 m. Entre les deux (ou position trop floue), on ne
  * conclut pas : le compte d'écarts n'est ni augmenté ni remis à zéro.
- * Au-delà de 300 m, c'est une autre étape du trajet qui compte.
+ * L'écart est mesuré à la marche (ou au vélo) en cours du guidage, même près
+ * d'une gare où le tracé du train passe plus près (retour du 19/12 à Épernon).
  */
 fun walkOffVerdict(offM: Double, accuracyM: Double): WalkOff = when {
-    offM > 300 -> WalkOff.ON
     offM >= WalkNavigator.OFF_M && offM >= accuracyM -> WalkOff.OFF
     offM < 20 -> WalkOff.ON
     else -> WalkOff.UNSURE
 }
 
-/** Recalcul du chemin : deux positions de suite hors du chemin, et 8 s au moins depuis le précédent. */
+/** Recalcul : deux positions de suite hors du chemin, et 8 s au moins depuis le précédent. */
 fun shouldRerouteWalk(offFixes: Int, sinceLastMs: Long): Boolean = offFixes >= 2 && sinceLastMs > 8_000

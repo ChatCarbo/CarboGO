@@ -46,13 +46,16 @@ class WalkRouter(cacheDir: File) {
         runCatching { load() }
     }
 
-    /** Appel bloquant : à lancer hors du fil principal. */
+    /**
+     * Appel bloquant : à lancer hors du fil principal. `via` : point de passage
+     * (recalcul en marchant : un point devant soi, pour ne pas imposer de demi-tour).
+     */
     @Synchronized
-    fun route(from: GeoPoint, to: GeoPoint): StreetPath? {
-        val key = key(from, to)
+    fun route(from: GeoPoint, to: GeoPoint, via: GeoPoint? = null): StreetPath? {
+        val key = key(from, to) + (via?.let { String.format(Locale.ROOT, "|%.4f,%.4f", it.lat, it.lon) } ?: "")
         cache[key]?.let { return it }
         while (resources.isNotEmpty()) {
-            when (val r = fetch(resources.first(), from, to)) {
+            when (val r = fetch(resources.first(), from, to, via)) {
                 is Result.Ok -> {
                     cache[key] = r.path
                     runCatching { save() }
@@ -71,13 +74,13 @@ class WalkRouter(cacheDir: File) {
         data object Failed : Result
     }
 
-    private fun fetch(resource: String, from: GeoPoint, to: GeoPoint): Result {
+    private fun fetch(resource: String, from: GeoPoint, to: GeoPoint, via: GeoPoint? = null): Result {
         val url = String.format(
             Locale.ROOT,
             "%s?resource=%s&profile=pedestrian&optimization=fastest&start=%.6f,%.6f&end=%.6f,%.6f" +
                 "&geometryFormat=geojson&getSteps=true&distanceUnit=meter&timeUnit=second&crs=EPSG:4326",
             ENDPOINT, resource, from.lon, from.lat, to.lon, to.lat,
-        )
+        ) + (via?.let { String.format(Locale.ROOT, "&intermediates=%.6f,%.6f", it.lon, it.lat) } ?: "")
         for (attempt in 0..2) {
             // Au plus 4 requêtes par seconde, sous la limite de 5 du service.
             val wait = lastCall + 250 - System.currentTimeMillis()
@@ -117,7 +120,7 @@ class WalkRouter(cacheDir: File) {
     }
 
     /** Réponse du service : geometry (GeoJSON LineString), distance (m), duration (s). */
-    private fun parse(json: JSONObject): StreetPath? {
+    fun parse(json: JSONObject): StreetPath? {
         val geometry = json.opt("geometry")
         val geo = when (geometry) {
             is JSONObject -> geometry
@@ -132,10 +135,14 @@ class WalkRouter(cacheDir: File) {
         if (points.size < 2) return null
         val steps = ArrayList<WalkStep>()
         val portions = json.optJSONArray("portions")
-        for (p in 0 until (portions?.length() ?: 0)) {
+        val nPortions = portions?.length() ?: 0
+        for (p in 0 until nPortions) {
             val arr = portions?.optJSONObject(p)?.optJSONArray("steps") ?: continue
             for (i in 0 until arr.length()) {
                 val st = arr.optJSONObject(i) ?: continue
+                // Point de passage : ni « arrivée » au bout d'une portion, ni « départ » de la suivante.
+                val type = st.optJSONObject("instruction")?.optString("type").orEmpty()
+                if ((type == "arrive" && p < nPortions - 1) || (type == "depart" && p > 0)) continue
                 val g = st.optJSONObject("geometry")?.optJSONArray("coordinates")?.optJSONArray(0) ?: continue
                 val ins = st.optJSONObject("instruction")
                 val name = when (val n = st.optJSONObject("attributes")?.opt("name")) {

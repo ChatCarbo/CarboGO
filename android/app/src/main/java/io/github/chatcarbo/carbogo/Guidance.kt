@@ -149,6 +149,11 @@ object Guidance {
             // En véhicule, l'étape dure jusqu'à l'arrivée retardée (+1 min pour laisser partir l'alerte).
             val end = l.arrive.toInt() + if (l.kind == LegType.RIDE) delay(l) + 1 else 0
             if (now < end) {
+                // Marche terminée en avance : arrivé à la gare de l'étape suivante (à moins de
+                // 60 m de son point de départ), on passe à la consigne du train. Le chemin à
+                // pied s'arrête souvent dans la rue, à quelques dizaines de mètres du quai
+                // (retour du 19/12 à Épernon : « Rejoins le chemin · Encore 0 m » sur le quai).
+                if ((l.kind == LegType.WALK || l.kind == LegType.BIKE) && p != null && atNextStation(legs, i, p)) continue
                 if (l.kind == LegType.RIDE && p != null && now >= l.depart.toInt() && l.stations.size >= 2) {
                     // Descendu à la gare d'arrivée et déjà ailleurs : étape suivante.
                     val end = l.path.last()
@@ -158,6 +163,17 @@ object Guidance {
             }
         }
         return legs.size
+    }
+
+    /** Distance d'arrivée à la gare de l'étape suivante. */
+    const val AT_STATION_M = 60.0
+
+    /** La position est à la gare où commence l'étape en véhicule qui suit la marche `i`. */
+    fun atNextStation(legs: List<LegInfo>, i: Int, p: GeoPoint): Boolean {
+        val next = legs.getOrNull(i + 1) ?: return false
+        if (next.kind != LegType.RIDE && next.kind != LegType.TRANSFER) return false
+        val start = next.path.firstOrNull() ?: return false
+        return distanceM(p, GeoPoint(start.lat, start.lon)) < AT_STATION_M
     }
 
     /** Indice de la dernière gare atteinte dans l'étape en véhicule. */
