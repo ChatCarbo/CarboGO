@@ -16,6 +16,8 @@ data class WalkNav(
     val street: String?,
     val remainingM: Int,
     val minutes: Int,
+    /** Consigne à suivre tout de suite (demi-tour) : « Maintenant » au lieu d'une distance. */
+    val now: Boolean = false,
 )
 
 /** Projection d'un point sur un chemin : distance parcourue (m), point projeté, écart (m). */
@@ -25,6 +27,16 @@ object WalkNavigator {
     /** Au-delà, la position n'est pas posée sur le chemin (GPS ou vrai écart). */
     const val SNAP_M = 25.0
 
+    /**
+     * Au-delà, le voyageur a quitté le chemin : la consigne ne reste pas figée
+     * sur la manœuvre d'avant (retour terrain du 19/12), elle montre la
+     * direction du chemin le temps du recalcul.
+     */
+    const val OFF_M = 30.0
+
+    /** Écart entre le cap de marche et le sens du chemin au-delà duquel on dit « Fais demi-tour ». */
+    const val UTURN_DEG = 120.0
+
     fun compute(
         path: List<GeoPoint>,
         steps: List<WalkStep>,
@@ -32,12 +44,29 @@ object WalkNavigator {
         dest: String,
         /** Minutes par mètre, d'après la durée prévue de la marche. */
         pace: Double,
+        /** Cap de marche mesuré (degrés, 0 = nord), null s'il n'est pas connu. */
+        heading: Float? = null,
     ): WalkNav? {
         if (path.size < 2) return null
         val fix = project(p, path)
         val total = length(path)
         val remaining = (total - fix.along).coerceAtLeast(0.0)
         val minutes = kotlin.math.ceil(remaining * pace).toInt().coerceAtLeast(1)
+        // Hors du chemin : direction du point le plus proche du chemin, et sa distance.
+        if (fix.offM > OFF_M) {
+            val turn = heading?.let { relative(it.toDouble(), bearing(p, fix.point)) } ?: 0
+            return WalkNav(snapTurn(turn), fix.offM.toInt(), "Rejoins le chemin", "Recalcul du chemin…", remaining.toInt(), minutes)
+        }
+        // Sur le chemin mais dans l'autre sens : demi-tour d'abord.
+        if (heading != null && remaining > 15) {
+            val ahead = pointAt(path, fix.along + 15)
+            val diff = relative(heading.toDouble(), bearing(fix.point, ahead))
+            if (kotlin.math.abs(diff) > UTURN_DEG) {
+                val street = steps.firstOrNull { project(it.at, path).along <= fix.along + 3 }?.let { streetName(it.name) }
+                    ?: steps.firstOrNull()?.let { streetName(it.name) }
+                return WalkNav(180, 0, "Fais demi-tour", street, remaining.toInt(), minutes, now = true)
+            }
+        }
         // Prochaine manœuvre : la première étape (hors départ) encore devant.
         val next = steps.drop(1).map { it to project(it.at, path).along }
             .firstOrNull { (_, at) -> at > fix.along + 3 }
@@ -95,6 +124,44 @@ object WalkNavigator {
         return w.split('-').joinToString("-") { part -> part.replaceFirstChar { it.uppercase() } }
     }
 
+    /** Cap (degrés, 0 = nord, sens horaire) de `a` vers `b`. */
+    fun bearing(a: GeoPoint, b: GeoPoint): Double {
+        val k = cos(Math.toRadians(a.lat))
+        val dx = (b.lon - a.lon) * k * 111_320.0
+        val dy = (b.lat - a.lat) * 110_540.0
+        return (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360) % 360
+    }
+
+    /** Angle de `target` vu depuis le cap `heading`, entre -180 et 180 (négatif = à gauche). */
+    fun relative(heading: Double, target: Double): Int {
+        var d = (target - heading) % 360
+        if (d > 180) d -= 360
+        if (d < -180) d += 360
+        return d.toInt()
+    }
+
+    /** Angle arrondi aux flèches connues (0, ±45, ±90, ±135, 180). */
+    private fun snapTurn(a: Int): Int {
+        val r = (Math.round(a / 45.0) * 45).toInt()
+        return if (r == -180) 180 else r
+    }
+
+    /** Point du chemin à `along` mètres du début. */
+    fun pointAt(path: List<GeoPoint>, along: Double): GeoPoint {
+        var walked = 0.0
+        for (i in 0 until path.size - 1) {
+            val a = path[i]
+            val b = path[i + 1]
+            val seg = distanceM(a, b)
+            if (walked + seg >= along && seg > 0) {
+                val t = (along - walked) / seg
+                return GeoPoint(a.lat + t * (b.lat - a.lat), a.lon + t * (b.lon - a.lon))
+            }
+            walked += seg
+        }
+        return path.last()
+    }
+
     /** Longueur du chemin (m). */
     fun length(path: List<GeoPoint>): Double = path.zipWithNext { a, b -> distanceM(a, b) }.sum()
 
@@ -124,3 +191,23 @@ object WalkNavigator {
         return best
     }
 }
+
+/** Position par rapport au chemin à pied ou à vélo suivi. */
+enum class WalkOff { ON, OFF, UNSURE }
+
+/**
+ * Écart au chemin à pied ou à vélo, compte tenu de la précision annoncée par le GPS :
+ * hors du chemin au-delà de 30 m quand la position est assez précise pour l'affirmer,
+ * sur le chemin à moins de 20 m. Entre les deux (ou position trop floue), on ne
+ * conclut pas : le compte d'écarts n'est ni augmenté ni remis à zéro.
+ * Au-delà de 300 m, c'est une autre étape du trajet qui compte.
+ */
+fun walkOffVerdict(offM: Double, accuracyM: Double): WalkOff = when {
+    offM > 300 -> WalkOff.ON
+    offM >= WalkNavigator.OFF_M && offM >= accuracyM -> WalkOff.OFF
+    offM < 20 -> WalkOff.ON
+    else -> WalkOff.UNSURE
+}
+
+/** Recalcul du chemin : deux positions de suite hors du chemin, et 8 s au moins depuis le précédent. */
+fun shouldRerouteWalk(offFixes: Int, sinceLastMs: Long): Boolean = offFixes >= 2 && sinceLastMs > 8_000

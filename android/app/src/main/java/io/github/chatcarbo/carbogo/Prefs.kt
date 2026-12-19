@@ -62,9 +62,9 @@ class Prefs(context: Context) {
         sp.edit().putBoolean("cow_unit", false).putInt("eco_slack", maxOf(20, sp.getInt("eco_slack", 20))).putInt("defaults_version", 2).apply()
     }
 
-    /** Bilan du soir en notification, et son heure. */
+    /** Bilan du soir en notification (désactivé par défaut), et son heure. */
     var evening: Boolean
-        get() = sp.getBoolean("evening", true)
+        get() = sp.getBoolean("evening", false)
         set(v) = sp.edit().putBoolean("evening", v).apply()
 
     var eveningHour: Int

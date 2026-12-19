@@ -223,7 +223,14 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
         item(key = "entete") { Column { ResultsHeader(s, vm, tabs, shown) } }
         if (shown == SortMode.ECOLO) {
             // Écolo : marche, vélo et Vélib (jusqu'à 1 h 30), puis vélo ou marche jusqu'aux transports.
-            s.tiles?.let { t ->
+            val noStart = io.github.chatcarbo.carbogo.ecoloNeedsStart(
+                fromIsHere = s.from == io.github.chatcarbo.carbogo.Endpoint.Here,
+                hasLocation = s.location != null,
+                tilesKnown = s.tiles != null,
+                searching = s.searching,
+            )
+            if (noStart) item(key = "ecolo-sans-depart") { NoStartCard(s.hasLocationPermission) }
+            s.tiles?.takeIf { !noStart }?.let { t ->
                 val velibNote = { v: io.github.chatcarbo.carbogo.VelibTrip ->
                     v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""} dispo" + if (v.electric) " (électriques)" else "" }
                 }
@@ -693,6 +700,35 @@ private fun GuideCard(g: io.github.chatcarbo.carbogo.GuideState) {
     ) {
         Text(g.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (urgent) Color.White else Muted)
         Text(g.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (urgent) Color.White else Navy)
+    }
+}
+
+/**
+ * Écolo sans point de départ connu : à la place des cartes À pied et À vélo,
+ * un message et un bouton qui ouvre le réglage (localisation du téléphone, ou
+ * autorisation de l'app quand elle n'est pas accordée).
+ */
+@Composable
+private fun NoStartCard(permitted: Boolean) {
+    val context = LocalContext.current
+    Column(
+        Modifier.fillMaxWidth()
+            .border(1.dp, Hairline, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Active la localisation ou choisis un point de départ pour voir les trajets à pied et à vélo", fontSize = 14.sp, color = Ink)
+        Button(
+            onClick = {
+                val intent = if (permitted) {
+                    android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                } else {
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                }
+                runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Forest),
+        ) { Text("Activer la localisation") }
     }
 }
 
