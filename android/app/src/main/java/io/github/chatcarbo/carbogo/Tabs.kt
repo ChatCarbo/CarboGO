@@ -93,3 +93,12 @@ fun soberExtras(sober: List<PlanInfo>, plans: List<PlanInfo>): List<IndexedValue
 
 /** Marche, vélo ou Vélib affichés dans Écolo jusqu'à 1 h 30. */
 const val SOFT_MAX_MIN = 90
+
+/**
+ * Onglet Écolo : les cartes À pied et À vélo ont besoin d'un point de départ.
+ * Départ « Ma position » sans position connue (localisation coupée ou refusée),
+ * ou trajets à pied et à vélo impossibles à calculer : on affiche à leur place
+ * « Active la localisation ou choisis un point de départ… » (retour du 19/12).
+ */
+fun ecoloNeedsStart(fromIsHere: Boolean, hasLocation: Boolean, tilesKnown: Boolean, searching: Boolean): Boolean =
+    (fromIsHere && !hasLocation) || (!tilesKnown && !searching)

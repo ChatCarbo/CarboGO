@@ -33,6 +33,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
@@ -74,6 +75,9 @@ import io.github.chatcarbo.carbogo.Endpoint
 import io.github.chatcarbo.carbogo.FavPlace
 import io.github.chatcarbo.carbogo.FavTrip
 import io.github.chatcarbo.carbogo.Field
+import io.github.chatcarbo.carbogo.FieldStatus
+import io.github.chatcarbo.carbogo.canSearch
+import io.github.chatcarbo.carbogo.fieldStatus
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.Screen
@@ -298,7 +302,7 @@ private fun NavBanner(n: io.github.chatcarbo.carbogo.WalkNav, modifier: Modifier
             TurnArrow(n.turn, Modifier.size(44.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(if (n.now) "Maintenant" else formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(n.action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                 n.street?.let { Text(it, fontSize = 15.sp, color = Color.White, maxLines = 1) }
                 Text(
@@ -518,15 +522,15 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        EndpointField("Départ", s.fromText, s.editing == Field.FROM, { vm.focus(Field.FROM) }) { vm.edit(Field.FROM, it) }
+                        EndpointField("Départ", s.fromText, s.from?.let(::endpointName), s.editing == Field.FROM, { vm.focus(Field.FROM) }) { vm.edit(Field.FROM, it) }
                         HorizontalDivider(color = Mist)
-                        EndpointField("Arrivée", s.toText, s.editing == Field.TO, { vm.focus(Field.TO) }) { vm.edit(Field.TO, it) }
+                        EndpointField("Arrivée", s.toText, s.to?.let(::endpointName), s.editing == Field.TO, { vm.focus(Field.TO) }) { vm.edit(Field.TO, it) }
                     }
                     IconButton(onClick = vm::swap) { Icon(CarboIcons.Swap, "Inverser départ et arrivée", tint = Navy) }
                 }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
-            if (s.from != null && s.to != null) {
+            if (canSearch(fieldStatus(s.fromText, s.from?.let(::endpointName)), fieldStatus(s.toText, s.to?.let(::endpointName)))) {
                 Button(
                     onClick = vm::plan,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Forest),
@@ -616,24 +620,39 @@ private fun pickLabel(base: String, n: Int) = when (n) {
     else -> "$base : $n choisies"
 }
 
+/**
+ * Champ départ ou arrivée. Lieu reconnu : fond vert, coche et nom exact du lieu.
+ * Texte qui ne correspond à rien : champ neutre et « Choisis dans la liste ».
+ */
 @Composable
-private fun EndpointField(label: String, text: String, focused: Boolean, onFocus: () -> Unit, onChange: (String) -> Unit) {
+private fun EndpointField(label: String, text: String, chosenName: String?, focused: Boolean, onFocus: () -> Unit, onChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(focused) { if (focused) focus.requestFocus() }
-    Column(Modifier.padding(vertical = 6.dp)) {
-        Text(label, fontSize = 12.sp, color = Muted)
-        BasicTextField(
-            value = text,
-            onValueChange = onChange,
-            singleLine = true,
-            textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink),
-            cursorBrush = SolidColor(Forest),
-            decorationBox = { inner ->
-                if (text.isEmpty()) Text("Gare, station, adresse…", fontSize = 16.sp, color = Muted)
-                inner()
-            },
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).focusRequester(focus).onFocusChanged { if (it.isFocused && !focused) onFocus() },
-        )
+    val status = fieldStatus(text, chosenName)
+    val recognized = status is FieldStatus.Recognized
+    Column(
+        Modifier.padding(vertical = 4.dp)
+            .then(if (recognized) Modifier.background(GreenSoft, RoundedCornerShape(10.dp)) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(label, fontSize = 12.sp, color = if (recognized) Forest else Muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                // Lieu reconnu : son nom exact, tel qu'il sera cherché.
+                value = (status as? FieldStatus.Recognized)?.name ?: text,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (recognized) Forest else Ink),
+                cursorBrush = SolidColor(Forest),
+                decorationBox = { inner ->
+                    if (text.isEmpty() && !recognized) Text("Gare, station, adresse…", fontSize = 16.sp, color = Muted)
+                    inner()
+                },
+                modifier = Modifier.weight(1f).padding(vertical = 2.dp).focusRequester(focus).onFocusChanged { if (it.isFocused && !focused) onFocus() },
+            )
+            if (recognized) Icon(Icons.Filled.Check, "Lieu reconnu", tint = Forest, modifier = Modifier.size(18.dp))
+        }
+        if (status == FieldStatus.Unmatched) Text("Choisis dans la liste", fontSize = 12.sp, color = Muted)
     }
 }
 

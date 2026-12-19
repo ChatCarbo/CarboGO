@@ -278,7 +278,7 @@ data class PlannerState(
     /** Panneau des résultats agrandi (carte masquée), retour INS-09 du 18/12. */
     val resultsExpanded: Boolean = false,
     val achievementNotif: Boolean = false,
-    val evening: Boolean = true,
+    val evening: Boolean = false,
     val eveningHour: Int = 21,
     val today: DayTotals? = null,
     val achievements: List<AchievementState> = emptyList(),
@@ -1092,7 +1092,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var lastWalkReroute = 0L
     private var offWalkFixes = 0
 
-    /** Écart de plus de 40 m pendant une marche : nouveau chemin depuis la position, même point d'arrivée. */
+    /** Écart confirmé pendant une marche ou à vélo (voir [walkOffVerdict]) : nouveau chemin depuis la position, même point d'arrivée. */
     private fun rerouteWalk(leg: LegInfo, here: GeoPoint) {
         val key = walkKey(leg) ?: return
         val end = leg.path.last()
@@ -1291,6 +1291,17 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var precise: Boolean? = null
     /** « Ignorer » sur le bandeau : pas de nouveau bandeau avant cette heure. */
     private var offRouteMutedUntil = 0L
+    /**
+     * Cap de marche mesuré (GPS en mouvement, ou déplacement de plus de 12 m),
+     * pour dire « Fais demi-tour » : la boussole donne seulement l'orientation du téléphone.
+     */
+    private var moveHeading: Float? = null
+    private var moveHeadingAt = 0L
+    private var headingAnchor: Location? = null
+
+    /** Cap de marche s'il date de moins de 15 s. */
+    private fun walkHeading(): Float? = moveHeading?.takeIf { System.currentTimeMillis() - moveHeadingAt < 15_000 }
+
     /** Dernière position GPS (pas réseau), et dernier cap donné par le GPS. */
     private var lastGpsAt = 0L
     private var gpsHeadingAt = 0L
@@ -1319,6 +1330,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         fastAt = 0L
         prevFix = null
         offRouteMutedUntil = 0L
+        moveHeading = null
+        headingAnchor = null
         followListener = LocationListener { onFollowFix(it) }
         lastGpsAt = 0L
         gpsHeadingAt = 0L
@@ -1418,7 +1431,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
         val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
         val pace = (leg.arrive.toDouble() - leg.depart.toDouble()).coerceAtLeast(1.0) / leg.distanceM.toDouble().coerceAtLeast(1.0)
-        val nav = WalkNavigator.compute(path, steps, here, dest, pace)
+        val nav = WalkNavigator.compute(path, steps, here, dest, pace, walkHeading())
         val fix = WalkNavigator.project(here, path)
         val shown = if (fix.offM < WalkNavigator.SNAP_M) fix.point else here
         _state.update { it.copy(nav = nav, navPoint = shown) }
@@ -1568,6 +1581,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         // Cap : celui du GPS quand on avance, sinon la boussole prend le relais.
         if (loc.hasBearing() && loc.hasSpeed() && loc.speed > 0.7f) {
             gpsHeadingAt = t
+            moveHeading = loc.bearing
+            moveHeadingAt = t
             val old = _state.value.heading
             if (old == null || angleDiff(old, loc.bearing) > 5f) _state.update { it.copy(heading = loc.bearing) }
         }
@@ -1582,15 +1597,30 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (speed > FAST_MS) fastAt = lastFixAt
         prevFix = loc
+        // Sans cap GPS : sens du déplacement depuis le dernier point d'ancrage (12 m au moins).
+        if (!loc.hasAccuracy() || loc.accuracy <= 30) {
+            val anchor = headingAnchor
+            if (anchor == null || loc.time - anchor.time > 60_000) {
+                headingAnchor = loc
+            } else if (loc.distanceTo(anchor) >= 12) {
+                if (t - gpsHeadingAt > 5_000) {
+                    moveHeading = (anchor.bearingTo(loc) + 360) % 360
+                    moveHeadingAt = t
+                }
+                headingAnchor = loc
+            }
+        }
         _state.update { it.copy(location = GeoPoint(loc.latitude, loc.longitude)) }
         updateGuide()
-        // Position trop imprécise : elle sert au guidage, pas à juger un écart (30 m) ni l'arrivée (100 m).
+        // Position trop imprécise : elle sert au guidage, pas à juger un écart ni l'arrivée (100 m).
+        // En ville, le GPS d'un piéton annonce souvent 30 à 50 m : à 30 m près seulement, l'écart
+        // n'était presque jamais jugé et le chemin était recalculé très tard (retour du 19/12).
         val acc = if (loc.hasAccuracy()) loc.accuracy else 0f
         if (acc > 100) return
-        onFollowFix(GeoPoint(loc.latitude, loc.longitude), judge = acc <= 30)
+        onFollowFix(GeoPoint(loc.latitude, loc.longitude), judge = acc <= 30, accuracy = acc.toDouble())
     }
 
-    private fun onFollowFix(p: GeoPoint, judge: Boolean = true) {
+    private fun onFollowFix(p: GeoPoint, judge: Boolean = true, accuracy: Double = 0.0) {
         val s = _state.value
         val original = s.selectedPlan ?: return
         val plan = s.guidedPlan ?: return
@@ -1603,7 +1633,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Dans un train, un métro ou un bus, le tracé relie les gares en ligne
         // droite : la voie s'en écarte facilement. Jamais d'écart ni de recalcul.
-        if (!judge) return
         if (inVehicle()) {
             offWalkFixes = 0
             offRouteFixes = 0
@@ -1617,14 +1646,19 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (nearest != null && (plan.legs[nearest].kind == LegType.WALK || plan.legs[nearest].kind == LegType.BIKE)) {
             val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
-            offWalkFixes = if (walkOff in 40.0..300.0) offWalkFixes + 1 else 0
+            offWalkFixes = when (walkOffVerdict(walkOff, accuracy)) {
+                WalkOff.OFF -> offWalkFixes + 1
+                WalkOff.ON -> 0
+                WalkOff.UNSURE -> offWalkFixes
+            }
             val now = System.currentTimeMillis()
-            if (offWalkFixes >= 2 && now - lastWalkReroute > 15_000) {
+            if (shouldRerouteWalk(offWalkFixes, now - lastWalkReroute)) {
                 lastWalkReroute = now
                 offWalkFixes = 0
                 rerouteWalk(original.legs[nearest], p)
             }
         }
+        if (!judge) return
         val off = distanceToPath(p, points)
         if (off < 300) onRoute = true
         offRouteFixes = if (onRoute && off > 250) offRouteFixes + 1 else 0
