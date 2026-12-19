@@ -49,8 +49,13 @@ data class Disruption(
     val periods: List<Pair<String, String>>,
 )
 
-/** Perturbation d'une ligne : toute la ligne, ou seulement des zones d'arrêt (numéros IDFM). */
-data class LineImpact(val disruptionId: String, val whole: Boolean, val stops: List<String>)
+/**
+ * Perturbation d'une ligne : toute la ligne, ou seulement des arrêts (numéros IDFM
+ * de zones d'arrêt ou de quais), avec leurs noms tels que PRIM les donne
+ * (« Gabriel Péri ») : PRIM vise souvent les quais (stop_point), que le paquet ne
+ * relie pas encore aux gares, et le nom permet alors de retrouver la gare.
+ */
+data class LineImpact(val disruptionId: String, val whole: Boolean, val stops: List<String>, val names: List<String> = emptyList())
 
 data class Traffic(
     val updatedMs: Long,
@@ -247,6 +252,7 @@ object PrimParse {
             val l = ls.optJSONObject(i) ?: continue
             val id = lineId(l.optString("id")) ?: continue
             val byD = LinkedHashMap<String, Pair<Boolean, MutableList<String>>>()
+            val names = HashMap<String, MutableList<String>>()
             val objs = l.optJSONArray("impactedObjects") ?: continue
             for (k in 0 until objs.length()) {
                 val o = objs.optJSONObject(k) ?: continue
@@ -258,11 +264,18 @@ object PrimParse {
                     val (whole, stops) = byD.getOrPut(did) { false to mutableListOf() }
                     val n = areaNumber(o.optString("id"))
                     val isWhole = whole || type == "line" || type == "route" || type == "network" || n == null
-                    if (!isWhole && n != null && n !in stops) stops += n
+                    // Quai (stop_point) : son numéro n'est pas celui d'une zone d'arrêt et pourrait
+                    // désigner une autre gare ; la gare est retrouvée par le nom.
+                    if (!isWhole && n != null && type != "stop_point" && n !in stops) stops += n
+                    if (!isWhole) {
+                        val name = o.optString("name").trim()
+                        val list = names.getOrPut(did) { mutableListOf() }
+                        if (name.isNotEmpty() && name !in list) list += name
+                    }
                     byD[did] = isWhole to stops
                 }
             }
-            if (byD.isNotEmpty()) out[id] = byD.map { (d, v) -> LineImpact(d, v.first, v.second) }
+            if (byD.isNotEmpty()) out[id] = byD.map { (d, v) -> LineImpact(d, v.first, v.second, if (v.first) emptyList() else names[d].orEmpty()) }
         }
         return out
     }

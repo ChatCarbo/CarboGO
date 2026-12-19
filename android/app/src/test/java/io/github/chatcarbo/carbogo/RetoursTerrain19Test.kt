@@ -22,58 +22,60 @@ class RetoursTerrain19Test {
     private val pace = 1.0 / 75.0
 
     @Test
-    fun surLeCheminDansLeBonSensLaConsigneEstLaProchaineManoeuvre() {
-        val nav = WalkNavigator.compute(path, steps, east(20.0), "Gare", pace, heading = 90f)!!
+    fun surLeCheminLaConsigneEstLaProchaineManoeuvre() {
+        val nav = WalkNavigator.compute(path, steps, east(20.0), "Gare", pace)!!
         assertEquals("Tourne à droite", nav.action)
         assertEquals("rue Saint-Denis", nav.street)
         assertEquals(190.0, nav.distanceM.toDouble(), 3.0)
-        assertFalse(nav.now)
     }
 
     @Test
-    fun horsDuCheminLaConsigneNeResteplusFigee() {
-        // 60 m au nord du chemin : plus de « Tourne à droite … 210 m ».
+    fun horsDuCheminPendantLeRecalculPasDeConsigneFigee() {
+        // 60 m au nord du chemin, nouveau chemin en calcul : plus de « Tourne à droite … 210 m ».
         val here = north(east(20.0), 60.0)
-        val nav = WalkNavigator.compute(path, steps, here, "Gare", pace, heading = 0f)!!
-        assertEquals("Rejoins le chemin", nav.action)
+        val nav = WalkNavigator.compute(path, steps, here, "Gare", pace, rerouting = true)!!
+        assertEquals("Recalcul du chemin…", nav.action)
         assertNotEquals("Tourne à droite", nav.action)
-        assertEquals(60.0, nav.distanceM.toDouble(), 3.0)
-        // Marche vers le nord : le chemin est derrière.
-        assertEquals(180, nav.turn)
     }
 
     @Test
-    fun cheminRecalculeDansLAutreSensDitFaisDemiTour() {
-        // Nouveau chemin vers l'est, mais le voyageur marche vers l'ouest.
-        val nav = WalkNavigator.compute(path, steps, start, "Gare", pace, heading = 270f)!!
-        assertEquals("Fais demi-tour", nav.action)
-        assertEquals(180, nav.turn)
-        assertTrue(nav.now)
-        assertEquals("rue de la Cavee", nav.street)
+    fun jamaisDeDemiTourImpose() {
+        // Retour du 19/12 : « C'est ridicule de faire demi-tour ». Plus de consigne de demi-tour.
+        for (p in listOf(start, east(5.0), north(east(20.0), 60.0))) {
+            for (r in listOf(false, true)) {
+                val nav = WalkNavigator.compute(path, steps, p, "Gare", pace, rerouting = r)!!
+                assertNotEquals("Fais demi-tour", nav.action)
+                assertNotEquals(180, nav.turn)
+            }
+        }
     }
 
     @Test
-    fun sansCapConnuPasDeDemiTour() {
-        val nav = WalkNavigator.compute(path, steps, start, "Gare", pace, heading = null)!!
-        assertEquals("Tourne à droite", nav.action)
+    fun cheminDevantSoiGardeSIlNeRallongePasTrop() {
+        assertTrue(WalkNavigator.preferForward(400.0, 520.0))
+        assertTrue(WalkNavigator.preferForward(1000.0, 1240.0))
+        assertFalse(WalkNavigator.preferForward(400.0, 600.0))
+        assertFalse(WalkNavigator.preferForward(1000.0, 1300.0))
     }
 
     @Test
-    fun capLegerementDecaleNeDeclenchePasDeDemiTour() {
-        val nav = WalkNavigator.compute(path, steps, east(5.0), "Gare", pace, heading = 150f)!!
-        assertEquals("Tourne à droite", nav.action)
+    fun pointDevantSoi() {
+        val ahead = WalkNavigator.offset(start, 90.0, 40.0)
+        assertEquals(40.0, distanceM(start, ahead), 0.5)
+        assertEquals(90.0, WalkNavigator.bearing(start, ahead), 0.5)
     }
 
     @Test
     fun ecartJugeSelonLaPrecisionDuGps() {
-        // Avant : écart compté seulement à 40 m et avec une précision de 30 m au mieux.
+        // Écart compté dès 30 m, si la précision du GPS permet de l'affirmer.
         assertEquals(WalkOff.OFF, walkOffVerdict(35.0, 25.0))
         assertEquals(WalkOff.OFF, walkOffVerdict(50.0, 45.0))
         // Précision trop faible pour conclure : ni écart, ni retour sur le chemin.
         assertEquals(WalkOff.UNSURE, walkOffVerdict(35.0, 60.0))
         assertEquals(WalkOff.UNSURE, walkOffVerdict(25.0, 10.0))
         assertEquals(WalkOff.ON, walkOffVerdict(10.0, 10.0))
-        assertEquals(WalkOff.ON, walkOffVerdict(400.0, 10.0))
+        // Loin du chemin en cours : écart, même à plus de 300 m.
+        assertEquals(WalkOff.OFF, walkOffVerdict(400.0, 10.0))
     }
 
     @Test

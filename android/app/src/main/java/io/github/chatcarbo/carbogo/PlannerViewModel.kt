@@ -307,6 +307,10 @@ data class PlannerState(
     val lineAlerts: Map<UInt, Severity> = emptyMap(),
     /** Gares fermées d'après l'info trafic (TRJ-03) : ni montée ni descente, on marche jusqu'à une gare ouverte. */
     val closedStations: Set<UInt> = emptySet(),
+    /** Suivi : un nouveau chemin ou un nouveau trajet est en cours de calcul depuis la position. */
+    val rerouting: Boolean = false,
+    /** Les mêmes, pour l'info trafic : « Gabriel Péri (Métro 13) : non desservie jusqu'au 20/12 à 4 h 30 ». */
+    val closedNotes: List<String> = emptyList(),
     /** Trajets de contournement ajoutés à la liste : index du trajet -> « Évite RER B (interrompu) ». */
     val detours: Map<Int, String> = emptyMap(),
 ) {
@@ -1091,7 +1095,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val key = walkKey(leg) ?: continue
                 val a = leg.path.first()
                 val b = leg.path.last()
-                val street = withContext(Dispatchers.IO) { walkRouter.route(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon)) } ?: continue
+                // Suivi, marche qui part d'ici (trajet recalculé) : de préférence devant soi.
+                val here = _state.value.location?.takeIf { _state.value.following && distanceM(it, GeoPoint(a.lat, a.lon)) < 30 }
+                val heading = here?.let { walkHeading() }
+                val street = withContext(Dispatchers.IO) { forwardRoute(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon), heading) } ?: continue
                 _state.update { it.copy(streetPaths = it.streetPaths + (key to street.points), streetSteps = it.streetSteps + (key to street.steps)) }
             }
         }
@@ -1100,20 +1107,56 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var lastWalkReroute = 0L
     private var offWalkFixes = 0
 
-    /** Écart confirmé pendant une marche ou à vélo (voir [walkOffVerdict]) : nouveau chemin depuis la position, même point d'arrivée. */
+    /**
+     * Écart confirmé pendant une marche ou à vélo (voir [walkOffVerdict]) : vrai
+     * recalcul depuis la position. Trajet en transports avec un train ou un bus
+     * plus loin : tout le trajet est recalculé (autre gare ou autre arrêt possible).
+     * Trajet à pied, à vélo, en Vélib, ou dernière marche : nouveau chemin vers le
+     * même point d'arrivée, en partant devant soi.
+     */
+    private fun recalcFromHere(plan: PlanInfo, legIndex: Int, here: GeoPoint) {
+        val s = _state.value
+        val transit = s.selected in s.plans.indices
+        val rideAfter = plan.legs.drop(legIndex + 1).any { it.kind == LegType.RIDE }
+        if (transit && rideAfter) reroute() else rerouteWalk(plan.legs[legIndex], here)
+    }
+
+    /**
+     * Chemin à pied (ou à vélo) depuis `from` : de préférence celui qui part devant
+     * soi, par un point à 40 m dans le sens de marche, s'il ne rallonge pas trop
+     * ([WalkNavigator.preferForward]) ; jamais de demi-tour imposé sans raison.
+     */
+    private fun forwardRoute(from: GeoPoint, to: GeoPoint, heading: Float?): StreetPath? {
+        val direct = walkRouter.route(from, to)
+        heading ?: return direct
+        val ahead = WalkNavigator.offset(from, heading.toDouble(), WalkNavigator.AHEAD_M)
+        val forward = walkRouter.route(from, to, via = ahead) ?: return direct
+        direct ?: return forward
+        fun len(p: StreetPath) = p.distanceM.takeIf { it.isFinite() } ?: WalkNavigator.length(p.points)
+        return if (WalkNavigator.preferForward(len(direct), len(forward))) forward else direct
+    }
+
+    /** Nouveau chemin depuis la position, même point d'arrivée. */
     private fun rerouteWalk(leg: LegInfo, here: GeoPoint) {
         val key = walkKey(leg) ?: return
         val end = leg.path.last()
+        val heading = walkHeading()
+        _state.update { it.copy(rerouting = true) }
         viewModelScope.launch {
-            val street = withContext(Dispatchers.IO) { walkRouter.route(here, GeoPoint(end.lat, end.lon)) }
-            // Sans réponse : ligne droite depuis la position actuelle.
-            val points = street?.points ?: listOf(here, GeoPoint(end.lat, end.lon))
-            _state.update {
-                it.copy(
-                    streetPaths = it.streetPaths + (key to points),
-                    streetSteps = it.streetSteps + (key to street?.steps.orEmpty()),
-                    followNote = if (street != null) "Chemin à pied recalculé depuis votre position." else "Chemin à pied indisponible : direction en ligne droite.",
-                )
+            try {
+                val street = withContext(Dispatchers.IO) { forwardRoute(here, GeoPoint(end.lat, end.lon), heading) }
+                // Sans réponse : ligne droite depuis la position actuelle.
+                val points = street?.points ?: listOf(here, GeoPoint(end.lat, end.lon))
+                _state.update {
+                    it.copy(
+                        streetPaths = it.streetPaths + (key to points),
+                        streetSteps = it.streetSteps + (key to street?.steps.orEmpty()),
+                        followNote = if (street != null) "Chemin recalculé depuis votre position." else "Chemin indisponible : direction en ligne droite.",
+                    )
+                }
+            } finally {
+                _state.update { it.copy(rerouting = false) }
+                updateNav()
             }
         }
     }
@@ -1439,7 +1482,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
         val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
         val pace = (leg.arrive.toDouble() - leg.depart.toDouble()).coerceAtLeast(1.0) / leg.distanceM.toDouble().coerceAtLeast(1.0)
-        val nav = WalkNavigator.compute(path, steps, here, dest, pace, walkHeading())
+        val nav = WalkNavigator.compute(path, steps, here, dest, pace, rerouting = s.rerouting)
         val fix = WalkNavigator.project(here, path)
         val shown = if (fix.offM < WalkNavigator.SNAP_M) fix.point else here
         _state.update { it.copy(nav = nav, navPoint = shown) }
@@ -1648,11 +1691,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (_state.value.offRoute) _state.update { it.copy(offRoute = false) }
             return
         }
-        // Marche en cours : la plus proche des étapes est une marche, à moins de 300 m.
-        val nearest = plan.legs.indices.filter { plan.legs[it].path.isNotEmpty() }.minByOrNull { i ->
-            distanceToPath(p, plan.legs[i].path.map { GeoPoint(it.lat, it.lon) })
+        // Marche ou vélo en cours du guidage : un seul critère d'écart, celui de la consigne
+        // affichée (avant : l'étape la plus proche, souvent le train près d'une gare).
+        val nearest = _state.value.guide?.leg?.takeIf { i ->
+            val l = plan.legs.getOrNull(i)
+            l != null && (l.kind == LegType.WALK || l.kind == LegType.BIKE) && l.path.size >= 2
         }
-        if (nearest != null && (plan.legs[nearest].kind == LegType.WALK || plan.legs[nearest].kind == LegType.BIKE)) {
+        if (nearest != null && !_state.value.rerouting) {
             val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
             offWalkFixes = when (walkOffVerdict(walkOff, accuracy)) {
                 WalkOff.OFF -> offWalkFixes + 1
@@ -1663,7 +1708,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (shouldRerouteWalk(offWalkFixes, now - lastWalkReroute)) {
                 lastWalkReroute = now
                 offWalkFixes = 0
-                rerouteWalk(original.legs[nearest], p)
+                recalcFromHere(original, nearest, p)
             }
         }
         if (!judge) return
@@ -1733,6 +1778,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val here = s.location ?: return
         val to = s.to?.let { place(it, s.toStations) } ?: return
         val from = PlaceArg.Point(here.lat, here.lon)
+        _state.update { it.copy(rerouting = true) }
         viewModelScope.launch {
             try {
                 val minutes = nowMinutes()
@@ -1759,6 +1805,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 loadStreetPaths()
             } catch (e: CarboException) {
                 _state.update { it.copy(followNote = "Recalcul impossible : ${e.message}") }
+            } finally {
+                _state.update { it.copy(rerouting = false) }
+                updateNav()
             }
         }
     }
@@ -1848,17 +1897,44 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(traffic = t, lineAlerts = alerts) }
         val c = core ?: return
         viewModelScope.launch {
-            val closed = withContext(Dispatchers.Default) {
-                Closures.closedAreas(t).takeIf { it.isNotEmpty() }?.let { c.stationsForAreas(it.toList()).toSet() }.orEmpty()
+            val lines = _state.value.lines
+            val (closed, notes) = withContext(Dispatchers.Default) {
+                val found = LinkedHashMap<UInt, String>()
+                Closures.closedStops(t).forEach { cs ->
+                    val line = lines.values.firstOrNull { it.id == cs.lineId }
+                    stationsHit(c, line?.idx, cs.areas, cs.names).forEach { st ->
+                        val until = Closures.untilLabel(cs.until).let { u -> if (u.isEmpty()) "" else " jusqu'au $u" }
+                        val label = (c.station(st)?.name ?: "?") + (line?.let { " (${lineLabel(it)})" } ?: "") + " : non desservie$until"
+                        if (st !in found) found[st] = label
+                    }
+                }
+                found.keys.toSet() to found.values.toList()
             }
             val before = _state.value
+            if (closed == before.closedStations && notes == before.closedNotes) return@launch
+            _state.update { it.copy(closedStations = closed, closedNotes = notes) }
             if (closed == before.closedStations) return@launch
-            _state.update { it.copy(closedStations = closed) }
             // Info trafic arrivée après la recherche : on recalcule si un trajet affiché passe par une gare fermée.
             if (before.screen == Screen.RESULTS && !before.searching && before.dayOffset == 0 &&
                 before.plans.any { Closures.usesClosed(it, closed) }
             ) plan()
         }
+    }
+
+    /**
+     * Gares visées par une perturbation : par leurs zones d'arrêt quand le paquet
+     * les connaît, sinon par le nom que donne PRIM, parmi les gares de la ligne
+     * (PRIM vise souvent les quais, que le paquet ne relie pas aux gares).
+     */
+    private fun stationsHit(c: CarboGo, line: UInt?, areas: List<String>, names: List<String>): Set<UInt> {
+        val byArea = if (areas.isEmpty()) emptyList() else c.stationsForAreas(areas)
+            .filter { idx -> line == null || c.station(idx)?.lines?.contains(line) == true }
+        if (byArea.isNotEmpty()) return byArea.toSet()
+        line ?: return emptySet()
+        return names.mapNotNull { name ->
+            val hits = runCatching { c.search(name, 10u) }.getOrDefault(emptyList())
+            Closures.matchStation(name, line, hits.map { Triple(it.idx, it.name, it.lines) })
+        }.toSet()
     }
 
     /** Gares dont on veut les passages : départs du trajet ouvert, ou premières montées de la liste. */
@@ -1922,7 +1998,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 if (impacts.any { it.whole }) {
                     avoidLines += idx
                 } else {
-                    val st = c.stationsForAreas(impacts.flatMap { it.stops })
+                    val st = stationsHit(c, idx, impacts.flatMap { it.stops }, impacts.flatMap { it.names })
                     if (st.isEmpty()) avoidLines += idx else avoidStations += st
                 }
             }

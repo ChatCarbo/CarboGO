@@ -172,6 +172,8 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // Vrai org.json pour lire des réponses PRIM dans les tests JVM (android.jar n'en a que des bouchons).
+    testImplementation("org.json:json:20240303")
     // Captures d'écran pour le README (CapturesTest), sans émulateur.
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")

@@ -302,7 +302,7 @@ private fun NavBanner(n: io.github.chatcarbo.carbogo.WalkNav, modifier: Modifier
             TurnArrow(n.turn, Modifier.size(44.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (n.now) "Maintenant" else formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(if (n.distanceM == 0 && n.action.startsWith("Recalcul")) "…" else formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(n.action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                 n.street?.let { Text(it, fontSize = 15.sp, color = Color.White, maxLines = 1) }
                 Text(

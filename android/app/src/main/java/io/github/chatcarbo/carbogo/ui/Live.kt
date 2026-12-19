@@ -204,6 +204,11 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
             val shown = s.lines.values.filter { it.mode != 4u || it.idx in myBuses }
             val rows = shown.flatMap { l -> t.active(l.id).map { (d, _) -> l to d } }
                 .sortedWith(compareByDescending<Pair<LineInfo, Disruption>> { it.second.severity }.thenBy { it.first.mode }.thenBy { it.first.shortName })
+            // Gares non desservies retenues pour le calcul des trajets du jour (TRJ-03).
+            if (s.closedNotes.isNotEmpty()) {
+                Text("Gares évitées dans les trajets", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+                s.closedNotes.forEach { Text(it, fontSize = 14.sp, color = Ink) }
+            }
             if (rows.isEmpty()) {
                 Text("Aucune perturbation en cours.", fontSize = 15.sp, color = Forest, fontWeight = FontWeight.SemiBold)
             }
