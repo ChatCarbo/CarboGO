@@ -305,6 +305,8 @@ data class PlannerState(
     val trafficError: String? = null,
     /** Gravité de la perturbation en cours, par ligne (index de ligne). */
     val lineAlerts: Map<UInt, Severity> = emptyMap(),
+    /** Gares fermées d'après l'info trafic (TRJ-03) : ni montée ni descente, on marche jusqu'à une gare ouverte. */
+    val closedStations: Set<UInt> = emptySet(),
     /** Trajets de contournement ajoutés à la liste : index du trajet -> « Évite RER B (interrompu) ». */
     val detours: Map<Int, String> = emptyMap(),
 ) {
@@ -888,13 +890,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun place(e: Endpoint, chosen: Set<UInt>): PlaceArg? {
-        if (chosen.isNotEmpty()) {
+        val closed = closedNow()
+        val open = chosen - closed
+        if (open.isNotEmpty()) {
             val p = endpointPoint(e) ?: return null
-            return PlaceArg.Stations(p.lat, p.lon, chosen.toList())
+            return PlaceArg.Stations(p.lat, p.lon, open.toList())
         }
         return when (e) {
             Endpoint.Here -> _state.value.location?.let { PlaceArg.Point(it.lat, it.lon) }
-            is Endpoint.At -> PlaceArg.Station(e.station.idx)
+            // Gare fermée (TRJ-03) : départ ou arrivée à pied depuis la gare, vers les gares ouvertes autour.
+            is Endpoint.At -> if (e.station.idx in closed || chosen.isNotEmpty()) PlaceArg.Point(e.station.lat, e.station.lon) else PlaceArg.Station(e.station.idx)
             is Endpoint.Place -> PlaceArg.Point(e.address.lat, e.address.lon)
         }
     }
@@ -906,8 +911,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
-        avoidStations = (s.avoidStations + s.tempAvoidStations).toList(),
+        avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow()).toList(),
     )
+
+    /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
+    private fun closedNow(): Set<UInt> = _state.value.let { if (it.dayOffset == 0) it.closedStations else emptySet() }
 
     fun plan() {
         val s = _state.value
@@ -1835,9 +1843,22 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         t ?: return
         val alerts = HashMap<UInt, Severity>()
         _state.value.lines.values.forEach { l ->
-            t.active(l.id).firstOrNull()?.let { alerts[l.idx] = it.first.severity }
+            Closures.lineSeverity(t, l.id)?.let { alerts[l.idx] = it }
         }
         _state.update { it.copy(traffic = t, lineAlerts = alerts) }
+        val c = core ?: return
+        viewModelScope.launch {
+            val closed = withContext(Dispatchers.Default) {
+                Closures.closedAreas(t).takeIf { it.isNotEmpty() }?.let { c.stationsForAreas(it.toList()).toSet() }.orEmpty()
+            }
+            val before = _state.value
+            if (closed == before.closedStations) return@launch
+            _state.update { it.copy(closedStations = closed) }
+            // Info trafic arrivée après la recherche : on recalcule si un trajet affiché passe par une gare fermée.
+            if (before.screen == Screen.RESULTS && !before.searching && before.dayOffset == 0 &&
+                before.plans.any { Closures.usesClosed(it, closed) }
+            ) plan()
+        }
     }
 
     /** Gares dont on veut les passages : départs du trajet ouvert, ou premières montées de la liste. */
