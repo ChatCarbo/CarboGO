@@ -6,6 +6,7 @@
 
 Spécification à jour (fonctions, données, choix techniques, feuille de route) :
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md).
+Cadrage de la V2 Grand Bassin Parisien : [docs/v2/SPECIFICATION-V2.md](docs/v2/SPECIFICATION-V2.md).
 
 Application Android gratuite, rapide et sobre pour se déplacer dans toute
 l'Île-de-France (zones Navigo 1 à 5, Transilien compris). Les itinéraires sont
