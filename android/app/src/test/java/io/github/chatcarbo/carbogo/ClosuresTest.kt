@@ -44,7 +44,11 @@ class ClosuresTest {
         val closed = d("f", Severity.BLOCKING, "Station Gabriel Péri fermée")
         val cut = d("i", Severity.BLOCKING, "Trafic interrompu entre Asnières et La Fourche")
         val t = traffic(closed to LineImpact("f", false, listOf(gabrielPeri)), cut to LineImpact("i", false, listOf("71000", "71001")))
-        assertEquals(setOf(gabrielPeri), Closures.closedAreas(t, now))
+        // 20/12 : un arrêt visé par une perturbation bloquante n'est pas desservi, quel que soit le texte.
+        assertEquals(setOf(gabrielPeri, "71000", "71001"), Closures.closedAreas(t, now))
+        // Une simple perturbation sur un arrêt, sans fermeture annoncée, ne ferme rien.
+        val slow = traffic(d("s", Severity.DISTURBED, "Trafic ralenti à Gabriel Péri") to LineImpact("s", false, listOf(gabrielPeri)))
+        assertTrue(Closures.closedAreas(slow, now).isEmpty())
     }
 
     @Test
@@ -60,6 +64,29 @@ class ClosuresTest {
         // Interruption de toute la ligne : inchangée (classement de Rapide non modifié).
         val whole = traffic(d("w", Severity.BLOCKING, "Trafic interrompu") to LineImpact("w", true, emptyList()))
         assertEquals(Severity.BLOCKING, Closures.lineSeverity(whole, m13, now))
+    }
+
+    /** 20/12 : « le trafic de la 13 n'est pas interrompu, juste des stations pas desservies ». */
+    @Test
+    fun desArretsNonDesservisNInterrompentPasLaLigne() {
+        val quays = traffic(d("q", Severity.BLOCKING, "Métro 13 : arrêts non desservis") to LineImpact("q", false, emptyList(), listOf("Gabriel Péri")))
+        assertEquals(Severity.DISTURBED, Closures.lineSeverity(quays, m13, now))
+        assertTrue(Closures.wholeLineBlocked(quays, m13, now).isEmpty())
+        val whole = traffic(d("w", Severity.BLOCKING, "Trafic interrompu") to LineImpact("w", true, emptyList()))
+        assertEquals(1, Closures.wholeLineBlocked(whole, m13, now).size)
+        // Bloquante sans arrêt précis : toute la ligne.
+        val bare = traffic(d("b", Severity.BLOCKING, "Trafic interrompu") to LineImpact("b", false, emptyList()))
+        assertEquals(Severity.BLOCKING, Closures.lineSeverity(bare, m13, now))
+        assertEquals(1, Closures.wholeLineBlocked(bare, m13, now).size)
+    }
+
+    /** 20/12 : le sélecteur s'ouvre sur l'heure du moment, sauf heure choisie encore à venir. */
+    @Test
+    fun selecteurSurLHeureDuMoment() {
+        assertEquals(16 * 60 + 41, PlannerViewModel.pickerStart(null, 0, 16 * 60 + 41))
+        assertEquals(16 * 60 + 41, PlannerViewModel.pickerStart(16 * 60 + 26, 0, 16 * 60 + 41))
+        assertEquals(18 * 60, PlannerViewModel.pickerStart(18 * 60, 0, 16 * 60 + 41))
+        assertEquals(8 * 60, PlannerViewModel.pickerStart(8 * 60, 1, 16 * 60 + 41))
     }
 
     private fun ride(from: UInt, to: UInt) = LegInfo(

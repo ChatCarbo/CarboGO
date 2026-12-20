@@ -1353,6 +1353,27 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     /** Cap de marche s'il date de moins de 15 s. */
     private fun walkHeading(): Float? = moveHeading?.takeIf { System.currentTimeMillis() - moveHeadingAt < 15_000 }
 
+    /** Début du suivi : l'arrivée n'est constatée que sur une position reçue depuis. */
+    private var followStartedAt = 0L
+
+    /**
+     * Distance (m) entre la position connue et l'arrivée du trajet choisi, à
+     * « Y aller » : à moins de 150 m, l'app demande d'abord (« Tu es déjà à … »).
+     */
+    fun distanceToArrival(): Int? {
+        val s = _state.value
+        val here = s.location ?: return null
+        val end = s.guidedPlan?.legs?.flatMap { it.path }?.lastOrNull() ?: return null
+        return distanceM(here, GeoPoint(end.lat, end.lon)).toInt()
+    }
+
+    /** Nom de l'arrivée du trajet choisi, pour « Tu es déjà à 80 m de … ». */
+    fun arrivalName(): String {
+        val s = _state.value
+        val last = s.selectedPlan?.legs?.lastOrNull()
+        return last?.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+    }
+
     /** Dernière position GPS (pas réseau), et dernier cap donné par le GPS. */
     private var lastGpsAt = 0L
     private var gpsHeadingAt = 0L
@@ -1384,9 +1405,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         moveHeading = null
         headingAnchor = null
         followListener = LocationListener { onFollowFix(it) }
+        followStartedAt = System.currentTimeMillis()
         lastGpsAt = 0L
         gpsHeadingAt = 0L
-        _state.update { it.copy(following = true, followNote = null, offRoute = false, arrivedSavedG = null, error = null, guideExpanded = false) }
+        _state.update { it.copy(following = true, followNote = WAITING_GPS, offRoute = false, arrivedSavedG = null, error = null, guideExpanded = false) }
         startGuide()
         applyGpsMode()
         startCompass()
@@ -1638,6 +1660,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (old == null || angleDiff(old, loc.bearing) > 5f) _state.update { it.copy(heading = loc.bearing) }
         }
         lastFixAt = t
+        if (_state.value.followNote == WAITING_GPS) _state.update { it.copy(followNote = null) }
         // Vitesse : celle du GPS, sinon estimée entre deux positions assez précises.
         val prev = prevFix
         val speed = when {
@@ -1677,8 +1700,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val plan = s.guidedPlan ?: return
         val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
         if (points.isEmpty()) return
-        // Arrivée : à moins de 150 m du point final.
-        if (distanceM(p, points.last()) < 150) {
+        // Arrivée : à moins de 150 m du point final, sur une position reçue depuis « Y aller »
+        // (pas sur la dernière position connue avant le départ du suivi).
+        if (lastFixAt >= followStartedAt && arrivedNear(p, points.last())) {
             arrived(plan)
             return
         }
@@ -1811,6 +1835,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    private fun arrivedNear(p: GeoPoint, end: GeoPoint) = distanceM(p, end) < ARRIVAL_M
 
     /** Distance (m) d'un point au tracé, en projection locale équirectangulaire. */
     private fun distanceToPath(p: GeoPoint, path: List<GeoPoint>): Double {
@@ -1977,7 +2003,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         plans.take(5).forEach { p ->
             p.legs.mapNotNull { it.line }.forEach { idx ->
                 val line = _state.value.lines[idx] ?: return@forEach
-                val impacts = t.active(line.id).filter { it.first.severity == Severity.BLOCKING }.map { it.second }
+                // Seules les interruptions de toute la ligne : les arrêts non desservis sont déjà
+                // évités par la recherche (voir [Closures]).
+                val impacts = Closures.wholeLineBlocked(t, line.id)
                 if (impacts.isNotEmpty()) blocked[idx] = impacts
             }
         }
@@ -1988,7 +2016,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val everywhere = LinkedHashMap<UInt, List<LineImpact>>(blocked)
         _state.value.lines.values.forEach { line ->
             if (line.idx in everywhere) return@forEach
-            val impacts = t.active(line.id).filter { it.first.severity == Severity.BLOCKING }.map { it.second }
+            val impacts = Closures.wholeLineBlocked(t, line.id)
             if (impacts.isNotEmpty()) everywhere[line.idx] = impacts
         }
         val avoidLines = HashSet<UInt>()
@@ -2282,11 +2310,24 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         /** Au-delà de 20 km/h (5,6 m/s), on considère que le voyageur est dans un véhicule. */
         private const val FAST_MS = 5.6
         const val WALK_SELECTED = -1
+
+        /** Message du suivi tant qu'aucune position n'est arrivée depuis « Y aller ». */
+        const val WAITING_GPS = "En attente du GPS…"
+
+        /** Rayon d'arrivée (m) pendant le suivi. */
+        const val ARRIVAL_M = 150.0
         const val BIKE_SELECTED = -2
         const val VELIB_SELECTED = -3
         /** Trajets mixtes de Sobre : -100 pour le premier, -101 pour le deuxième… */
         const val SOBER_SELECTED = -100
         /** Le paquet horaires couvre 14 jours : aujourd'hui et les 13 suivants. */
         const val MAX_DAYS_AHEAD = 13
+
+        /**
+         * Heure proposée à l'ouverture du sélecteur : l'heure choisie si elle est encore
+         * à venir, sinon l'heure du moment (calculée au toucher, pas à l'affichage).
+         */
+        fun pickerStart(minutes: Int?, dayOffset: Int, now: Int): Int =
+            minutes?.takeIf { dayOffset > 0 || it > now } ?: now
     }
 }

@@ -35,11 +35,23 @@ class GuideService : Service() {
             intent?.getStringExtra(EXTRA_TITLE) ?: "Trajet en cours",
             intent?.getStringExtra(EXTRA_TEXT).orEmpty(),
         )
+        // Toujours se déclarer d'abord : un service lancé par startForegroundService() et arrêté
+        // avant startForeground() fait fermer l'app par Android (retour du 19/12 : « Y aller »
+        // à 80 m de la station, arrivée constatée aussitôt, suivi arrêté dans la foulée).
         try {
             val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
             ServiceCompat.startForeground(this, GuideNotes.ONGOING_ID, n, type)
         } catch (e: Exception) {
             // Démarrage refusé (permission de position retirée…) : le guidage reste dans l'app ouverte.
+            pending = false
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        pending = false
+        // Arrêt demandé avant que le service ait pu se déclarer : il s'arrête maintenant, proprement.
+        if (stopRequested) {
+            stopRequested = false
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -62,13 +74,24 @@ class GuideService : Service() {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_TEXT = "text"
 
+        /** Démarrage demandé, service pas encore déclaré (startForeground pas encore appelé). */
+        @Volatile private var pending = false
+        /** Arrêt demandé pendant ce temps : le service s'arrêtera dès qu'il se sera déclaré. */
+        @Volatile private var stopRequested = false
+
         fun start(context: Context, title: String, text: String) {
             val i = Intent(context, GuideService::class.java).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text)
-            runCatching { ContextCompat.startForegroundService(context, i) }
+            stopRequested = false
+            pending = runCatching { ContextCompat.startForegroundService(context, i) }.isSuccess
         }
 
         fun stop(context: Context) {
-            runCatching { context.stopService(Intent(context, GuideService::class.java)) }
+            if (pending) {
+                // Ne jamais arrêter de l'extérieur un service qui ne s'est pas encore déclaré.
+                stopRequested = true
+            } else {
+                runCatching { context.stopService(Intent(context, GuideService::class.java)) }
+            }
             context.getSystemService(NotificationManager::class.java)?.cancel(GuideNotes.ONGOING_ID)
         }
     }
