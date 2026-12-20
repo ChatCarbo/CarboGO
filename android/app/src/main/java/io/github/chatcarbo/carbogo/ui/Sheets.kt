@@ -91,6 +91,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.roundToInt
@@ -139,15 +141,20 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
         val label = dayLabel(s.dayOffset, day) + " · " + if (s.minutes == null) "Maintenant" else formatTime(shown.toUInt())
         Surface(
             onClick = {
-                // Le jour, puis l'heure.
-                DatePickerDialog(context, { _, y, mo, d ->
-                    val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt()
-                    TimePickerDialog(context, { _, h, m -> vm.setWhen(offset, h * 60 + m) }, shown / 60 % 24, shown % 60, true).show()
-                }, day.year, day.monthValue - 1, day.dayOfMonth).apply {
-                    val zone = java.time.ZoneId.systemDefault()
-                    datePicker.minDate = java.time.LocalDate.now(PARIS).atStartOfDay(zone).toInstant().toEpochMilli()
-                    datePicker.maxDate = java.time.LocalDate.now(PARIS).plusDays(PlannerViewModel.MAX_DAYS_AHEAD.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
-                }.show()
+                // L'heure, puis le jour ; on part de l'heure du moment, calculée au toucher.
+                val start = PlannerViewModel.pickerStart(s.minutes, s.dayOffset, vm.nowMinutes())
+                val today = java.time.LocalDate.now(PARIS)
+                val shownDay = today.plusDays(s.dayOffset.toLong())
+                TimePickerDialog(context, { _, h, m ->
+                    DatePickerDialog(context, { _, y, mo, d ->
+                        val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt()
+                        vm.setWhen(offset, h * 60 + m)
+                    }, shownDay.year, shownDay.monthValue - 1, shownDay.dayOfMonth).apply {
+                        val zone = java.time.ZoneId.systemDefault()
+                        datePicker.minDate = today.atStartOfDay(zone).toInstant().toEpochMilli()
+                        datePicker.maxDate = today.plusDays(PlannerViewModel.MAX_DAYS_AHEAD.toLong()).atStartOfDay(zone).toInstant().toEpochMilli()
+                    }.show()
+                }, start / 60 % 24, start % 60, true).show()
             },
             shape = RoundedCornerShape(18.dp),
             color = Mist,
@@ -280,7 +287,8 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 s,
                 vm,
                 best = shown == SortMode.RAPIDE && i == first?.index,
-                fastest = ref?.value?.takeIf { i != ref.index },
+                // Carte interrompue : pas de « −48 min, −89 % de CO₂ », ce trajet n'est pas faisable.
+                fastest = ref?.value?.takeIf { i != ref.index && !vm.isBlocked(plan) },
                 isFastest = group.any { it.index == tabs.top?.index },
                 isWorst = worstUnique && plan.co2G == worstG,
                 greenest = group.any { it.index == tabs.greenest },
@@ -673,18 +681,33 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
             vm.startFollowing()
             if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
         }
+        val go = {
+            if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(context)) {
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                vm.startFollowing()
+                if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
+            }
+        }
+        // Déjà à moins de 150 m de l'arrivée : on demande d'abord (choix de ChatCarbo du 20/12).
+        var already by remember { mutableStateOf<Int?>(null) }
         Button(
             onClick = {
-                if (Build.VERSION.SDK_INT >= 33 && !Notifier.allowed(context)) {
-                    notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                } else {
-                    vm.startFollowing()
-                    if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
-                }
+                val d = vm.distanceToArrival()
+                if (d != null && d < io.github.chatcarbo.carbogo.PlannerViewModel.ARRIVAL_M) already = d else go()
             },
             colors = ButtonDefaults.buttonColors(containerColor = Forest),
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
         ) { Text("Y aller", fontSize = 16.sp) }
+        already?.let { d ->
+            AlertDialog(
+                onDismissRequest = { already = null },
+                title = { Text("Tu es déjà à ${(d / 10) * 10} m de ${vm.arrivalName()}") },
+                text = { Text("Le guidage dira « Arrivée » dès la première position GPS.") },
+                confirmButton = { TextButton(onClick = { already = null; go() }) { Text("Y aller quand même") } },
+                dismissButton = { TextButton(onClick = { already = null }) { Text("Fermer") } },
+            )
+        }
     }
 }
 

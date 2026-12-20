@@ -27,10 +27,16 @@ data class ClosedStop(
  * gare est alors retrouvée par son nom parmi les gares de la ligne (voir
  * [matchStation]).
  *
- * Une fermeture, c'est une perturbation en cours qui vise des arrêts (pas toute
- * la ligne) et dont le texte dit que l'arrêt est fermé, non desservi ou
- * supprimé. Une interruption entre deux gares, une sortie ou un ascenseur fermé
- * ne comptent pas : ces trajets restent classés comme avant.
+ * Un arrêt non desservi, c'est une perturbation en cours qui vise des arrêts
+ * (pas toute la ligne) et qui est bloquante, ou dont le texte dit que l'arrêt
+ * est fermé, non desservi ou supprimé. Une sortie ou un ascenseur fermé ne
+ * comptent pas.
+ *
+ * Une perturbation qui ne vise que des arrêts ne rend jamais la ligne
+ * « interrompue » (ChatCarbo, 19/12 : « le trafic de la 13 n'est pas
+ * interrompu, il y a juste des stations pas desservies ») : seuls les trajets
+ * qui montent ou descendent à ces arrêts sont concernés, et la recherche les
+ * évite. Une ligne n'est interrompue que si PRIM vise la ligne entière.
  */
 object Closures {
     private val EQUIPMENT = Regex("ascenseur|escalator|escalier|sortie|guichet|toilettes|parking|couloir", RegexOption.IGNORE_CASE)
@@ -60,7 +66,7 @@ object Closures {
         val stamp = now.format(Traffic.STAMP)
         return t.lines.keys.sorted().flatMap { line ->
             t.active(line, now, includeInfo = true)
-                .filter { (d, impact) -> !impact.whole && (impact.stops.isNotEmpty() || impact.names.isNotEmpty()) && isClosure(d) }
+                .filter { (d, impact) -> stopLevel(impact) && (d.severity == Severity.BLOCKING || isClosure(d)) }
                 .map { (d, impact) ->
                     val until = d.periods.filter { (b, e) -> b <= stamp && stamp <= e }.maxOfOrNull { it.second } ?: ""
                     ClosedStop(line, d.id, impact.stops, impact.names, until)
@@ -72,11 +78,18 @@ object Closures {
     fun closedAreas(t: Traffic, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Set<String> =
         closedStops(t, now).flatMap { it.areas }.toSet()
 
-    /** Gravité à afficher pour une ligne : une gare fermée n'interrompt pas toute la ligne. */
+    /** La perturbation vise des arrêts, pas toute la ligne. */
+    fun stopLevel(impact: LineImpact): Boolean = !impact.whole && (impact.stops.isNotEmpty() || impact.names.isNotEmpty())
+
+    /** Gravité à afficher pour une ligne : des arrêts non desservis ne l'interrompent pas (au plus « perturbée »). */
     fun lineSeverity(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Severity? =
         t.active(lineId, now).maxOfOrNull { (d, impact) ->
-            if (!impact.whole && (impact.stops.isNotEmpty() || impact.names.isNotEmpty()) && isClosure(d) && d.severity == Severity.BLOCKING) Severity.DISTURBED else d.severity
+            if (stopLevel(impact) && d.severity == Severity.BLOCKING) Severity.DISTURBED else d.severity
         }
+
+    /** Perturbations bloquantes de toute la ligne : la seule vraie interruption. */
+    fun wholeLineBlocked(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): List<LineImpact> =
+        t.active(lineId, now).filter { (d, impact) -> d.severity == Severity.BLOCKING && !stopLevel(impact) }.map { it.second }
 
     /** Le trajet monte ou descend à une gare fermée. */
     fun usesClosed(plan: PlanInfo, closed: Set<UInt>): Boolean =
