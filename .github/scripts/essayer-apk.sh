@@ -10,7 +10,7 @@ bin="$ANDROID_HOME/cmdline-tools/latest/bin"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$out" "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
-yes | "$bin/sdkmanager" emulator platform-tools "$image" > /dev/null
+"$bin/sdkmanager" emulator platform-tools "$image" < <(yes 2> /dev/null) > /dev/null
 echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6 --force > /dev/null
 "$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect > "$out/emulateur.txt" 2>&1 &
