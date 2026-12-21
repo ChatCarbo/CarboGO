@@ -488,8 +488,9 @@ conditions réelles, puis la diffusion.
 | 5. Affluence et placement dans la rame | en test |
 | 6. Carte hors ligne | en test |
 | 7. Export / import des données et badge forfait Navigo | en test |
-| 8. Finitions : interface, succès, écritures du relais, recherche plus rapide | à faire |
-| 9. Essais en conditions réelles, comparaison avec une autre app | en cours |
+| 8. Finitions : interface et succès | fait |
+| 8. Finitions : écritures du relais et recherche plus rapide | à faire |
+| 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
 ## Sources
