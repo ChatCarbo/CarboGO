@@ -460,7 +460,7 @@ Cargo compile le cœur Rust en bibliothèques `.so` (via `cargo-ndk`), Gradle g�
 liaisons Kotlin UniFFI, embarque le paquet de données de `out/` et assemble un APK par
 ABI (arm64-v8a, armeabi-v7a, x86_64). Outils : Rust et ses cibles Android, `cargo-ndk`,
 JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
-[README](../README.md#app-android).
+[guide de développement](DEVELOPPEMENT.md#app-android).
 
 | Workflow | Rôle |
 |---|---|
