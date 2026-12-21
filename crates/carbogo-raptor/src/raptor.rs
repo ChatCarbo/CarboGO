@@ -310,6 +310,13 @@ impl<'a> Raptor<'a> {
     /// Calcule les trajets Pareto-optimaux (heure d'arrivée × correspondances).
     /// Le premier trajet est celui qui arrive le plus tôt avec le moins de véhicules.
     pub fn route(&mut self, q: &Query, avoid: &Avoid) -> Vec<Journey> {
+        self.route_by(q, avoid, UNREACHED - 1)
+    }
+
+    /// Comme [`Raptor::route`], limité aux trajets arrivés au plus tard à
+    /// `deadline` : ce qui arrive après n'est pas exploré, le calcul est donc plus
+    /// court. Les trajets rendus sont ceux de `route` qui respectent cette heure.
+    pub fn route_by(&mut self, q: &Query, avoid: &Avoid, deadline: u32) -> Vec<Journey> {
         let tt = self.tt;
         // Tour 0 = origine, puis 1 tour par véhicule ; borné pour que le tour tienne dans un u8.
         let rounds = (q.max_transfers as usize).min(MAX_TRANSFERS) + 2;
@@ -322,7 +329,8 @@ impl<'a> Raptor<'a> {
                 *e = Some(e.map_or(w, |x| x.min(w)));
             }
         }
-        let mut best_target = UNREACHED;
+        // Heure d'arrivée à battre strictement.
+        let mut best_target = deadline.saturating_add(1);
         let target_arrival = |this: &Self, k: usize| -> u32 {
             q.targets
                 .iter()
@@ -349,11 +357,12 @@ impl<'a> Raptor<'a> {
             }
         }
         self.relax_transfers(0, avoid);
-        best_target = best_target.min(target_arrival(self, 0));
 
         let mut results: Vec<(usize, u32)> = Vec::new();
-        if best_target != UNREACHED {
-            results.push((0, best_target));
+        let arr = target_arrival(self, 0);
+        if arr < best_target {
+            best_target = arr;
+            results.push((0, arr));
         }
 
         for k in 1..rounds {
@@ -472,16 +481,31 @@ impl<'a> Raptor<'a> {
     /// du trajet le plus rapide précédent. Renvoie au plus `n` trajets, chacun
     /// étant le plus rapide (en heure d'arrivée) pour son heure de départ.
     pub fn successive(&mut self, q: &Query, avoid: &Avoid, n: usize) -> Vec<Journey> {
+        let first = self.route(q, avoid);
+        self.successive_from(q, avoid, n, &first, u32::MAX)
+    }
+
+    /// Comme [`Raptor::successive`], à partir du résultat déjà calculé `first` de
+    /// `route(q, avoid)`, et sans chercher de départ après `last_depart`.
+    pub fn successive_from(
+        &mut self,
+        q: &Query,
+        avoid: &Avoid,
+        n: usize,
+        first: &[Journey],
+        last_depart: u32,
+    ) -> Vec<Journey> {
+        let fastest = |js: &[Journey]| js.iter().min_by_key(|j| (j.arrive, j.transfers)).cloned();
         let mut out: Vec<Journey> = Vec::new();
         let mut q = q.clone();
+        let mut next = fastest(first);
         while out.len() < n {
-            let Some(j) = self
-                .route(&q, avoid)
-                .into_iter()
-                .min_by_key(|j| (j.arrive, j.transfers))
-            else {
+            let Some(j) = next.take().or_else(|| fastest(&self.route(&q, avoid))) else {
                 break;
             };
+            if j.depart > last_depart {
+                break;
+            }
             q.depart = j.depart + 1;
             if out.last().is_some_and(|p: &Journey| p.arrive == j.arrive) {
                 continue;

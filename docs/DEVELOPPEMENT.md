@@ -135,7 +135,9 @@ trouver le départ le plus tardif.
 | Châtelet → Versailles (château) | 8 h | 5 | 297 ms | 1 148 ms |
 | | 18 h | 5 | 341 ms | 995 ms |
 
-Les optimisations prévues sont à l'étape 8 de la [feuille de route](SPECIFICATION.md#feuille-de-route).
+Ces temps datent d'avant l'accélération du 21/12/2026 : voir les
+[performances mesurées](SPECIFICATION.md#performances-mesurées). Le moteur est compilé en `release` par ces
+commandes ; pour mesurer celui de l'APK, remplacer `--release` par `--profile release-android`.
 
 ## App Android
 
