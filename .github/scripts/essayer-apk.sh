@@ -32,3 +32,11 @@ if ! "$adb" shell pidof "$pkg" > /dev/null || grep -q "FATAL EXCEPTION" "$out/jo
   echo "::error title=L'app de release plante au démarrage::$msg"
   exit 1
 fi
+# L'accueil n'apparaît qu'une fois le cœur Rust chargé et les horaires embarqués ouverts.
+textes=$(grep -o 'text="[^"]\+"' "$out/ecran.xml" | cut -d'"' -f2 | paste -sd'|' | sed 's/%/%25/g')
+echo "::notice title=Textes à l'écran::$textes"
+grep -E "UnsatisfiedLink|ClassNotFound|NoSuchMethod|NoSuchField| E (AndroidRuntime|Mbgl)" "$out/journal.txt" | cut -c1-200 | head -20 || true
+if ! grep -q 'Activer la localisation' "$out/ecran.xml"; then
+  echo "::error title=Accueil absent::L'app est ouverte mais l'écran d'accueil attendu ne s'affiche pas."
+  exit 1
+fi
