@@ -19,3 +19,10 @@ opt-level = "z"
 lto = "fat"
 codegen-units = 1
 strip = true
+
+# Sauf le calcul d'itinéraire, compilé pour la vitesse (moins de 100 Ko de plus).
+[profile.release-android.package.carbogo-raptor]
+opt-level = 3
+
+[profile.release-android.package.carbogo-core]
+opt-level = 3
