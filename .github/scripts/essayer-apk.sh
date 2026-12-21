@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Installe un APK de release sur un émulateur, ouvre l'app et vérifie qu'elle ne plante pas
+# (R8 peut retirer du code appelé par réflexion : JNA, UniFFI, MapLibre).
+# essayer-apk.sh <apk x86_64> <dossier de sortie>
+set -euo pipefail
+apk=$1 out=$2
+pkg=io.github.chatcarbo.carbogo
+image="system-images;android-34;default;x86_64"
+bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$out" "$ANDROID_AVD_HOME"
+sudo chmod 666 /dev/kvm
+"$bin/sdkmanager" emulator platform-tools "$image" < <(yes 2> /dev/null) > /dev/null
+echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6 --force > /dev/null
+"$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot \
+  -gpu swiftshader_indirect > "$out/emulateur.txt" 2>&1 &
+emu=$!
+adb="$ANDROID_HOME/platform-tools/adb"
+trap '"$adb" emu kill > /dev/null 2>&1 || kill "$emu" 2> /dev/null || true' EXIT
+timeout 300 "$adb" wait-for-device
+timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+"$adb" install "$apk"
+"$adb" logcat -c
+"$adb" shell am start -W -n "$pkg/.MainActivity"
+sleep 40
+"$adb" logcat -d > "$out/journal.txt"
+"$adb" exec-out screencap -p > "$out/ecran.png"
+"$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null || true
+"$adb" pull /sdcard/ecran.xml "$out/ecran.xml" > /dev/null || true
+if ! "$adb" shell pidof "$pkg" > /dev/null || grep -q "FATAL EXCEPTION" "$out/journal.txt"; then
+  msg=$(grep -A12 -E "FATAL EXCEPTION|Fatal signal" "$out/journal.txt" | head -25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+  echo "::error title=L'app de release plante au démarrage::$msg"
+  exit 1
+fi
+# L'accueil n'apparaît qu'une fois le cœur Rust chargé et les horaires embarqués ouverts.
+textes=$(grep -o 'text="[^"]\+"' "$out/ecran.xml" | cut -d'"' -f2 | paste -sd'|' | sed 's/%/%25/g')
+echo "::notice title=Textes à l'écran::$textes"
+grep -E "UnsatisfiedLink|ClassNotFound|NoSuchMethod|NoSuchField| E (AndroidRuntime|Mbgl)" "$out/journal.txt" | cut -c1-200 | head -20 || true
+if ! grep -q 'Activer la localisation' "$out/ecran.xml"; then
+  echo "::error title=Accueil absent::L'app est ouverte mais l'écran d'accueil attendu ne s'affiche pas."
+  exit 1
+fi

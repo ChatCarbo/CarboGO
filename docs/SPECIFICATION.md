@@ -471,6 +471,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 |---|---|
 | `rust.yml` | tests Rust, clippy |
 | `android.yml` | tests unitaires Kotlin et APK de debug à chaque push |
+| `version.yml` | APK de release signés, en brouillon de release, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
 | `carte.yml` | carte hors ligne chaque mois (release `carte-v1`) |
@@ -505,7 +506,8 @@ conditions réelles, puis la diffusion.
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
+| 10. Version signée 1.0.0 sur GitHub Releases | prête, pas encore publiée |
+| 10. F-Droid | à faire |
 
 ## Sources
 

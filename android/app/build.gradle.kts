@@ -1,3 +1,5 @@
+import com.android.build.api.variant.FilterConfiguration
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -23,8 +25,10 @@ android {
         applicationId = "io.github.chatcarbo.carbogo"
         minSdk = 26
         targetSdk = 36
+        // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
+        // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
         fun conf(env: String, prop: String): String =
@@ -37,27 +41,12 @@ android {
         buildConfigField("String", "DATA_URL", "\"$dataUrl\"")
     }
 
-    signingConfigs {
-        create("release") {
-            // Clé de signature hors du dépôt (voir README) ; absente, la release n'est pas signée.
-            val ks = File(rootProject.projectDir, "carbogo-release.jks")
-            if (ks.exists()) {
-                storeFile = ks
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "carbogo"
-                keyPassword = System.getenv("KEYSTORE_PASSWORD")
-            }
-        }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (File(rootProject.projectDir, "carbogo-release.jks").exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // Jamais signée ici : la clé reste dans le job « signer » de .github/workflows/version.yml.
         }
     }
 
@@ -115,6 +104,20 @@ android {
         // F-Droid : pas de bloc de dépendances chiffré par Google dans l'APK.
         includeInApk = false
         includeInBundle = false
+    }
+}
+
+// F-Droid veut un code de version différent par APK ; Android refuse ensuite tout code plus
+// petit : ces rangs ne doivent plus changer après la première version publiée.
+val abiRank = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            val rank = abi?.let { abiRank.getValue(it) } ?: 0
+            output.versionCode.set(output.versionCode.get()?.let { it * 10 + rank })
+        }
     }
 }
 

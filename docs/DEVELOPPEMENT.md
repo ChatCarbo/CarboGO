@@ -161,6 +161,54 @@ Pour aller plus vite en développement, mettre `carbogo.abis=arm64-v8a` dans
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet
 Actions, artefact `apk`).
 
+## Version signée
+
+Le workflow **Version signée** ([`version.yml`](../.github/workflows/version.yml)) construit
+les APK de release, les ouvre sur un émulateur avec une clé jetable, puis attend un accord
+avant de les signer avec la vraie clé et de préparer un **brouillon** de release. Rien n'est
+public tant que le brouillon n'est pas publié à la main.
+
+### La clé, une seule fois
+
+Android n'accepte une mise à jour que si elle est signée avec la même clé. **Clé ou mot de
+passe perdus : plus aucune mise à jour possible** pour les téléphones déjà équipés, il
+faudrait désinstaller l'app. La clé et son mot de passe ne vont ni dans le dépôt, ni dans une
+conversation, ni dans un ticket.
+
+1. Créer la clé, dans PowerShell (`keytool` vient avec un JDK ; celui d'Android Studio est
+   dans `C:\Program Files\Android\Android Studio\jbr\bin`). Il demande un mot de passe :
+   en choisir un long, créé par un gestionnaire de mots de passe.
+
+   ```powershell
+   keytool -genkeypair -v -keystore "$HOME\carbogo-release.jks" -alias carbogo -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ChatCarbo"
+   ```
+
+2. Sauvegarder `carbogo-release.jks` à deux endroits hors de l'ordinateur (clé USB,
+   gestionnaire de mots de passe), et le mot de passe dans le gestionnaire.
+3. Sur GitHub, Settings > Environments > New environment, nom exact `signature`. Cocher
+   « Required reviewers », s'y ajouter, enregistrer. Dans « Deployment branches and tags »,
+   n'autoriser que `main`.
+4. Copier la clé en texte dans le presse-papiers :
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\carbogo-release.jks")) | Set-Clipboard
+   ```
+
+5. Dans ce même environnement, « Add environment secret », deux fois :
+   `KEYSTORE_BASE64` (coller le presse-papiers) et `KEYSTORE_PASSWORD` (le mot de passe).
+   Copier ensuite autre chose, pour vider le presse-papiers.
+
+### Publier une version
+
+1. Augmenter `versionCode` (+1) et `versionName` dans `android/app/build.gradle.kts`
+   (déjà bons pour la première version), fusionner dans `main`.
+2. Actions > **Version signée** > Run workflow, sur `main`.
+3. Quand GitHub le demande, « Review deployments » > approuver `signature`.
+4. Page Releases : installer l'APK du brouillon sur un téléphone, puis « Publish release ».
+   GitHub crée alors le tag `v<version>`.
+
+L'empreinte du certificat, dans les notes, doit rester la même d'une version à l'autre.
+
 ## Captures d'écran
 
 Les captures `telephone-*.jpg` viennent d'un vrai téléphone. Les autres captures du README
