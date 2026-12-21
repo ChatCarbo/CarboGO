@@ -7,7 +7,10 @@
 //   quelle dans le bucket R2 privé (traffic.json). Le Worker ne la lit pas : les
 //   jours de grève elle pèse plusieurs Mo et son analyse dépasserait les 10 ms de
 //   calcul de l'offre gratuite. C'est l'app qui la réduit (PrimParse.bulkDisruptions).
-//   L'état de la dernière copie (heure, taille, erreur) va dans status.json.
+//   Écritures R2 réduites au strict nécessaire : un seul fichier par copie (heure,
+//   taille et empreinte dans ses métadonnées), rien si l'info trafic n'a pas changé,
+//   et une copie toutes les 10 min seulement entre 1 h et 5 h (heure de Paris).
+//   status.json n'existe que si la dernière copie a échoué.
 // - GET /traffic : ce fichier, servi par le Worker (cache de 60 s en mémoire,
 //   ETag et If-None-Match, compression gzip ou brotli par Cloudflare).
 // - GET /health : version du relais et état de la dernière copie de l'info trafic.
@@ -18,10 +21,10 @@
 // La clé PRIM est le secret PRIM_KEY (wrangler secret put PRIM_KEY) : elle
 // n'est jamais dans le dépôt. Aucune donnée personnelle n'est gardée.
 
-import { PRIM, areaNumber, reduceStopMonitoring } from "./prim.js";
+import { PRIM, areaNumber, parisStamp, reduceStopMonitoring } from "./prim.js";
 
 /** À changer à chaque modification du relais : /health dit si le déploiement est à jour. */
-const VERSION = "2026-12-16";
+const VERSION = "2026-12-21";
 
 const MAX_STOPS = 10;
 const CACHE_S = 30;
@@ -76,27 +79,69 @@ async function stopArrivals(num, env, ctx) {
   return body;
 }
 
+/** Au-delà, pas d'empreinte : elle prendrait trop des 10 ms de calcul de l'offre gratuite (jours de grève). */
+const MAX_HASH_BYTES = 4 * 1024 * 1024;
+/** Même inchangée, l'info trafic est recopiée au moins une fois par heure : /health montre que le relais vit. */
+const REWRITE_MS = 60 * 60_000;
+
+/** Entre 1 h et 5 h (heure de Paris), une copie toutes les 10 min au lieu de 2. */
+function due(date) {
+  const stamp = parisStamp(date); // « 20261214T221500 »
+  const hour = Number(stamp.slice(9, 11));
+  return hour < 1 || hour >= 5 || Number(stamp.slice(11, 13)) % 10 === 0;
+}
+
+async function fingerprint(body) {
+  if (body.byteLength > MAX_HASH_BYTES) return null;
+  const digest = await crypto.subtle.digest("SHA-256", body);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Note l'échec, sans réécrire le même : une panne d'une nuit coûte une écriture, pas des centaines. */
+async function noteFailure(env, error) {
+  const st = await env.TRAFFIC.get("status.json");
+  const known = st ? JSON.parse(await st.text()) : null;
+  if (known?.ok === false && known.error === error) return;
+  await env.TRAFFIC.put("status.json", JSON.stringify({ at: new Date().toISOString(), ok: false, error }));
+}
+
+async function copyTraffic(env) {
+  const r = await fetch(`${PRIM}/disruptions_bulk/disruptions/v2`, {
+    headers: { apikey: env.PRIM_KEY, accept: "application/json" },
+  });
+  if (!r.ok) throw new Error(r.status === 429 ? "quota PRIM atteint" : `PRIM répond ${r.status}`);
+  // Recopie sans analyse : seule l'empreinte lit le contenu.
+  const body = await r.arrayBuffer();
+  if (body.byteLength < 20) throw new Error("réponse PRIM vide");
+  const sha = await fingerprint(body);
+  const last = await env.TRAFFIC.head("traffic.json");
+  const fresh = last && Date.now() - last.uploaded.getTime() < REWRITE_MS;
+  if (sha && fresh && last.customMetadata?.sha === sha) return;
+  await env.TRAFFIC.put("traffic.json", body, {
+    httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=60" },
+    customMetadata: sha ? { sha } : {},
+  });
+}
+
 async function refreshTraffic(env) {
-  const status = { at: new Date().toISOString() };
   try {
-    const r = await fetch(`${PRIM}/disruptions_bulk/disruptions/v2`, {
-      headers: { apikey: env.PRIM_KEY, accept: "application/json" },
-    });
-    status.prim = r.status;
-    if (!r.ok) throw new Error(r.status === 429 ? "quota PRIM atteint" : `PRIM répond ${r.status}`);
-    // Recopie sans analyse : quelques microsecondes de calcul, quelle que soit la taille.
-    const body = await r.arrayBuffer();
-    if (body.byteLength < 20) throw new Error("réponse PRIM vide");
-    await env.TRAFFIC.put("traffic.json", body, {
-      httpMetadata: { contentType: "application/json; charset=utf-8", cacheControl: "public, max-age=60" },
-    });
-    status.ok = true;
-    status.bytes = body.byteLength;
+    if (!env.PRIM_KEY) throw new Error("secret PRIM_KEY absent");
+    await copyTraffic(env);
   } catch (e) {
-    status.ok = false;
-    status.error = String(e?.message ?? e);
+    await noteFailure(env, String(e?.message ?? e));
+    return;
   }
-  await env.TRAFFIC.put("status.json", JSON.stringify(status));
+  // Une suppression R2 est gratuite, même si le fichier n'existe pas.
+  await env.TRAFFIC.delete("status.json");
+}
+
+/** État pour /health : dernière copie écrite, et l'échec en cours s'il y en a un. */
+async function trafficStatus(env) {
+  const [last, st] = await Promise.all([env.TRAFFIC?.head("traffic.json"), env.TRAFFIC?.get("status.json")]);
+  const failure = st ? JSON.parse(await st.text()) : null;
+  const copy = last ? { copied: last.uploaded.toISOString(), bytes: last.size } : {};
+  if (failure?.ok === false) return { ok: false, error: failure.error, since: failure.at, ...copy };
+  return last ? { ok: true, ...copy } : "aucune copie (tâche planifiée pas encore passée ?)";
 }
 
 // Dernière info trafic lue dans R2, gardée 60 s par instance.
@@ -119,12 +164,11 @@ export default {
     const url = new URL(request.url);
     if (request.method !== "GET") return json({ error: "méthode" }, 405);
     if (url.pathname === "/health") {
-      const st = await env.TRAFFIC?.get("status.json");
       return json({
         ok: true,
         version: VERSION,
         prim_key: Boolean(env.PRIM_KEY),
-        traffic: st ? JSON.parse(await st.text()) : "aucune copie (tâche planifiée pas encore passée ?)",
+        traffic: await trafficStatus(env),
       });
     }
     if (url.pathname === "/traffic") {
@@ -142,11 +186,7 @@ export default {
     return json({ ts: Math.floor(Date.now() / 1000), stops: Object.fromEntries(entries) });
   },
 
-  async scheduled(_event, env, ctx) {
-    ctx.waitUntil(
-      env.PRIM_KEY
-        ? refreshTraffic(env)
-        : env.TRAFFIC.put("status.json", JSON.stringify({ at: new Date().toISOString(), ok: false, error: "secret PRIM_KEY absent" })),
-    );
+  async scheduled(event, env, ctx) {
+    if (due(new Date(event.scheduledTime))) ctx.waitUntil(refreshTraffic(env));
   },
 };

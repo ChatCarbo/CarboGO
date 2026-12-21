@@ -420,8 +420,9 @@ la gardent (voir [`relay/README.md`](../relay/README.md)).
 
 - `GET /arrivals?stops=…` (1 à 10 zones d'arrêt) : prochains passages, cache partagé de
   30 s par zone d'arrêt.
-- `GET /traffic` : info trafic recopiée telle quelle depuis PRIM toutes les 2 min par une
-  tâche planifiée ; c'est l'app qui la réduit. Cache de 60 s et ETag.
+- `GET /traffic` : info trafic recopiée telle quelle depuis PRIM toutes les 2 min (10 min
+  entre 1 h et 5 h) par une tâche planifiée, qui n'écrit rien si elle n'a pas changé ;
+  c'est l'app qui la réduit. Cache de 60 s et ETag.
 - `GET /health` : version, clé présente, état de la dernière copie.
 - Limite de 30 requêtes par minute et par IP, en mémoire ; aucun journal d'IP. Au-delà
   du quota gratuit de Cloudflare, l'app affiche les horaires théoriques.
@@ -502,7 +503,7 @@ conditions réelles, puis la diffusion.
 | 7. Export / import des données et badge forfait Navigo | fait |
 | 8. Finitions : interface et succès | fait |
 | 8. Finitions : recherche plus rapide | fait, à mesurer sur téléphone |
-| 8. Finitions : écritures du relais | à faire |
+| 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
