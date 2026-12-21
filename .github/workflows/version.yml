@@ -1,0 +1,158 @@
+# Version signée de CarboGO, lancée à la main sur main (onglet Actions > Version signée).
+#
+#   construire : APK de release, sans la clé
+#   essayer    : signé avec une clé jetable, l'app est ouverte sur un émulateur
+#   signer     : attend l'accord demandé par l'environnement « signature », signe avec la
+#                vraie clé et prépare un BROUILLON de release ; rien n'est public tant que
+#                le brouillon n'est pas publié à la main sur GitHub
+#
+# Sur une pull request qui touche à la construction : construire et essayer seulement.
+# La clé n'est lue que par « signer », qui ne lance ni Gradle, ni Cargo, ni action tierce.
+name: Version signée
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/version.yml"
+      - ".github/scripts/signer-apk.sh"
+      - ".github/scripts/essayer-apk.sh"
+      - "android/app/build.gradle.kts"
+      - "android/app/proguard-rules.pro"
+
+concurrency:
+  group: version-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 30.0.16248370
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Numéro de version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^ *versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::versionName illisible : $version"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" > /dev/null 2>&1; then
+            echo "::error title=Version déjà publiée::v$version existe : augmenter versionCode et versionName."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - run: cargo install cargo-ndk --locked
+      - name: NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: Paquets de données (GTFS IDFM)
+        run: |
+          curl -fsSL --retry 3 -o IDFM-gtfs.zip https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
+          bash .github/scripts/telecharger-validations.sh validations
+          opt=""
+          ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
+          cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
+      - name: APK de release, non signés
+        env:
+          CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cd android
+          set +e
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease 2>&1 | tee ../build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            msg=$( (grep -E "^e: |error:|Missing class" ../build.log | head -40; grep -A15 "What went wrong" ../build.log | head -50) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Échec de la compilation Android::$msg"
+          fi
+          exit $status
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-non-signes
+          path: android/app/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+      - name: Correspondance R8 (pour lire un rapport de plantage)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping-r8
+          path: android/app/build/outputs/mapping/release/mapping.txt
+
+  essayer:
+    needs: construire
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk-non-signes, path: non-signes }
+      - name: Signer avec une clé jetable
+        env:
+          CLE_JETABLE: 1
+          VERSION: ${{ needs.construire.outputs.version }}
+        run: bash .github/scripts/signer-apk.sh non-signes essai "$VERSION-essai"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-essai
+          path: essai/*.apk
+      - name: Codes de version
+        run: |
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          for apk in essai/*.apk; do
+            echo "::notice title=$(basename "$apk")::$("$aapt2" dump badging "$apk" | head -1 | cut -d' ' -f2-4), $(stat -c %s "$apk") octets"
+          done
+      - name: Ouvrir l'app sur un émulateur
+        timeout-minutes: 20
+        env:
+          VERSION: ${{ needs.construire.outputs.version }}
+        run: bash .github/scripts/essayer-apk.sh "essai/CarboGO-$VERSION-essai-x86_64.apk" emulateur
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-emulateur
+          path: emulateur
+
+  signer:
+    needs: [construire, essayer]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: signature
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk-non-signes, path: non-signes }
+      - name: Signer
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.construire.outputs.version }}
+        run: bash .github/scripts/signer-apk.sh non-signes signes "$VERSION"
+      - name: Brouillon de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.construire.outputs.version }}
+        run: |
+          cat > notes.md <<FIN
+          Trajets en Île-de-France, CO₂ économisé. Logiciel libre (AGPL-3.0), sans service Google ni pistage.
+
+          **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\` pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits. \`x86_64\` : émulateurs et certains Chromebooks.
+
+          **Si une version d'essai est déjà installée** : Réglages > Sauvegarde > exporter, désinstaller l'ancienne, installer celle-ci, puis importer. Les prochaines versions s'installeront par-dessus.
+
+          Empreinte SHA-256 du certificat de signature : \`$(cat signes/empreinte-certificat.txt)\`
+
+          Données : Île-de-France Mobilités, © contributeurs OpenStreetMap.
+          FIN
+          gh release create "v$VERSION" signes/*.apk signes/SHA256SUMS.txt --draft \
+            --target "$GITHUB_SHA" --title "CarboGO $VERSION" --notes-file notes.md
+          echo "Brouillon prêt : à relire, essayer et publier depuis la page Releases." >> "$GITHUB_STEP_SUMMARY"
