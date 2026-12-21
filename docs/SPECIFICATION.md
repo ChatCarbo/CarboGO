@@ -503,7 +503,7 @@ conditions réelles, puis la diffusion.
 | 7. Export / import des données et badge forfait Navigo | fait |
 | 8. Finitions : interface et succès | fait |
 | 8. Finitions : recherche plus rapide | fait, à mesurer sur téléphone |
-| 8. Finitions : écritures du relais | à faire |
+| 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
