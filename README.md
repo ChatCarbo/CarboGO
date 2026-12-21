@@ -44,7 +44,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 |---|---|
 | Itinéraires, onglets, CO₂, succès, guidage, temps réel, horaires hebdomadaires | fait |
 | Vélib, affluence, carte hors ligne, export / import, badge Navigo | fait |
-| Recherche plus rapide, relais plus économe | à faire |
+| Recherche plus rapide, relais plus économe | fait |
 | Version signée sur GitHub, puis F-Droid | à faire |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) | spécification |
 

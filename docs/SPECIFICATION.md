@@ -455,7 +455,7 @@ Workflow **Mesures** du 16/12/2026 (runner GitHub, pas un téléphone ; paquet d
 Accélération du 21/12/2026 (étape 8), mesurée sur un PC avec 4 cœurs, moteur compilé comme
 dans l'APK, 40 trajets, horaires du 21/12 : médiane de 680 à 166 ms pour « Partir à », de
 1 824 à 592 ms pour « Arriver à ». Mêmes trajets proposés, vérifiés sur 150 recherches dans
-les deux modes. Gain sur téléphone à mesurer. Le moteur d'itinéraire est compilé pour la
+les deux modes. Gain confirmé à l'usage sur téléphone, non chiffré. Le moteur d'itinéraire est compilé pour la
 vitesse (le reste de la bibliothèque pour la taille), les passes indépendantes sont menées
 de front (4 fils au plus) et « Arriver à » n'explore plus ce qui arrive après l'heure voulue.
 
@@ -503,7 +503,7 @@ conditions réelles, puis la diffusion.
 | 6. Carte hors ligne | fait |
 | 7. Export / import des données et badge forfait Navigo | fait |
 | 8. Finitions : interface et succès | fait |
-| 8. Finitions : recherche plus rapide | fait, à mesurer sur téléphone |
+| 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
