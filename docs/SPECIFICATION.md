@@ -2,7 +2,7 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 18/12/2026, après la refonte des onglets Rapide / Confort / Écolo (PR 39).
+État au 21/12/2026, après les corrections des essais terrain (PR 41, 42 et 44).
 Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la branche
 `main`. Il remplace la « Spécification technique v0.2 » rédigée pendant la conception :
 les fonctions encore à l'étude n'y figurent pas, elles sont dans la
@@ -61,7 +61,7 @@ Mobilités :
 | Bus | tous les bus (RATP, Optile, Noctilien) |
 
 Les gares Transilien hors Île-de-France restent desservies et portent la mention
-« hors forfait Navigo ». Le paquet horaires complet, bus compris, pèse environ 10 Mo
+« hors forfait Navigo ». Le paquet horaires complet, bus compris, pèse environ 12 Mo
 compressé.
 
 Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de taxis
@@ -229,14 +229,19 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
   qu'à compter les arrêts : jamais de « trajet quitté » ; une position toutes les 30 s,
   puis GPS précis 2 min avant la descente et à pied. Positions de plus de 100 m d'erreur
   ignorées.
-- **À pied** : un écart affiche « Tu t'es écarté du trajet : recalculer ? » au lieu d'un
-  recalcul imposé.
+- **Hors du chemin, à pied ou à vélo** (plus de 30 m) : recalcul depuis la position, de
+  tout le trajet s'il reste un train ou un bus, sinon du chemin seul. Le nouveau chemin
+  part de préférence devant soi ; jamais de demi-tour imposé.
+- **Loin du trajet** (plus de 250 m) : « Tu t'es écarté du trajet », avec « Recalculer »
+  ou « Ignorer ».
+- **Arrivée** : à moins de 60 m de la gare de l'étape suivante, la marche est terminée. À
+  moins de 150 m de la destination au départ, l'app prévient « Tu es déjà à X m de … ».
 - **Navigation à pied** : carte centrée sur l'utilisateur et orientée dans son sens de
   marche (cap GPS, boussole à l'arrêt), bouton « Recentrer », bandeau vert avec la flèche
   de la prochaine manœuvre, sa distance, la rue et le reste du chemin. Double tap sur la
   carte, appui sur la poignée ou glissé : carte en grand ou trajet en grand.
 - **Chemin piéton réel** : service d'itinéraire de la Géoplateforme IGN (gratuit, sans
-  clé), appelé par le téléphone ; recalculé à plus de 40 m d'écart ; 200 derniers
+  clé), appelé par le téléphone ; recalculé à plus de 30 m d'écart ; 200 derniers
   chemins en cache ; sans réseau, ligne droite. Position recalée sur le chemin à moins de
   25 m ; position réseau ignorée si le GPS a répondu il y a moins de 10 s.
 - Le vélo personnel et le Vélib s'ouvrent comme la marche (chemin IGN, guidage).
@@ -259,7 +264,10 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
 - **Info trafic** : pastilles « i » orange (perturbé) ou rouge (interrompu) sur les lignes,
   écran « État du trafic » avec le message officiel IDFM (bus seulement s'ils figurent
   dans les trajets affichés). Dernière info connue affichée sans réseau.
-- **Contournement** : quand une ligne d'un trajet est interrompue, l'app recalcule en
+- **Gares non desservies** : évitées à la montée et à la descente pour les recherches du
+  jour, et listées dans « État du trafic ». Des arrêts non desservis rendent la ligne
+  « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
+- **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
   l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
 - Rafraîchissement toutes les 30 s seulement quand l'écran est visible, arrêté en
   arrière-plan. Sans réseau ou quota épuisé : horaires théoriques, signalés comme tels.
@@ -384,7 +392,7 @@ lundi à 3 h 30 UTC) compile le GTFS IDFM en un paquet publié sur la release
 
 **Mise à jour dans l'app** : au plus une vérification par 20 h, en Wi-Fi par défaut
 (réseau mobile en option, ou forcé quand les horaires expirent dans moins de 3 jours),
-environ 10 Mo, empreintes vérifiées, installation atomique sans nouvelle version de
+environ 12 Mo, empreintes vérifiées, installation atomique sans nouvelle version de
 l'APK. Favoris et évitements suivent le changement de paquet. Réglages → Horaires : dates
 couvertes, « Vérifier maintenant », réseau mobile autorisé ou non. L'accueil prévient
 quand les horaires expirent.
@@ -452,7 +460,7 @@ Cargo compile le cœur Rust en bibliothèques `.so` (via `cargo-ndk`), Gradle g�
 liaisons Kotlin UniFFI, embarque le paquet de données de `out/` et assemble un APK par
 ABI (arm64-v8a, armeabi-v7a, x86_64). Outils : Rust et ses cibles Android, `cargo-ndk`,
 JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
-[README](../README.md#app-android).
+[guide de développement](DEVELOPPEMENT.md#app-android).
 
 | Workflow | Rôle |
 |---|---|
@@ -484,10 +492,10 @@ conditions réelles, puis la diffusion.
 | 1. Temps réel PRIM, perturbations et contournements | fait |
 | 2. Horaires hebdomadaires (routine automatique) | fait |
 | 3. Guidage, notifications et navigation à pied | fait |
-| 4. Vélib | en test |
-| 5. Affluence et placement dans la rame | en test |
-| 6. Carte hors ligne | en test |
-| 7. Export / import des données et badge forfait Navigo | en test |
+| 4. Vélib | fait |
+| 5. Affluence et placement dans la rame | fait |
+| 6. Carte hors ligne | fait |
+| 7. Export / import des données et badge forfait Navigo | fait |
 | 8. Finitions : interface et succès | fait |
 | 8. Finitions : écritures du relais et recherche plus rapide | à faire |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
