@@ -253,3 +253,60 @@ fn calendrier_de_32_jours() {
     assert!(!tt.trip_runs(0, 0, 32));
     assert!(carbogo_raptor::synth::check(&Params { days: 33, ..params }).is_err());
 }
+
+/// Recherche bornée par une heure d'arrivée : exactement les trajets de `route` qui
+/// arrivent à temps, et aucun s'il n'y en a pas.
+#[test]
+fn recherche_bornee_egale_la_recherche_filtree() {
+    let params = Params {
+        stops: 60,
+        routes: 25,
+        stops_per_route: (3, 8),
+        trips_per_route: (1, 12),
+        transfers_per_stop: 2,
+        days: 3,
+    };
+    let (mut kept, mut dropped) = (0, 0);
+    for seed in 0..40 {
+        let bytes = AlignedBytes::new(&network(&params, seed).to_bytes());
+        let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+        let mut raptor = Raptor::new(&tt);
+        let avoid = Avoid::none(&tt);
+        let mut rng = Rng::new(seed + 5000);
+        for _ in 0..25 {
+            let q = Query {
+                origins: vec![(rng.range(0, 60), rng.range(0, 5))],
+                targets: vec![(rng.range(0, 60), rng.range(0, 5))],
+                day: rng.range(0, 3),
+                depart: rng.range(0, 1400),
+                max_transfers: 6,
+            };
+            let all = raptor.route(&q, &avoid);
+            // Bornes autour de chaque arrivée, là où une erreur d'une minute se verrait.
+            for a in all.iter().map(|j| j.arrive).collect::<Vec<_>>() {
+                for deadline in [a - 1, a, a + 1] {
+                    let expected: Vec<u32> = all
+                        .iter()
+                        .map(|j| j.arrive)
+                        .filter(|&x| x <= deadline)
+                        .collect();
+                    let got = raptor.route_by(&q, &avoid, deadline);
+                    let arrivals: Vec<u32> = got.iter().map(|j| j.arrive).collect();
+                    assert_eq!(arrivals, expected, "graine {seed}, {q:?}, avant {deadline}");
+                    got.iter().for_each(|j| check_journey(&tt, &q, j));
+                    kept += expected.len();
+                    dropped += all.len() - expected.len();
+                }
+            }
+            // Départs suivants : mêmes trajets, sans ceux d'après la limite.
+            let last = q.depart + 60;
+            let mut expected = raptor.successive(&q, &avoid, 6);
+            expected.retain(|j| j.depart <= last);
+            assert_eq!(raptor.successive_from(&q, &avoid, 6, &all, last), expected);
+        }
+    }
+    assert!(
+        kept > 100 && dropped > 100,
+        "{kept} gardés, {dropped} écartés"
+    );
+}
