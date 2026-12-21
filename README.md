@@ -15,21 +15,22 @@ voiture. L'app n'a ni statistiques, ni collecte de
 données, ni services Google.
 
 <p align="center">
-  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="200">
-  <img src="docs/captures/02-rapide.png" alt="Onglet Rapide" width="200">
-  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="200">
-  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="200">
+  <img src="docs/captures/telephone-rapide.jpg" alt="Onglet Rapide : Gare Montparnasse vers Gare de Lyon en 21 min" width="200">
+  <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
 </p>
 <p align="center">
-  <img src="docs/captures/05-detail.png" alt="Détail d'un trajet" width="200">
-  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="200">
-  <img src="docs/captures/07-succes.png" alt="Succès" width="200">
+  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="160">
+  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="160">
+  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="160">
+  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="160">
+  <img src="docs/captures/07-succes.png" alt="Succès" width="160">
 </p>
 
-<sub>Captures de la version du 18/12/2026 (Nation → Gare Montparnasse, un lundi à
+<sub>En haut, l'app sur un téléphone le 21/12/2026 (Gare Montparnasse → Gare de Lyon).
+En bas, captures de la version du 18/12/2026 (Nation → Gare Montparnasse, un lundi à
 8 h 40), calculées par l'app sur les vrais horaires IDFM. L'historique de CO₂ et les
 succès sont des données d'exemple ; le Vélib n'était pas joignable pendant la capture.
-Pour les refaire : [docs/captures](#captures-décran).</sub>
+Pour refaire celles du bas : [Captures d'écran](#captures-décran).</sub>
 
 ## Fonctions
 
@@ -155,7 +156,7 @@ Pour les refaire : [docs/captures](#captures-décran).</sub>
   ouverte.
 
 **Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
-essais en conditions réelles, puis la diffusion ; les étapes 1 à 7 sont faites) :
+essais en conditions réelles, puis la diffusion ; voir l'état de chacune dans [Avancement](#avancement)) :
 
 1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
    automatiquement.
@@ -198,8 +199,9 @@ essais en conditions réelles, puis la diffusion ; les étapes 1 à 7 sont faite
 | 5. Affluence et placement dans la rame | en test |
 | 6. Carte hors ligne | en test |
 | 7. Export / import des données et badge forfait Navigo | en test |
-| 8. Finitions (interface, succès, écritures du relais, recherche plus rapide) | à faire |
-| 9. Essais en conditions réelles et comparaison | en cours |
+| 8. Finitions : interface et succès | fait |
+| 8. Finitions : écritures du relais et recherche plus rapide | à faire |
+| 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
 
 ## Organisation
@@ -361,7 +363,8 @@ Actions, artefact `apk`).
 
 ## Captures d'écran
 
-Les captures du README sont faites sans émulateur : `CapturesTest` lance la vraie app
+Les captures `telephone-*.jpg` viennent d'un vrai téléphone. Les autres captures du README
+sont faites sans émulateur : `CapturesTest` lance la vraie app
 sous Robolectric, avec le cœur Rust compilé pour l'ordinateur et le paquet de `out/`. La
 carte MapLibre ne s'affiche pas hors du téléphone : [`docs/captures/carte.mjs`](docs/captures/carte.mjs)
 peint ensuite dessous la carte hors ligne de la release `carte-v1` (MapLibre GL JS dans
