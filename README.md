@@ -34,164 +34,74 @@ Pour refaire celles du bas : [Captures d'écran](#captures-décran).</sub>
 
 ## Fonctions
 
-**Déjà dans l'app**
+Les règles de calcul et tous les détails sont dans la [spécification](docs/SPECIFICATION.md).
 
-- Tous les itinéraires possibles : métro, RER, Transilien, TER, tram, câble et tous les
-  bus, plus la marche, le vélo et le Vélib.
-- Trois onglets de recherche, avec « Partir à » ou « Arriver à » un jour et une heure
-  modifiables. Un trajet n'apparaît que dans un seul onglet :
-  - Rapide : le temps de trajet le plus court parmi les départs des 20 prochaines
+**Chercher un trajet**
+
+- Métro, RER, Transilien, TER, tram, câble et tous les bus, plus la marche, le vélo et
+  le Vélib. « Partir à » ou « Arriver à », au jour et à l'heure voulus.
+- Trois onglets, sans doublon entre eux :
+  - **Rapide** : le temps de trajet le plus court parmi les départs des 20 prochaines
     minutes ;
-  - Confort : les trajets avec moins de correspondances, ou au moins 3 min de marche
-    en moins, que le plus rapide ; l'onglet n'apparaît que s'il y en a ;
-  - Écolo : à pied, à vélo (12 km/h) ou en Vélib, puis les trajets mixtes (vélo
-    personnel ou marche jusqu'à une gare, puis transports, avec 30 min au plus de vélo
-    et de marche en tout, 2 min comptées pour garer le vélo).
-  Une feuille « Le plus écolo » signale le trajet en transport qui émet le moins de
-  CO₂. Chaque trajet se compare au premier de la liste : « + 6 min mais − 85 % de CO₂ »
-  ou « + 7 min · 2× plus de CO₂ ». Les trajets qui empruntent une ligne interrompue
-  passent à la fin, et les contournements évitent toutes les lignes interrompues.
-  Un trajet battu sur tous les plans (départ, arrivée, correspondances, marche, CO₂)
-  n'est pas proposé.
-- Tout le panneau des résultats défile ; sa poignée l'agrandit pour masquer la carte.
-- Prochains passages : un appui sur la ligne d'une étape (ou « Prochains passages »)
-  affiche les départs suivants de cette ligne et leur heure d'arrivée, comme dans
-  Citymapper.
-- Détail d'un trajet : un double tap (ou « Voir les arrêts ») sur une étape en véhicule
-  affiche tous les arrêts avec leur heure de passage, recalée sur le temps réel quand un
-  retard est annoncé au départ ; pendant le trajet, les arrêts passés sont grisés.
-- CO₂ économisé par rapport à la voiture sur chaque trajet, calculé hors ligne avec
-  les facteurs d'émission de l'ADEME (Base Empreinte). Compteur gardé uniquement sur
-  le téléphone, bilan par mois et par an avec des équivalences du quotidien.
-- Litres de prout (option, désactivée par défaut) : une unité ludique, avec la vache
-  qui pète, pour compter le CO₂ évité. Par convention de jeu, le prout compte comme du méthane pur, et un litre
-  vaut : 0,668 g de méthane à 20 °C × PRG100 27,0 (rapport AR6 du GIEC,
-  [GHG Protocol](https://ghgprotocol.org/sites/default/files/2024-08/Global-Warming-Potential-Values%20%28August%202024%29.pdf)),
-  soit environ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache.
-  Compteur de prout du jour face à la voiture et six succès (Petite vache, Vache verte,
-  Reine des prés, Troupeau, Pâturage sans moteur, Mois au vert).
-- Lignes, modes et gares à éviter, pour une recherche ou de façon permanente. Une
-  gare évitée n'est même pas traversée.
-- Choix des stations de départ et d'arrivée sur la carte. Un appui long sur la carte
-  en fait une destination.
-- Recherche de gares (sans accents) et d'adresses (Géoplateforme IGN), autour de moi
-  avec les prochains départs, favoris (Maison, Travail, trajets).
-- Gares Transilien hors Île-de-France marquées « hors forfait Navigo ». Chaque
-  trajet dit s'il est « couvert par le forfait Navigo » ; sinon le badge nomme la
-  première gare hors forfait où il passe (montée, gares desservies ou descente), d'après
-  les zones tarifaires du GTFS. Ce n'est pas la grille tarifaire officielle.
-- Export et import (en test) : dans Réglages, favoris, éléments à éviter, réglages,
-  compteur de CO₂ et succès partent dans un fichier JSON choisi avec le sélecteur de
-  fichiers d'Android (aucune permission). Les gares y sont notées par leurs zones
-  d'arrêt IDFM et les lignes par leur identifiant, pour rester valables d'un paquet
-  horaires à l'autre. L'import ajoute aux données du téléphone sans rien effacer et
-  reprend les réglages du fichier. La clé PRIM personnelle n'est jamais exportée.
-- Marche guidée (en test) : position en direct sur la carte pendant « Y aller », vrai
-  chemin piéton dans les rues (service d'itinéraire de la Géoplateforme IGN, gratuit,
-  sans clé), recalculé si l'on s'en écarte de plus de 40 m. Les 200 derniers chemins
-  restent en cache sur le téléphone ; sans réseau, la ligne droite reste affichée.
-- Temps réel (en test) : état du prochain départ (« à l'heure », « retardé 22:50 »,
-  « supprimé ») et prochains passages en direct sur chaque étape ; pastilles « i »
-  orange (perturbé) ou rouge (interrompu) sur les lignes, écran « État du trafic »
-  avec le message officiel IDFM, et trajet de contournement proposé en tête de liste
-  quand une ligne est interrompue. Par le [relais gratuit](relay/README.md), ou avec sa
-  propre clé PRIM (Réglages → Temps réel, chiffrée sur le téléphone).
-- Horaires de la semaine (en test) : chaque lundi, une routine GitHub Actions publie
-  un nouveau paquet de 14 jours ; l'app le télécharge toute seule (Wi-Fi par défaut,
-  environ 10 Mo, empreintes vérifiées) sans nouvelle version de l'APK. Favoris et
-  évitements sont conservés. Réglages → Horaires : dates couvertes, « Vérifier
-  maintenant », réseau mobile autorisé ou non.
-- Guidage (en test) : pendant « Y aller », la consigne en cours (« Métro 4 direction
-  Porte de Clignancourt · Descends à Strasbourg–Saint-Denis dans 3 arrêts ») en haut du
-  trajet et dans une notification permanente, même écran éteint. Alertes qui sonnent :
-  départ dans 2 min, puis « Descends à la prochaine » avec la correspondance suivante.
-  Calcul hors ligne à partir des horaires (sous terre) et du GPS (en surface).
-  Dans un train, un métro ou un bus (ou au-delà de 20 km/h), le GPS ne sert qu'à
-  compter les arrêts : jamais de « trajet quitté », et une position toutes les 30 s
-  seulement, puis GPS précis 2 min avant la descente et à pied. À pied, un écart
-  affiche « Tu t'es écarté du trajet : recalculer ? » au lieu d'un recalcul imposé.
-- Navigation à pied : carte centrée sur toi et orientée dans ton sens de marche
-  (cap GPS, boussole à l'arrêt), bouton « Recentrer » si tu la déplaces, panneau du
-  bas réduit. Un double tapotement sur la carte, un appui sur la poignée du panneau ou
-  un glissé vers le haut ou le bas fait passer de la carte en grand au trajet en grand,
-  et inversement. Bandeau vert : flèche de la prochaine manœuvre, distance, rue (étapes
-  du service piéton IGN) et reste du chemin. Position posée sur le chemin à moins de
-  25 m ; une position réseau est ignorée si le GPS a répondu il y a moins de 10 s.
-- Vélo et Vélib (en test), dans l'onglet Écolo : le Vélo (vélo personnel, 12 km/h, plus
-  2 min pour le détacher et l'attacher) s'ouvre comme la marche, avec le chemin IGN et
-  le guidage. Le Vélib choisit les stations à
-  moins de 800 m de chaque bout, avec des vélos (mécaniques ou électriques) au départ
-  et des places libres à l'arrivée, d'après le flux GBFS public de Vélib Métropole lu
-  directement par le téléphone (stations gardées un jour, disponibilités relues chaque
-  minute, licence ODbL). Conventions : 1 min pour prendre le vélo et 1 min pour le
-  rendre, 3 min de plus si la station n'a qu'un vélo ou qu'une place.
-- Départs : voie ou quai et, quand l'exploitant l'indique, train long ou court,
-  d'après les passages en direct PRIM.
-- Carte hors ligne (en test, en option) : Réglages → Carte hors ligne télécharge la
-  carte de l'Île-de-France (taille affichée avant), qui s'affiche ensuite sans réseau ;
-  plus aucune tuile n'est demandée en ligne. Construite chaque mois par la CI à partir
-  d'OpenStreetMap (extraits Geofabrik de l'Île-de-France et des régions voisines, tuiles vectorielles PMTiles au schéma
-  OpenMapTiles avec Planetiler), avec le même style Liberty d'OpenFreeMap que la
-  carte en ligne, ses polices et ses pictogrammes. Vérifiée chaque semaine, en Wi-Fi
-  sauf si le réseau mobile est autorisé. Elle couvre toutes les gares desservies, y
-  compris hors Île-de-France (Épernon, Creil, Château-Thierry…), plus environ 5 km.
-  Désactiver l'option supprime la carte du téléphone.
-- Affluence estimée (en test) : pour chaque étape en train, métro ou tram, la foule
-  attendue à la gare de montée et la gare la plus chargée du parcours, de « calme » à
-  « très chargée ». Calcul : entrées validées par jour (moyenne par type de jour :
-  semaine, samedi, dimanche et fêtes) × part de chaque heure dans le profil horaire de
-  la gare, d'après les validations du réseau ferré publiées chaque trimestre par
-  Île-de-France Mobilités. Niveau retenu : le plus bas de deux échelles, l'une par
-  rapport à toutes les gares (50e, 80e et 95e centiles des heures de semaine de 6 h à
-  22 h), l'autre par rapport à l'heure de pointe de la gare en semaine (moins de 30 %,
-  60 %, 85 % de ce pic). Ainsi une grande gare n'est pas « très chargée » toute la
-  journée, ni une petite gare à son heure de pointe. Ce sont des entrées en gare, pas
-  l'occupation des trains, qui n'est pas une donnée ouverte. Les arrêts de tram n'ont
-  pas de comptage publié avec le réseau ferré : pas d'affluence pour eux.
-- Placement dans la rame (en test) : avant une correspondance, « monte plutôt en tête,
-  au milieu ou en queue de rame », en comparant dans le sens de marche la position du
-  quai de descente et celle du quai de la ligne suivante (positions moyennes des arrêts
-  du GTFS). Au milieu si l'écart est sous 20 m (métro, tram) ou 50 m (RER, train). Pas
-  de conseil pour la dernière descente : les sorties des gares ne sont pas une donnée
-  ouverte.
+  - **Confort** : moins de correspondances ou moins de marche ; l'onglet n'apparaît que
+    s'il apporte quelque chose ;
+  - **Écolo** : à pied, à vélo, en Vélib, ou vélo ou marche jusqu'à une gare puis
+    transports.
+- Une feuille « Le plus écolo » signale le trajet en transport qui émet le moins de CO₂,
+  et les trajets se comparent : « + 6 min mais − 85 % de CO₂ ».
+- Départ et arrivée : gare, adresse, position, favori ou point choisi sur la carte.
+- Lignes, modes et gares à éviter, pour une recherche ou de façon permanente.
 
-**Feuille de route, dans l'ordre** (toutes les fonctionnalités d'abord, puis des
-essais en conditions réelles, puis la diffusion ; voir l'état de chacune dans [Avancement](#avancement)) :
+**Voir le détail**
 
-1. Temps réel PRIM (via un relais gratuit), perturbations et contournements proposés
-   automatiquement.
-2. Horaires mis à jour chaque semaine par une routine automatique (GitHub Actions),
-   sans nouvelle version de l'app.
-3. Guidage et notifications : départ, correspondance, « Descends à la prochaine ».
-4. Vélib (disponibilités en direct). Le vélo personnel se gère comme la marche.
-5. Affluence estimée et conseil de placement dans la rame.
-6. Carte hors ligne en option.
-7. Export et import des données, badge « couvert par le forfait Navigo ».
-8. Finitions : retouches de l'interface (boutons), vérification du système de succès,
-   relais qui ne réécrit l'info trafic que si elle a changé, et recherche plus rapide
-   (alternatives calculées en parallèle, « Arriver à » par une recherche à rebours,
-   Range RAPTOR pour les départs suivants, puis élagage des correspondances).
-9. Essais en conditions réelles, dont une comparaison avec une autre application
-   d'itinéraires sur les mêmes trajets.
-10. Diffusion : première version signée sur GitHub Releases, puis publication sur
-    F-Droid.
+- Tous les arrêts avec leur heure de passage, et les prochains passages de la ligne avec
+  l'heure d'arrivée.
+- Affluence estimée et conseil de placement dans la rame avant une correspondance.
+- Badge « Couvert par le forfait Navigo », ou nom de la première gare hors forfait.
+
+**Se laisser guider (« Y aller »)**
+
+- Consigne en cours à l'écran et dans une notification, même écran éteint, avec les
+  alertes « départ dans 2 min » et « Descends à la prochaine ».
+- À pied et à vélo : carte orientée dans le sens de la marche, prochaine manœuvre et nom
+  de la rue. Hors du chemin (plus de 30 m), l'itinéraire est recalculé depuis la position,
+  de préférence devant soi, sans demi-tour imposé. Loin du trajet, l'app propose de
+  recalculer.
+
+**Suivre le trafic**
+
+- Prochains départs en direct (à l'heure, retardé, supprimé), voie et longueur du train
+  quand elles sont connues.
+- Lignes perturbées ou interrompues, avec le message officiel d'Île-de-France Mobilités
+  et un contournement si toute la ligne est coupée.
+- Gares non desservies évitées dans les recherches du jour et listées dans « État du
+  trafic ».
+- Passe par le [relais gratuit](relay/README.md) ou par sa propre clé PRIM.
+
+**Compter le CO₂ évité**
+
+- Économie par rapport à la voiture sur chaque trajet (facteurs de l'ADEME), bilan par
+  mois et par an, et six succès. Tout reste sur le téléphone.
+- En option, le compteur en « litres de prout », avec sa vache.
+
+**Garder ses données, avec ou sans réseau**
+
+- Horaires de 14 jours dans le téléphone, mis à jour chaque semaine (environ 12 Mo, en
+  Wi-Fi par défaut).
+- Carte de l'Île-de-France hors ligne, en option (environ 275 Mo).
+- Favoris, réglages, compteur et succès exportables et importables dans un fichier.
+
+Le réseau ne sert qu'au temps réel, aux adresses, au chemin dans les rues, au Vélib, à la
+carte en ligne et aux mises à jour.
 
 ## Avancement
 
+L'app a été testée en conditions réelles par 3 testeurs (décembre 2026) : le design et les
+corrections sont validés.
+
 | Étape | État |
 |---|---|
-| Builder GTFS et mesures | fait |
-| RAPTOR sur PC | fait |
-| Squelette Android (carte, recherche, calcul hors ligne) | fait |
-| Favoris, GPS, évitements, nouvelle interface | fait |
-| Quota PRIM augmenté par IDFM | fait |
-| Nouvel écran de résultats (liste « Suggérés », filtres) | fait |
-| Choix des stations sur la carte | fait |
-| Renommage CarboGO | fait |
-| Localisation instantanée | fait |
-| CO₂ économisé, « Y aller » et recalcul du trajet | fait |
-| Onglets Rapide / Confort / Écolo, feuille « Le plus écolo », litres de prout, succès | fait |
-| Marche guidée en temps réel | fait |
+| Calcul d'itinéraire, carte, favoris, évitements, CO₂, onglets, succès | fait |
 | 1. Temps réel PRIM, perturbations et contournements | fait |
 | 2. Horaires hebdomadaires (routine automatique) | fait |
 | 3. Guidage, notifications et navigation à pied | fait |
@@ -203,6 +113,9 @@ essais en conditions réelles, puis la diffusion ; voir l'état de chacune dans 
 | 8. Finitions : écritures du relais et recherche plus rapide | à faire |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases, puis F-Droid | à faire |
+
+Ensuite : la [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md), encore à l'état de
+spécification.
 
 ## Organisation
 
@@ -234,7 +147,7 @@ les validations IDFM du réseau ferré avec
 [`.github/scripts/telecharger-validations.sh`](.github/scripts/telecharger-validations.sh)
 (huit fichiers CSV trimestriels ; sans eux, le paquet n'a simplement pas d'affluence).
 
-Le dossier `out/` contient (tailles du 11/12/2026 : 1,5 Mo + 7,9 Mo compressés) :
+Le dossier `out/` contient (tailles du 21/12/2026 : 4,1 Mo + 7,6 Mo compressés) :
 
 | Fichier | Contenu |
 |---|---|
@@ -337,7 +250,7 @@ trouver le départ le plus tardif.
 | Châtelet → Versailles (château) | 8 h | 5 | 297 ms | 1 148 ms |
 | | 18 h | 5 | 341 ms | 995 ms |
 
-Les optimisations prévues sont à l'étape 8 de la feuille de route.
+Les optimisations prévues sont à l'étape 8 de l'[avancement](#avancement).
 
 ## App Android
 
