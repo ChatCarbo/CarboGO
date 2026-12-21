@@ -492,10 +492,10 @@ conditions réelles, puis la diffusion.
 | 1. Temps réel PRIM, perturbations et contournements | fait |
 | 2. Horaires hebdomadaires (routine automatique) | fait |
 | 3. Guidage, notifications et navigation à pied | fait |
-| 4. Vélib | en test |
-| 5. Affluence et placement dans la rame | en test |
-| 6. Carte hors ligne | en test |
-| 7. Export / import des données et badge forfait Navigo | en test |
+| 4. Vélib | fait |
+| 5. Affluence et placement dans la rame | fait |
+| 6. Carte hors ligne | fait |
+| 7. Export / import des données et badge forfait Navigo | fait |
 | 8. Finitions : interface et succès | fait |
 | 8. Finitions : écritures du relais et recherche plus rapide | à faire |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
