@@ -6,7 +6,8 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 
 [triggers]
-# Info trafic toutes les 2 minutes (720 appels PRIM par jour).
+# Info trafic toutes les 2 minutes ; entre 1 h et 5 h (Paris), src/index.js n'en garde
+# qu'une sur cinq (624 appels PRIM par jour).
 crons = ["*/2 * * * *"]
 
 [[r2_buckets]]
