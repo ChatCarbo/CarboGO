@@ -2,6 +2,8 @@
 #
 #   construire : APK de release, sans la clé
 #   essayer    : signé avec une clé jetable, l'app est ouverte sur un émulateur
+#   fdroid     : construit comme F-Droid (sans horaires embarqués) et essaie le premier
+#                lancement ; sur les pull requests seulement
 #   signer     : attend l'accord demandé par l'environnement « signature », signe avec la
 #                vraie clé et prépare un BROUILLON de release ; rien n'est public tant que
 #                le brouillon n'est pas publié à la main sur GitHub
@@ -18,6 +20,7 @@ on:
       - ".github/scripts/essayer-apk.sh"
       - "android/app/build.gradle.kts"
       - "android/app/proguard-rules.pro"
+      - "docs/fdroid/**"
 
 concurrency:
   group: version-${{ github.ref }}
@@ -119,6 +122,36 @@ jobs:
         with:
           name: essai-emulateur
           path: emulateur
+
+  fdroid:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 30.0.16248370
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Outils de la recette (mêmes versions que docs/fdroid)
+        run: |
+          recette=docs/fdroid/io.github.chatcarbo.carbogo.yml
+          rust=$(sed -n 's/.*rustup default //p' "$recette" | head -1)
+          ndk=$(sed -n 's/^ *- cargo install cargo-ndk@\([^ ]*\).*/\1/p' "$recette" | head -1)
+          rustup default "$rust"
+          rustup target add x86_64-linux-android
+          cargo install "cargo-ndk@$ndk" --locked
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" < <(yes 2> /dev/null) > /dev/null
+      - name: APK sans horaires
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cd android && ./gradlew --no-daemon assembleRelease -Pcarbogo.abis=x86_64
+      - name: Premier lancement sur un émulateur
+        timeout-minutes: 20
+        env:
+          CLE_JETABLE: 1
+        run: |
+          bash .github/scripts/signer-apk.sh android/app/build/outputs/apk/release essai fdroid
+          bash .github/scripts/essayer-apk.sh essai/CarboGO-fdroid-x86_64.apk emulateur sans-horaires
 
   signer:
     needs: [construire, essayer]

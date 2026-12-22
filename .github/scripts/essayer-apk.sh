@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Installe un APK de release sur un émulateur, ouvre l'app et vérifie qu'elle ne plante pas
 # (R8 peut retirer du code appelé par réflexion : JNA, UniFFI, MapLibre).
-# essayer-apk.sh <apk x86_64> <dossier de sortie>
+# essayer-apk.sh <apk x86_64> <dossier de sortie> [sans-horaires]
+# « sans-horaires » : version F-Droid, on appuie d'abord sur « Télécharger les horaires ».
 set -euo pipefail
-apk=$1 out=$2
+apk=$1 out=$2 mode=${3:-}
 pkg=io.github.chatcarbo.carbogo
 image="system-images;android-34;default;x86_64"
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -23,6 +24,15 @@ timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sle
 "$adb" logcat -c
 "$adb" shell am start -W -n "$pkg/.MainActivity"
 sleep 40
+if [ "$mode" = sans-horaires ]; then
+  "$adb" shell uiautomator dump /sdcard/premier.xml > /dev/null
+  "$adb" pull /sdcard/premier.xml "$out/premier.xml" > /dev/null
+  zone=$(grep -o 'text="Télécharger les horaires"[^>]*bounds="[^"]*"' "$out/premier.xml" | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
+  [ -n "$zone" ] || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
+  read -r x1 y1 x2 y2 <<< "$zone"
+  "$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+  sleep 60
+fi
 "$adb" logcat -d > "$out/journal.txt"
 "$adb" exec-out screencap -p > "$out/ecran.png"
 "$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null || true

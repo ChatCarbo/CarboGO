@@ -209,6 +209,20 @@ conversation, ni dans un ticket.
 
 L'empreinte du certificat, dans les notes, doit rester la même d'une version à l'autre.
 
+## F-Droid
+
+F-Droid construit l'app lui-même, à partir du tag `v<version>`. Sa version n'embarque pas
+d'horaires : ils changent chaque semaine et seraient périmés avant la publication. L'app
+propose de les télécharger au premier lancement.
+
+- Recette, à proposer dans [fdroiddata](https://gitlab.com/fdroid/fdroiddata) :
+  [`docs/fdroid/io.github.chatcarbo.carbogo.yml`](fdroid/io.github.chatcarbo.carbogo.yml).
+  Sans `carbogo.relayUrl=…` dans `gradleprops`, le temps réel demande une clé PRIM personnelle.
+- Textes et images de la fiche : `fastlane/metadata/android/`. À chaque version, ajouter un
+  fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1, 2 ou 3>.txt`).
+- Le job `fdroid` du workflow **Version signée** construit l'app avec les versions de Rust et
+  de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur.
+
 ## Captures d'écran
 
 Les captures `telephone-*.jpg` viennent d'un vrai téléphone. Les autres captures du README

@@ -27,8 +27,8 @@ android {
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
         fun conf(env: String, prop: String): String =
@@ -159,7 +159,7 @@ val copyData = tasks.register<Copy>("copyData") {
     into(dataAssetsDir.map { it.dir("data") })
     doFirst {
         if (!File(dataDir, "manifest.json").exists()) {
-            logger.warn("CarboGo : aucun paquet de données dans ${dataDir.path} ; l'app affichera « données absentes ».")
+            logger.warn("CarboGo : aucun paquet de données dans ${dataDir.path} ; l'app proposera de les télécharger au premier lancement.")
         }
     }
 }
