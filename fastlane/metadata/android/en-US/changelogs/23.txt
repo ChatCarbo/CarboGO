@@ -1,0 +1,1 @@
+Timetables can be downloaded on first launch when the installed version does not include them (F-Droid).

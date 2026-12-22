@@ -491,6 +491,26 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Premier lancement d'une version sans paquet horaires (F-Droid) : télécharge celui
+     * de la semaine puis ouvre le cœur. L'appui sur le bouton vaut accord sur réseau mobile.
+     */
+    fun downloadFirstData() {
+        if (dataJob?.isActive == true || core != null) return
+        dataJob = viewModelScope.launch {
+            _state.update { it.copy(dataBusy = true, dataNote = null) }
+            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true) }
+            if (outcome is DataUpdater.Outcome.Ready) {
+                prefs.dataCheckedAt = System.currentTimeMillis()
+                load(null)
+                _state.update { it.copy(dataBusy = false, dataNote = if (core == null) "Horaires illisibles : réessayez" else null) }
+            } else {
+                val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: "aucun paquet pour cette version"
+                _state.update { it.copy(dataBusy = false, dataNote = "Téléchargement impossible : $why") }
+            }
+        }
+    }
+
     /** Installe tout de suite si rien n'est en cours, sinon au prochain retour à l'accueil. */
     private fun onDataReady() {
         val s = _state.value

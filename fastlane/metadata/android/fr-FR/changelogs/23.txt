@@ -1,0 +1,1 @@
+Les horaires peuvent être téléchargés au premier lancement quand la version installée n'en contient pas (F-Droid).

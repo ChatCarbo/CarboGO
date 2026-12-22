@@ -1,0 +1,14 @@
+CarboGO plans trips across the whole Paris region (Île-de-France), directly on your phone. No ads, no data collection, no Google services. The app is in French.
+
+* Every mode: metro, RER, suburban trains, trams, cable car, buses, walking, cycling and Vélib bike sharing.
+* Three tabs: fastest, most comfortable (fewer changes or less walking) and greenest.
+* CO₂ saved compared with driving, with summaries and achievements.
+* Step-by-step guidance, with a "get off at the next stop" alert.
+* Real time: next departures, disruptions and detours.
+* Lines, modes and stations to avoid.
+* Estimated crowding and advice on where to board the train.
+* Optional offline map.
+
+On first launch the app offers to download the timetables (about 12 MB). Trip planning then works offline, and timetables are updated every week.
+
+The online map, address search, walking routes, Vélib and real time need an Internet connection.

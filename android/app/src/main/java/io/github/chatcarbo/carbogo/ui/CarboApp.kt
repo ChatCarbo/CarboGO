@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -127,7 +128,21 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     when {
         s.loading -> Splash { CircularProgressIndicator(color = Forest) }
         s.noData -> Splash {
-            Text("Données absentes : cette version a été compilée sans paquet horaires.", Modifier.padding(24.dp))
+            // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
+            Text(
+                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires d'Île-de-France " +
+                    "(environ 12 Mo). Ils seront ensuite mis à jour chaque semaine.",
+                fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            if (s.dataBusy) {
+                CircularProgressIndicator(color = Forest)
+            } else {
+                Button(onClick = vm::downloadFirstData) { Text("Télécharger les horaires") }
+            }
+            s.dataNote?.let {
+                Text(it, fontSize = 14.sp, color = AlertRed, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
+            }
         }
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides s.lineAlerts) { BoxWithConstraints(Modifier.fillMaxSize()) {
             // Pendant le suivi, le panneau du détail se réduit pour laisser voir la carte centrée.

@@ -1,0 +1,81 @@
+# Brouillon de la fiche F-Droid, à proposer dans fdroiddata (metadata/io.github.chatcarbo.carbogo.yml).
+AntiFeatures:
+  NonFreeNet:
+    en-US: Real-time data and disruptions come from Île-de-France Mobilités, whose
+      service is not free software.
+Categories:
+  - Navigation
+  - Public Transport
+License: AGPL-3.0-or-later
+AuthorName: ChatCarbo
+SourceCode: https://github.com/ChatCarbo/CarboGO
+IssueTracker: https://github.com/ChatCarbo/CarboGO/issues
+Changelog: https://github.com/ChatCarbo/CarboGO/releases
+
+AutoName: CarboGO
+
+RepoType: git
+Repo: https://github.com/ChatCarbo/CarboGO.git
+
+Builds:
+  - versionName: 1.0.1
+    versionCode: 21
+    commit: v1.0.1
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential rustup
+    gradle:
+      - yes
+    prebuild:
+      - rustup default 1.100.1
+      - rustup target add armv7-linux-androideabi
+      - cargo install cargo-ndk@4.1.2 --locked
+    ndk: 30.0.16248370
+    gradleprops:
+      - carbogo.abis=armeabi-v7a
+
+  - versionName: 1.0.1
+    versionCode: 22
+    commit: v1.0.1
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential rustup
+    gradle:
+      - yes
+    prebuild:
+      - rustup default 1.100.1
+      - rustup target add aarch64-linux-android
+      - cargo install cargo-ndk@4.1.2 --locked
+    ndk: 30.0.16248370
+    gradleprops:
+      - carbogo.abis=arm64-v8a
+
+  - versionName: 1.0.1
+    versionCode: 23
+    commit: v1.0.1
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential rustup
+    gradle:
+      - yes
+    prebuild:
+      - rustup default 1.100.1
+      - rustup target add x86_64-linux-android
+      - cargo install cargo-ndk@4.1.2 --locked
+    ndk: 30.0.16248370
+    gradleprops:
+      - carbogo.abis=x86_64
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+VercodeOperation:
+  - 10 * %c + 1
+  - 10 * %c + 2
+  - 10 * %c + 3
+UpdateCheckData: android/app/build.gradle.kts|versionCode = (\d+)|.|versionName =
+  "(.+)"
+CurrentVersion: 1.0.1
+CurrentVersionCode: 23

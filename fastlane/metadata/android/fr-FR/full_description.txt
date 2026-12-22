@@ -1,0 +1,14 @@
+CarboGO calcule vos trajets dans toute l'Île-de-France, directement sur le téléphone. Ni publicité, ni collecte de données, ni services Google.
+
+* Tous les transports : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et Vélib.
+* Trois onglets : Rapide, Confort (moins de correspondances ou de marche) et Écolo.
+* CO₂ économisé par rapport à la voiture, avec bilans et succès.
+* Guidage « Y aller », avec l'alerte « Descends à la prochaine ».
+* Temps réel : prochains passages, perturbations et contournements.
+* Lignes, modes et gares à éviter.
+* Affluence estimée et conseil de placement dans la rame.
+* Carte hors ligne en option.
+
+Au premier lancement, l'app propose de télécharger les horaires (environ 12 Mo). La recherche fonctionne ensuite sans réseau, et les horaires sont mis à jour chaque semaine.
+
+La carte en ligne, les adresses, les chemins à pied, Vélib et le temps réel ont besoin d'Internet.
