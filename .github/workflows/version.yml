@@ -1,15 +1,18 @@
-# Version de CarboGO pour Google Play, lancée à la main sur main (onglet Actions > Version signée).
+# Version de CarboGO, lancée à la main sur main (onglet Actions > Version signée) : APK signés
+# pour GitHub et AAB pour Google Play, à partir du même code.
 #
-#   construire : AAB de Google Play et APK d'essai du même code (src/play), sans la clé
-#   essayer    : l'APK d'essai, signé avec une clé jetable, est ouvert sur un émulateur
+#   construire : APK de release (un par ABI), AAB et APK d'essai de Google Play (src/play), sans la clé
+#   essayer    : l'APK de GitHub et celui de Google Play, signés avec une clé jetable, sont
+#                ouverts chacun sur un émulateur
 #   fdroid     : construit comme F-Droid (sans horaires embarqués) et essaie le premier
 #                lancement ; sur les pull requests seulement
-#   signer     : attend l'accord demandé par l'environnement « signature », signe l'AAB (fichier
-#                « aab-google-play » de l'exécution, à envoyer à la main dans la Play Console) et
-#                prépare un BROUILLON de release sans APK ; le publier crée le tag v<version>,
-#                dont F-Droid a besoin
+#   signer     : attend l'accord demandé par l'environnement « signature », puis signe tout :
+#                - les APK vont dans un BROUILLON de release ; le publier les rend publics et
+#                  crée le tag v<version>, dont F-Droid a besoin
+#                - l'AAB est un fichier de l'exécution (« aab-google-play »), à envoyer à la main
+#                  dans la Play Console ; la clé y sert de clé d'importation, Google signe
+#                  l'app installée avec la sienne
 #
-# La clé sert de clé d'importation : Google signe l'app installée avec la sienne.
 # Sur une pull request qui touche à la construction : construire et essayer seulement.
 # La clé n'est lue que par « signer », qui ne lance ni Gradle, ni Cargo, ni action tierce.
 name: Version signée
@@ -69,15 +72,20 @@ jobs:
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
           cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
-      - name: AAB et APK d'essai, non signés
+      - name: APK, AAB et APK d'essai, non signés
         env:
           CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e
-          ./gradlew --no-daemon testDebugUnitTest bundlePlay assemblePlay -Pcarbogo.play 2>&1 | tee ../build.log
+          # Deux lancements : un APK par ABI pour GitHub, tout en un pour Google Play.
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
+          if [ "$status" -eq 0 ]; then
+            ./gradlew --no-daemon bundlePlay assemblePlay -Pcarbogo.play 2>&1 | tee ../build.log
+            status=${PIPESTATUS[0]}
+          fi
           if [ "$status" -ne 0 ]; then
             msg=$( (grep -E "^e: |error:|Missing class" ../build.log | head -40; grep -A15 "What went wrong" ../build.log | head -50) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=Échec de la compilation Android::$msg"
@@ -91,21 +99,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk-non-signes
+          path: android/app/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-play-non-signe
           path: android/app/build/outputs/apk/play/*-unsigned.apk
           if-no-files-found: error
       - name: Correspondance R8 (pour lire un rapport de plantage)
         uses: actions/upload-artifact@v4
         with:
           name: mapping-r8
-          path: android/app/build/outputs/mapping/play/mapping.txt
+          path: android/app/build/outputs/mapping/*/mapping.txt
 
   essayer:
     needs: construire
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: github, source: apk-non-signes, fichier: x86_64 }
+          - { version: google-play, source: apk-play-non-signe, fichier: play }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apk-non-signes, path: non-signes }
+        with: { name: "${{ matrix.source }}", path: non-signes }
       - name: Signer avec une clé jetable
         env:
           CLE_JETABLE: 1
@@ -113,7 +132,7 @@ jobs:
         run: bash .github/scripts/signer-apk.sh non-signes essai "$VERSION-essai"
       - uses: actions/upload-artifact@v4
         with:
-          name: apk-essai
+          name: apk-essai-${{ matrix.version }}
           path: essai/*.apk
       - name: Codes de version
         run: |
@@ -125,11 +144,11 @@ jobs:
         timeout-minutes: 20
         env:
           VERSION: ${{ needs.construire.outputs.version }}
-        run: bash .github/scripts/essayer-apk.sh "essai/CarboGO-$VERSION-essai-play.apk" emulateur
+        run: bash .github/scripts/essayer-apk.sh "essai/CarboGO-$VERSION-essai-${{ matrix.fichier }}.apk" emulateur
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: essai-emulateur
+          name: essai-emulateur-${{ matrix.version }}
           path: emulateur
 
   fdroid:
@@ -172,6 +191,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        with: { name: apk-non-signes, path: non-signes }
+      - name: Signer les APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.construire.outputs.version }}
+        run: bash .github/scripts/signer-apk.sh non-signes signes "$VERSION"
+      - uses: actions/download-artifact@v4
         with: { name: aab-non-signe, path: aab }
       - name: Signer l'AAB de Google Play
         env:
@@ -192,10 +219,14 @@ jobs:
           cat > notes.md <<FIN
           Trajets en Île-de-France, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
 
-          Cette version est diffusée par Google Play. Il n'y a pas d'APK à télécharger ici.
+          **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\` pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits. \`x86_64\` : émulateurs et certains Chromebooks.
 
-          Données : Île-de-France Mobilités, © contributeurs OpenStreetMap.
+          **Mise à jour** : ces APK ont la même signature que la 1.0.0 et la 1.0.1 et s'installent normalement par-dessus. Si Android refuse, exporter ses données (Réglages > Sauvegarde), désinstaller, installer, puis importer. Même démarche pour passer à la version de Google Play ou en revenir : elle a une autre signature.
+
+          Empreinte SHA-256 du certificat de signature : \`$(cat signes/empreinte-certificat.txt)\`
+
+          Données : Île-de-France Mobilités (Licence Mobilités), © contributeurs OpenStreetMap.
           FIN
-          gh release create "v$VERSION" --draft \
+          gh release create "v$VERSION" signes/*.apk signes/SHA256SUMS.txt --draft \
             --target "$GITHUB_SHA" --title "CarboGO $VERSION" --notes-file notes.md
-          echo "AAB signé : fichier « aab-google-play » de cette exécution, à envoyer dans la Play Console. Brouillon de release à publier une fois la version essayée : il crée le tag v$VERSION." >> "$GITHUB_STEP_SUMMARY"
+          echo "APK signés : dans le brouillon de release, à essayer puis à publier (crée le tag v$VERSION). AAB signé : fichier « aab-google-play » de cette exécution, à envoyer dans la Play Console." >> "$GITHUB_STEP_SUMMARY"

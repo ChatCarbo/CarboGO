@@ -65,7 +65,7 @@ android {
         }
     }
 
-    // Un APK par ABI : plus petit à télécharger (F-Droid).
+    // Un APK par ABI : plus petit à télécharger (F-Droid et GitHub Releases).
     splits {
         abi {
             isEnable = !play

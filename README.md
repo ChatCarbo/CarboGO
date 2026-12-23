@@ -45,7 +45,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Itinéraires, onglets, CO₂, succès, guidage, temps réel, horaires hebdomadaires | fait |
 | Vélib, affluence, carte hors ligne, export / import, badge Navigo | fait |
 | Recherche plus rapide, relais plus économe | fait |
-| Version signée sur GitHub | [1.0.1 publiée](https://github.com/ChatCarbo/CarboGO/releases/latest), les suivantes sur Google Play |
+| Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) | spécification |

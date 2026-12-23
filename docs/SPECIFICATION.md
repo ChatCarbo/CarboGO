@@ -474,7 +474,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 |---|---|
 | `rust.yml` | tests Rust, clippy |
 | `android.yml` | tests unitaires Kotlin et APK de debug à chaque push |
-| `version.yml` | AAB signé pour Google Play et brouillon de release, à la demande |
+| `version.yml` | APK signés en brouillon de release et AAB signé pour Google Play, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
 | `carte.yml` | carte hors ligne chaque mois (release `carte-v1`) |
