@@ -4,7 +4,9 @@
 
 use carbogo_raptor::format::AlignedBytes;
 use carbogo_raptor::synth::{Params, Rng, network};
-use carbogo_raptor::{Avoid, Leg, Query, Raptor, Timetable};
+use carbogo_raptor::{
+    Avoid, Bound, Leg, Query, Raptor, ReverseTransfers, Timetable, latest_departure,
+};
 
 const INF: u32 = u32::MAX;
 
@@ -290,7 +292,7 @@ fn recherche_bornee_egale_la_recherche_filtree() {
                         .map(|j| j.arrive)
                         .filter(|&x| x <= deadline)
                         .collect();
-                    let got = raptor.route_by(&q, &avoid, deadline);
+                    let got = raptor.route_by(&q, &avoid, Bound::by(deadline));
                     let arrivals: Vec<u32> = got.iter().map(|j| j.arrive).collect();
                     assert_eq!(arrivals, expected, "graine {seed}, {q:?}, avant {deadline}");
                     got.iter().for_each(|j| check_journey(&tt, &q, j));
@@ -302,11 +304,104 @@ fn recherche_bornee_egale_la_recherche_filtree() {
             let last = q.depart + 60;
             let mut expected = raptor.successive(&q, &avoid, 6);
             expected.retain(|j| j.depart <= last);
-            assert_eq!(raptor.successive_from(&q, &avoid, 6, &all, last), expected);
+            assert_eq!(
+                raptor.successive_from(&q, &avoid, 6, &all, last, Bound::NONE),
+                expected
+            );
         }
     }
     assert!(
         kept > 100 && dropped > 100,
         "{kept} gardés, {dropped} écartés"
+    );
+}
+
+/// Recherche inversée : le départ trouvé est celui de la recherche normale essayée
+/// à chaque minute, et les heures limites ne changent aucun résultat, y compris
+/// en évitant plus de lignes ou en partant un peu plus tôt.
+#[test]
+fn recherche_inversee_egale_tous_les_departs_essayes() {
+    const KEEP: u32 = 40;
+    let params = Params {
+        stops: 50,
+        routes: 30,
+        stops_per_route: (3, 8),
+        trips_per_route: (1, 15),
+        transfers_per_stop: 3,
+        days: 3,
+    };
+    let (mut found, mut horizon, mut none) = (0, 0, 0);
+    for seed in 0..60 {
+        let bytes = AlignedBytes::new(&network(&params, seed).to_bytes());
+        let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+        let transfers = ReverseTransfers::new(&tt);
+        let mut raptor = Raptor::new(&tt);
+        let mut rng = Rng::new(seed + 9000);
+        for _ in 0..12 {
+            let mut avoid = Avoid::none(&tt);
+            avoid.avoid_route(rng.range(0, 30) as usize);
+            let deadline = if rng.range(0, 4) == 0 {
+                rng.range(1300, 1700)
+            } else {
+                rng.range(300, 900)
+            };
+            let q = Query {
+                origins: (0..3)
+                    .map(|_| (rng.range(0, 50), rng.range(0, 6)))
+                    .collect(),
+                targets: (0..2)
+                    .map(|_| (rng.range(0, 50), rng.range(0, 6)))
+                    .collect(),
+                day: rng.range(0, 3),
+                depart: 0,
+                max_transfers: rng.range(0, 5) as u8,
+            };
+            let mut at = |t: u32, avoid: &Avoid, bound: Bound| {
+                let q = Query {
+                    depart: t,
+                    ..q.clone()
+                };
+                let res = raptor.route_by(&q, avoid, bound);
+                res.iter().for_each(|j| {
+                    check_journey(&tt, &q, j);
+                    check_rides(&tt, &q, j);
+                });
+                res.iter()
+                    .map(|j| (j.arrive, j.transfers))
+                    .collect::<Vec<_>>()
+            };
+            let by = Bound::by(deadline);
+            let expected = (0..=deadline)
+                .rev()
+                .find(|&t| !at(t, &avoid, by).is_empty());
+            let got = latest_departure(&tt, &transfers, &q, &avoid, deadline, KEEP);
+            let Some((depart, limits)) = got else {
+                assert_eq!(expected, None, "graine {seed}, {q:?}, avant {deadline}");
+                none += 1;
+                continue;
+            };
+            if expected == Some(depart) {
+                found += 1;
+            } else {
+                // Seul écart admis : une course du lendemain, au-delà de 4 h d'attente.
+                assert!(expected.is_none_or(|t| t < depart) && deadline > 1440);
+                horizon += 1;
+            }
+            let bound = Bound {
+                deadline,
+                limits: Some(&limits),
+            };
+            let mut more = avoid.clone();
+            more.avoid_route(rng.range(0, 30) as usize);
+            for t in depart.saturating_sub(KEEP)..=depart {
+                for a in [&avoid, &more] {
+                    assert_eq!(at(t, a, bound), at(t, a, by), "graine {seed}, {q:?}, à {t}");
+                }
+            }
+        }
+    }
+    assert!(
+        found > 200 && none > 20,
+        "{found} trouvés, {horizon} avec le lendemain, {none} sans trajet"
     );
 }

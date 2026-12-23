@@ -130,7 +130,7 @@ Puis :
   CO₂) par un autre n'est pas proposé.
 
 « Arriver à » cherche le départ le plus tardif qui arrive à l'heure (`suggest_arrive_by`),
-sans remonter à la veille de la date demandée.
+par une recherche inversée depuis l'heure voulue, sans remonter à la veille de la date demandée.
 
 ### Conventions de calcul (audit de décembre 2026)
 

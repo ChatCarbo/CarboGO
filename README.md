@@ -57,6 +57,20 @@ services Google.
 trouvé dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
 parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).</sub>
 
+## Vitesse de recherche
+
+| « Arriver à » 9 h | Avant | Maintenant |
+|---|---|---|
+| Châtelet → Versailles | 809 ms | 191 ms |
+| La Défense → Marne-la-Vallée Chessy | 537 ms | 92 ms |
+| Meaux → Rambouillet | 657 ms | 102 ms |
+| Chartres → Nation | 220 ms | 150 ms |
+| Lille → Amiens | 296 ms | 68 ms |
+| **Médiane de 62 recherches** | **350 ms** | **96 ms** |
+
+<sub>Calcul des itinéraires sans réseau, avec les cinq régions voisines. Mesuré le 23/12/2026 sur un
+ordinateur (Xeon 2,3 GHz, 4 cœurs), pas sur un téléphone, où c'est plus lent.</sub>
+
 ## Avancement
 
 L'app a été testée en conditions réelles par 3 testeurs.
