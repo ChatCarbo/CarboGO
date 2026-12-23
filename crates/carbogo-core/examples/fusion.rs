@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 fn main() {
     let a: Vec<PathBuf> = std::env::args().skip(1).map(PathBuf::from).collect();
     let packs: Vec<PackFiles> = a[1..]
-        .chunks_exact(2)
+        .chunks(2)
         .map(|c| PackFiles {
             network: c[0].clone(),
             timetable: c[1].clone(),

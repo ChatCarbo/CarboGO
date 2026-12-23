@@ -87,6 +87,7 @@ IDFM:Q1,Gare Montparnasse,48.8412,2.3206,1,0,IDFM:71139
 IDFM:Q2,Montparnasse Bienvenue,48.8425,2.3220,1,0,IDFM:71139
 IDFM:Q3,Rambouillet,48.6436,1.8320,5,0,
 IDFM:Q4,Nation,48.8483,2.3959,1,0,
+IDFM:Q5,Chartres,48.7800,2.2000,3,0,
 ",
             ),
             (
@@ -95,6 +96,7 @@ IDFM:Q4,Nation,48.8483,2.3959,1,0,
 route_id,agency_id,route_short_name,route_long_name,route_type
 IDFM:C1,X,6,Étoile - Nation,1
 IDFM:C2,X,TER,TER Centre - Val de Loire,2
+IDFM:C3,X,12,Nation - Chartres,3
 ",
             ),
             (
@@ -105,6 +107,7 @@ IDFM:C1,S,m1,
 IDFM:C1,S,m2,
 IDFM:C2,S,i1,862400
 IDFM:C2,S,i2,862402
+IDFM:C3,S,b1,
 ",
             ),
             (
@@ -119,6 +122,8 @@ i1,08:30:00,08:30:00,IDFM:Q3,1
 i1,09:00:00,09:00:00,IDFM:Q1,2
 i2,10:30:00,10:30:00,IDFM:Q3,1
 i2,11:00:00,11:00:00,IDFM:Q1,2
+b1,12:00:00,12:00:00,IDFM:Q4,1
+b1,13:00:00,13:00:00,IDFM:Q5,2
 ",
             ),
             (
@@ -320,7 +325,7 @@ fn un_seul_train_par_numero_et_par_jour() {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    assert_eq!(packs, [("fr-trains".into(), 2), ("fr-cvl".into(), 3)]);
+    assert_eq!(packs, [("fr-trains".into(), 3), ("fr-cvl".into(), 4)]);
 }
 
 #[test]
@@ -333,6 +338,14 @@ fn identifiants_regionaux() {
         e.network.station_for_area("REMI28:Quay:71139"),
         Some(chartres)
     );
+}
+
+#[test]
+fn la_gare_avant_l_arret_de_bus_du_meme_nom() {
+    let (_d, _, e) = merged();
+    let hits = e.network.search("chartres", 5).unwrap();
+    assert_eq!(hits.len(), 2);
+    assert_eq!((hits[0].lat, hits[1].lat), (48.4477, 48.78));
 }
 
 #[test]

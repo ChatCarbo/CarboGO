@@ -2,6 +2,7 @@
 //! grille spatiale en mémoire pour les gares à proximité.
 
 use crate::{Result, distance_m};
+use carbogo_raptor::Mode;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::HashMap;
 use std::path::Path;
@@ -60,7 +61,7 @@ pub struct Network {
 
 /// Clé de tri d'un résultat : nom différent de la saisie, mots de liaison
 /// absents, hors forfait, nom qui ne commence pas par la saisie, desserte.
-type SearchRank = (bool, usize, bool, bool, std::cmp::Reverse<usize>);
+type SearchRank = (bool, usize, bool, bool, bool, std::cmp::Reverse<usize>);
 
 /// Mots qui peuvent manquer dans le nom d'une gare sans l'exclure.
 const FILLER: [&str; 12] = [
@@ -117,6 +118,11 @@ fn has_table(db: &Connection, name: &str) -> Result<bool> {
         [name],
         |r| r.get::<_, i64>(0),
     )? > 0)
+}
+
+/// Bus ou autocar ?
+fn is_road(mode: u32) -> bool {
+    [Mode::Bus as u32, Mode::Autocar as u32].contains(&mode)
 }
 
 fn has_column(db: &Connection, table: &str, column: &str) -> Result<bool> {
@@ -426,11 +432,18 @@ impl Network {
             let missing_filler = q.iter().filter(|w| !has(w)).count();
             let st = &self.stations[i];
             let flat = name.join(" ");
+            // À nom égal, une gare ferrée passe avant un arrêt de bus : « Chartres » est la
+            // gare, pas l'arrêt francilien du même nom.
+            let rail = st
+                .lines
+                .iter()
+                .any(|&l| !is_road(self.lines[l as usize].mode));
             hits.push((
                 i as u32,
                 (
                     flat != joined,
                     missing_filler,
+                    flat == joined && !rail,
                     !st.navigo,
                     !flat.starts_with(&joined),
                     std::cmp::Reverse(st.lines.len()),

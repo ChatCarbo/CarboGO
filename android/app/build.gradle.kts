@@ -166,7 +166,9 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
         "cargo build -p carbogo-ffi && cargo run -p carbogo-ffi --bin uniffi-bindgen -- generate " +
             "--library '${hostLib.path}' --language kotlin --no-format --out-dir '${uniffiDir.get().asFile.path}'",
     )
-    inputs.dir(File(repoRoot, "crates/carbogo-ffi"))
+    // Tout le cœur : les tests chargent cette bibliothèque.
+    inputs.dir(File(repoRoot, "crates"))
+    inputs.file(File(repoRoot, "Cargo.lock"))
     outputs.dir(uniffiDir)
 }
 

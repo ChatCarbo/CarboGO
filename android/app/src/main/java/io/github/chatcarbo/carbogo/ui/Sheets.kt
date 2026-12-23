@@ -1392,7 +1392,7 @@ private fun RegionPrefs(s: PlannerState, vm: PlannerViewModel) {
             Checkbox(checked = r.on, onCheckedChange = null, enabled = enabled, colors = CheckboxDefaults.colors(checkedColor = Forest), modifier = Modifier.padding(horizontal = 10.dp))
             Column(Modifier.weight(1f)) {
                 Text(r.name, fontSize = 14.sp, color = Ink)
-                val size = if (r.size < 1_000_000) "%.1f".format(java.util.Locale.FRANCE, r.size / 1e6) else "${(r.size + 500_000) / 1_000_000}"
+                val size = if (r.size < 10_000_000) "%.1f".format(java.util.Locale.FRANCE, r.size / 1e6) else "${(r.size + 500_000) / 1_000_000}"
                 Hint("$size Mo · jusqu'au ${frenchDate(r.lastDay)}")
             }
         }

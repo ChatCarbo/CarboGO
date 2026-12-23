@@ -8,3 +8,4 @@
 /android/local.properties
 *.jks
 /gtfs-cache
+/android/.kotlin/
