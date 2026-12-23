@@ -164,7 +164,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     toText = if (to == null) "" else it.toText,
                     fromStations = emptySet(), toStations = emptySet(),
                     tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
-                    plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), detours = emptyMap(),
+                    plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
                     dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else done,
                     dataBusy = false,
                 )

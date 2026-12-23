@@ -1,6 +1,8 @@
 package io.github.chatcarbo.carbogo
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -326,8 +328,53 @@ class KeyVault(context: Context) {
     }
 }
 
-/** Résultat pour une zone d'arrêt : passages, ou erreur (quota, réseau). */
+/** Résultat pour une zone d'arrêt : passages, ou raison de l'échec (voir [Outage]). */
 data class StopLive(val visits: List<Visit>, val error: String? = null)
+
+/** Panne du temps réel (relais, quota PRIM, clé, réseau) : raisons et messages affichés. */
+object Outage {
+    const val OFFLINE = "hors ligne"
+    const val UNREACHABLE = "injoignable"
+    const val QUOTA = "quota"
+    const val KEY = "clé refusée"
+    const val UNREADABLE = "réponse illisible"
+    /** Le relais répond, mais ne reçoit plus l'info trafic de PRIM. */
+    const val STALE = "info ancienne"
+
+    /**
+     * Le relais recopie l'info trafic au moins une fois par heure, même inchangée
+     * (REWRITE_MS dans relay/src/index.js) : au-delà, PRIM ne lui répond plus.
+     */
+    const val STALE_MS = 90 * 60_000L
+
+    /** Raison de la panne si aucune des zones demandées n'a répondu, sinon null. */
+    fun of(lives: Collection<StopLive>): String? =
+        if (lives.isNotEmpty() && lives.all { it.error != null }) lives.first().error else null
+
+    /** Au-dessus des trajets : pourquoi, ce qui reste valable, et quoi faire. */
+    fun arrivals(reason: String, personalKey: Boolean): String =
+        "Temps réel indisponible" + cause(reason, personalKey) + " Les horaires prévus restent valables." + advice(reason, personalKey)
+
+    /** Écran « État du trafic ». */
+    fun traffic(reason: String, personalKey: Boolean): String =
+        "Info trafic indisponible" + cause(reason, personalKey) +
+            " Les horaires prévus restent valables, mais une perturbation récente peut manquer." + advice(reason, personalKey)
+
+    private fun cause(reason: String, personalKey: Boolean): String = when {
+        reason == OFFLINE -> " : pas de connexion Internet."
+        !personalKey -> " pour le moment."
+        reason == QUOTA -> " : le quota de votre clé PRIM est atteint."
+        reason == KEY -> " : votre clé PRIM est refusée."
+        else -> " : PRIM ne répond pas."
+    }
+
+    private fun advice(reason: String, personalKey: Boolean): String = when {
+        reason == OFFLINE -> ""
+        !personalKey -> " Vous pouvez saisir votre propre clé PRIM (gratuite) dans Réglages → Temps réel."
+        reason == KEY -> " Vérifiez-la dans Réglages → Temps réel."
+        else -> ""
+    }
+}
 
 /**
  * Temps réel : prochains passages et info trafic, par le relais CarboGO ou,
@@ -336,13 +383,14 @@ data class StopLive(val visits: List<Visit>, val error: String? = null)
  * l'info trafic (3 min avec la clé personnelle), dernière info trafic gardée
  * sur le téléphone pour l'afficher sans réseau.
  */
-class RealtimeClient(context: Context) {
+class RealtimeClient(context: Context, private val relayUrl: String = BuildConfig.RELAY_URL) {
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val vault = KeyVault(context)
     private val trafficFile = File(context.filesDir, "trafic.json")
     private val etagFile = File(context.filesDir, "trafic.etag")
     private val stopCache = HashMap<String, Pair<Long, StopLive>>()
     private var traffic: Traffic? = null
-    /** Pourquoi la dernière lecture de l'info trafic a échoué (null = réussie). */
+    /** Pourquoi la dernière lecture de l'info trafic a échoué (voir [Outage] ; null = réussie). */
     @Volatile var trafficError: String? = null
         private set
     /**
@@ -355,7 +403,7 @@ class RealtimeClient(context: Context) {
     @Volatile
     private var personal: String? = vault.get()
 
-    val relayConfigured: Boolean get() = BuildConfig.RELAY_URL.isNotEmpty()
+    val relayConfigured: Boolean get() = relayUrl.isNotEmpty()
     val hasPersonalKey: Boolean get() = !personal.isNullOrEmpty()
     val available: Boolean get() = relayConfigured || hasPersonalKey
 
@@ -400,22 +448,25 @@ class RealtimeClient(context: Context) {
     private fun direct(area: String, key: String): StopLive {
         val ref = URLEncoder.encode("STIF:StopArea:SP:$area:", "UTF-8")
         return when (val r = get("$PRIM/stop-monitoring?MonitoringRef=$ref", mapOf("apikey" to key))) {
-            is Http.Ok -> StopLive(PrimParse.stopMonitoring(JSONObject(r.body)))
+            is Http.Ok -> runCatching { StopLive(PrimParse.stopMonitoring(JSONObject(r.body))) }
+                .getOrElse { StopLive(emptyList(), Outage.UNREADABLE) }
             is Http.Fail -> StopLive(emptyList(), r.reason)
-            Http.NotModified -> StopLive(emptyList(), "réponse vide")
+            is Http.NotModified -> StopLive(emptyList(), Outage.UNREADABLE)
         }
     }
 
     private fun relay(areas: List<String>): Map<String, StopLive> {
-        val r = get("${BuildConfig.RELAY_URL}/arrivals?stops=${areas.joinToString(",")}")
+        val r = get("$relayUrl/arrivals?stops=${areas.joinToString(",")}")
         if (r !is Http.Ok) {
-            val reason = (r as? Http.Fail)?.reason ?: "relais"
+            val reason = (r as? Http.Fail)?.reason ?: Outage.UNREADABLE
             return areas.associateWith { StopLive(emptyList(), reason) }
         }
-        val stops = JSONObject(r.body).optJSONObject("stops") ?: JSONObject()
+        // Page d'erreur ou portail Wi-Fi à la place du relais : une panne, pas un plantage.
+        val stops = runCatching { JSONObject(r.body).optJSONObject("stops") }.getOrNull()
+            ?: return areas.associateWith { StopLive(emptyList(), Outage.UNREADABLE) }
         return areas.associateWith { a ->
             val o = stops.optJSONObject(a) ?: return@associateWith StopLive(emptyList(), "absent")
-            if (o.has("error")) StopLive(emptyList(), if (o.optString("error") == "quota") "quota" else o.optString("error"))
+            if (o.has("error")) StopLive(emptyList(), o.optString("error"))
             else StopLive(PrimParse.relayVisits(o.optJSONArray("visits")))
         }
     }
@@ -434,34 +485,36 @@ class RealtimeClient(context: Context) {
         if (now - trafficAt < ttl) return cachedTraffic()
         trafficAt = now
         val key = personal
+        var error: String? = null
         val fresh: Traffic? = when {
             !key.isNullOrEmpty() -> when (val r = get("$PRIM/disruptions_bulk/disruptions/v2", mapOf("apikey" to key))) {
                 is Http.Ok -> runCatching { PrimParse.bulkDisruptions(JSONObject(r.body)) }
-                    .onFailure { trafficError = "réponse PRIM illisible" }.getOrNull()
-                is Http.Fail -> null.also { trafficError = "PRIM : ${r.reason}" }
-                Http.NotModified -> null
+                    .onFailure { trafficError = Outage.UNREADABLE }.getOrNull()
+                is Http.Fail -> null.also { trafficError = r.reason }
+                is Http.NotModified -> null
             }
             relayConfigured -> {
                 // Lu par le Worker, jamais par un lien R2 public : aucun risque de facturation.
                 val headers = etag?.let { mapOf("If-None-Match" to it) }.orEmpty()
-                when (val r = get("${BuildConfig.RELAY_URL}/traffic", headers)) {
+                when (val r = get("$relayUrl/traffic", headers)) {
                     is Http.Ok -> runCatching {
-                        val t = PrimParse.anyTraffic(JSONObject(r.body), now)
+                        val t = PrimParse.anyTraffic(JSONObject(r.body), now - r.staleMs)
                         etag = r.etag
                         runCatching { etagFile.writeText(r.etag.orEmpty()) }
                         trafficFile.writeText(r.body)
+                        if (r.staleMs > 0) {
+                            error = Outage.STALE
+                            trafficFile.setLastModified(now - r.staleMs)
+                        }
                         t
-                    }.onFailure { trafficError = "réponse du relais illisible" }.getOrNull()
-                    Http.NotModified -> {
-                        runCatching { trafficFile.setLastModified(now) }
-                        cachedTraffic()
+                    }.onFailure { trafficError = Outage.UNREADABLE }.getOrNull()
+                    is Http.NotModified -> {
+                        if (r.staleMs > 0) error = Outage.STALE
+                        runCatching { trafficFile.setLastModified(now - r.staleMs) }
+                        cachedTraffic()?.copy(updatedMs = now - r.staleMs)
                     }
                     is Http.Fail -> null.also {
-                        trafficError = when (r.reason) {
-                            "erreur 404" -> "le relais ne connaît pas /traffic : il faut le redéployer (npx wrangler deploy)"
-                            "erreur 503" -> "le relais n'a pas encore d'info trafic (voir /health du relais)"
-                            else -> "relais : ${r.reason}"
-                        }
+                        trafficError = r.reason
                     }
                 }
             }
@@ -469,14 +522,15 @@ class RealtimeClient(context: Context) {
         }
         if (fresh != null) {
             traffic = fresh
-            trafficError = null
+            trafficError = error
         }
         return fresh ?: cachedTraffic()
     }
 
     private sealed interface Http {
-        data class Ok(val body: String, val etag: String?) : Http
-        data object NotModified : Http
+        /** [staleMs] : âge de la réponse quand il dépasse [Outage.STALE_MS], sinon 0. */
+        data class Ok(val body: String, val etag: String?, val staleMs: Long) : Http
+        data class NotModified(val staleMs: Long) : Http
         data class Fail(val reason: String) : Http
     }
 
@@ -489,17 +543,26 @@ class RealtimeClient(context: Context) {
             conn.setRequestProperty("Accept", "application/json")
             headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
             when (val code = conn.responseCode) {
-                200 -> Http.Ok(conn.inputStream.bufferedReader().use { it.readText() }, conn.getHeaderField("ETag"))
-                304 -> Http.NotModified
-                429 -> Http.Fail("quota")
-                401, 403 -> Http.Fail("clé refusée")
+                200 -> Http.Ok(conn.inputStream.bufferedReader().use { it.readText() }, conn.getHeaderField("ETag"), staleMs(conn))
+                304 -> Http.NotModified(staleMs(conn))
+                429 -> Http.Fail(Outage.QUOTA)
+                401, 403 -> Http.Fail(Outage.KEY)
                 else -> Http.Fail("erreur $code")
             }
         } finally {
             conn.disconnect()
         }
     } catch (e: Exception) {
-        Http.Fail("hors ligne")
+        Http.Fail(if (online()) Outage.UNREACHABLE else Outage.OFFLINE)
+    }
+
+    private fun online(): Boolean =
+        connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+
+    /** Âge d'après les en-têtes du serveur : l'heure du téléphone peut être fausse. */
+    private fun staleMs(conn: HttpURLConnection): Long {
+        if (conn.date == 0L || conn.lastModified == 0L) return 0
+        return (conn.date - conn.lastModified).takeIf { it > Outage.STALE_MS } ?: 0
     }
 
     companion object {

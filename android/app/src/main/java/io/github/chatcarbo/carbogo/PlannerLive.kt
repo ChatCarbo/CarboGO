@@ -146,7 +146,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         val stations = liveStations(state.value)
         if (stations.isEmpty()) return
         scope.launch {
-            val byStation = withContext(Dispatchers.IO) {
+            val (byStation, failure) = withContext(Dispatchers.IO) {
                 val areas = stations.associateWith { st -> c.stationAreas(st).mapNotNull { PrimParse.areaNumber(it) } }
                 // Au plus 20 zones d'arrêt (deux appels groupés au relais).
                 val wanted = areas.values.flatten().distinct().take(20)
@@ -155,9 +155,9 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
                     val lives = nums.mapNotNull { res[it] }
                     val visits = lives.flatMap { it.visits }.sortedBy { it.expectedS }
                     StopLive(visits, if (visits.isEmpty()) lives.firstNotNullOfOrNull { it.error } else null)
-                }
+                } to Outage.of(res.values)
             }
-            state.update { it.copy(live = it.live + byStation) }
+            state.update { it.copy(live = it.live + byStation, liveError = failure) }
         }
     }
 
@@ -230,7 +230,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun setPersonalKey(key: String?) {
         scope.launch {
             withContext(Dispatchers.IO) { rt.setPersonalKey(key) }
-            state.update { it.copy(realtime = rt.available, personalKey = rt.hasPersonalKey, live = emptyMap()) }
+            state.update { it.copy(realtime = rt.available, personalKey = rt.hasPersonalKey, live = emptyMap(), liveError = null) }
             refreshTraffic(force = true)
             refreshLive()
         }
