@@ -1,35 +1,48 @@
 package io.github.chatcarbo.carbogo.ui
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,12 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,16 +59,22 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.chatcarbo.carbogo.Achievement
+import io.github.chatcarbo.carbogo.PlannerState
+import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.R
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.formatCo2
+import io.github.chatcarbo.carbogo.formatLitres
+import io.github.chatcarbo.carbogo.formatPets
 
 /** Le « C » du logo, en couleurs. */
 @Composable
@@ -332,5 +347,129 @@ fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean =
         }
         drawPath(tail, Ink, style = Stroke(line, cap = StrokeCap.Round))
         drawCircle(Ink, 1.2f * u, o(16.3f, 2.3f))
+    }
+}
+
+internal fun transfersLabel(n: UInt): String = when (n.toInt()) {
+    0 -> "Direct"
+    1 -> "1 correspondance"
+    else -> "$n correspondances"
+}
+
+@Composable
+internal fun Segment(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(15.dp), color = if (on) Color.White else Color.Transparent, modifier = modifier) {
+        Text(
+            text,
+            fontSize = 14.sp,
+            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+            color = if (on) Forest else Muted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** « 22 L de prout » avec la vache qui pète, ou « 350 g de CO₂ ». */
+@Composable
+fun Amount(
+    grams: Int,
+    s: PlannerState,
+    prefix: String = "",
+    suffix: String = "",
+    color: Color = Co2Green,
+    fontSize: androidx.compose.ui.unit.TextUnit = 13.sp,
+    weight: FontWeight = FontWeight.SemiBold,
+    short: Boolean = false,
+) {
+    if (s.cowUnit) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CowIcon((fontSize.value + 6).dp)
+            Spacer(Modifier.width(4.dp))
+            Text(
+                prefix + (if (short) formatLitres(grams, s.fartLitre) else formatPets(grams, s.fartLitre)) + suffix,
+                fontSize = fontSize,
+                fontWeight = weight,
+                color = color,
+            )
+        }
+    } else {
+        Text(prefix + formatCo2(grams) + (if (short) " CO₂" else " de CO₂") + suffix, fontSize = fontSize, fontWeight = weight, color = color)
+    }
+}
+
+/** Pastille verte « − 1,0 kg CO₂ ». */
+@Composable
+fun Co2Badge(grams: Int, modifier: Modifier = Modifier) {
+    Surface(shape = RoundedCornerShape(10.dp), color = Co2Soft, modifier = modifier) {
+        Text(
+            "− ${formatCo2(grams)} CO₂",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Co2Green,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
+    }
+}
+
+@Composable
+fun Co2Bar(label: String, grams: Int, max: Int, color: Color, s: PlannerState) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.sp, color = Ink, modifier = Modifier.width(90.dp))
+        Box(Modifier.weight(1f).height(10.dp).background(Color.White, RoundedCornerShape(5.dp))) {
+            val f = if (max == 0) 0f else (grams.toFloat() / max).coerceIn(0.02f, 1f)
+            Box(Modifier.fillMaxWidth(f).height(10.dp).background(color, RoundedCornerShape(5.dp)))
+        }
+        Row(Modifier.width(84.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (s.cowUnit) {
+                CowIcon(14.dp)
+                Spacer(Modifier.width(3.dp))
+                Text(formatLitres(grams, s.fartLitre), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+            } else {
+                Text(formatCo2(grams), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Bannière « Succès débloqué », avec une petite animation d'entrée. */
+@Composable
+fun AchievementBanner(a: Achievement, vm: PlannerViewModel) {
+    val scale = remember { Animatable(0.6f) }
+    LaunchedEffect(a) { scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 300f)) }
+    Surface(
+        onClick = vm::openAchievements,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFFFF4E0),
+        modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(CarboIcons.Trophy, null, tint = Color(0xFF8A4B00), modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("Succès débloqué : ${a.title}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(a.condition, fontSize = 12.sp, color = Muted)
+            }
+        }
+    }
+}
+
+/** Quatre points, remplis selon le niveau d'affluence (orange au-delà de « normale »). */
+@Composable
+fun CrowdDots(level: Int) {
+    val on = if (level >= 3) Orange else Forest
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        repeat(4) { i ->
+            Box(Modifier.size(7.dp).background(if (i < level) on else Hairline, CircleShape))
+        }
+    }
+}
+
+@Composable
+internal fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = Forest))
     }
 }

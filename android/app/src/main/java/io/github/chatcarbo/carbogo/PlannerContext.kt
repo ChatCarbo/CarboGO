@@ -1,0 +1,90 @@
+package io.github.chatcarbo.carbogo
+
+import android.app.Application
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
+import io.github.chatcarbo.carbogo.core.CarboGo
+import io.github.chatcarbo.carbogo.core.StationInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** Minute de la journée, à Paris. */
+fun minuteOfDay(): Int = LocalTime.now(PARIS).let { it.hour * 60 + it.minute }
+
+/**
+ * Ce que partagent les parties de [PlannerViewModel] : l'état affiché, les réglages, le moteur
+ * en service, et les autres parties.
+ */
+internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
+    val prefs = Prefs(app).also { it.migrateDefaults() }
+    val ledger = Co2Ledger(app)
+    val state = MutableStateFlow(
+        PlannerState(
+            avoidModes = prefs.avoidModes,
+            avoidLines = prefs.avoidLines,
+            avoidStations = prefs.avoidStations,
+            places = prefs.places,
+            trips = prefs.trips,
+            sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
+            cowUnit = prefs.cowUnit,
+            evening = prefs.evening,
+            eveningHour = prefs.eveningHour,
+            achievementNotif = prefs.achievementNotif,
+        ),
+    )
+
+    /** Moteur de recherche ; en changer vide le cache des gares, dont les numéros ont pu changer. */
+    var core: CarboGo? = null
+        set(value) {
+            field = value
+            stationCache = HashMap()
+        }
+    private var stationCache = HashMap<UInt, StationInfo>()
+
+    val data = DataPart(this)
+    val position = PositionPart(this)
+    val search = SearchPart(this)
+    val choices = ChoicesPart(this)
+    val follow = FollowPart(this)
+    val live = LivePart(this)
+    val records = RecordsPart(this)
+
+    fun station(idx: UInt?): StationInfo? {
+        idx ?: return null
+        return stationCache[idx] ?: core?.station(idx)?.also { stationCache[idx] = it }
+    }
+}
+
+/** Une partie de [PlannerViewModel] : raccourcis vers le contexte commun. */
+internal abstract class PlannerPart(private val ctx: PlannerContext) {
+    protected val app get() = ctx.app
+    protected val scope get() = ctx.scope
+    protected val prefs get() = ctx.prefs
+    protected val ledger get() = ctx.ledger
+    protected val state get() = ctx.state
+    protected var core by ctx::core
+
+    // Lues au moment de l'appel : les parties se créent l'une après l'autre.
+    protected val data get() = ctx.data
+    protected val position get() = ctx.position
+    protected val search get() = ctx.search
+    protected val choices get() = ctx.choices
+    protected val follow get() = ctx.follow
+    protected val live get() = ctx.live
+
+    protected fun station(idx: UInt?): StationInfo? = ctx.station(idx)
+
+    protected fun open(screen: Screen) = state.update { it.copy(screen = screen) }
+
+    protected fun endpointLabel(e: Endpoint?, station: UInt?): String = when (e) {
+        is Endpoint.At -> e.station.name
+        is Endpoint.Place -> e.address.label
+        else -> station(station)?.name ?: HERE_LABEL
+    }
+
+    protected fun today(): UInt = LocalDate.now(PARIS).toEpochDay().toUInt()
+
+    protected fun nowMinutes(): Int = minuteOfDay()
+}

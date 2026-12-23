@@ -69,7 +69,8 @@ class RegionsTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
         }
-        waitFor("chargement") { !s().loading }
+        // Vérification des horaires au lancement comprise : les cases sont inactives pendant ce temps.
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
         assertEquals(listOf("fr-idfm"), s().regions.filter { it.on }.map { it.id })
         val find = { name: String ->
             vm.edit(Field.TO, name)
@@ -131,7 +132,8 @@ class RegionsTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
         }
-        waitFor("chargement") { !s().loading }
+        // Vérification des horaires au lancement comprise : les cases sont inactives pendant ce temps.
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
         val wanted = packs.filter { !it.required }.map { it.id }.filter { it != "fr-trains" }
         wanted.forEach { id ->
             waitFor("ajout de $id") {
