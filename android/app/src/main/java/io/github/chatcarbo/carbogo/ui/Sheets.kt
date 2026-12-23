@@ -616,8 +616,9 @@ private fun dayLabel(offset: Int, d: java.time.LocalDate): String = when (offset
 
 // ------------------------------------------------------------------ détail
 
+/** Haut du détail : durée et heures. Fixe ; pendant le suivi, le glisser change la taille du panneau. */
 @Composable
-fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
+fun DetailHeader(s: PlannerState) {
     val plan = s.selectedPlan ?: return
     Row(verticalAlignment = Alignment.Bottom) {
         Text(formatDuration((plan.arrive - plan.depart).toInt()), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -625,6 +626,11 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
         Text("${formatTime(plan.depart)} → ${formatTime(plan.arrive)} · ${transfersLabel(plan.transfers).lowercase()}", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 4.dp))
     }
     Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
+    val plan = s.selectedPlan ?: return
     LazyColumn(Modifier.weight(1f)) {
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
         // Bouton en premier : visible même quand le panneau est réduit.

@@ -239,7 +239,8 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
 - **Navigation à pied** : carte centrée sur l'utilisateur et orientée dans son sens de
   marche (cap GPS, boussole à l'arrêt), bouton « Recentrer », bandeau vert avec la flèche
   de la prochaine manœuvre, sa distance, la rue et le reste du chemin. Double tap sur la
-  carte, appui sur la poignée ou glissé : carte en grand ou trajet en grand.
+  carte, appui sur la poignée, ou glissé sur le haut du panneau (poignée, durée et
+  heures) : carte en grand ou trajet en grand.
 - **Chemin piéton réel** : service d'itinéraire de la Géoplateforme IGN (gratuit, sans
   clé), appelé par le téléphone ; recalculé à plus de 30 m d'écart ; 200 derniers
   chemins en cache ; sans réseau, ligne droite. Position recalée sur le chemin à moins de

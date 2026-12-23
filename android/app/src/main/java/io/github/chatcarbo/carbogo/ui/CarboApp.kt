@@ -196,7 +196,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.DETAIL -> {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
                     if (navShown) s.nav?.let { NavBanner(it, Modifier.align(Alignment.TopCenter)) }
-                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null) { DetailSheet(s, vm) }
+                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s) }) { DetailSheet(s, vm) }
                 }
                 Screen.PICK -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
