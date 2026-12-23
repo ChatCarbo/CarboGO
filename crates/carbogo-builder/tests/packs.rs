@@ -301,6 +301,41 @@ fn panne_isolee_puis_expiration() {
     assert_eq!(alerts.lines().count(), 2);
 }
 
+/// Les types étendus d'un réseau disent les circuits scolaires (712) et les lignes à la
+/// demande (715), sans liste de numéros.
+#[test]
+fn types_etendus_scolaire_et_a_la_demande() {
+    let d = setup();
+    feed(
+        &d.path().join("filibus"),
+        "20270601",
+        &[
+            ("1", "Forum", 48.4440, 1.4900),
+            ("2", "Madeleine", 48.4500, 1.5200),
+        ],
+        &[
+            ("A", "501", "Forum - Madeleine", 3),
+            ("B", "515", "Forum - Madeleine", 712),
+            ("C", "807", "Forum - Madeleine", 715),
+        ],
+        &[
+            ("1", "A", "Madeleine", &["1", "2"]),
+            ("2", "B", "Madeleine", &["1", "2"]),
+            ("3", "C", "Madeleine", &["1", "2"]),
+        ],
+    );
+    pack(d.path(), day(0), false).unwrap();
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name, mode, school, reservation FROM lines
+             WHERE network = 'Filibus' ORDER BY line_id"
+        ),
+        ["501|4|0|0", "515|4|1|0", "807|4|0|1"]
+    );
+}
+
 #[test]
 fn flux_secondaire_absent_ou_court() {
     let d = setup();

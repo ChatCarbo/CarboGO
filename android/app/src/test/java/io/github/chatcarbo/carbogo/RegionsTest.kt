@@ -119,4 +119,35 @@ class RegionsTest {
         assertEquals("Gare de Lyon", vm.station(s().places.single().station)?.name)
         assertFalse(CarboData.hasUpdate(app))
     }
+
+    @Test
+    fun `toutes les régions ensemble`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val packs = CarboData.available(app)
+        assumeTrue("paquets régionaux absents de out/", packs.any { it.id == "fr-ges" } && packs.any { it.required })
+
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading }
+        val wanted = packs.filter { !it.required }.map { it.id }.filter { it != "fr-trains" }
+        wanted.forEach { id ->
+            waitFor("ajout de $id") {
+                // Sans effet tant que l'ajout précédent n'est pas tout à fait terminé.
+                if (!s().dataBusy && !s().regions.first { it.id == id }.on) vm.setRegion(id, true)
+                !s().dataBusy && s().regions.first { it.id == id }.on
+            }
+        }
+        assertEquals(packs.map { it.id }.toSet(), s().regions.filter { it.on }.map { it.id }.toSet())
+        val networks = s().lines.values.map { it.network }.toSet()
+        listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo").forEach {
+            assertTrue("réseau absent : $it", it in networks)
+        }
+        vm.open(Screen.PREFS)
+        rule.waitForIdle()
+        rule.onNodeWithText(packs.last().name).performScrollTo()
+        shot("5-toutes")
+    }
 }

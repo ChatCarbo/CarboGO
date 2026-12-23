@@ -99,3 +99,279 @@ resource = 83751
 prefix = "tao:"
 optional = true
 attribution = "Orléans Métropole, Licence Ouverte 2.0"
+
+# Les flux de l'Oise et de l'Aisne n'indiquent aucune licence sur transport.data.gouv.fr
+# (vérifié le 23/12/2026) : à éclaircir avant de publier ce paquet.
+[[pack]]
+id = "fr-hdf"
+name = "Hauts-de-France (cars Oise et Aisne, Beauvais, Creil, Compiègne…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Oise, périmètre 1"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81820
+prefix = "oise1:"
+coach = true
+# Les lignes à quatre chiffres desservent les établissements.
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
+
+[[pack.feed]]
+name = "Oise, périmètre 2"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81821
+prefix = "oise2:"
+coach = true
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
+
+[[pack.feed]]
+name = "Oise, périmètre 3"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81822
+prefix = "oise3:"
+coach = true
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
+
+[[pack.feed]]
+name = "Oise, périmètre 4"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81823
+prefix = "oise4:"
+coach = true
+optional = true
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
+
+[[pack.feed]]
+name = "Aisne"
+network = "Aisne"
+source = "regional"
+dataset = "66d25e446c064cce497093a1"
+resource = 82170
+prefix = "aisne:"
+coach = true
+reservation = ["*_TAD"]
+attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
+
+[[pack.feed]]
+name = "Corolis (Beauvais)"
+network = "Corolis"
+source = "regional"
+dataset = "64a707c2e0c46980035f5e78"
+resource = 81074
+prefix = "corolis:"
+optional = true
+attribution = "Oise Mobilité (Corolis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Corolis interurbain"
+network = "Corolis"
+source = "regional"
+dataset = "64c3da6eae50f397e3d8d099"
+resource = 81138
+prefix = "corolis-inter:"
+optional = true
+attribution = "Oise Mobilité (Corolis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "AXO (Creil)"
+network = "AXO"
+source = "regional"
+dataset = "64a70ac9e0c46980035f5e79"
+resource = 81072
+prefix = "axo:"
+optional = true
+school = ["S?", "S??", "SCO?"]
+not_school = ["C1", "C2", "E"]
+attribution = "Oise Mobilité (AXO), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TIC (Compiègne)"
+network = "TIC"
+source = "regional"
+dataset = "64a70ced8461a94a70c32898"
+resource = 81066
+prefix = "tic:"
+optional = true
+attribution = "Oise Mobilité (TIC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TIC interurbain"
+network = "TIC"
+source = "regional"
+dataset = "64c3e1b754d25daefbd3a5f6"
+resource = 81146
+prefix = "tic-inter:"
+optional = true
+attribution = "Oise Mobilité (TIC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUL (Laon)"
+network = "TUL"
+source = "regional"
+dataset = "64182ba1498af95f76593f69"
+resource = 80707
+prefix = "tul:"
+optional = true
+attribution = "Agglomération du Pays de Laon (TUL), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUS (Soissons)"
+network = "TUS"
+source = "regional"
+dataset = "6463942ce3a92aed14633d70"
+resource = 82154
+prefix = "tus:"
+optional = true
+attribution = "Transports Urbains Soissonnais (TUS), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Pastel (Saint-Quentin)"
+network = "Pastel"
+source = "regional"
+dataset = "677fb566e481169b7886b307"
+resource = 82704
+prefix = "saint-quentin:"
+optional = true
+attribution = "Pastel (Saint-Quentin), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Fablio (Château-Thierry)"
+network = "Fablio"
+source = "regional"
+dataset = "634ff31de26a6d1a69f0752c"
+resource = 83793
+prefix = "fablio:"
+optional = true
+attribution = "Agglomération de Château-Thierry (Fablio), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-nor"
+name = "Normandie (cars Nomad, Évreux, Vernon)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Nomad Car"
+network = "Nomad"
+source = "regional"
+dataset = "66f677da53400e3740df1878"
+resource = 82317
+coach = true
+attribution = "Région Normandie (Nomad), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transurbain (Évreux)"
+network = "Transurbain"
+source = "regional"
+dataset = "63e0bc12aafe96e51fe925f7"
+resource = 80613
+optional = true
+attribution = "Évreux Portes de Normandie (Transurbain), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SN'go! (Vernon)"
+network = "SN'go!"
+source = "regional"
+dataset = "63ef3885d1c43baf9fd07b96"
+resource = 80655
+optional = true
+attribution = "Seine Normandie Agglomération (SN'go!), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-bfc"
+name = "Bourgogne-Franche-Comté (cars Mobigo de l'Yonne)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Mobigo Yonne"
+network = "Mobigo"
+source = "regional"
+dataset = "5f2c9a79e4e713875a58be26"
+resource = 84072
+coach = true
+attribution = "Région Bourgogne-Franche-Comté (Mobigo), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-ges"
+name = "Grand Est (cars Marne et Aube, Reims, Troyes, Châlons, Épernay)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Fluo Marne"
+network = "Fluo"
+source = "regional"
+dataset = "63b4c3d2998fd84635a80dc8"
+resource = 80421
+prefix = "fluo51:"
+coach = true
+attribution = "Région Grand Est (Fluo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Fluo Aube"
+network = "Fluo"
+source = "regional"
+dataset = "63b4c3d25a09dd67fc9dde9b"
+resource = 80415
+prefix = "fluo10:"
+coach = true
+attribution = "Région Grand Est (Fluo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TCAT (Troyes)"
+network = "TCAT"
+source = "regional"
+dataset = "5c0933e88b4c4177a394acd1"
+resource = 79847
+prefix = "tcat:"
+optional = true
+school = ["2?", "3?"]
+not_school = ["2A", "2B", "2C", "3A"]
+reservation = ["*TAD*"]
+attribution = "Troyes Champagne Métropole (TCAT), ODbL"
+
+[[pack.feed]]
+name = "Grand Reims Mobilités"
+network = "Grand Reims"
+source = "regional"
+dataset = "63b4c3d200fbf8e5ed9dde9a"
+resource = 80594
+prefix = "reims:"
+optional = true
+attribution = "Fluo Grand Est (Grand Reims Mobilités), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mouvéo (Épernay)"
+network = "Mouvéo"
+source = "regional"
+dataset = "63b4c3d32989785f7e9dde9e"
+resource = 80443
+prefix = "mouveo:"
+optional = true
+attribution = "Fluo Grand Est (Mouvéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SITAC (Châlons)"
+network = "SITAC"
+source = "regional"
+dataset = "63b4c3d2d7857ab0c49dde9b"
+resource = 80457
+prefix = "sitac:"
+optional = true
+# Une école par ligne : un nom de village en quatre lettres, ou « F_ » et deux lettres.
+school = ["BACO", "COND", "DAMP", "JALO", "LVEU", "MATO", "SARR", "SOMM", "SOUD", "VRAU", "F_??"]
+attribution = "Fluo Grand Est (SITAC), Licence Ouverte 2.0"
