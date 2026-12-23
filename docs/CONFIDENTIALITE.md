@@ -31,6 +31,10 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Vélib | Vélib Métropole | aucune donnée sur vous |
 | Horaires et carte hors ligne | GitHub | aucune donnée sur vous |
 
+« Réserver sur SNCF Connect » ouvre le site ou l'application de SNCF Connect et copie votre trajet
+(gares, date et heure) dans le presse-papiers du téléphone. CarboGO ne l'envoie pas : SNCF Connect
+le reçoit seulement si vous le collez dans sa recherche.
+
 Comme pour tout accès à Internet, chaque service voit aussi l'adresse IP de l'appareil. Toutes les
 connexions sont chiffrées (HTTPS). Rien n'est vendu, ni utilisé pour la publicité.
 
