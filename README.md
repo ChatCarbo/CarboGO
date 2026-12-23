@@ -52,8 +52,8 @@ services Google.
 | Code libre | ✅ | ❌ | ❌ | ❌ | ❌ |
 | iPhone | ❌ | ✅ | ✅ | ✅ | ✅ |
 
-<sub>D'après les fiches et pages d'aide des éditeurs, décembre 2026. « Non annoncé » : pas trouvé
-dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
+<sub>D'après les pages des éditeurs et la presse, consultées en décembre 2026. « Non annoncé » : pas
+trouvé dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
 parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).</sub>
 
 ## Avancement
