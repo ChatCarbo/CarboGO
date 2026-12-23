@@ -284,6 +284,8 @@ fn trajet_du_car_au_metro() {
     assert_eq!(rides(&e, p), ["1", "P13", "6"]);
     // La correspondance IDFM (7 min) écarte le métro de 9 h 05.
     assert_eq!(p.arrive, 9 * 60 + 28);
+    // Pas de conseil de placement : le flux SNCF ne situe pas ses quais.
+    assert!(e.placements(p).iter().all(|x| x.is_none()));
     let car = p.legs.iter().find_map(|l| l.line).unwrap();
     assert_eq!(e.network.lines()[car as usize].network, "Rémi");
 }

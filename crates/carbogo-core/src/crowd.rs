@@ -163,6 +163,11 @@ impl Engine {
         if between_walk {
             return None;
         }
+        // Les flux SNCF et régionaux n'ont qu'un point par gare, pas la place des quais.
+        let regional = |l: u32| self.network.line(l).is_none_or(|l| !l.network.is_empty());
+        if regional(line) || regional(next.line?) {
+            return None;
+        }
         let n = leg.stations.len();
         let (prev, at) = (leg.stations[n - 2], leg.stations[n - 1]);
         // Sans la position des deux quais (descente et correspondance), pas de

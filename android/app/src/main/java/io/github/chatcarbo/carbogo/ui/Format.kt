@@ -38,12 +38,12 @@ fun networkLabel(l: LineInfo): String? =
 
 fun hexColor(c: UInt): String = "#%06X".format(c.toInt() and 0xFFFFFF)
 
-/** Texte d'une pastille de ligne : « 9 », « RER A », « Bus 56 », « P », « T3a », « TER ». */
+/** Texte d'une pastille de ligne : « 9 », « RER A », « Bus 56 », « P », « T3a », « TER C3 ». */
 fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
     1 -> "RER ${l.shortName}"
     4 -> "Bus ${l.shortName}"
     8 -> "Car ${l.shortName}"
-    6 -> if (l.shortName.isBlank()) "TER" else l.shortName
+    6 -> if (l.shortName.isBlank() || l.shortName.equals("TER", true)) "TER" else "TER ${l.shortName}"
     else -> l.shortName
 }
 
