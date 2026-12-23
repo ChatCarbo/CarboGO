@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Début du service (4 h) et nombre de jours suivants essayés quand une recherche ne donne rien. */
+private const val SERVICE_START = 240
+private const val NEXT_TRIP_DAYS = 3
+
 /** Recherche d'un trajet : départ, arrivée, heure, calcul, et les modes sans transport (marche, vélo, Vélib). */
 internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val velib = VelibClient(app)
@@ -107,7 +111,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 fromStations = emptySet(), toStations = emptySet(),
                 tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                 minutes = null, arriveBy = false, dayOffset = 0,
-                plans = emptyList(), soberPlans = emptyList(), tiles = null, error = null,
+                plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, error = null,
                 suggestions = emptyList(), addresses = emptyList(),
                 editing = Field.FROM,
             )
@@ -201,6 +205,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         plan()
     }
 
+    /** Affiche le premier trajet possible, proposé quand l'heure demandée n'en donne aucun. */
+    fun showNextTrip() {
+        val next = state.value.nextTrip ?: return
+        state.update { it.copy(arriveBy = false) }
+        setWhen(next.dayOffset, next.depart)
+    }
+
     fun select(i: Int) {
         state.update { it.copy(selected = i, screen = Screen.DETAIL) }
         follow.loadStreetPaths()
@@ -223,18 +234,19 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
     }
 
-    fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState) = PlanRequest(
+    fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, dayOffset: Int = state.value.dayOffset) = PlanRequest(
         from = from,
         to = to,
-        epochDay = today() + state.value.dayOffset.toUInt(),
+        epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines + if (s.schoolLines) emptySet() else s.lines.values.filter { it.school }.map { it.idx }).toList(),
-        avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow()).toList(),
+        avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
     )
 
     /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
-    private fun closedNow(): Set<UInt> = state.value.let { if (it.dayOffset == 0) it.closedStations else emptySet() }
+    private fun closedNow(dayOffset: Int = state.value.dayOffset): Set<UInt> =
+        if (dayOffset == 0) state.value.closedStations else emptySet()
 
     fun plan() {
         val s = state.value
@@ -247,7 +259,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             return
         }
-        state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
         // (withContext lève CancellationException au retour d'un travail annulé).
@@ -261,7 +273,11 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
-                state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap(), liveError = null) }
+                state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, searchingNext = plans.isEmpty(), detours = emptyMap(), live = emptyMap(), liveError = null) }
+                if (plans.isEmpty()) {
+                    val next = nextTrip(c, from, to, s)
+                    state.update { it.copy(nextTrip = next, searchingNext = false) }
+                }
                 live.touch()
                 addSober(c, from, to, minutes, s, plans)
                 live.addDetours(c, from, to, minutes, s, plans)
@@ -273,9 +289,34 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 } else {
                     msg
                 }
-                state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, error = text) }
+                state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, searchingNext = false, error = text) }
             }
         }
+    }
+
+    /**
+     * Premier trajet après une recherche sans résultat. Le soir, les derniers trains vers une ville
+     * lointaine sont partis : on reprend au début du service des jours suivants. En « Arriver à »,
+     * on commence par le jour demandé, où un trajet peut exister mais arriver plus tard.
+     */
+    private suspend fun nextTrip(c: CarboGo, from: PlaceArg, to: PlaceArg, s: PlannerState): NextTrip? {
+        val firstDay = if (s.arriveBy) s.dayOffset else s.dayOffset + 1
+        for (day in firstDay..minOf(s.dayOffset + NEXT_TRIP_DAYS, MAX_DAYS_AHEAD)) {
+            val start = if (day == 0) maxOf(SERVICE_START, nowMinutes()) else SERVICE_START
+            val found = withContext(Dispatchers.Default) {
+                // Au-delà des horaires embarqués, le cœur lève une erreur : rien à proposer.
+                try { c.suggest(request(from, to, start, s, day)) } catch (e: CarboException) { null }
+            } ?: return null
+            val first = found.minByOrNull { it.arrive } ?: continue
+            // Même arrivée en partant le plus tard possible, plutôt que d'attendre en route dès 4 h.
+            val p = if (first.arrive >= 1440u) first else withContext(Dispatchers.Default) {
+                try { c.suggestArriveBy(request(from, to, first.arrive.toInt(), s, day)) } catch (e: CarboException) { emptyList() }
+            }.filter { it.depart >= first.depart }.maxByOrNull { it.depart } ?: first
+            val depart = p.depart.toInt()
+            val arrive = p.arrive.toInt()
+            return NextTrip(day + depart / 1440, depart % 1440, day + arrive / 1440, arrive % 1440)
+        }
+        return null
     }
 
     /**

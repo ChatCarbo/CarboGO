@@ -84,6 +84,9 @@ sealed interface AvoidCandidate {
     data class Station(val station: StationInfo) : AvoidCandidate
 }
 
+/** Premier trajet possible quand la recherche ne donne rien : jours après aujourd'hui, minutes depuis minuit. */
+data class NextTrip(val dayOffset: Int, val depart: Int, val arriveDayOffset: Int, val arrive: Int)
+
 data class PlannerState(
     val loading: Boolean = true,
     val error: String? = null,
@@ -137,6 +140,10 @@ data class PlannerState(
     /** Jours après aujourd'hui (0 = aujourd'hui), dans la limite du paquet horaires. */
     val dayOffset: Int = 0,
     val plans: List<PlanInfo> = emptyList(),
+    /** Sans aucun trajet à l'heure demandée : le premier trouvé ensuite, ou null. */
+    val nextTrip: NextTrip? = null,
+    /** Recherche de `nextTrip` en cours. */
+    val searchingNext: Boolean = false,
     /** Sobre : vélo ou marche (≤ 30 min) jusqu'à une gare, puis transports ; le moins de CO₂ d'abord. */
     val soberPlans: List<PlanInfo> = emptyList(),
     val selected: Int = 0,

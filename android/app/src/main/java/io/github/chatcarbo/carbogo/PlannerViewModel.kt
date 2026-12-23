@@ -123,6 +123,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun selectWalk() = search.selectWalk()
     fun setArriveBy(arriveBy: Boolean) = search.setArriveBy(arriveBy)
     fun setWhen(dayOffset: Int, minutes: Int) = search.setWhen(dayOffset, minutes)
+    fun showNextTrip() = search.showNextTrip()
     fun shareText(): String? = search.shareText()
     fun shiftTime(deltaMinutes: Int) = search.shiftTime(deltaMinutes)
     fun startSearch(field: Field = Field.TO) = search.startSearch(field)

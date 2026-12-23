@@ -25,27 +25,58 @@ fun lineTextColor(l: LineInfo): Color = Color(0xFF000000 or l.textColor.toLong()
 /** Libellé court : « Métro 4 », « RER B », « Bus 38 (remplacement) ». */
 fun lineLabel(l: LineInfo): String {
     val base = when (l.mode.toInt()) {
-        1, 2, 6 -> if (l.shortName.equals("TER", true)) "TER" else "${modeName(l.mode)} ${l.shortName}"
+        1, 2 -> "${modeName(l.mode)} ${l.shortName}"
+        6 -> "TER"
         7 -> "Intercités"
+        8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
         else -> "${modeName(l.mode)} ${l.shortName}"
     }
     return if (l.replacement) "$base (bus de remplacement)" else base
 }
 
+/**
+ * Train ou car TER. Son code SNCF (« P13 » : Proxi 13, « C » : Citi, « K » : Krono) n'est pas
+ * affiché comme un nom de ligne : il parle peu aux voyageurs, et le même sert à plusieurs
+ * lignes de régions différentes.
+ */
+fun isTer(l: LineInfo): Boolean = l.mode == 6u || l.network == "TER"
+
 /** Réseau d'une ligne hors Île-de-France (« Réseau Rémi »), sauf si son nom le dit déjà. */
 fun networkLabel(l: LineInfo): String? =
-    l.network.takeIf { it.isNotBlank() && !modeName(l.mode).equals(it, true) }?.let { "Réseau $it" }
+    l.network.takeIf { it.isNotBlank() && !isTer(l) }?.let { "Réseau $it" }
+
+/** Parcours d'une ligne TER (« Paris - Chartres - Nogent le Rotrou ») ; null s'il n'est pas connu. */
+fun terRoute(l: LineInfo): String? {
+    // Lignes TER d'Île-de-France Mobilités : « TER Normandie », sans parcours.
+    if (!isTer(l) || l.longName.isBlank() || l.longName.startsWith("TER", true)) return null
+    return l.longName.trim()
+        .replace(Regex("^\\d+\\. "), "")
+        .replace(Regex("\\s+-\\s*|\\s*-\\s+"), " - ")
+        .replace(Regex("\\p{Lu}{2,}")) { m ->
+            when (val w = m.value) {
+                "TGV", "CA" -> w
+                "LE", "LA", "LES", "DE", "DU", "DES" -> if (m.range.first == 0) w.lowercase().replaceFirstChar(Char::uppercase) else w.lowercase()
+                else -> w.lowercase().replaceFirstChar(Char::uppercase)
+            }
+        }
+}
+
+/** Libellé qui distingue deux lignes TER, hors d'un trajet : « TER Paris - Chartres ». */
+fun lineTitle(l: LineInfo): String = listOfNotNull(badgeText(l), terRoute(l)).joinToString(" ")
 
 fun hexColor(c: UInt): String = "#%06X".format(c.toInt() and 0xFFFFFF)
 
-/** Texte d'une pastille de ligne : « 9 », « RER A », « Bus 56 », « P », « T3a », « TER C3 ». */
+/** Texte d'une pastille de ligne : « 9 », « RER A », « Bus 56 », « P », « T3a », « TER ». */
 fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
     1 -> "RER ${l.shortName}"
     4 -> "Bus ${l.shortName}"
-    8 -> "Car ${l.shortName}"
-    6 -> if (l.shortName.isBlank() || l.shortName.equals("TER", true)) "TER" else "TER ${l.shortName}"
+    8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
+    6 -> "TER"
     else -> l.shortName
 }
+
+/** Pastilles d'une gare : une seule « TER » et une seule « Car TER », quel que soit le nombre de lignes. */
+fun badgeLines(lines: List<LineInfo>): List<LineInfo> = lines.distinctBy { if (isTer(it)) badgeText(it) else it.idx }
 
 /** « dans 3 min », « 14:32 » au-delà d'une heure. */
 fun formatWait(minutesUntil: Int, depart: UInt): String = when {

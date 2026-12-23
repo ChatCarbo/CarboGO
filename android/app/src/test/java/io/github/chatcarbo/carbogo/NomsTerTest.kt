@@ -1,0 +1,52 @@
+package io.github.chatcarbo.carbogo
+
+import io.github.chatcarbo.carbogo.core.LineInfo
+import io.github.chatcarbo.carbogo.ui.badgeLines
+import io.github.chatcarbo.carbogo.ui.badgeText
+import io.github.chatcarbo.carbogo.ui.lineLabel
+import io.github.chatcarbo.carbogo.ui.lineTitle
+import io.github.chatcarbo.carbogo.ui.networkLabel
+import io.github.chatcarbo.carbogo.ui.terRoute
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/** « TER P13 » à Épernon ne disait rien au voyageur (ChatCarbo, 23/12) : « TER » et le parcours. */
+class NomsTerTest {
+    private fun ligne(idx: UInt, court: String, long: String, mode: UInt, reseau: String = "TER") =
+        LineInfo(idx, "l$idx", court, long, mode, 0u, 0u, false, reseau, false, false)
+
+    @Test
+    fun le_code_sncf_n_est_plus_le_nom_de_la_ligne() {
+        val p13 = ligne(1u, "P13", "Paris - Chartres - Nogent le Rotrou", 6u)
+        assertEquals("TER", badgeText(p13))
+        assertEquals("TER", lineLabel(p13))
+        assertEquals("TER Paris - Chartres - Nogent le Rotrou", lineTitle(p13))
+        val car = ligne(2u, "P21", "Tours - Chinon", 8u)
+        assertEquals("Car TER", badgeText(car))
+        assertNull(networkLabel(car))
+        assertEquals(listOf(p13, car), badgeLines(listOf(p13, ligne(3u, "C3", "Paris - Chartres", 6u), car)))
+    }
+
+    @Test
+    fun parcours_lisibles() {
+        fun nom(long: String) = terRoute(ligne(1u, "K1", long, 6u))
+        assertEquals("Reims - Saint Dizier", nom("REIMS - SAINT DIZIER"))
+        assertEquals("Caen - Coutances - Granville - Rennes", nom("CAEN- COUTANCES - GRANVILLE - RENNES"))
+        assertEquals("Nancy - St Die des Vosges", nom("NANCY - ST DIE DES VOSGES"))
+        assertEquals("Poitiers-Tours", nom("11. Poitiers-Tours"))
+        assertEquals("CA TGV - Reims - Charleville - Sedan", nom("CA TGV - REIMS - CHARLEVILLE - SEDAN"))
+        // Lignes d'Île-de-France Mobilités et cars sans nom : pas de parcours.
+        assertNull(nom("TER Normandie"))
+        assertNull(nom(""))
+    }
+
+    @Test
+    fun les_autres_lignes_ne_changent_pas() {
+        assertEquals("Transilien N", lineLabel(ligne(1u, "N", "N", 2u, "")))
+        assertEquals("RER B", badgeText(ligne(1u, "B", "B", 1u, "")))
+        val remi = ligne(1u, "2.10", "Vendôme - Paris", 8u, "Rémi")
+        assertEquals("Car 2.10", badgeText(remi))
+        assertEquals("Réseau Rémi", networkLabel(remi))
+    }
+}

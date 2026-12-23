@@ -2,7 +2,10 @@ package io.github.chatcarbo.carbogo
 
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
 import io.github.chatcarbo.carbogo.core.CarboException
+import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.ui.hexColor
+import io.github.chatcarbo.carbogo.ui.isTer
+import io.github.chatcarbo.carbogo.ui.terRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
@@ -118,6 +121,12 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (hadPlans) search.plan() else open(if (s.from != null || s.to != null) Screen.SEARCH else Screen.HOME)
     }
 
+    /** « ter chartres » : les lignes TER se cherchent par leur parcours, leur code n'étant pas affiché. */
+    private fun matchesTer(l: LineInfo, q: String): Boolean {
+        val words = q.split(' ').filter { it.isNotBlank() }
+        return words.size >= 2 && words[0].equals("ter", true) && isTer(l) && words.drop(1).all { terRoute(l).orEmpty().contains(it, true) }
+    }
+
     fun searchAvoid(text: String) {
         state.update { it.copy(avoidQuery = text) }
         val c = core ?: return
@@ -127,7 +136,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val candidates = withContext<List<AvoidCandidate>>(Dispatchers.Default) {
                 if (q.isEmpty()) return@withContext emptyList()
                 val lines = state.value.lines.values
-                    .filter { it.shortName.equals(q, true) || (q.length >= 2 && it.shortName.startsWith(q, true)) }
+                    .filter { it.shortName.equals(q, true) || (q.length >= 2 && it.shortName.startsWith(q, true)) || matchesTer(it, q) }
                     .sortedWith(compareBy({ it.mode == 4u }, { !it.shortName.equals(q, true) }, { it.mode }, { it.shortName }))
                     .take(6)
                     .map { AvoidCandidate.Line(it) }
