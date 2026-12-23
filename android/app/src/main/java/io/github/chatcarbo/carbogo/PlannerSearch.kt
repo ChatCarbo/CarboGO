@@ -261,7 +261,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
-                state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap()) }
+                state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap(), liveError = null) }
                 live.touch()
                 addSober(c, from, to, minutes, s, plans)
                 live.addDetours(c, from, to, minutes, s, plans)

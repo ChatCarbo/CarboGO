@@ -212,6 +212,8 @@ data class PlannerState(
     val personalKey: Boolean = false,
     /** Prochains passages par gare (index de gare). */
     val live: Map<UInt, StopLive> = emptyMap(),
+    /** Aucun passage en direct reçu : raison de la panne (voir [Outage]). */
+    val liveError: String? = null,
     val traffic: Traffic? = null,
     /** Raison de l'échec de la dernière lecture de l'info trafic. */
     val trafficError: String? = null,

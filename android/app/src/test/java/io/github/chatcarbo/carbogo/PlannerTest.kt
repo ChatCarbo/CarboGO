@@ -149,14 +149,21 @@ class PlannerTest {
     }
 
     @Test
-    fun `Y aller sans localisation l'explique`() {
+    fun `Y aller sans localisation l'explique, puis part une fois autorisée`() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         search("Nation", "La Défense")
         vm.select(0)
         rule.onNodeWithText("Y aller").performClick()
         rule.waitForIdle()
         assertFalse(s.following)
-        rule.onNodeWithText("Activez la localisation pour suivre le trajet.").assertExists()
+        rule.onNodeWithText("Activer la localisation").assertExists()
+
+        // Autorisée depuis les réglages d'Android : relue au toucher suivant, sans relancer l'app.
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        rule.onNodeWithText("Y aller").performClick()
+        rule.waitForIdle()
+        assertTrue(s.following)
+        rule.onNodeWithText("Activer la localisation").assertDoesNotExist()
     }
 
     @Test

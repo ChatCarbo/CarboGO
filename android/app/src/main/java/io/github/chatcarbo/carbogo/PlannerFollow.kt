@@ -175,12 +175,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
      */
     @SuppressLint("MissingPermission")
     fun startFollowing() {
-        val s = state.value
-        if (s.selectedPlan == null) return
-        if (!s.hasLocationPermission) {
-            state.update { it.copy(error = "Activez la localisation pour suivre le trajet.") }
-            return
-        }
+        // Sans localisation, GoButton l'explique avant d'arriver ici.
+        if (state.value.selectedPlan == null || !position.locationAllowed()) return
         val lm = app.getSystemService(LocationManager::class.java) ?: return
         stopFollowing()
         onRoute = false

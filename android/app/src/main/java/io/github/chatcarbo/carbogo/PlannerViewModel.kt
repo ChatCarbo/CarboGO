@@ -98,6 +98,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- position
 
     fun onLocationPermission(granted: Boolean) = position.onLocationPermission(granted)
+    fun locationAllowed() = position.locationAllowed()
 
     // ---------------------------------------------------------------- recherche
 

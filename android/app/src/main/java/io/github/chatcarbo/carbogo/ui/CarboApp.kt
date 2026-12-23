@@ -87,7 +87,7 @@ import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.StationInfo
 
-private val LOCATION_PERMISSIONS = arrayOf(
+internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
@@ -219,7 +219,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.DETAIL -> {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
                     if (navShown) s.nav?.let { NavBanner(it, Modifier.align(Alignment.TopCenter)) }
-                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s) }) { DetailSheet(s, vm) }
+                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s) }) { DetailSheet(s, vm, askLocation) }
                 }
                 Screen.PICK -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
@@ -290,7 +290,8 @@ private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             when {
-                s.traffic == null && s.trafficError != null ->
+                // En panne, pas de « Trafic normal » d'après une info ancienne.
+                s.trafficError != null && alerts.isEmpty() ->
                     Text("Info trafic indisponible", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed, modifier = Modifier.weight(1f))
                 s.traffic == null -> Text("État du trafic", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
                 alerts.isEmpty() -> Text("Trafic normal sur le métro, le RER, le train et le tram", fontSize = 14.sp, color = Forest, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

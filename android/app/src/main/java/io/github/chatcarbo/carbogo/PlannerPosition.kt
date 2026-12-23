@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo
 
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -9,6 +10,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
 import io.github.chatcarbo.carbogo.core.CarboException
+import io.github.chatcarbo.carbogo.ui.LOCATION_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -19,6 +21,16 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun onLocationPermission(granted: Boolean) {
         state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1) }
         if (granted) refreshLocation()
+    }
+
+    /** Localisation autorisée ? Relit la réponse d'Android : elle a pu être donnée dans les réglages du téléphone. */
+    fun locationAllowed(): Boolean {
+        if (state.value.hasLocationPermission) return true
+        val granted = LOCATION_PERMISSIONS.any {
+            ContextCompat.checkSelfPermission(app, it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (granted) onLocationPermission(true)
+        return granted
     }
 
     @SuppressLint("MissingPermission")
