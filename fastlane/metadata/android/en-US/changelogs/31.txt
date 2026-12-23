@@ -2,3 +2,4 @@
 * Location use is explained before Android asks for permission.
 * Privacy policy in Settings > About.
 * Clear message when real-time data is unavailable.
+* "Y aller" (Go) explains when location is off and offers to turn it on.
