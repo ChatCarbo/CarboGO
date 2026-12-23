@@ -507,7 +507,7 @@ conditions réelles, puis la diffusion.
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026) |
-| 10. F-Droid | en préparation |
+| 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
 
 ## Sources
 

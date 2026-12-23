@@ -46,7 +46,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Vélib, affluence, carte hors ligne, export / import, badge Navigo | fait |
 | Recherche plus rapide, relais plus économe | fait |
 | Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
-| F-Droid | en préparation |
+| F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) | spécification |
 
 En savoir plus : [spécification](docs/SPECIFICATION.md) ·
