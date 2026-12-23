@@ -62,3 +62,5 @@ Horaires : Île-de-France Mobilités (Licence Ouverte Etalab 2.0). Affluence : v
 Île-de-France Mobilités, table `crowd` publiée sous ODbL. Vélib : Vélib Métropole (ODbL).
 CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN. Cartes : © contributeurs
 OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty d'OpenFreeMap.
+
+<p align="right"><sub><a href="https://liberapay.com/ChatCarbo/donate">Faire un don</a></sub></p>
