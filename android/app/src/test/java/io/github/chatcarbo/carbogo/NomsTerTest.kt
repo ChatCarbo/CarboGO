@@ -6,10 +6,12 @@ import io.github.chatcarbo.carbogo.ui.badgeText
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import io.github.chatcarbo.carbogo.ui.lineTitle
 import io.github.chatcarbo.carbogo.ui.networkLabel
+import io.github.chatcarbo.carbogo.ui.sncfSearch
 import io.github.chatcarbo.carbogo.ui.terRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
 
 /** « TER P13 » à Épernon ne disait rien au voyageur (ChatCarbo, 23/12) : « TER » et le parcours. */
 class NomsTerTest {
@@ -60,5 +62,15 @@ class NomsTerTest {
         val ouigo = ligne(3u, "OUIGO", "Paris - Lyon", MODE_TGV, "OUIGO")
         val lille = ligne(2u, "TGV INOUI", "Paris - Lille", MODE_TGV, "TGV INOUI")
         assertEquals(listOf(metz, ouigo), badgeLines(listOf(metz, lille, ouigo)))
+    }
+
+    @Test
+    fun phrase_pour_la_recherche_sncf_connect() {
+        val lundi = LocalDate.of(2026, 12, 28)
+        assertEquals("De Paris à Metz le 28 décembre à 18h40", sncfSearch("Gare de l'Est", "Metz", 0, 18 * 60 + 40, lundi))
+        assertEquals("De Lyon Part Dieu à Paris le 1 janvier à 9h05", sncfSearch("Lyon Part Dieu", "Gare de Lyon", 4, 9 * 60 + 5, lundi))
+        // Une course après minuit part le lendemain du jour de service.
+        assertEquals("De Metz à Paris le 29 décembre à 0h10", sncfSearch("Metz", "Gare de l'Est", 0, 1450, lundi))
+        assertNull(sncfSearch(null, "Metz", 0, 600, lundi))
     }
 }

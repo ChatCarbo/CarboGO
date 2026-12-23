@@ -2,7 +2,11 @@ package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.ui.graphics.Color
 import io.github.chatcarbo.carbogo.MODE_TGV
+import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.core.LineInfo
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Heure « 8 h 05 » à partir de minutes depuis minuit (peut dépasser 24 h). */
 fun formatTime(minutes: UInt): String {
@@ -94,3 +98,21 @@ fun formatWait(minutesUntil: Int, depart: UInt): String = when {
 
 fun formatDistance(m: Double): String =
     if (m < 1000) "${(m / 10).toInt() * 10} m" else "%.1f km".format(m / 1000).replace('.', ',')
+
+/** Gares parisiennes des grandes lignes : leur nom sans « Paris » (« Gare de Lyon ») prêterait à confusion. */
+private val PARIS_TERMINI = setOf(
+    "Gare de Lyon", "Gare de l'Est", "Gare du Nord", "Gare Montparnasse", "Gare d'Austerlitz", "Gare Saint-Lazare", "Bercy",
+)
+
+/**
+ * Phrase pour la barre de recherche de SNCF Connect, qui comprend « Lyon Toulouse le 3 mars à 19h »
+ * (sncf-connect.com/outils/moteur-de-recherche) : « De Paris à Metz le 28 décembre à 18h40 ».
+ */
+fun sncfSearch(from: String?, to: String?, dayOffset: Int, depart: Int, today: LocalDate = LocalDate.now(PARIS)): String? {
+    if (from == null || to == null) return null
+    fun place(name: String) = if (name in PARIS_TERMINI) "Paris" else name
+    val day = today.plusDays(dayOffset + (depart / 1440).toLong())
+    val date = day.format(DateTimeFormatter.ofPattern("d MMMM", Locale.FRANCE))
+    val time = "%dh%02d".format(depart / 60 % 24, depart % 60)
+    return "De ${place(from)} à ${place(to)} le $date à $time"
+}

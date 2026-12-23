@@ -339,7 +339,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     if (line?.reservation == true) {
                         Text("Réservation obligatoire", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8A4B00))
                         // Trains seulement : un car à la demande se réserve auprès de son réseau.
-                        if (line.mode == 7u || line.mode == MODE_TGV) SncfBooking()
+                        if (line.mode == 7u || line.mode == MODE_TGV) SncfBooking(sncfSearch(from?.name, to?.name, s.dayOffset, leg.depart.toInt()))
                     }
                     LegLiveRow(leg, s, vm.station(leg.direction)?.name)
                     if (canOpen) {
@@ -573,12 +573,22 @@ private fun StepButton(text: String, onClick: () -> Unit) {
 
 private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
 
-/** Billet d'un train à réservation : CarboGO n'a que l'horaire, SNCF Connect a le prix et les places. */
+/**
+ * Billet d'un train à réservation : CarboGO n'a que l'horaire, SNCF Connect a le prix et les places.
+ * SNCF Connect ne documente aucun lien qui préremplit la recherche, mais sa barre de recherche
+ * comprend une phrase : on la copie, le voyageur la colle.
+ */
 @Composable
-private fun SncfBooking() {
+private fun SncfBooking(search: String?) {
     val context = LocalContext.current
     Hint("Prix et places restantes à vérifier avant de partir : le train peut être complet.")
+    if (search != null) Hint("Le bouton copie « $search » : collez-le dans la barre de recherche de SNCF Connect.")
     StepButton("Réserver sur SNCF Connect") {
+        if (search != null) {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("Trajet", search))
+            android.widget.Toast.makeText(context, "Trajet copié : collez-le dans la recherche", android.widget.Toast.LENGTH_LONG).show()
+        }
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SNCF_CONNECT))) }
     }
 }
