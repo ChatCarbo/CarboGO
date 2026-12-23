@@ -58,9 +58,11 @@ En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 
 Code sous AGPL-3.0-or-later (voir `LICENSE`), GPL-3.0-or-later avant le 16/12/2026.
 
-Horaires : Île-de-France Mobilités (Licence Ouverte Etalab 2.0). Affluence : validations
-Île-de-France Mobilités, table `crowd` publiée sous ODbL. Vélib : Vélib Métropole (ODbL).
-CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN. Cartes : © contributeurs
-OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty d'OpenFreeMap.
+Horaires et temps réel : Île-de-France Mobilités
+([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)).
+Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
+Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
+Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
+d'OpenFreeMap.
 
 <p align="right"><sub><a href="https://liberapay.com/ChatCarbo/donate">Faire un don</a></sub></p>

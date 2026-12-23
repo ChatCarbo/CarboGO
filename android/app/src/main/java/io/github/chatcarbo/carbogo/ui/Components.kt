@@ -46,6 +46,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -241,6 +247,32 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Texte de la Licence Mobilités (version du 03/02/2021). */
+private const val LICENCE_MOBILITES = "https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf"
+
+/** Jeu de données des horaires d'Île-de-France Mobilités, sur le point d'accès national. */
+const val IDFM_TIMETABLES = "https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites"
+
+/** Portail des API d'Île-de-France Mobilités (temps réel et info trafic). */
+const val IDFM_PRIM = "https://prim.iledefrance-mobilites.fr"
+
+/**
+ * Mention demandée par la Licence Mobilités (article 5.4) : la base d'origine et la
+ * licence, chacune avec son lien.
+ */
+@Composable
+fun LicenceMobilitesHint(label: String, source: String, sourceUrl: String, suffix: String = "") {
+    val links = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+    val text = buildAnnotatedString {
+        append("$label : contient des informations de ")
+        withLink(LinkAnnotation.Url(sourceUrl, links)) { append(source) }
+        append(", mises à disposition aux conditions de la ")
+        withLink(LinkAnnotation.Url(LICENCE_MOBILITES, links)) { append("Licence Mobilités") }
+        append("$suffix.")
+    }
+    Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**

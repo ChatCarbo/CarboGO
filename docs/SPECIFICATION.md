@@ -514,8 +514,9 @@ conditions réelles, puis la diffusion.
 
 ## Sources
 
-- Île-de-France Mobilités : GTFS IDFM (Licence Ouverte Etalab 2.0), validations du réseau
-  ferré (ODbL, certains trimestres Etalab), API PRIM.
+- Île-de-France Mobilités : [GTFS IDFM](https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites) et API PRIM
+  ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)),
+  validations du réseau ferré (ODbL, certains trimestres Etalab).
 - ADEME : Base Empreinte et équivalents, via Impact CO₂ (Licence Ouverte).
 - Géoplateforme IGN : géocodage et itinéraire piéton.
 - Vélib Métropole : flux GBFS public (ODbL).
