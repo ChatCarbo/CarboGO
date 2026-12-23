@@ -1482,8 +1482,13 @@ private fun AboutTab(s: PlannerState) {
             "(0,668 g de méthane par litre à 20 °C × PRG100 27,0, GIEC AR6). Aucune source ne mesure le volume d'un pet de vache. " +
             "Les seuils des succès sont aussi des choix de jeu.",
     )
-    Hint("Temps réel et info trafic : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
-    Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
+    LicenceMobilitesHint("Temps réel et info trafic", "PRIM, Île-de-France Mobilités", IDFM_PRIM)
+    LicenceMobilitesHint(
+        "Horaires",
+        "Réseau urbain et interurbain d'Île-de-France Mobilités",
+        IDFM_TIMETABLES,
+        s.dataVersion?.let { " · version $it" } ?: "",
+    )
     Hint(
         "Affluence estimée : validations sur le réseau ferré publiées par Île-de-France Mobilités (licences ODbL et ouverte Etalab)" +
             (s.crowdPeriod?.let { p -> " · comptages du ${p.replace("/", " au ")}" } ?: "") +
