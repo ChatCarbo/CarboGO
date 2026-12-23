@@ -271,7 +271,12 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
 - **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
   l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
 - Rafraîchissement toutes les 30 s seulement quand l'écran est visible, arrêté en
-  arrière-plan. Sans réseau ou quota épuisé : horaires théoriques, signalés comme tels.
+  arrière-plan.
+- **Panne** (relais injoignable, quota épuisé, clé refusée, pas de réseau) : un message
+  au-dessus des trajets et dans « État du trafic » dit que le temps réel est indisponible,
+  que les horaires prévus restent valables et, avec le relais, qu'on peut saisir sa propre
+  clé PRIM. Une info trafic que le relais n'a pas pu renouveler depuis 90 min compte comme
+  une panne : l'app n'affiche alors plus « Trafic normal ».
 
 ## CO₂ économisé
 

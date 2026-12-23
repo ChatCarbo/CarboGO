@@ -194,6 +194,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
         Modifier.padding(bottom = 8.dp),
     )
     AvoidRecall(s, vm)
+    LiveOutage(s)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
@@ -651,6 +652,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
+        if (plan.legs.any { it.kind == LegType.RIDE }) item { LiveOutage(s) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
         item {

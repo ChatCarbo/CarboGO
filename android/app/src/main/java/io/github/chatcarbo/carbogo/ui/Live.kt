@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Disruption
 import io.github.chatcarbo.carbogo.LiveMatch
+import io.github.chatcarbo.carbogo.Outage
 import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
@@ -110,6 +111,13 @@ fun MatchStatus(v: Visit) {
     }
 }
 
+/** Temps réel en panne : un seul message, au-dessus des trajets ou des étapes. */
+@Composable
+fun LiveOutage(s: PlannerState) {
+    if (s.dayOffset != 0) return
+    s.liveError?.let { Hint(Outage.arrivals(it, s.personalKey), Modifier.padding(bottom = 8.dp)) }
+}
+
 /** Ligne temps réel d'une étape dans le détail : état du départ et prochains passages. */
 @Composable
 fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
@@ -127,8 +135,9 @@ fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
                 Text("En direct : " + parts.joinToString(" · "), fontSize = 13.sp, color = Ink)
             }
         }
-        station != null && s.live[station]?.error == "quota" ->
-            Hint("Temps réel indisponible (quota atteint) : horaires théoriques.")
+        // La raison est donnée une fois, en haut du trajet ([LiveOutage]).
+        s.dayOffset == 0 && station != null && s.live[station]?.error != null ->
+            Hint("Temps réel indisponible : horaire prévu.")
         s.realtime && s.dayOffset == 0 && station != null && s.live.containsKey(station) ->
             Hint("Pas de passage en direct pour cette ligne : horaire théorique.")
     }
@@ -192,13 +201,13 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                 Hint("Temps réel non configuré : ajoutez votre clé PRIM dans Réglages → Temps réel.")
                 return@Column
             }
-            s.trafficError?.let { Text("Info trafic indisponible : $it.", fontSize = 14.sp, color = AlertRed) }
+            s.trafficError?.let { Text(Outage.traffic(it, s.personalKey), fontSize = 14.sp, color = AlertRed) }
             if (t == null) {
                 if (s.trafficError == null) Hint("Info trafic pas encore reçue. Vérifiez la connexion puis « Actualiser ».")
                 return@Column
             }
             val ageMin = ((System.currentTimeMillis() - t.updatedMs) / 60_000).coerceAtLeast(0)
-            Hint("Info trafic IDFM de ${clock(t.updatedMs / 1000)}" + if (ageMin >= 10) " (il y a $ageMin min, réseau indisponible ?)" else "")
+            Hint("Info trafic IDFM de ${clock(t.updatedMs / 1000)}" + if (ageMin >= 10) " (il y a $ageMin min)" else "")
             // Bus : seulement ceux des trajets affichés, sinon la liste serait noyée.
             val myBuses = (s.plans + listOfNotNull(s.selectedPlan)).flatMap { p -> p.legs.mapNotNull { it.line } }.toSet()
             val shown = s.lines.values.filter { it.mode != 4u || it.idx in myBuses }
@@ -209,7 +218,8 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                 Text("Gares évitées dans les trajets", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
                 s.closedNotes.forEach { Text(it, fontSize = 14.sp, color = Ink) }
             }
-            if (rows.isEmpty()) {
+            // En panne, une liste vide ne veut pas dire que tout roule.
+            if (rows.isEmpty() && s.trafficError == null) {
                 Text("Aucune perturbation en cours.", fontSize = 15.sp, color = Forest, fontWeight = FontWeight.SemiBold)
             }
             // Une perturbation touche souvent plusieurs lignes : un seul message, toutes les pastilles.
