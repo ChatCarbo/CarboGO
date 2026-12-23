@@ -30,7 +30,9 @@ jobs:
           if [ -f out/alertes.txt ]; then
             while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
           fi
-          sed -n '/## Affluence estimée/,$p' out/rapport.md | head -20 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=Affluence::$l"; done
+          # Seulement cette section : le rapport des autres régions suit.
+          sed -n '/## Affluence estimée/,/^---$/p' out/rapport.md > affluence.txt
+          while IFS= read -r l; do if [ -n "$l" ]; then echo "::notice title=Affluence::$l"; fi; done < affluence.txt
       - name: Build
         env:
           # Adresse publique du relais (relay/README.md) ; vide = horaires théoriques.
