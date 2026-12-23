@@ -240,7 +240,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
-        avoidLines = (s.avoidLines + s.tempAvoidLines + if (s.schoolLines) emptySet() else s.lines.values.filter { it.school }.map { it.idx }).toList(),
+        avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
     )
 

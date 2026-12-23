@@ -61,7 +61,6 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     dataLast = manifest?.base?.lastDay,
                     regions = regions,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
-                    schoolLines = prefs.schoolLines,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,
@@ -196,11 +195,6 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             applyDataUpdate(if (on) "Région ajoutée" else "Région retirée")
         }
-    }
-
-    fun setSchoolLines(on: Boolean) {
-        prefs.schoolLines = on
-        state.update { it.copy(schoolLines = on) }
     }
 
     /** Active la carte hors ligne d'une zone (téléchargement immédiat) ou la supprime du téléphone. */

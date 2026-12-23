@@ -40,23 +40,45 @@ pub fn sncf_mode(product: &str) -> Option<Mode> {
     }
 }
 
-/// Le nom d'une ligne désigne-t-il un circuit scolaire ou un renfort d'établissement ?
-pub fn is_school_name(short_name: &str, long_name: &str) -> bool {
-    const WORDS: [&str; 8] = [
-        "scolaire",
-        "scolaires",
-        "college",
-        "lycee",
-        "ecole",
-        "ecoles",
-        "renfort",
-        "cfa",
-    ];
+/// Ce que le nom d'une ligne dit d'un circuit scolaire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SchoolHint {
+    /// « Navettes scolaires », « Renfort… » : c'en est un.
+    Circuit,
+    /// Un établissement donne son nom à un arrêt. Beaucoup de lignes ordinaires ont un
+    /// lycée pour terminus (le tram A de Tours) : seule l'offre peut trancher.
+    Place,
+}
+
+pub fn school_hint(short_name: &str, long_name: &str) -> Option<SchoolHint> {
+    const PLACES: [&str; 5] = ["college", "lycee", "ecole", "ecoles", "cfa"];
+    // « Groupe scolaire », « cité scolaire », « pôle d'échanges scolaires » : des lieux.
+    const PLACE_PREFIXES: [&str; 5] = ["groupe", "groupes", "cite", "echange", "echanges"];
+    let mut hint = None;
+    for name in [short_name, long_name] {
+        let name = name.to_lowercase().replace(['é', 'è', 'ê'], "e");
+        let mut before = "";
+        for w in name.split(|c: char| !c.is_alphanumeric()) {
+            match w {
+                "scolaire" | "scolaires" if !PLACE_PREFIXES.contains(&before) => {
+                    return Some(SchoolHint::Circuit);
+                }
+                "renfort" | "renforts" => return Some(SchoolHint::Circuit),
+                "scolaire" | "scolaires" => hint = Some(SchoolHint::Place),
+                w if PLACES.contains(&w) => hint = Some(SchoolHint::Place),
+                _ => {}
+            }
+            before = w;
+        }
+    }
+    hint
+}
+
+/// Le nom d'une ligne régionale dit-il qu'elle ne roule que sur demande ?
+pub fn is_on_demand_name(short_name: &str, long_name: &str) -> bool {
     [short_name, long_name].iter().any(|n| {
-        n.to_lowercase()
-            .replace(['é', 'è', 'ê'], "e")
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|w| WORDS.contains(&w))
+        n.split(|c: char| !c.is_alphanumeric()).any(|w| w == "TAD")
+            || n.to_lowercase().contains("à la demande")
     })
 }
 
@@ -243,16 +265,32 @@ mod tests {
 
     #[test]
     fn circuits_scolaires() {
-        assert!(is_school_name(
-            "101",
-            "Renfort BARJOUVILLE Hotbrou - Collège J. Moulin"
-        ));
-        assert!(is_school_name("300", "Navettes scolaires"));
-        assert!(!is_school_name("1", "Dreux - Chartres"));
-        assert!(!is_school_name(
-            "C",
-            "Navette Coralys - MONTARGIS Office du Tourisme"
-        ));
+        let hint = |long| school_hint("7", long);
+        for circuit in [
+            "Renfort BARJOUVILLE Hotbrou - Collège J. Moulin",
+            "Navettes scolaires",
+            "LIGNE SCOLAIRE S07",
+        ] {
+            assert_eq!(hint(circuit), Some(SchoolHint::Circuit), "{circuit}");
+        }
+        for place in [
+            "Vaucanson - Lycée J. Monnet",
+            "Gare - Cité Scolaire",
+            "Tomblaine Groupe Scolaire <> Art-sur-Meurthe",
+        ] {
+            assert_eq!(hint(place), Some(SchoolHint::Place), "{place}");
+        }
+        assert_eq!(hint("Dreux - Chartres"), None);
+        assert_eq!(hint("Navette Coralys - MONTARGIS Office du Tourisme"), None);
+        assert_eq!(school_hint("A scolaire", ""), Some(SchoolHint::Circuit));
+    }
+
+    #[test]
+    fn lignes_a_la_demande() {
+        assert!(is_on_demand_name("TAD 45-30", "Beaune la Rolande"));
+        assert!(is_on_demand_name("N19", "NAVETTE LONGEVILLE (TAD)"));
+        assert!(is_on_demand_name("SAD2", "Service à la Demande Hôpital"));
+        assert!(!is_on_demand_name("7", "Stade - Gare"));
     }
 
     #[test]

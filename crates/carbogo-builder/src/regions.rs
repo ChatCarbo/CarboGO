@@ -61,6 +61,10 @@ pub struct Feed {
     /// Préfixe des identifiants, quand ceux du flux ne sont pas uniques (« 1 »).
     #[serde(default)]
     pub prefix: String,
+    /// Exploitants à garder (« * » et « ? » permis) ; vide = tous. Pour prendre dans un
+    /// agrégat régional les seuls réseaux qui n'ont pas leur propre flux.
+    #[serde(default)]
+    pub agencies: Vec<String>,
     /// Les bus de ce flux sont des autocars interurbains.
     #[serde(default)]
     pub coach: bool,
@@ -68,6 +72,7 @@ pub struct Feed {
     #[serde(default)]
     pub optional: bool,
     /// Numéros des circuits scolaires que leur nom ne trahit pas (« * » et « ? » permis).
+    /// Tous les circuits scolaires sont retirés du paquet.
     #[serde(default)]
     pub school: Vec<String>,
     /// Numéros des lignes ordinaires au nom trompeur (terminus à un lycée).

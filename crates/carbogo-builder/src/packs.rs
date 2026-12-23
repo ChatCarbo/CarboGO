@@ -4,18 +4,18 @@
 //! le paquet précédent reste au manifeste tant qu'il est valable, et une alerte est
 //! écrite dans `alertes.txt`. Le manifeste est écrit une seule fois, à la fin.
 
-use crate::classify::{SourceKind, is_school_name};
-use crate::gtfs::Gtfs;
+use crate::classify::{SchoolHint, SourceKind, is_on_demand_name, school_hint};
+use crate::gtfs::{Gtfs, Route};
 use crate::regions::{Feed, Pack, Regions, matches};
 use crate::{FileInfo, archive, build, report, validations, zones};
 use anyhow::{Context, Result, bail, ensure};
-use chrono::{Days, NaiveDate};
+use chrono::{Datelike, Days, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-/// Format des fichiers des paquets V2 : modes Intercités et Autocar, réseau, circuits
-/// scolaires et réservation des lignes, numéros de train. L'app V1 ne lit que le
+/// Format des fichiers des paquets V2 : modes Intercités et Autocar, réseau et
+/// réservation des lignes, numéros de train. L'app V1 ne lit que le
 /// format 2 (`DATA_FORMAT`), qui reste celui de `--gtfs`.
 pub const PACK_FORMAT: u32 = 3;
 /// Version de la structure de `manifest.json`.
@@ -258,6 +258,35 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
     let mut g = Gtfs::load_as(path, feed.source)?;
     let last_day = g.last_day().context("aucun calendrier")?;
     ensure!(last_day >= opts.start, "flux expiré depuis le {last_day}");
+    if !feed.agencies.is_empty() {
+        let keep: Vec<bool> = g
+            .routes
+            .iter()
+            .map(|r| {
+                let name = g.agencies.get(&r.agency_id).map_or("", |a| &a.name);
+                feed.agencies.iter().any(|p| matches(p, name))
+            })
+            .collect();
+        g.retain_routes(&keep);
+        ensure!(!g.routes.is_empty(), "aucune ligne de {:?}", feed.agencies);
+    }
+    let listed = |l: &[String], r: &Route| l.iter().any(|p| matches(p, &r.short_name));
+    if feed.source == SourceKind::Regional {
+        let offer = daily_offer(&g, opts);
+        let keep: Vec<bool> = g
+            .routes
+            .iter()
+            .zip(&offer)
+            .map(|(r, o)| {
+                listed(&feed.not_school, r) || !(listed(&feed.school, r) || is_school(r, o))
+            })
+            .collect();
+        for (r, _) in g.routes.iter().zip(&keep).filter(|(_, k)| !**k) {
+            let name = format!("{} {} ({})", feed.network, r.short_name, r.long_name);
+            g.diagnostics.school_routes.push(name);
+        }
+        g.retain_routes(&keep);
+    }
     let end = opts.start + Days::new(opts.days as u64);
     let runs: Vec<bool> = g
         .services
@@ -275,15 +304,10 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         opts.days
     );
     for r in &mut g.routes {
-        let n = r.short_name.as_str();
-        let listed = |l: &[String]| l.iter().any(|p| matches(p, n));
-        r.school = feed.source == SourceKind::Regional
-            && (r.route_type == SCHOOL_BUS
-                || is_school_name(n, &r.long_name)
-                || listed(&feed.school))
-            && !listed(&feed.not_school);
-        r.reservation = listed(&feed.reservation)
-            || (feed.source == SourceKind::Regional && r.route_type == ON_DEMAND_BUS);
+        r.reservation = listed(&feed.reservation, r)
+            || (feed.source == SourceKind::Regional
+                && (r.route_type == ON_DEMAND_BUS
+                    || is_on_demand_name(&r.short_name, &r.long_name)));
         r.network = feed.network.clone();
         if feed.coach && matches!(r.route_type, 3 | 700..=716) {
             r.route_type = 200;
@@ -295,6 +319,44 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         version,
         last_day,
     })
+}
+
+/// Offre d'une ligne sur la fenêtre du paquet.
+#[derive(Clone, Default)]
+struct Offer {
+    /// Courses du jour le plus chargé.
+    busiest: u32,
+    weekend: bool,
+}
+
+fn daily_offer(g: &Gtfs, opts: &PackOptions) -> Vec<Offer> {
+    let mut offer = vec![Offer::default(); g.routes.len()];
+    for d in opts.start.iter_days().take(opts.days as usize) {
+        let runs: Vec<bool> = g.services.iter().map(|s| s.runs_on(d)).collect();
+        let mut count = vec![0u32; g.routes.len()];
+        for t in &g.trips {
+            count[t.route as usize] += runs[t.service as usize] as u32;
+        }
+        let weekend = matches!(d.weekday(), Weekday::Sat | Weekday::Sun);
+        for (o, n) in offer.iter_mut().zip(count) {
+            o.busiest = o.busiest.max(n);
+            o.weekend |= weekend && n > 0;
+        }
+    }
+    offer
+}
+
+/// Une ligne nommée d'après un établissement n'est un circuit scolaire que si elle roule
+/// peu, et jamais le week-end.
+const SCHOOL_MAX_TRIPS: u32 = 6;
+
+fn is_school(r: &Route, o: &Offer) -> bool {
+    r.route_type == SCHOOL_BUS
+        || match school_hint(&r.short_name, &r.long_name) {
+            Some(SchoolHint::Circuit) => true,
+            Some(SchoolHint::Place) => o.busiest <= SCHOOL_MAX_TRIPS && !o.weekend,
+            None => false,
+        }
 }
 
 fn build_pack(

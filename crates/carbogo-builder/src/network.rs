@@ -23,7 +23,6 @@ CREATE TABLE lines (
     sort_order INTEGER NOT NULL,
     replacement INTEGER NOT NULL,     -- 1 = bus de remplacement d'un RER ou Transilien
     network TEXT NOT NULL DEFAULT '', -- réseau hors Île-de-France : « Rémi », « TER »…
-    school INTEGER NOT NULL DEFAULT 0, -- 1 = circuit scolaire
     reservation INTEGER NOT NULL DEFAULT 0 -- 1 = réservation obligatoire
 );
 
@@ -136,9 +135,8 @@ pub fn write(
         for (k, v) in meta {
             st.execute(params![k, v])?;
         }
-        let mut st = tx.prepare(
-            "INSERT INTO lines VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-        )?;
+        let mut st =
+            tx.prepare("INSERT INTO lines VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)")?;
         for (i, l) in m.lines.iter().enumerate() {
             let so = g.routes[l.gtfs_route as usize]
                 .sort_order
@@ -154,7 +152,6 @@ pub fn write(
                 so,
                 l.replacement,
                 l.network,
-                l.school,
                 l.reservation
             ])?;
         }

@@ -76,11 +76,6 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("regions", null).orEmpty().toSet()
         set(v) = sp.edit().putStringSet("regions", v).apply()
 
-    /** Proposer aussi les lignes surtout scolaires des régions (non par défaut : elles ne roulent pas pendant les vacances). */
-    var schoolLines: Boolean
-        get() = sp.getBoolean("school_lines", false)
-        set(v) = sp.edit().putBoolean("school_lines", v).apply()
-
     /** Dernière vérification des horaires de la semaine (ms depuis 1970). */
     var dataCheckedAt: Long
         get() = sp.getLong("data_checked_at", 0L)
