@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Mode des TGV INOUI et OUIGO dans les paquets. */
+const val MODE_TGV: UInt = 9u
+
 /** Début du service (4 h) et nombre de jours suivants essayés quand une recherche ne donne rien. */
 private const val SERVICE_START = 240
 private const val NEXT_TRIP_DAYS = 3
@@ -170,7 +173,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         p.legs.forEach { leg ->
             when (leg.kind) {
                 LegType.RIDE -> {
-                    val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) } ?: "?"
+                    val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) + if (it.reservation) " (réservation obligatoire)" else "" } ?: "?"
                     val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
                     lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.name ?: "?"} à ${station(leg.toStation)?.name ?: "?"}"
                 }
@@ -239,7 +242,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         to = to,
         epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
-        avoidModes = s.avoidModes.toList(),
+        avoidModes = (s.avoidModes + if (s.tgv) emptySet() else setOf(MODE_TGV)).toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines + if (s.schoolLines) emptySet() else s.lines.values.filter { it.school }.map { it.idx }).toList(),
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
     )

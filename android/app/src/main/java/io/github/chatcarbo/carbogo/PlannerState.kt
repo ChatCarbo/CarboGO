@@ -111,6 +111,7 @@ data class PlannerState(
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
     val schoolLines: Boolean = false,
+    val tgv: Boolean = false,
     /** Cartes hors ligne : style local qui les réunit (null = carte en ligne) et état de chaque zone. */
     val offlineStyle: String? = null,
     val offlineZones: List<OfflineZoneState> = OfflineZone.entries.map { OfflineZoneState(it) },
@@ -228,6 +229,8 @@ data class PlannerState(
     /** Trajets de contournement ajoutés à la liste : index du trajet -> « Évite RER B (interrompu) ». */
     val detours: Map<Int, String> = emptyMap(),
 ) {
+    /** Les horaires installés contiennent des TGV, que les recherches écartent. */
+    val tgvLeftOut: Boolean get() = !tgv && lines.values.any { it.mode == MODE_TGV }
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
     val selectedPlan: PlanInfo? get() = when (selected) {

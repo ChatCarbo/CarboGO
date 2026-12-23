@@ -62,6 +62,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     regions = regions,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
                     schoolLines = prefs.schoolLines,
+                    tgv = prefs.tgv,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,
@@ -201,6 +202,13 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun setSchoolLines(on: Boolean) {
         prefs.schoolLines = on
         state.update { it.copy(schoolLines = on) }
+    }
+
+    fun setTgv(on: Boolean) {
+        prefs.tgv = on
+        // Les demander lève aussi un « À éviter : TGV » laissé d'une autre fois.
+        if (on) prefs.avoidModes = prefs.avoidModes - MODE_TGV
+        state.update { it.copy(tgv = on, avoidModes = prefs.avoidModes) }
     }
 
     /** Active la carte hors ligne d'une zone (téléchargement immédiat) ou la supprime du téléphone. */

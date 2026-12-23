@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.ui.graphics.Color
+import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.core.LineInfo
 
 /** Heure « 8 h 05 » à partir de minutes depuis minuit (peut dépasser 24 h). */
@@ -14,7 +15,7 @@ fun formatTime(minutes: UInt): String {
 fun formatDuration(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "%d h %02d".format(minutes / 60, minutes % 60)
 
-val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car")
+val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car", "TGV")
 
 fun modeName(mode: UInt): String = MODE_NAMES.getOrElse(mode.toInt()) { "?" }
 
@@ -29,6 +30,8 @@ fun lineLabel(l: LineInfo): String {
         6 -> "TER"
         7 -> "Intercités"
         8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
+        // « TGV INOUI » ou « OUIGO ».
+        9 -> l.shortName
         else -> "${modeName(l.mode)} ${l.shortName}"
     }
     return if (l.replacement) "$base (bus de remplacement)" else base
@@ -43,7 +46,7 @@ fun isTer(l: LineInfo): Boolean = l.mode == 6u || l.network == "TER"
 
 /** Réseau d'une ligne hors Île-de-France (« Réseau Rémi »), sauf si son nom le dit déjà. */
 fun networkLabel(l: LineInfo): String? =
-    l.network.takeIf { it.isNotBlank() && !isTer(l) }?.let { "Réseau $it" }
+    l.network.takeIf { it.isNotBlank() && !isTer(l) && l.mode != MODE_TGV }?.let { "Réseau $it" }
 
 /** Parcours d'une ligne TER (« Paris - Chartres - Nogent le Rotrou ») ; null s'il n'est pas connu. */
 fun terRoute(l: LineInfo): String? {
@@ -61,8 +64,12 @@ fun terRoute(l: LineInfo): String? {
         }
 }
 
-/** Libellé qui distingue deux lignes TER, hors d'un trajet : « TER Paris - Chartres ». */
-fun lineTitle(l: LineInfo): String = listOfNotNull(badgeText(l), terRoute(l)).joinToString(" ")
+/** Libellé qui distingue deux lignes TER ou TGV, hors d'un trajet : « TER Paris - Chartres ». */
+fun lineTitle(l: LineInfo): String = listOfNotNull(badgeText(l), terRoute(l) ?: tgvRoute(l)).joinToString(" ")
+
+/** Parcours d'une ligne de TGV (« Paris - Metz ») ; null pour les autres lignes. */
+fun tgvRoute(l: LineInfo): String? =
+    l.longName.takeIf { l.mode == MODE_TGV }?.removeSuffix(" TGV")?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }
 
 fun hexColor(c: UInt): String = "#%06X".format(c.toInt() and 0xFFFFFF)
 
@@ -75,8 +82,8 @@ fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
     else -> l.shortName
 }
 
-/** Pastilles d'une gare : une seule « TER » et une seule « Car TER », quel que soit le nombre de lignes. */
-fun badgeLines(lines: List<LineInfo>): List<LineInfo> = lines.distinctBy { if (isTer(it)) badgeText(it) else it.idx }
+/** Pastilles d'une gare : une seule « TER », « Car TER », « TGV INOUI » ou « OUIGO », quel que soit le nombre de lignes. */
+fun badgeLines(lines: List<LineInfo>): List<LineInfo> = lines.distinctBy { if (isTer(it) || it.mode == MODE_TGV) badgeText(it) else it.idx }
 
 /** « dans 3 min », « 14:32 » au-delà d'une heure. */
 fun formatWait(minutesUntil: Int, depart: UInt): String = when {

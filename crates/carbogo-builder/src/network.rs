@@ -17,7 +17,7 @@ CREATE TABLE lines (
     line_id TEXT NOT NULL UNIQUE,     -- ex. "IDFM:C01371"
     short_name TEXT NOT NULL,
     long_name TEXT NOT NULL,
-    mode INTEGER NOT NULL,            -- 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités, 8 autocar
+    mode INTEGER NOT NULL,            -- 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités, 8 autocar, 9 TGV
     color INTEGER NOT NULL,           -- 0xRRGGBB
     text_color INTEGER NOT NULL,
     sort_order INTEGER NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE trip_ids (               -- courses GTFS d'origine de chaque course
     PRIMARY KEY (trip, trip_id)
 ) WITHOUT ROWID;
 
-CREATE TABLE train_numbers (          -- numéros des TER et Intercités, communs à IDFM et SNCF
+CREATE TABLE train_numbers (          -- numéros des TER, Intercités et TGV, communs à IDFM et SNCF
     trip INTEGER NOT NULL,            -- rang global de la course dans timetable.bin
     days INTEGER NOT NULL,            -- jours de service (bit 0 = premier jour du paquet)
     number TEXT NOT NULL,             -- ex. "860512"
@@ -89,7 +89,7 @@ CREATE TABLE crowd (                  -- affluence estimée en gare (validations
 ) WITHOUT ROWID;
 
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
-    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, coach, bike, ebike
+    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, tgv, coach, bike, ebike
     g_per_km REAL NOT NULL
 );
 "#;
@@ -106,6 +106,7 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     // Relevés le 23/12/2026 dans le code d'Impact CO₂ (usage et fabrication).
     ("ter", 27.69),
     ("intercites", 8.98),
+    ("tgv", 2.93),
     ("coach", 37.56),
     ("bike", 0.17),
     ("ebike", 11.0),

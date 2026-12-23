@@ -27,6 +27,9 @@ pub struct Pack {
     /// Ne garder que les courses qui ont au moins deux arrêts dans ces départements.
     #[serde(default)]
     pub departments: Vec<String>,
+    /// Produits SNCF gardés dans toute la France, sans regarder les départements.
+    #[serde(default)]
+    pub national: Vec<String>,
     /// Ajouter l'affluence tirée des validations (Île-de-France).
     #[serde(default)]
     pub validations: bool,

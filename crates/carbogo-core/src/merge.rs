@@ -80,7 +80,7 @@ struct Offsets {
 fn is_rail(m: Option<Mode>) -> bool {
     matches!(
         m,
-        Some(Mode::Rer | Mode::Transilien | Mode::Ter | Mode::Intercites)
+        Some(Mode::Rer | Mode::Transilien | Mode::Ter | Mode::Intercites | Mode::Tgv)
     )
 }
 
