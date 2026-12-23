@@ -107,12 +107,12 @@ android {
             all { test ->
                 // Le cœur Rust de l'hôte (target/debug), chargé par JNA pendant les tests.
                 test.systemProperty("jna.library.path", File(repoRoot, "target/debug").path)
+                // Où Robolectric télécharge android-all (miroir au besoin).
+                findProperty("carbogo.robolectricRepo")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
                 // ./gradlew testDebugUnitTest -Pcarbogo.captures --tests '*CapturesTest*'
                 if (project.hasProperty("carbogo.captures")) {
                     test.systemProperty("carbogo.captures", File(repoRoot, "docs/captures/brut").path)
                     test.systemProperty("roborazzi.test.record", "true")
-                    // Où Robolectric télécharge android-all (miroir au besoin).
-                    findProperty("carbogo.robolectricRepo")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
                     listOf("from", "to").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
                 }
             }

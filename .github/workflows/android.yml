@@ -43,7 +43,9 @@ jobs:
           set +e
           # carbogo.essai : app « CarboGO v2 », installable à côté de la V1.
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
-          ./gradlew --no-daemon -Pcarbogo.essai=v2 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+          ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts \
+            -Pcarbogo.robolectricRepo=https://maven-central.storage-download.googleapis.com/maven2 \
+            -Pcarbogo.essai=v2 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.
