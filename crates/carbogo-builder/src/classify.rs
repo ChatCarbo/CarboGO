@@ -28,7 +28,7 @@ pub fn sncf_product(stop_id: &str) -> Option<&str> {
 }
 
 /// Mode d'un produit SNCF, ou `None` s'il n'entre pas dans les paquets : trains à
-/// réservation (TGV INOUI, OUIGO, ICE, Lyria, trains de nuit, et « Train », nom des
+/// réservation autres que les TGV (ICE, Lyria, trains de nuit, et « Train », nom des
 /// OUIGO classiques), cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
 /// Un produit inconnu est écarté, et le rapport le liste.
 pub fn sncf_mode(product: &str) -> Option<Mode> {
@@ -36,6 +36,8 @@ pub fn sncf_mode(product: &str) -> Option<Mode> {
         "Train TER" | "Navette" => Some(Mode::Ter),
         "INTERCITES" => Some(Mode::Intercites),
         "Car TER" => Some(Mode::Autocar),
+        // L'app ne les propose que si le voyageur le demande.
+        "TGV INOUI" | "OUIGO" => Some(Mode::Tgv),
         _ => None,
     }
 }
@@ -233,10 +235,15 @@ mod tests {
             mode("StopPoint:OCEINTERCITES-87547000"),
             Some(Mode::Intercites)
         );
-        for out in [
-            "StopPoint:OCEINTERCITES de nuit-87547000",
+        for id in [
             "StopPoint:OCETGV INOUI-87391003",
             "StopPoint:OCEOUIGO-87391003",
+        ] {
+            assert_eq!(mode(id), Some(Mode::Tgv), "{id}");
+        }
+        for out in [
+            "StopPoint:OCEINTERCITES de nuit-87547000",
+            "StopPoint:OCELyria-87686006",
             "StopPoint:OCETrain-87547000",
             "StopPoint:OCENouveau produit-87547000",
             "StopArea:OCE87547000",

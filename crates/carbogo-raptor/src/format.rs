@@ -72,10 +72,12 @@ pub enum Mode {
     Intercites = 7,
     /// Autocar interurbain, y compris les cars TER (paquets régionaux, V2).
     Autocar = 8,
+    /// TGV INOUI et OUIGO, à réservation obligatoire (paquet `fr-trains`, V2).
+    Tgv = 9,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 9] = [
+    pub const ALL: [Mode; 10] = [
         Mode::Metro,
         Mode::Rer,
         Mode::Transilien,
@@ -85,6 +87,7 @@ impl Mode {
         Mode::Ter,
         Mode::Intercites,
         Mode::Autocar,
+        Mode::Tgv,
     ];
 
     pub fn from_u32(v: u32) -> Option<Mode> {
@@ -102,6 +105,7 @@ impl Mode {
             Mode::Ter => "TER",
             Mode::Intercites => "Intercités",
             Mode::Autocar => "Autocar",
+            Mode::Tgv => "TGV",
         }
     }
 }

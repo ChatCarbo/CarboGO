@@ -31,7 +31,7 @@ pub struct LineInfo {
     pub short_name: String,
     pub long_name: String,
     /// 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités,
-    /// 8 autocar
+    /// 8 autocar, 9 TGV
     pub mode: u32,
     /// 0xRRGGBB
     pub color: u32,
@@ -40,7 +40,7 @@ pub struct LineInfo {
     /// Réseau hors Île-de-France (« Rémi », « TER ») ; vide pour IDFM.
     #[uniffi(default = "")]
     pub network: String,
-    /// Réservation obligatoire (certains Intercités).
+    /// Réservation obligatoire (TGV, certains Intercités).
     #[uniffi(default = false)]
     pub reservation: bool,
 }

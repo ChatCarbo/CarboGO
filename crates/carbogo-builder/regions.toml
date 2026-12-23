@@ -17,12 +17,13 @@ dataset = "6449c52caeceb71273a42dd3"
 resource = 80921
 attribution = "Île-de-France Mobilités, Licence Mobilités"
 
-# Tous les trains du Bassin, de bout en bout. Les TGV, les OUIGO, les trains de nuit et
-# les cars à réservation sont écartés par le builder (classify.rs, sncf_mode).
-
+# Tous les trains du Bassin, de bout en bout, et les TGV INOUI et OUIGO de toute la
+# France, que l'app ne propose que sur demande. Les trains de nuit et les cars à
+# réservation sont écartés par le builder (classify.rs, sncf_mode).
 [[pack]]
 id = "fr-trains"
-name = "Trains du Bassin Parisien (TER, Intercités)"
+name = "Trains du Bassin Parisien (TER, Intercités, TGV)"
+national = ["TGV INOUI", "OUIGO"]
 departments = [
     "75", "77", "78", "91", "92", "93", "94", "95", # Île-de-France
     "18", "28", "36", "37", "41", "45",             # Centre-Val de Loire

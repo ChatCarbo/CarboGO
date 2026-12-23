@@ -406,7 +406,7 @@ fn build_pack(
         }
     }
     let mut g = merged.context("aucun flux")?;
-    zones::exclude_outside(&mut g, &pack.departments);
+    zones::exclude_outside(&mut g, &pack.departments, &pack.national);
 
     let window = build::Window {
         start: opts.start,

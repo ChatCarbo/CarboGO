@@ -159,6 +159,10 @@ private fun RegionPrefs(s: PlannerState, vm: PlannerViewModel) {
     }
     if (s.dataBusy) androidx.compose.material3.LinearProgressIndicator(color = Forest, modifier = Modifier.fillMaxWidth())
     if (s.following) Hint("Le choix des régions attend la fin du trajet en cours.")
+    if (s.lines.values.any { it.mode == io.github.chatcarbo.carbogo.MODE_TGV }) {
+        SwitchRow("Proposer les TGV et OUIGO", s.tgv, vm::setTgv)
+        Hint("Dans toute la France, sur réservation : CarboGO ne connaît ni les prix ni les places restantes.")
+    }
     if (s.regions.any { it.on && !it.locked }) {
         Hint("Retirer une région retire aussi ses gares de vos favoris. Hors Île-de-France, les horaires sont théoriques : ni temps réel ni info trafic.")
     }

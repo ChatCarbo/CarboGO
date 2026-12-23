@@ -39,7 +39,7 @@ const MAX_TARGET_M: f64 = 500.0;
 /// 200 m et plus).
 fn middle_band_m(mode: Option<Mode>) -> f64 {
     match mode {
-        Some(Mode::Rer | Mode::Transilien | Mode::Ter | Mode::Intercites) => 50.0,
+        Some(Mode::Rer | Mode::Transilien | Mode::Ter | Mode::Intercites | Mode::Tgv) => 50.0,
         _ => 20.0,
     }
 }

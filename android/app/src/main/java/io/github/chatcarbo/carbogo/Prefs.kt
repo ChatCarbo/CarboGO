@@ -76,6 +76,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("regions", null).orEmpty().toSet()
         set(v) = sp.edit().putStringSet("regions", v).apply()
 
+    /** Proposer aussi les TGV et OUIGO (non par défaut : ils se paient et se réservent à part). */
+    var tgv: Boolean
+        get() = sp.getBoolean("tgv", false)
+        set(v) = sp.edit().putBoolean("tgv", v).apply()
+
     /** Dernière vérification des horaires de la semaine (ms depuis 1970). */
     var dataCheckedAt: Long
         get() = sp.getLong("data_checked_at", 0L)

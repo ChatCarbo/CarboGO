@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Co2Equivalent
 import io.github.chatcarbo.carbogo.Notifier
+import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.core.LegInfo
@@ -337,6 +338,8 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     if (line?.reservation == true) {
                         Text("Réservation obligatoire", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8A4B00))
+                        // Trains seulement : un car à la demande se réserve auprès de son réseau.
+                        if (line.mode == 7u || line.mode == MODE_TGV) SncfBooking()
                     }
                     LegLiveRow(leg, s, vm.station(leg.direction)?.name)
                     if (canOpen) {
@@ -363,7 +366,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     line?.let { LineAlerts(it, s) }
                     if (to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        line?.let { l -> StepButton(if (isTer(l)) "Éviter cette ligne" else "Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
+                        line?.let { l -> StepButton(if (isTer(l) || l.mode == MODE_TGV) "Éviter cette ligne" else "Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
                     }
                 }
                 LegType.WALK -> {
@@ -565,5 +568,17 @@ private fun StepButton(text: String, onClick: () -> Unit) {
         modifier = Modifier.heightIn(min = 36.dp),
     ) {
         Text(text, fontSize = 13.sp, color = Navy, maxLines = 1)
+    }
+}
+
+private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
+
+/** Billet d'un train à réservation : CarboGO n'a que l'horaire, SNCF Connect a le prix et les places. */
+@Composable
+private fun SncfBooking() {
+    val context = LocalContext.current
+    Hint("Prix et places restantes à vérifier avant de partir : le train peut être complet.")
+    StepButton("Réserver sur SNCF Connect") {
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SNCF_CONNECT))) }
     }
 }

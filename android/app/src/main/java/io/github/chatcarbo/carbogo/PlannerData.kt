@@ -61,6 +61,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     dataLast = manifest?.base?.lastDay,
                     regions = regions,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
+                    tgv = prefs.tgv,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,
@@ -195,6 +196,13 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             applyDataUpdate(if (on) "Région ajoutée" else "Région retirée")
         }
+    }
+
+    fun setTgv(on: Boolean) {
+        prefs.tgv = on
+        // Les demander lève aussi un « À éviter : TGV » laissé d'une autre fois.
+        if (on) prefs.avoidModes = prefs.avoidModes - MODE_TGV
+        state.update { it.copy(tgv = on, avoidModes = prefs.avoidModes) }
     }
 
     /** Active la carte hors ligne d'une zone (téléchargement immédiat) ou la supprime du téléphone. */

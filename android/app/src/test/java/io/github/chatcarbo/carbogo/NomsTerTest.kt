@@ -49,4 +49,16 @@ class NomsTerTest {
         assertEquals("Car 2.10", badgeText(remi))
         assertEquals("Réseau Rémi", networkLabel(remi))
     }
+
+    @Test
+    fun les_tgv_portent_leur_marque_et_leur_parcours() {
+        val metz = ligne(1u, "TGV INOUI", "Paris - Metz TGV", MODE_TGV, "TGV INOUI")
+        assertEquals("TGV INOUI", badgeText(metz))
+        assertEquals("TGV INOUI", lineLabel(metz))
+        assertEquals("TGV INOUI Paris - Metz", lineTitle(metz))
+        assertNull(networkLabel(metz))
+        val ouigo = ligne(3u, "OUIGO", "Paris - Lyon", MODE_TGV, "OUIGO")
+        val lille = ligne(2u, "TGV INOUI", "Paris - Lille", MODE_TGV, "TGV INOUI")
+        assertEquals(listOf(metz, ouigo), badgeLines(listOf(metz, lille, ouigo)))
+    }
 }
