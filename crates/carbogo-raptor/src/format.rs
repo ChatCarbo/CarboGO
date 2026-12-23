@@ -476,6 +476,31 @@ impl<'a> Timetable<'a> {
     pub fn dataset_id(&self) -> u64 {
         self.header.dataset_id()
     }
+
+    /// Copie modifiable du paquet.
+    pub fn to_data(&self) -> TimetableData {
+        TimetableData {
+            start_day: self.header.start_day,
+            num_days: self.header.num_days,
+            stop_station: self.stop_station.to_vec(),
+            stop_routes_idx: self.stop_routes_idx.to_vec(),
+            stop_routes: self.stop_routes.to_vec(),
+            transfers_idx: self.transfers_idx.to_vec(),
+            transfers: self.transfers.to_vec(),
+            route_stops_idx: self.route_stops_idx.to_vec(),
+            route_stops: self.route_stops.to_vec(),
+            route_trips_idx: self.route_trips_idx.to_vec(),
+            route_line: self.route_line.to_vec(),
+            route_times_idx: self.route_times_idx.to_vec(),
+            trip_calendar: self.trip_calendar.to_vec(),
+            calendars: self.calendars.to_vec(),
+            line_mode: self.line_mode.to_vec(),
+            arrivals: self.arrivals.to_vec(),
+            departures: self.departures.to_vec(),
+            route_stop_flags: self.route_stop_flags.to_vec(),
+            dataset_id: self.dataset_id(),
+        }
+    }
 }
 
 /// Tableau d'index CSR valide : premier 0, croissant, dernier = taille du tableau indexé.
@@ -512,6 +537,13 @@ pub struct TimetableData {
 
 impl TimetableData {
     pub fn to_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.write_to(&mut out).expect("écriture en mémoire");
+        out
+    }
+
+    /// Écrit le paquet au fil de l'eau : un téléphone n'a pas à en tenir deux copies.
+    pub fn write_to(&self, out: &mut impl std::io::Write) -> std::io::Result<()> {
         let header = Header {
             magic: MAGIC,
             version: VERSION,
@@ -529,35 +561,33 @@ impl TimetableData {
             dataset_id: [self.dataset_id as u32, (self.dataset_id >> 32) as u32],
             reserved: 0,
         };
-        let mut out = Vec::new();
-        out.extend_from_slice(bytemuck::bytes_of(&header));
-        fn put<T: Pod>(out: &mut Vec<u8>, v: &[T]) {
-            out.extend_from_slice(bytemuck::cast_slice(v));
-            while !out.len().is_multiple_of(4) {
-                out.push(0);
-            }
+        out.write_all(bytemuck::bytes_of(&header))?;
+        fn put<T: Pod>(out: &mut impl std::io::Write, v: &[T]) -> std::io::Result<()> {
+            let bytes: &[u8] = bytemuck::cast_slice(v);
+            out.write_all(bytes)?;
+            out.write_all(&[0u8; 3][..bytes.len().next_multiple_of(4) - bytes.len()])
         }
-        put(&mut out, &self.stop_station);
-        put(&mut out, &self.stop_routes_idx);
-        put(&mut out, &self.stop_routes);
-        put(&mut out, &self.transfers_idx);
-        put(&mut out, &self.transfers);
-        put(&mut out, &self.route_stops_idx);
-        put(&mut out, &self.route_stops);
-        put(&mut out, &self.route_trips_idx);
-        put(&mut out, &self.route_line);
-        put(&mut out, &self.route_times_idx);
-        put(&mut out, &self.trip_calendar);
-        put(&mut out, &self.calendars);
-        put(&mut out, &self.line_mode);
-        put(&mut out, &self.arrivals);
-        put(&mut out, &self.departures);
+        put(out, &self.stop_station)?;
+        put(out, &self.stop_routes_idx)?;
+        put(out, &self.stop_routes)?;
+        put(out, &self.transfers_idx)?;
+        put(out, &self.transfers)?;
+        put(out, &self.route_stops_idx)?;
+        put(out, &self.route_stops)?;
+        put(out, &self.route_trips_idx)?;
+        put(out, &self.route_line)?;
+        put(out, &self.route_times_idx)?;
+        put(out, &self.trip_calendar)?;
+        put(out, &self.calendars)?;
+        put(out, &self.line_mode)?;
+        put(out, &self.arrivals)?;
+        put(out, &self.departures)?;
         if self.route_stop_flags.is_empty() {
-            put(&mut out, &vec![0u8; self.route_stops.len()]);
+            put(out, &vec![0u8; self.route_stops.len()])?;
         } else {
-            put(&mut out, &self.route_stop_flags);
+            put(out, &self.route_stop_flags)?;
         }
-        out
+        Ok(())
     }
 }
 

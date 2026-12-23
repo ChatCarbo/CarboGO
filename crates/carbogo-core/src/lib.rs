@@ -6,6 +6,7 @@
 pub mod co2;
 pub mod crowd;
 mod engine;
+pub mod merge;
 mod network;
 
 pub use co2::Co2Factors;

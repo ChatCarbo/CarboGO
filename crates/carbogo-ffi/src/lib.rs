@@ -30,12 +30,22 @@ pub struct LineInfo {
     pub id: String,
     pub short_name: String,
     pub long_name: String,
-    /// 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER
+    /// 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités,
+    /// 8 autocar
     pub mode: u32,
     /// 0xRRGGBB
     pub color: u32,
     pub text_color: u32,
     pub replacement: bool,
+    /// Réseau hors Île-de-France (« Rémi », « TER ») ; vide pour IDFM.
+    #[uniffi(default = "")]
+    pub network: String,
+    /// Circuit surtout scolaire.
+    #[uniffi(default = false)]
+    pub school: bool,
+    /// Réservation obligatoire (certains Intercités).
+    #[uniffi(default = false)]
+    pub reservation: bool,
 }
 
 #[derive(uniffi::Record)]
@@ -337,6 +347,32 @@ pub fn decompress_zstd(src: String, dst: String) -> Result<(), CarboError> {
     decompress(&src, &dst, MAX_DECOMPRESSED, None)
 }
 
+/// Fichiers décompressés d'un paquet régional.
+#[derive(uniffi::Record)]
+pub struct PackPaths {
+    pub network: String,
+    pub timetable: String,
+}
+
+/// Fusionne des paquets (l'Île-de-France d'abord) en un seul réseau, à ouvrir avec
+/// `CarboGo::open`. Les sorties ne sont remplacées que si tout a réussi.
+#[uniffi::export]
+pub fn merge_packs(
+    packs: Vec<PackPaths>,
+    network: String,
+    timetable: String,
+) -> Result<(), CarboError> {
+    let packs: Vec<_> = packs
+        .into_iter()
+        .map(|p| carbogo_core::merge::PackFiles {
+            network: p.network.into(),
+            timetable: p.timetable.into(),
+        })
+        .collect();
+    carbogo_core::merge::merge(&packs, Path::new(&network), Path::new(&timetable))?;
+    Ok(())
+}
+
 /// Comme `decompress_zstd`, en vérifiant la taille et le SHA-256 du contenu
 /// décompressé annoncés par le manifeste avant de remplacer `dst` (C34).
 #[uniffi::export]
@@ -564,6 +600,9 @@ impl CarboGo {
                 color: l.color,
                 text_color: l.text_color,
                 replacement: l.replacement,
+                network: l.network.clone(),
+                school: l.school,
+                reservation: l.reservation,
             })
             .collect()
     }
