@@ -630,7 +630,7 @@ fun DetailHeader(s: PlannerState) {
 }
 
 @Composable
-fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
+fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit) {
     val plan = s.selectedPlan ?: return
     LazyColumn(Modifier.weight(1f)) {
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
@@ -699,14 +699,10 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
         }
         // Déjà à moins de 150 m de l'arrivée : on demande d'abord (choix de ChatCarbo du 20/12).
         var already by remember { mutableStateOf<Int?>(null) }
-        Button(
-            onClick = {
-                val d = vm.distanceToArrival()
-                if (d != null && d < io.github.chatcarbo.carbogo.PlannerViewModel.ARRIVAL_M) already = d else go()
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = Forest),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
-        ) { Text("Y aller", fontSize = 16.sp) }
+        GoButton(s.hasLocationPermission, vm::locationAllowed, askLocation) {
+            val d = vm.distanceToArrival()
+            if (d != null && d < io.github.chatcarbo.carbogo.PlannerViewModel.ARRIVAL_M) already = d else go()
+        }
         already?.let { d ->
             AlertDialog(
                 onDismissRequest = { already = null },
@@ -717,6 +713,28 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel) {
             )
         }
     }
+}
+
+/** « Y aller ». Sans localisation, le suivi est impossible : on le dit au-dessus du bouton, avec de quoi l'activer. */
+@Composable
+internal fun GoButton(permitted: Boolean, checkLocation: () -> Boolean, askLocation: () -> Unit, onGo: () -> Unit) {
+    var refused by remember { mutableStateOf(false) }
+    if (refused && !permitted) {
+        Text(
+            "Activez la localisation pour suivre le trajet. Si Android ne la propose pas, autorisez-la dans les réglages du téléphone.",
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 13.sp,
+        )
+        TextButton(onClick = askLocation) { Text("Activer la localisation", color = Forest, fontWeight = FontWeight.SemiBold) }
+    }
+    Button(
+        onClick = {
+            refused = !checkLocation()
+            if (!refused) onGo()
+        },
+        colors = ButtonDefaults.buttonColors(containerColor = Forest),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
+    ) { Text("Y aller", fontSize = 16.sp) }
 }
 
 /** Consigne du guidage pendant « Y aller » (la même que dans la notification). */

@@ -87,7 +87,7 @@ import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.StationInfo
 
-private val LOCATION_PERMISSIONS = arrayOf(
+internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
@@ -219,7 +219,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.DETAIL -> {
                     MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
                     if (navShown) s.nav?.let { NavBanner(it, Modifier.align(Alignment.TopCenter)) }
-                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s) }) { DetailSheet(s, vm) }
+                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s) }) { DetailSheet(s, vm, askLocation) }
                 }
                 Screen.PICK -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
