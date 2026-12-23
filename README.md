@@ -14,11 +14,12 @@ Google.
   <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
 </p>
 <p align="center">
-  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="160">
-  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="160">
-  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="160">
-  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="160">
-  <img src="docs/captures/07-succes.png" alt="Succès" width="160">
+  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="130">
+  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="130">
+  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="130">
+  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="130">
+  <img src="docs/captures/07-succes.png" alt="Succès" width="130">
+  <img src="docs/captures/08-panne.png" alt="Temps réel indisponible : un message, et les horaires prévus" width="130">
 </p>
 
 ## Fonctions
