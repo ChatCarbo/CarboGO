@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,34 @@ import io.github.chatcarbo.carbogo.lateness
 import io.github.chatcarbo.carbogo.soberExtras
 import io.github.chatcarbo.carbogo.walkMinutes
 import kotlin.math.roundToInt
+
+/** Aucun trajet : on dit pourquoi, et on propose le premier possible. */
+@Composable
+private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
+    val next = s.nextTrip
+    val trains = s.regions.any { it.id == "fr-trains" && it.on }
+    Hint(
+        when {
+            s.arriveBy -> "Aucun trajet n'arrive à temps."
+            next != null || s.searchingNext -> "Plus aucun trajet à cette heure."
+            else -> "Aucun trajet trouvé à cette heure, ni les jours suivants."
+        } + if (trains) " CarboGO cherche avec les TER, les Transilien et les cars, sans les TGV." else "",
+        Modifier.padding(top = 12.dp),
+    )
+    when {
+        s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
+        next != null -> {
+            val today = java.time.LocalDate.now(PARIS)
+            val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
+            val arriveDay = if (next.arriveDayOffset == next.dayOffset) "" else " (" + dayLabel(next.arriveDayOffset, today.plusDays(next.arriveDayOffset.toLong())).lowercase() + ")"
+            Hint(
+                "Prochain trajet : $day, départ ${formatTime(next.depart.toUInt())}, arrivée ${formatTime(next.arrive.toUInt())}$arriveDay.",
+                Modifier.padding(top = 8.dp),
+            )
+            Button(onClick = { vm.showNextTrip() }, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Text("Voir ce trajet") }
+        }
+    }
+}
 
 /** En-tête des résultats : trajet, heure et onglets. Il défile avec la liste (INS-09). */
 @Composable
@@ -143,10 +172,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
-        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> Hint(
-            if (s.arriveBy) "Aucun trajet n'arrive à temps avec ces critères." else "Aucun trajet en transport en commun avec ces critères.",
-            Modifier.padding(vertical = 12.dp),
-        )
+        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> NoTrip(s, vm)
     }
 }
 

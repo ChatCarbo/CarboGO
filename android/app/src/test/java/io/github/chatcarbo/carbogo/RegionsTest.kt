@@ -151,5 +151,38 @@ class RegionsTest {
         rule.waitForIdle()
         rule.onNodeWithText(packs.last().name).performScrollTo()
         shot("5-toutes")
+
+        // Le soir, plus aucun train ne mène d'Épernon à Metz : l'app le dit et propose le lendemain.
+        val find = { name: String ->
+            vm.edit(Field.TO, name)
+            waitFor("recherche $name") { s().suggestions.any { it.name == name } }
+            s().suggestions.first { it.name == name }
+        }
+        val from = find("Épernon")
+        val metz = find("Metz")
+        vm.startSearch(Field.FROM)
+        vm.choose(from)
+        vm.choose(metz)
+        val today = LocalDate.now(PARIS)
+        val monday = (1..10).first { today.plusDays(it.toLong()).dayOfWeek == DayOfWeek.MONDAY }
+        vm.setWhen(monday, 21 * 60 + 35)
+        waitFor("prochain trajet") { !s().searching && !s().searchingNext }
+        assertTrue(s().plans.isEmpty())
+        assertEquals(monday + 1, s().nextTrip!!.dayOffset)
+        assertTrue("départ inutilement tôt", s().nextTrip!!.depart >= 5 * 60)
+        shot("6-aucun-trajet")
+        rule.onNodeWithText("Voir ce trajet").performScrollTo().performClick()
+        waitFor("trajets du lendemain") { !s().searching && s().plans.isNotEmpty() }
+        assertEquals(monday + 1, s().dayOffset)
+
+        // « Arriver à » trop tôt : le premier trajet du jour demandé, même s'il arrive plus tard.
+        vm.setWhen(monday, 7 * 60)
+        vm.setArriveBy(true)
+        waitFor("arrivée trop tôt") { !s().searching && !s().searchingNext }
+        assertTrue(s().plans.isEmpty())
+        assertEquals(monday, s().nextTrip!!.dayOffset)
+        vm.showNextTrip()
+        waitFor("trajets du jour") { !s().searching && s().plans.isNotEmpty() }
+        assertFalse(s().arriveBy)
     }
 }
