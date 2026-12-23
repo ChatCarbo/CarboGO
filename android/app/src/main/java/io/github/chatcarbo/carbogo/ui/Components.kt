@@ -129,10 +129,17 @@ fun NavigoCoveredBadge() {
 /**
  * Panneau du bas posé sur la carte. `fraction` null = hauteur du contenu.
  * Avec `onResize`, la poignée devient active : un appui bascule la taille, un
- * glissé vers le haut agrandit (true), vers le bas réduit (false).
+ * glissé vers le haut agrandit (true), vers le bas réduit (false). `header` : haut
+ * du panneau sous la poignée, lui aussi sensible au glissé (la poignée seule était
+ * trop fine pour être attrapée en marchant, retour du 23/12).
  */
 @Composable
-fun BoxScope.Sheet(fraction: Float?, onResize: ((Boolean?) -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun BoxScope.Sheet(
+    fraction: Float?,
+    onResize: ((Boolean?) -> Unit)? = null,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -142,38 +149,47 @@ fun BoxScope.Sheet(fraction: Float?, onResize: ((Boolean?) -> Unit)? = null, con
             .fillMaxWidth()
             .then(if (fraction != null) Modifier.fillMaxHeight(fraction) else Modifier),
     ) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp)) {
-            if (onResize != null) {
-                val resize by androidx.compose.runtime.rememberUpdatedState(onResize)
-                var drag by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(28.dp)
-                        .semantics { contentDescription = "Agrandir ou réduire le panneau" }
-                        .pointerInput(Unit) { detectTapGestures(onTap = { resize(null) }) }
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragStart = { drag = 0f },
-                                onVerticalDrag = { _, dy -> drag += dy },
-                                onDragEnd = { if (drag < -24f) resize(true) else if (drag > 24f) resize(false) },
-                            )
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.size(width = 48.dp, height = 5.dp).background(Muted.copy(alpha = 0.5f), RoundedCornerShape(3.dp)))
+        Column(Modifier.navigationBarsPadding()) {
+            Column(Modifier.fillMaxWidth().then(if (onResize != null) Modifier.resizeDrag(onResize) else Modifier).padding(horizontal = 20.dp)) {
+                if (onResize != null) {
+                    val resize by androidx.compose.runtime.rememberUpdatedState(onResize)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .semantics { contentDescription = "Agrandir ou réduire le panneau" }
+                            .pointerInput(Unit) { detectTapGestures(onTap = { resize(null) }) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(width = 48.dp, height = 5.dp).background(Muted.copy(alpha = 0.5f), RoundedCornerShape(3.dp)))
+                    }
+                } else {
+                    Box(
+                        Modifier
+                            .padding(top = 10.dp, bottom = 8.dp)
+                            .align(Alignment.CenterHorizontally)
+                            .size(width = 40.dp, height = 4.dp)
+                            .background(Hairline, RoundedCornerShape(2.dp)),
+                    )
                 }
-            } else {
-                Box(
-                    Modifier
-                        .padding(top = 10.dp, bottom = 8.dp)
-                        .align(Alignment.CenterHorizontally)
-                        .size(width = 40.dp, height = 4.dp)
-                        .background(Hairline, RoundedCornerShape(2.dp)),
-                )
+                header?.invoke(this)
             }
-            content()
+            Column(Modifier.padding(horizontal = 20.dp)) { content() }
         }
+    }
+}
+
+/** Glissé vertical qui agrandit (true) ou réduit (false) le panneau, au lâcher du doigt. */
+@Composable
+private fun Modifier.resizeDrag(onResize: (Boolean?) -> Unit): Modifier {
+    val resize by androidx.compose.runtime.rememberUpdatedState(onResize)
+    var drag by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    return pointerInput(Unit) {
+        detectVerticalDragGestures(
+            onDragStart = { drag = 0f },
+            onVerticalDrag = { _, dy -> drag += dy },
+            onDragEnd = { if (drag < -24f) resize(true) else if (drag > 24f) resize(false) },
+        )
     }
 }
 
