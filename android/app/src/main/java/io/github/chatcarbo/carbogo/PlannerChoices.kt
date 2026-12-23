@@ -1,0 +1,222 @@
+package io.github.chatcarbo.carbogo
+
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
+import io.github.chatcarbo.carbogo.core.CarboException
+import io.github.chatcarbo.carbogo.ui.hexColor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Choix du voyageur : favoris, lignes et gares à éviter, stations choisies sur la carte. */
+internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
+    private var avoidJob: Job? = null
+
+    fun isFavorite(station: UInt) = state.value.places.any { it.station == station }
+
+    fun addPlace(label: String, station: UInt) {
+        val places = state.value.places.filter { it.station != station && it.label != label } + FavPlace(label, station)
+        prefs.places = places
+        state.update { it.copy(places = places) }
+    }
+
+    fun removePlace(p: FavPlace) {
+        val places = state.value.places - p
+        prefs.places = places
+        state.update { it.copy(places = places) }
+    }
+
+    fun currentTrip(): FavTrip? {
+        val s = state.value
+        val to = (s.to as? Endpoint.At)?.station?.idx ?: return null
+        return FavTrip((s.from as? Endpoint.At)?.station?.idx, to)
+    }
+
+    fun toggleCurrentTrip() {
+        val t = currentTrip() ?: return
+        val trips = state.value.trips.let { if (t in it) it - t else it + t }
+        prefs.trips = trips
+        state.update { it.copy(trips = trips) }
+    }
+
+    fun removeTrip(t: FavTrip) {
+        val trips = state.value.trips - t
+        prefs.trips = trips
+        state.update { it.copy(trips = trips) }
+    }
+
+    fun toggleMode(mode: UInt) {
+        val v = state.value.avoidModes.let { if (mode in it) it - mode else it + mode }
+        prefs.avoidModes = v
+        state.update { it.copy(avoidModes = v) }
+        replanIfNeeded()
+    }
+
+    fun toggleLine(line: UInt) {
+        val v = state.value.avoidLines.let { if (line in it) it - line else it + line }
+        prefs.avoidLines = v
+        state.update { it.copy(avoidLines = v) }
+        replanIfNeeded()
+    }
+
+    fun toggleStation(station: UInt) {
+        val v = state.value.avoidStations.let { if (station in it) it - station else it + station }
+        prefs.avoidStations = v
+        state.update { it.copy(avoidStations = v) }
+        replanIfNeeded()
+    }
+
+    /** Éviter une ligne depuis le détail d'un trajet, puis recalculer. */
+    fun avoidLineAndReplan(line: UInt) {
+        state.update { it.copy(tempAvoidLines = it.tempAvoidLines + line) }
+        search.plan()
+    }
+
+    /** Éviter une gare pour cette recherche, puis recalculer. */
+    fun avoidStationAndReplan(station: UInt) {
+        state.update { it.copy(tempAvoidStations = it.tempAvoidStations + station) }
+        search.plan()
+    }
+
+    /** Retirer un évitement rappelé au-dessus des résultats (permanent ou ponctuel). */
+    fun dropLineAvoid(line: UInt) {
+        if (line in state.value.avoidLines) toggleLine(line)
+        state.update { it.copy(tempAvoidLines = it.tempAvoidLines - line) }
+        search.plan()
+    }
+
+    fun dropStationAvoid(station: UInt) {
+        if (station in state.value.avoidStations) toggleStation(station)
+        state.update { it.copy(tempAvoidStations = it.tempAvoidStations - station) }
+        search.plan()
+    }
+
+    /** Rendre permanent un évitement ponctuel. */
+    fun keepAvoids() {
+        val s = state.value
+        prefs.avoidLines = s.avoidLines + s.tempAvoidLines
+        prefs.avoidStations = s.avoidStations + s.tempAvoidStations
+        state.update {
+            it.copy(
+                avoidLines = it.avoidLines + it.tempAvoidLines,
+                avoidStations = it.avoidStations + it.tempAvoidStations,
+                tempAvoidLines = emptySet(),
+                tempAvoidStations = emptySet(),
+            )
+        }
+    }
+
+    private fun replanIfNeeded() {
+        if (state.value.plans.isNotEmpty() && state.value.screen != Screen.SETTINGS) search.plan()
+    }
+
+    fun closeSettings() {
+        val hadPlans = state.value.plans.isNotEmpty()
+        state.update { it.copy(avoidQuery = "", avoidCandidates = emptyList()) }
+        val s = state.value
+        if (hadPlans) search.plan() else open(if (s.from != null || s.to != null) Screen.SEARCH else Screen.HOME)
+    }
+
+    fun searchAvoid(text: String) {
+        state.update { it.copy(avoidQuery = text) }
+        val c = core ?: return
+        avoidJob?.cancel()
+        avoidJob = scope.launch {
+            val q = text.trim()
+            val candidates = withContext<List<AvoidCandidate>>(Dispatchers.Default) {
+                if (q.isEmpty()) return@withContext emptyList()
+                val lines = state.value.lines.values
+                    .filter { it.shortName.equals(q, true) || (q.length >= 2 && it.shortName.startsWith(q, true)) }
+                    .sortedWith(compareBy({ it.mode == 4u }, { !it.shortName.equals(q, true) }, { it.mode }, { it.shortName }))
+                    .take(6)
+                    .map { AvoidCandidate.Line(it) }
+                val stations = try { c.search(q, 6u) } catch (e: CarboException) { emptyList() }
+                lines + stations.map { AvoidCandidate.Station(it) }
+            }
+            state.update { it.copy(avoidCandidates = candidates) }
+        }
+    }
+
+    /** Ouvre la carte autour du départ ou de l'arrivée pour y choisir les stations. */
+    fun startPick(field: Field) {
+        val s = state.value
+        val e = (if (field == Field.FROM) s.from else s.to) ?: run {
+            search.startSearch(field)
+            return
+        }
+        val center = search.endpointPoint(e) ?: run {
+            state.update { it.copy(error = "Position inconnue : activez la localisation ou tapez une adresse.") }
+            return
+        }
+        state.update { it.copy(screen = Screen.PICK, pickField = field, pickCenter = center, editing = null) }
+        loadPickNearby(center)
+    }
+
+    /** Appui long sur la carte : ce point devient l'arrivée, puis choix des stations. */
+    fun pickPoint(p: GeoPoint) {
+        val a = Address("Point sur la carte", "%.5f, %.5f".format(p.lat, p.lon), p.lat, p.lon)
+        state.update {
+            val from = it.from ?: if (it.location != null) Endpoint.Here else null
+            it.copy(
+                to = Endpoint.Place(a),
+                toText = a.label,
+                toStations = emptySet(),
+                from = from,
+                fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText,
+            )
+        }
+        startPick(Field.TO)
+    }
+
+    private fun loadPickNearby(center: GeoPoint) {
+        val c = core ?: return
+        scope.launch {
+            val (near, shapes) = withContext(Dispatchers.Default) {
+                val near = c.nearby(center.lat, center.lon, 800.0, 30u).map {
+                    PickStation(it.station, it.distanceM, kotlin.math.ceil(it.distanceM * 1.3 / 75.0).toInt().coerceAtLeast(1))
+                }
+                // Tracés des lignes qui desservent les stations proches (au plus 15 lignes).
+                val lines = state.value.lines
+                val wanted = near.flatMap { it.station.lines }.distinct().take(15)
+                val shapes = wanted.flatMap { l ->
+                    val color = lines[l]?.let { hexColor(it.color) } ?: "#777777"
+                    try {
+                        c.lineShapes(l).map { MapLine(decodePolyline(it), color) }
+                    } catch (e: CarboException) {
+                        emptyList()
+                    }
+                }
+                near to shapes
+            }
+            state.update { it.copy(pickNearby = near, pickShapes = shapes) }
+        }
+    }
+
+    fun togglePickStation(idx: UInt) {
+        state.update {
+            when (it.pickField) {
+                Field.FROM -> it.copy(fromStations = it.fromStations.let { v -> if (idx in v) v - idx else v + idx })
+                Field.TO -> it.copy(toStations = it.toStations.let { v -> if (idx in v) v - idx else v + idx })
+                null -> it
+            }
+        }
+    }
+
+    /** Revenir à « toutes les stations proches » pour ce côté du trajet. */
+    fun clearPick() {
+        state.update {
+            when (it.pickField) {
+                Field.FROM -> it.copy(fromStations = emptySet())
+                Field.TO -> it.copy(toStations = emptySet())
+                null -> it
+            }
+        }
+    }
+
+    fun confirmPick() {
+        val s = state.value
+        state.update { it.copy(pickField = null, pickNearby = emptyList(), pickShapes = emptyList()) }
+        if (s.from != null && s.to != null) search.plan() else open(Screen.SEARCH)
+    }
+}

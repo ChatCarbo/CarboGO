@@ -1,0 +1,430 @@
+package io.github.chatcarbo.carbogo
+
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.BIKE_SELECTED
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.MAX_DAYS_AHEAD
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.SOBER_SELECTED
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.VELIB_SELECTED
+import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.WALK_SELECTED
+import io.github.chatcarbo.carbogo.core.CarboException
+import io.github.chatcarbo.carbogo.core.CarboGo
+import io.github.chatcarbo.carbogo.core.Co2FactorsInfo
+import io.github.chatcarbo.carbogo.core.LatLon
+import io.github.chatcarbo.carbogo.core.LegInfo
+import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.PlaceArg
+import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.core.PlanRequest
+import io.github.chatcarbo.carbogo.core.StationInfo
+import io.github.chatcarbo.carbogo.ui.lineLabel
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Recherche d'un trajet : départ, arrivée, heure, calcul, et les modes sans transport (marche, vélo, Vélib). */
+internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
+    private val velib = VelibClient(app)
+    var co2Factors: Co2FactorsInfo? = null
+    private var searchJob: Job? = null
+    private var planJob: Job? = null
+
+    fun startSearch(field: Field = Field.TO) {
+        state.update {
+            val from = it.from ?: if (it.location != null) Endpoint.Here else null
+            it.copy(
+                screen = Screen.SEARCH,
+                from = from,
+                fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText,
+                editing = field,
+                suggestions = emptyList(),
+            )
+        }
+    }
+
+    /** Revenir à la recherche sans rien effacer (départ et destination gardés). */
+    fun reopenSearch() = state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList()) }
+
+    fun edit(field: Field, text: String) {
+        state.update {
+            if (field == Field.FROM) it.copy(fromText = text, from = null, fromStations = emptySet(), editing = field)
+            else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
+        }
+        val c = core ?: return
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            val hits = withContext(Dispatchers.IO) {
+                try { c.search(text, 8u) } catch (e: CarboException) { emptyList() }
+            }
+            state.update { it.copy(suggestions = hits, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
+            // Adresses : seulement après une courte pause de frappe, pour limiter les requêtes.
+            if (text.trim().length >= 4) {
+                kotlinx.coroutines.delay(400)
+                val found = withContext(Dispatchers.IO) { Geocoder.search(text) }
+                state.update { it.copy(addresses = found) }
+            }
+        }
+    }
+
+    fun chooseAddress(a: Address) = set(state.value.editing ?: Field.TO, Endpoint.Place(a))
+
+    fun focus(field: Field) = state.update { it.copy(editing = field, suggestions = emptyList()) }
+
+    fun chooseHere(field: Field) = set(field, Endpoint.Here)
+
+    fun choose(s: StationInfo) = set(state.value.editing ?: Field.TO, Endpoint.At(s))
+
+    private fun set(field: Field, e: Endpoint) {
+        state.update { it.copy(tempAvoidLines = emptySet(), tempAvoidStations = emptySet()) }
+        val label = when (e) {
+            Endpoint.Here -> HERE_LABEL
+            is Endpoint.At -> e.station.name
+            is Endpoint.Place -> e.address.label
+        }
+        state.update {
+            val next = if (field == Field.FROM) it.copy(from = e, fromText = label, fromStations = emptySet()) else it.copy(to = e, toText = label, toStations = emptySet())
+            next.copy(
+                editing = when {
+                    field == Field.FROM && next.to == null -> Field.TO
+                    field == Field.TO && next.from == null -> Field.FROM
+                    else -> null
+                },
+                suggestions = emptyList(),
+                addresses = emptyList(),
+            )
+        }
+        // Pas de calcul automatique : on peut encore corriger l'autre champ,
+        // puis « Voir les itinéraires ».
+    }
+
+    /** « Tout effacer » : départ, arrivée, stations choisies, heure et évitements ponctuels. */
+    fun clearAll() {
+        state.update {
+            it.copy(
+                from = null, to = null, fromText = "", toText = "",
+                fromStations = emptySet(), toStations = emptySet(),
+                tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
+                minutes = null, arriveBy = false, dayOffset = 0,
+                plans = emptyList(), soberPlans = emptyList(), tiles = null, error = null,
+                suggestions = emptyList(), addresses = emptyList(),
+                editing = Field.FROM,
+            )
+        }
+    }
+
+    /** Aller vers une gare depuis la position actuelle (ou le départ déjà choisi). */
+    fun goTo(s: StationInfo) {
+        state.update {
+            val from = it.from ?: if (it.location != null) Endpoint.Here else null
+            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.name)
+        }
+        if (state.value.from == null) startSearch(Field.FROM) else plan()
+    }
+
+    fun openTrip(t: FavTrip) {
+        val to = station(t.to) ?: return
+        val from = t.from?.let { station(it) }
+        state.update {
+            it.copy(
+                from = from?.let { s -> Endpoint.At(s) } ?: Endpoint.Here,
+                fromText = from?.name ?: HERE_LABEL,
+                to = Endpoint.At(to),
+                toText = to.name,
+            )
+        }
+        plan()
+    }
+
+    fun swap() {
+        state.update {
+            it.copy(from = it.to, to = it.from, fromText = it.toText, toText = it.fromText, fromStations = it.toStations, toStations = it.fromStations)
+        }
+        if (state.value.screen == Screen.RESULTS) plan()
+    }
+
+    /** Décale l'heure ; après 23:59 on passe au lendemain (et inversement), dans la limite des horaires. */
+    fun shiftTime(deltaMinutes: Int) {
+        state.update {
+            val base = (it.minutes ?: nowMinutes()) + it.dayOffset * 1440 + deltaMinutes
+            val total = base.coerceIn(0, MAX_DAYS_AHEAD * 1440 + 1439)
+            it.copy(minutes = total % 1440, dayOffset = total / 1440)
+        }
+        plan()
+    }
+
+    /** Texte à partager pour le trajet affiché. */
+    fun shareText(): String? {
+        val s = state.value
+        val p = s.selectedPlan ?: return null
+        fun t(m: UInt) = io.github.chatcarbo.carbogo.ui.formatTime(m)
+        val date = LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        val head = "${endpointLabel(s.from, p.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, p.legs.lastOrNull()?.toStation)}"
+        val day = if (s.dayOffset == 0) "aujourd'hui" else "le %02d/%02d".format(date.dayOfMonth, date.monthValue)
+        val lines = mutableListOf("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)")
+        p.legs.forEach { leg ->
+            when (leg.kind) {
+                LegType.RIDE -> {
+                    val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) } ?: "?"
+                    val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
+                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.name ?: "?"} à ${station(leg.toStation)?.name ?: "?"}"
+                }
+                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.name?.let { " jusqu'à $it" } ?: "")
+                LegType.TRANSFER -> {}
+                LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
+            }
+        }
+        if (p.savedCo2G > 0u) lines += "CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}"
+        lines += "Calculé avec CarboGO, hors ligne et sans pistage."
+        return lines.joinToString("\n")
+    }
+
+    fun resetTime() {
+        state.update { it.copy(minutes = null, arriveBy = false, dayOffset = 0) }
+        plan()
+    }
+
+    /** « Partir à » ou « Arriver à » ; en « Arriver à », l'heure par défaut est dans une heure. */
+    fun setArriveBy(arriveBy: Boolean) {
+        val s = state.value
+        if (s.arriveBy == arriveBy) return
+        val minutes = if (arriveBy) s.minutes ?: ((nowMinutes() + 60 + 4) / 5 * 5).coerceAtMost(1439) else s.minutes
+        state.update { it.copy(arriveBy = arriveBy, minutes = minutes) }
+        plan()
+    }
+
+    /** Heure choisie dans le sélecteur (minutes depuis minuit). */
+    /** Jour et heure choisis ensemble (puce « Aujourd'hui · Maintenant »). */
+    fun setWhen(dayOffset: Int, minutes: Int) {
+        state.update { it.copy(dayOffset = dayOffset.coerceIn(0, MAX_DAYS_AHEAD), minutes = minutes.coerceIn(0, 1439)) }
+        plan()
+    }
+
+    fun select(i: Int) {
+        state.update { it.copy(selected = i, screen = Screen.DETAIL) }
+        follow.loadStreetPaths()
+        live.touch()
+        live.refreshLive()
+    }
+
+    fun place(e: Endpoint, chosen: Set<UInt>): PlaceArg? {
+        val closed = closedNow()
+        val open = chosen - closed
+        if (open.isNotEmpty()) {
+            val p = endpointPoint(e) ?: return null
+            return PlaceArg.Stations(p.lat, p.lon, open.toList())
+        }
+        return when (e) {
+            Endpoint.Here -> state.value.location?.let { PlaceArg.Point(it.lat, it.lon) }
+            // Gare fermée (TRJ-03) : départ ou arrivée à pied depuis la gare, vers les gares ouvertes autour.
+            is Endpoint.At -> if (e.station.idx in closed || chosen.isNotEmpty()) PlaceArg.Point(e.station.lat, e.station.lon) else PlaceArg.Station(e.station.idx)
+            is Endpoint.Place -> PlaceArg.Point(e.address.lat, e.address.lon)
+        }
+    }
+
+    fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState) = PlanRequest(
+        from = from,
+        to = to,
+        epochDay = today() + state.value.dayOffset.toUInt(),
+        minutes = minutes.toUInt(),
+        avoidModes = s.avoidModes.toList(),
+        avoidLines = (s.avoidLines + s.tempAvoidLines + if (s.schoolLines) emptySet() else s.lines.values.filter { it.school }.map { it.idx }).toList(),
+        avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow()).toList(),
+    )
+
+    /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
+    private fun closedNow(): Set<UInt> = state.value.let { if (it.dayOffset == 0) it.closedStations else emptySet() }
+
+    fun plan() {
+        val s = state.value
+        val c = core ?: return
+        val from = s.from?.let { place(it, s.fromStations) }
+        val to = s.to?.let { place(it, s.toStations) }
+        if (from == null || to == null) {
+            if (s.from == Endpoint.Here || s.to == Endpoint.Here) {
+                state.update { it.copy(error = "Position inconnue : activez la localisation ou choisissez une gare.") }
+            }
+            return
+        }
+        state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        // Une seule recherche à la fois (C43) : la précédente est annulée, et son
+        // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
+        // (withContext lève CancellationException au retour d'un travail annulé).
+        planJob?.cancel()
+        planJob = scope.launch {
+            try {
+                val minutes = s.minutes ?: nowMinutes()
+                val tiles = tiles(from, to, minutes, s.arriveBy)
+                state.update { it.copy(tiles = tiles) }
+                refreshVelib()
+                val plans = withContext(Dispatchers.Default) {
+                    if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
+                }
+                state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap()) }
+                live.touch()
+                addSober(c, from, to, minutes, s, plans)
+                live.addDetours(c, from, to, minutes, s, plans)
+                live.refreshLive()
+            } catch (e: CarboException) {
+                val msg = e.message.orEmpty()
+                val text = if ("horaires couvrent" in msg) {
+                    "Horaires expirés pour cette date : les données couvrent 14 jours. Mettez à jour les données ou choisissez une date plus proche."
+                } else {
+                    msg
+                }
+                state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, error = text) }
+            }
+        }
+    }
+
+    /**
+     * Sobre : vélo ou marche jusqu'à une gare (au plus 30 min en tout), puis transports.
+     * Calculé après la liste principale pour ne pas la retarder ; pas en « Arriver à ».
+     */
+    private suspend fun addSober(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>) {
+        if (s.arriveBy) return
+        val found = runCatching {
+            withContext(Dispatchers.Default) { c.suggestSober(request(from, to, minutes, s)) }
+        }.getOrNull().orEmpty()
+        state.update { st -> if (st.plans !== plans) st else st.copy(soberPlans = found) }
+    }
+
+    fun selectSober(k: Int) = select(SOBER_SELECTED - k)
+
+    /** Trajet entièrement à pied, estimé à vol d'oiseau × 1,3 à 4,5 km/h, jusqu'à 1 h 30. */
+    private fun walkPlan(from: PlaceArg, to: PlaceArg, at: Int, arriveBy: Boolean): PlanInfo? {
+        val a = coords(from) ?: return null
+        val b = coords(to) ?: return null
+        val d = distanceM(a, b)
+        val walk = kotlin.math.ceil(d * 1.3 / 75.0).toInt().coerceAtLeast(1)
+        val minutes = if (arriveBy) (at - walk).coerceAtLeast(0) else at
+        val leg = LegInfo(
+            kind = LegType.WALK,
+            line = null,
+            fromStation = (from as? PlaceArg.Station)?.idx,
+            toStation = (to as? PlaceArg.Station)?.idx,
+            direction = null,
+            depart = minutes.toUInt(),
+            arrive = (minutes + walk).toUInt(),
+            stops = 0u,
+            path = listOf(LatLon(a.lat, a.lon), LatLon(b.lat, b.lon)),
+            stations = emptyList(),
+            times = emptyList(),
+            distanceM = (d * 1.3).toUInt(),
+            co2G = 0u,
+        )
+        val car = carG(d)
+        return PlanInfo(leg.depart, leg.arrive, 0u, listOf(leg), 0u, car.toUInt(), savedG(car, 0.0).toUInt())
+    }
+
+    private fun coords(p: PlaceArg): GeoPoint? = when (p) {
+        is PlaceArg.Point -> GeoPoint(p.lat, p.lon)
+        is PlaceArg.Stations -> GeoPoint(p.lat, p.lon)
+        is PlaceArg.Station -> station(p.idx)?.let { GeoPoint(it.lat, it.lon) }
+    }
+
+    /** À pied (4,5 km/h), Vélo (12 km/h) et Vélib, montrés dans l'onglet Écolo. Pas de taxi ni de trottinette (choix du projet). */
+    fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int, arriveBy: Boolean = false): Tiles? {
+        val a = coords(from) ?: return null
+        val b = coords(to) ?: return null
+        val car = carG(distanceM(a, b))
+        val bike = BikePlanner.ownBike(
+            a, b, minutes, arriveBy, co2Factors?.bike ?: 0.17, car, ::savedG,
+            (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx,
+        )
+        return Tiles(walkPlan(from, to, minutes, arriveBy), bike, savedG(car, 0.0), bike.savedCo2G.toInt())
+    }
+
+    private var velibJob: Job? = null
+
+    /**
+     * Tuile Vélib : liste des stations (cache d'un jour) et disponibilités en
+     * direct (au plus toutes les 60 s), lues sur le flux GBFS public.
+     */
+    fun refreshVelib() {
+        val s = state.value
+        val from = s.from?.let { place(it, s.fromStations) } ?: return
+        val to = s.to?.let { place(it, s.toStations) } ?: return
+        val a = coords(from) ?: return
+        val b = coords(to) ?: return
+        val minutes = s.minutes ?: nowMinutes()
+        val arriveBy = s.arriveBy
+        velibJob?.cancel()
+        velibJob = scope.launch {
+            val (stations, status) = withContext(Dispatchers.IO) { velib.stations().let { it to if (it.isEmpty()) emptyMap() else velib.status() } }
+            val car = carG(distanceM(a, b))
+            val trip = BikePlanner.velib(
+                a, b, minutes, arriveBy, stations, status,
+                co2Factors?.bike ?: 0.17, co2Factors?.ebike ?: 11.0, car, ::savedG,
+                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx,
+            )
+            state.update { st ->
+                val t = st.tiles ?: return@update st
+                // Trajet Vélib ouvert : on garde les mêmes stations tant qu'elles restent possibles.
+                st.copy(tiles = t.copy(velib = trip, velibChecked = true))
+            }
+        }
+    }
+
+    fun selectBike() {
+        state.update { it.copy(selected = BIKE_SELECTED, screen = Screen.DETAIL) }
+        follow.loadStreetPaths()
+    }
+
+    fun selectVelib() {
+        if (state.value.tiles?.velib == null) return
+        state.update { it.copy(selected = VELIB_SELECTED, screen = Screen.DETAIL) }
+        follow.loadStreetPaths()
+    }
+
+    /** Voiture thermique : vol d'oiseau × 1,3 × facteur voiture (g). */
+    private fun carG(crowM: Double): Double {
+        val f = co2Factors
+        return crowM / 1000.0 * (f?.carDetour ?: 1.3) * (f?.car ?: 142.0)
+    }
+
+    private fun savedG(car: Double, trip: Double): Int = savedCo2G(car, trip)
+
+    fun selectWalk() {
+        state.update { it.copy(selected = WALK_SELECTED, screen = Screen.DETAIL) }
+        follow.loadStreetPaths()
+    }
+
+    /** Trajet qui emprunte une ligne interrompue. */
+    fun isBlocked(plan: PlanInfo): Boolean = plan.legs.any { leg -> leg.line?.let { state.value.lineAlerts[it] } == Severity.BLOCKING }
+
+    /** Onglets Rapide et Confort de la recherche en cours. */
+    fun tabs(s: PlannerState = state.value): ResultTabs =
+        resultTabs(s.plans, s.arriveBy, s.minutes ?: nowMinutes()) { p -> p.legs.any { leg -> leg.line?.let { s.lineAlerts[it] } == Severity.BLOCKING } }
+
+    /**
+     * Prochains passages de la ligne d'une étape, de sa gare de montée à sa gare
+     * de descente, comme dans Citymapper : à partir de 10 min avant le départ
+     * prévu (jamais dans le passé), sur 2 h, au plus 8.
+     */
+    suspend fun nextRides(leg: LegInfo): List<io.github.chatcarbo.carbogo.core.NextRideInfo> {
+        val c = core ?: return emptyList()
+        val line = leg.line ?: return emptyList()
+        val from = leg.fromStation ?: return emptyList()
+        val to = leg.toStation ?: return emptyList()
+        val s = state.value
+        val floor = if (s.dayOffset == 0) nowMinutes() else 0
+        val start = (leg.depart.toInt() - 10).coerceAtLeast(floor).coerceAtMost(leg.depart.toInt())
+        return withContext(Dispatchers.Default) {
+            runCatching { c.nextRides(from, to, line, today() + s.dayOffset.toUInt(), start.toUInt(), 8u) }.getOrDefault(emptyList())
+        }
+    }
+
+    /** Ordre de la liste choisi par l'utilisateur ; retenu pour les recherches suivantes. */
+    fun chooseSort(mode: SortMode) {
+        prefs.sort = mode.name
+        state.update { it.copy(sort = mode) }
+    }
+
+    fun endpointPoint(e: Endpoint): GeoPoint? = when (e) {
+        Endpoint.Here -> state.value.location
+        is Endpoint.At -> GeoPoint(e.station.lat, e.station.lon)
+        is Endpoint.Place -> GeoPoint(e.address.lat, e.address.lon)
+    }
+}
