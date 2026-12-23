@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * Service au premier plan pendant « Y aller » : il garde le guidage vivant
  * écran éteint ou app en arrière-plan (position et minuterie), avec une
  * notification permanente qui donne la consigne en cours. Démarré seulement
- * depuis l'app ouverte, arrêté à l'arrivée ou par « Arrêter ». Rien n'est
- * envoyé nulle part : tout le calcul se fait sur le téléphone.
+ * depuis l'app ouverte, arrêté à l'arrivée ou par « Arrêter ». Le guidage
+ * se calcule sur le téléphone ; seul un nouveau chemin à pied demande à l'IGN (WalkRouter).
  */
 class GuideService : Service() {
     private var wake: PowerManager.WakeLock? = null

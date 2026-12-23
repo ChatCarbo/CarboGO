@@ -439,7 +439,9 @@ Quotas PRIM obtenus d'IDFM : 1 000 000 d'appels par jour sur « Prochains passag
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | demandées au premier usage ; app ouverte et « Y aller » seulement |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `WAKE_LOCK` | guidage « Y aller » (verrou de 3 h au plus) |
 | `POST_NOTIFICATIONS` | guidage et succès, demandée au premier « Y aller » (Android 13+) |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | proposée pour le guidage écran éteint |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | proposée pour le guidage écran éteint ; absente de la version Google Play, qui ouvre la liste des réglages |
+
+Ce qui sort du téléphone : [règles de confidentialité](CONFIDENTIALITE.md).
 
 Pas de `ACCESS_BACKGROUND_LOCATION`. Pas de bloc de dépendances chiffré par Google dans
 l'APK (F-Droid).
@@ -472,7 +474,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 |---|---|
 | `rust.yml` | tests Rust, clippy |
 | `android.yml` | tests unitaires Kotlin et APK de debug à chaque push |
-| `version.yml` | APK de release signés, en brouillon de release, à la demande |
+| `version.yml` | AAB signé pour Google Play et brouillon de release, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
 | `carte.yml` | carte hors ligne chaque mois (release `carte-v1`) |

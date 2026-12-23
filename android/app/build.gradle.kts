@@ -8,6 +8,8 @@ plugins {
 val repoRoot = rootProject.projectDir.parentFile
 val abis = (findProperty("carbogo.abis") as String).split(",").map { it.trim() }.filter { it.isNotEmpty() }
 val dataDir = File(rootProject.projectDir, findProperty("carbogo.dataDir") as String)
+// Google Play : ./gradlew bundlePlay -Pcarbogo.play → un seul AAB, que Google découpe par ABI.
+val play = hasProperty("carbogo.play")
 val jniLibsDir = layout.buildDirectory.dir("rust/jniLibs")
 val uniffiDir = layout.buildDirectory.dir("generated/uniffi/kotlin")
 val dataAssetsDir = layout.buildDirectory.dir("generated/carbogoData")
@@ -27,8 +29,8 @@ android {
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
         fun conf(env: String, prop: String): String =
@@ -39,6 +41,7 @@ android {
         // .github/workflows/donnees.yml (un fork peut pointer vers ses propres releases).
         val dataUrl = conf("CARBOGO_DATA_URL", "carbogo.dataUrl").ifEmpty { "https://github.com/ChatCarbo/CarboGO/releases/download" }
         buildConfigField("String", "DATA_URL", "\"$dataUrl\"")
+        buildConfigField("boolean", "PLAY", "false")
     }
 
     buildTypes {
@@ -48,12 +51,23 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Jamais signée ici : la clé reste dans le job « signer » de .github/workflows/version.yml.
         }
+        // Version Google Play : la release, sans la permission que Google restreint
+        // (src/play/AndroidManifest.xml).
+        if (play) {
+            create("play") {
+                initWith(getByName("release"))
+                matchingFallbacks += "release"
+                buildConfigField("boolean", "PLAY", "true")
+                // Les bibliothèques tierces ont aussi du x86, que le cœur Rust n'a pas.
+                ndk { abiFilters += abis }
+            }
+        }
     }
 
-    // Un APK par ABI : plus petit à télécharger (F-Droid et GitHub Releases).
+    // Un APK par ABI : plus petit à télécharger (F-Droid).
     splits {
         abi {
-            isEnable = true
+            isEnable = !play
             reset()
             include(*abis.toTypedArray())
             isUniversalApk = false
@@ -109,13 +123,15 @@ android {
 
 // F-Droid veut un code de version différent par APK ; Android refuse ensuite tout code plus
 // petit : ces rangs ne doivent plus changer après la première version publiée.
+// L'AAB de Google Play (et son APK d'essai) a son propre rang, 4 : un code différent pour chaque fichier publié.
 val abiRank = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
+val playRank = 4
 
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
-            val rank = abi?.let { abiRank.getValue(it) } ?: 0
+            val rank = abi?.let { abiRank.getValue(it) } ?: if (play) playRank else 0
             output.versionCode.set(output.versionCode.get()?.let { it * 10 + rank })
         }
     }

@@ -1339,6 +1339,7 @@ private fun GuidePrefs() {
         Hint("CarboGO n'est pas limité par l'optimisation de batterie : les alertes « Descends à la prochaine » partent aussi téléphone dans la poche.")
     } else {
         Hint("Certains téléphones coupent le guidage quand l'écran est éteint. Excluez CarboGO de l'optimisation de batterie pour recevoir « Descends à la prochaine » téléphone dans la poche. Le guidage ne tourne que pendant « Y aller ».")
+        if (io.github.chatcarbo.carbogo.BuildConfig.PLAY) Hint("Dans la liste qui s'ouvre, affichez toutes les applications, puis choisissez CarboGO.")
         OutlinedButton(onClick = { io.github.chatcarbo.carbogo.Battery.request(context) }) { Text("Ne plus limiter CarboGO", color = Navy) }
     }
 }
@@ -1472,6 +1473,7 @@ private fun AboutTab(s: PlannerState) {
         OutlinedButton(onClick = { open(GITHUB_REPO) }) { Text("Code source", color = Navy) }
         OutlinedButton(onClick = { open(GITHUB_PROFILE) }) { Text("ChatCarbo sur GitHub", color = Navy) }
     }
+    OutlinedButton(onClick = { open(PRIVACY_POLICY) }) { Text("Règles de confidentialité", color = Navy) }
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
     Text("Sources et licences", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     Hint("CO₂ : facteurs ADEME (Base Empreinte) et équivalents Impact CO₂ (ADEME, Licence Ouverte Etalab), données du 14/12/2026.")
@@ -1498,4 +1500,5 @@ private fun AboutTab(s: PlannerState) {
 
 private const val GITHUB_REPO = "https://github.com/ChatCarbo/CarboGO"
 private const val GITHUB_ISSUES = "https://github.com/ChatCarbo/CarboGO/issues"
+private const val PRIVACY_POLICY = "$GITHUB_REPO/blob/main/docs/CONFIDENTIALITE.md"
 private const val GITHUB_PROFILE = "https://github.com/ChatCarbo"
