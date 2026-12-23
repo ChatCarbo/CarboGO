@@ -38,8 +38,11 @@ for r in $regions; do
       "https://download.openstreetmap.fr/extracts/europe/france/${r//-/_}-latest.osm.pbf"
   files+=("$work/$r.osm.pbf")
 done
-osmium merge --overwrite -o "$work/zone.osm.pbf" "${files[@]}"
-rm -f "${files[@]}"
+osmium merge --overwrite -o "$work/reunion.osm.pbf" "${files[@]}"
+# Extraits de jours différents : un même point peut y être en deux versions, ce que
+# Planetiler refuse. On garde la plus récente.
+osmium time-filter --overwrite -o "$work/zone.osm.pbf" "$work/reunion.osm.pbf"
+rm -f "${files[@]}" "$work/reunion.osm.pbf"
 
 if [ "$id" = idf ]; then
   # Emprise : toutes les gares du paquet horaires publié (gares hors Île-de-France
