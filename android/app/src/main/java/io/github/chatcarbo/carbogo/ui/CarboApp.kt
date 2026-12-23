@@ -720,7 +720,7 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean,
         Column(Modifier.weight(1f)) {
             Text(st.name, fontWeight = FontWeight.SemiBold, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }.take(8).forEach { LineBadge(it) }
+                badgeLines(st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }).take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
                 if (bus > 0) Hint("+ $bus bus")
                 if (!st.navigo) NavigoBadge()

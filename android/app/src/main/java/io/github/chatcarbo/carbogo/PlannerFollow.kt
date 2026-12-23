@@ -14,6 +14,7 @@ import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.ui.isTer
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import java.time.LocalDate
 import java.time.LocalTime
@@ -546,7 +547,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             active = active,
             worst = worst,
             label = "${endpointLabel(s.from, plan.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, plan.legs.lastOrNull()?.toStation)}",
-            lines = plan.legs.mapNotNull { leg -> leg.line?.let { s.lines[it]?.shortName } },
+            lines = plan.legs.mapNotNull { leg -> leg.line?.let { s.lines[it] }?.let { if (isTer(it)) "TER" else it.shortName } },
         )
         val unlocked = ledger.add(record)
         stopFollowing()

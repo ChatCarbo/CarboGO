@@ -61,7 +61,7 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                     Text(p.station.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        p.station.lines.mapNotNull { s.lines[it] }.sortedBy { it.mode }.take(10).forEach { LineBadge(it) }
+                        badgeLines(p.station.lines.mapNotNull { s.lines[it] }.sortedBy { it.mode }).take(10).forEach { LineBadge(it) }
                         if (!p.station.navigo) NavigoBadge()
                     }
                 }
@@ -128,7 +128,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                 is AvoidCandidate.Line -> OptionRow(onClick = { vm.toggleLine(cand.line.idx); vm.searchAvoid("") }) {
                     LineBadge(cand.line)
                     Spacer(Modifier.width(10.dp))
-                    Text(listOfNotNull(networkLabel(cand.line), cand.line.longName).joinToString(" · "), fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(listOfNotNull(networkLabel(cand.line), terRoute(cand.line) ?: cand.line.longName).joinToString(" · "), fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
                 is AvoidCandidate.Station -> OptionRow(onClick = { vm.toggleStation(cand.station.idx); vm.searchAvoid("") }) {
                     Icon(Icons.Filled.LocationOn, null, tint = Muted)
@@ -142,7 +142,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     s.avoidLines.mapNotNull { s.lines[it] }.forEach { l ->
-                        FilterChip(selected = true, onClick = { vm.toggleLine(l.idx) }, label = { Text("${badgeText(l)} ✕") })
+                        FilterChip(selected = true, onClick = { vm.toggleLine(l.idx) }, label = { Text("${lineTitle(l)} ✕") })
                     }
                     s.avoidStations.forEach { idx ->
                         FilterChip(selected = true, onClick = { vm.toggleStation(idx) }, label = { Text("${vm.station(idx)?.name ?: "?"} ✕") })

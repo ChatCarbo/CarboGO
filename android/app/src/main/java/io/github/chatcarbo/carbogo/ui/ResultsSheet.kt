@@ -277,7 +277,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
     ) {
         Text("Évite :", fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
         s.avoidModes.forEach { m -> SmallChip("${modeName(m)} ✕", true) { vm.toggleMode(m) } }
-        lines.forEach { l -> SmallChip("${badgeText(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
+        lines.forEach { l -> SmallChip("${lineTitle(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
         stations.forEach { st -> SmallChip("${vm.station(st)?.name ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
         if (s.tempAvoidLines.isNotEmpty() || s.tempAvoidStations.isNotEmpty()) {
             SmallChip("Toujours éviter", false) { vm.keepAvoids() }

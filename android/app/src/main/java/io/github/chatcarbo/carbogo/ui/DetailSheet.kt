@@ -324,6 +324,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                     val direction = vm.station(leg.direction)?.name
                     line?.let(::networkLabel)?.let { Hint(it) }
+                    line?.let(::terRoute)?.let { Hint("Ligne $it") }
                     Hint(
                         listOfNotNull(
                             direction?.let { "Direction $it" },
@@ -362,7 +363,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     line?.let { LineAlerts(it, s) }
                     if (to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        line?.let { l -> StepButton("Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
+                        line?.let { l -> StepButton(if (isTer(l)) "Éviter cette ligne" else "Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
                     }
                 }
                 LegType.WALK -> {
