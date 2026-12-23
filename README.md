@@ -36,6 +36,26 @@ services Google.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
 
+## Comparatif
+
+| | CarboGO | Île-de-France Mobilités | Bonjour RATP | Citymapper | Google Maps |
+|---|---|---|---|---|---|
+| Itinéraires sans réseau | ✅ | plans seuls | non annoncé | plans et horaires | ❌ |
+| Temps réel | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Alerte de descente | ✅ | non annoncé | non annoncé | ✅ | ✅ |
+| Affluence | estimée | trains et RER | non annoncé | non annoncé | estimée |
+| Placement dans la rame | ✅ | non annoncé | ✅ | ✅ | non annoncé |
+| CO₂ économisé | ✅ | non annoncé | non annoncé | en arbres | non annoncé |
+| Billets et Navigo | ❌ | ✅ | ✅ | non annoncé | via Google Wallet |
+| Publicité | aucune | non annoncée | oui | oui, sauf abonnement | oui |
+| Données collectées par l'éditeur | aucune* | oui | oui | oui | oui |
+| Code libre | ✅ | ❌ | ❌ | ❌ | ❌ |
+| iPhone | ❌ | ✅ | ✅ | ✅ | ✅ |
+
+<sub>D'après les fiches et pages d'aide des éditeurs, décembre 2026. « Non annoncé » : pas trouvé
+dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
+parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).</sub>
+
 ## Avancement
 
 L'app a été testée en conditions réelles par 3 testeurs.
