@@ -242,7 +242,7 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
             Hint("Bus : seules les lignes de vos trajets en cours sont affichées.")
-            Hint("Source : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
+            LicenceMobilitesHint("Info trafic", "PRIM, Île-de-France Mobilités", IDFM_PRIM)
         }
     }
 }

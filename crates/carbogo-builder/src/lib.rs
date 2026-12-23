@@ -146,7 +146,7 @@ fn write_all(
         &version,
         start,
         opts.days,
-        "Île-de-France Mobilités, GTFS, Licence Ouverte Etalab 2.0",
+        "Île-de-France Mobilités, GTFS, Licence Mobilités",
         DATA_FORMAT,
         dataset_id,
         model,
@@ -175,7 +175,7 @@ fn write_all(
         "generated_at": generated,
         "service_start": start.to_string(),
         "service_days": opts.days,
-        "attribution": "Données : Île-de-France Mobilités, Licence Ouverte Etalab 2.0",
+        "attribution": "Contient des informations du GTFS d'Île-de-France Mobilités (https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites), mises à disposition aux conditions de la Licence Mobilités (https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)",
         "files": files,
     });
     std::fs::write(

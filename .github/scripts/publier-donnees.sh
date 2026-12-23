@@ -19,12 +19,16 @@ for n in $(jq -r '.files[].name' "$pub/manifest.json"); do
   cp "$out/$n.zst" "$pub/$n.$version.zst"
 done
 
-if ! gh release view "$tag" > /dev/null 2>&1; then
+notes="Paquet horaires de l'app CarboGO, mis à jour chaque lundi par une routine automatique (14 jours de service). L'app le télécharge toute seule : rien à installer à la main.
+
+Contient des informations du [GTFS d'Île-de-France Mobilités](https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites), mises à disposition aux conditions de la [Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf). Le paquet est diffusé sous la même licence, sauf l'affluence (table \`crowd\`), sous ODbL. Méthode de transformation : [carbogo-builder](https://github.com/ChatCarbo/CarboGO/tree/main/crates/carbogo-builder)."
+
+if gh release view "$tag" > /dev/null 2>&1; then
+  gh release edit "$tag" --notes "$notes"
+else
   gh release create "$tag" --prerelease --latest=false \
     --title "Horaires CarboGO (format $fmt)" \
-    --notes "Paquet horaires de l'app CarboGO, mis à jour chaque lundi par une routine automatique (14 jours de service). L'app le télécharge toute seule : rien à installer à la main.
-
-Données : Île-de-France Mobilités, GTFS, Licence Ouverte Etalab 2.0."
+    --notes "$notes"
 fi
 
 old="$pub/ancien.json"
