@@ -164,14 +164,14 @@ Actions, artefact `apk`).
 ## Version signée
 
 Le workflow **Version signée** ([`version.yml`](../.github/workflows/version.yml)) construit
-l'app au format Google Play (AAB), ouvre le même code sur un émulateur avec une clé jetable, puis
-attend un accord avant de signer l'AAB et de préparer un **brouillon** de release, sans APK
-(choix du 23/12/2026 ; les APK de la 1.0.0 et de la 1.0.1 restent en ligne). Rien n'est envoyé à
-Google ni publié sans un geste à la main.
+les APK pour GitHub et l'app au format Google Play (AAB), les ouvre sur un émulateur avec une clé
+jetable, puis attend un accord avant de les signer. Les APK vont dans un **brouillon** de release,
+l'AAB dans les fichiers de l'exécution. Rien n'est envoyé à Google ni publié sans un geste à la main.
 
 ### La clé, une seule fois
 
-Cette clé a signé les APK de GitHub. Pour Google Play, elle sert seulement de clé d'importation :
+Cette clé signe les APK de GitHub : **perdue, plus aucune mise à jour possible** pour ceux qui les ont
+installés. Pour Google Play, elle sert seulement de clé d'importation :
 Google signe l'app installée avec une clé qu'il crée lui-même, et peut remplacer la clé
 d'importation si elle est perdue. On ne passe donc pas d'un APK de GitHub à la version du Play Store
 sans désinstaller. La clé et son mot de passe ne vont ni dans le dépôt, ni dans une
@@ -206,10 +206,10 @@ conversation, ni dans un ticket.
    (déjà bons pour la première version), fusionner dans `main`.
 2. Actions > **Version signée** > Run workflow, sur `main`.
 3. Quand GitHub le demande, « Review deployments » > approuver `signature`.
-4. Dans la page de l'exécution, télécharger `aab-google-play`, le dézipper et l'envoyer dans la
+4. Page Releases : installer l'APK du brouillon sur un téléphone, puis « Publish release ».
+   GitHub crée alors le tag `v<version>`, à partir duquel F-Droid construira.
+5. Dans la page de l'exécution, télécharger `aab-google-play`, le dézipper et l'envoyer dans la
    Play Console, en test interne d'abord.
-5. Une fois l'app essayée depuis le Play Store, page Releases > « Publish release » : GitHub crée le
-   tag `v<version>`, à partir duquel F-Droid construira.
 
 ## Google Play
 
