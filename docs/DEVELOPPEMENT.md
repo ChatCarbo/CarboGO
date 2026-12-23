@@ -217,7 +217,7 @@ propose de les télécharger au premier lancement.
 
 - Recette, à proposer dans [fdroiddata](https://gitlab.com/fdroid/fdroiddata) :
   [`docs/fdroid/io.github.chatcarbo.carbogo.yml`](fdroid/io.github.chatcarbo.carbogo.yml).
-  Sans `carbogo.relayUrl=…` dans `gradleprops`, le temps réel demande une clé PRIM personnelle.
+  Elle contient l'adresse du relais (`carbogo.relayUrl`), à changer là-bas aussi si le relais déménage.
 - Textes et images de la fiche : `fastlane/metadata/android/`. À chaque version, ajouter un
   fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1, 2 ou 3>.txt`).
 - Le job `fdroid` du workflow **Version signée** construit l'app avec les versions de Rust et
