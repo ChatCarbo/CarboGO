@@ -84,7 +84,7 @@ Un seul paquet est montré ; les autres ont la même forme. Chaque fichier garde
 }
 ```
 
-Les flux SNCF, Rémi et Linéad sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
+Le flux d'Île-de-France Mobilités est sous **Licence Mobilités** : `fr-idfm` cite la source et reste sous cette licence. Les flux SNCF, Rémi et Linéad sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
 
 ### Poids
 * Mesuré : chaque paquet régional de cars pèse entre **0,02 et 1,2 Mo** compressé. `fr-trains` pèse moins de 1 Mo.

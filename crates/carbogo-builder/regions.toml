@@ -15,7 +15,7 @@ name = "IDFM"
 source = "idfm"
 dataset = "6449c52caeceb71273a42dd3"
 resource = 80921
-attribution = "Île-de-France Mobilités"
+attribution = "Île-de-France Mobilités, Licence Mobilités"
 
 # Tous les trains du Bassin, de bout en bout. Les TGV, les OUIGO, les trains de nuit et
 # les cars à réservation sont écartés par le builder (classify.rs, sncf_mode).
