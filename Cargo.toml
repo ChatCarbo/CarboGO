@@ -3,10 +3,11 @@ resolver = "3"
 members = ["crates/carbogo-raptor", "crates/carbogo-builder", "crates/carbogo-core", "crates/carbogo-ffi"]
 
 [workspace.package]
-version = "0.1.0"
+# Même numéro que versionName dans android/app/build.gradle.kts
+version = "1.0.2"
 edition = "2024"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/ChatCarbo/CarboGo"
+repository = "https://github.com/ChatCarbo/CarboGO"
 
 [profile.release]
 opt-level = 3

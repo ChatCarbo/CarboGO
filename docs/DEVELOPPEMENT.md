@@ -80,7 +80,7 @@ un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 rapides pour 0, 1, 2… correspondances, avec des lignes, modes et gares à éviter,
 et les courses de la veille qui circulent après minuit.
 
-Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
+Conventions (audit de décembre 2026, voir [`AUDIT_GLOBAL_RESULTATS.md`](audits/AUDIT_GLOBAL_RESULTATS.md)) :
 
 - heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le
   haut, départs vers le bas, pour ne jamais proposer une correspondance impossible ;
@@ -202,7 +202,8 @@ conversation, ni dans un ticket.
 
 ### Publier une version
 
-1. Augmenter `versionCode` (+1) et `versionName` dans `android/app/build.gradle.kts`
+1. Augmenter `versionCode` (+1) et `versionName` dans `android/app/build.gradle.kts`,
+   et mettre le même numéro dans `Cargo.toml` (`cargo update --workspace` met `Cargo.lock` à jour)
    (déjà bons pour la première version), fusionner dans `main`.
 2. Actions > **Version signée** > Run workflow, sur `main`.
 3. Quand GitHub le demande, « Review deployments » > approuver `signature`.
