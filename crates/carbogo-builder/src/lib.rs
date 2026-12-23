@@ -1,11 +1,15 @@
 //! Bibliothèque de `carbogo-builder` : GTFS -> paquets de données CarboGo.
 
+pub mod archive;
 pub mod build;
 pub mod classify;
 pub mod gtfs;
 pub mod network;
+pub mod packs;
+pub mod regions;
 pub mod report;
 pub mod validations;
+pub mod zones;
 
 use anyhow::{Context, Result};
 use chrono::NaiveDate;
@@ -138,27 +142,15 @@ fn write_all(
     let start = window.start;
     let generated = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     let version = format!("{}-{}", start.format("%Y%m%d"), opts.days);
-    let meta = [
-        ("version", version.clone()),
-        ("generated_at", generated.clone()),
-        ("service_start", start.to_string()),
-        ("service_days", opts.days.to_string()),
-        (
-            "source",
-            "Île-de-France Mobilités, GTFS, Licence Ouverte Etalab 2.0".to_string(),
-        ),
-        ("format", DATA_FORMAT.to_string()),
-        ("dataset_id", format!("{dataset_id:016x}")),
-        (
-            "navigo_zones",
-            if model.navigo_zones_known {
-                "renseignées"
-            } else {
-                "absentes"
-            }
-            .to_string(),
-        ),
-    ];
+    let meta = base_meta(
+        &version,
+        start,
+        opts.days,
+        "Île-de-France Mobilités, GTFS, Licence Ouverte Etalab 2.0",
+        DATA_FORMAT,
+        dataset_id,
+        model,
+    );
 
     let crowd = match &opts.validations {
         Some(dir) => {
@@ -174,35 +166,8 @@ fn write_all(
         }
         None => None,
     };
-    let mut meta: Vec<(&str, String)> = meta.to_vec();
-    if let Some(c) = &crowd {
-        meta.push((
-            "crowd_source",
-            "Île-de-France Mobilités, validations sur le réseau ferré".to_string(),
-        ));
-        if let (Some(a), Some(b)) = (c.first_day, c.last_day) {
-            meta.push(("crowd_period", format!("{a}/{b}")));
-        }
-    }
-
-    let net = out.join("network.sqlite");
-    network::write(&net, g, model, &meta, crowd.as_ref())?;
-    let tt = out.join("timetable.bin");
-    std::fs::write(&tt, model.timetable.to_bytes())?;
-
-    // Vérifie que le paquet se relit (vérification complète) et que la base réseau
-    // est intègre et cohérente avec lui avant toute publication.
-    let bytes = carbogo_raptor::format::AlignedBytes::new(&std::fs::read(&tt)?);
-    let timetable = carbogo_raptor::Timetable::from_bytes_checked(bytes.as_bytes())
-        .with_context(|| format!("relecture de {}", tt.display()))?;
-    network::check(&net, &timetable)
-        .with_context(|| format!("vérification de {}", net.display()))?;
-
-    let mut files = Vec::new();
-    for p in [&net, &tt] {
-        files.push(compress(p, opts.zstd_level)?);
-    }
-    let _ = &t0;
+    let names = ["network.sqlite", "timetable.bin"].map(String::from);
+    let files = write_files(out, &names, g, model, meta, crowd.as_ref(), opts.zstd_level)?;
     let manifest = serde_json::json!({
         "format": DATA_FORMAT,
         "dataset_id": format!("{dataset_id:016x}"),
@@ -225,7 +190,75 @@ fn write_all(
     Ok(())
 }
 
-#[derive(serde::Serialize, Clone)]
+/// Table `meta` commune à tous les paquets.
+pub(crate) fn base_meta(
+    version: &str,
+    start: NaiveDate,
+    days: u32,
+    source: &str,
+    format: u32,
+    dataset_id: u64,
+    model: &build::Model,
+) -> Vec<(&'static str, String)> {
+    vec![
+        ("version", version.to_string()),
+        (
+            "generated_at",
+            chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        ),
+        ("service_start", start.to_string()),
+        ("service_days", days.to_string()),
+        ("source", source.to_string()),
+        ("format", format.to_string()),
+        ("dataset_id", format!("{dataset_id:016x}")),
+        (
+            "navigo_zones",
+            if model.navigo_zones_known {
+                "renseignées"
+            } else {
+                "absentes"
+            }
+            .to_string(),
+        ),
+    ]
+}
+
+/// Écrit la base réseau et le paquet horaires dans `out`, les relit pour les
+/// vérifier, puis les compresse. `names` : base réseau, paquet horaires.
+pub(crate) fn write_files(
+    out: &Path,
+    names: &[String; 2],
+    g: &gtfs::Gtfs,
+    model: &build::Model,
+    mut meta: Vec<(&'static str, String)>,
+    crowd: Option<&validations::CrowdData>,
+    zstd_level: i32,
+) -> Result<[FileInfo; 2]> {
+    if let Some(c) = crowd {
+        meta.push((
+            "crowd_source",
+            "Île-de-France Mobilités, validations sur le réseau ferré".to_string(),
+        ));
+        if let (Some(a), Some(b)) = (c.first_day, c.last_day) {
+            meta.push(("crowd_period", format!("{a}/{b}")));
+        }
+    }
+    let net = out.join(&names[0]);
+    network::write(&net, g, model, &meta, crowd)?;
+    let tt = out.join(&names[1]);
+    std::fs::write(&tt, model.timetable.to_bytes())?;
+
+    // Vérifie que le paquet se relit (vérification complète) et que la base réseau
+    // est intègre et cohérente avec lui avant toute publication.
+    let bytes = carbogo_raptor::format::AlignedBytes::new(&std::fs::read(&tt)?);
+    let timetable = carbogo_raptor::Timetable::from_bytes_checked(bytes.as_bytes())
+        .with_context(|| format!("relecture de {}", tt.display()))?;
+    network::check(&net, &timetable)
+        .with_context(|| format!("vérification de {}", net.display()))?;
+    Ok([compress(&net, zstd_level)?, compress(&tt, zstd_level)?])
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize, Clone)]
 pub struct FileInfo {
     pub name: String,
     pub size: u64,

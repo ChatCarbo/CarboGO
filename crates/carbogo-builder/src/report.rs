@@ -208,6 +208,39 @@ pub fn crowd(m: &Model, c: Option<&crate::validations::CrowdData>) -> String {
 }
 
 /// Anomalies du GTFS et choix appliqués (audit C14-C33), pour la relecture humaine.
+/// Section propre aux paquets hors Île-de-France : ce qui a été écarté ou marqué.
+pub fn outer(m: &Model) -> String {
+    let mut s = String::new();
+    let _ = writeln!(s, "\n## Tri des courses et des lignes\n");
+    let _ = writeln!(
+        s,
+        "Courses hors du périmètre du paquet : {}.",
+        m.stats.trips_outside
+    );
+    for (product, n) in &m.stats.excluded_products {
+        let _ = writeln!(s, "- écartées, produit « {product} » : {n} courses");
+    }
+    let names = |keep: fn(&crate::build::Line) -> bool| -> (usize, String) {
+        let v: Vec<String> = m
+            .lines
+            .iter()
+            .filter(|l| keep(l))
+            .map(|l| format!("{} {} ({})", l.network, l.short_name, l.long_name))
+            .collect();
+        (v.len(), v.join(", "))
+    };
+    let (n, list) = names(|l| l.school);
+    let _ = writeln!(s, "\nCircuits scolaires marqués ({n}) : {list}.");
+    let (n, list) = names(|l| l.reservation);
+    let _ = writeln!(s, "\nLignes à réservation obligatoire ({n}) : {list}.");
+    let _ = writeln!(
+        s,
+        "\nCourses avec un numéro de train : {}.",
+        m.train_numbers.len()
+    );
+    s
+}
+
 pub fn diagnostics(g: &Gtfs, m: &Model) -> String {
     let d = &g.diagnostics;
     let st = &m.stats;

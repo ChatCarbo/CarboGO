@@ -25,6 +25,11 @@ android {
 
     defaultConfig {
         applicationId = "io.github.chatcarbo.carbogo"
+        // Essais internes : ./gradlew assembleDebug -Pcarbogo.essai=v2 donne une app à part,
+        // « CarboGO v2 », qui s'installe à côté de la version publiée.
+        val essai = findProperty("carbogo.essai") as String?
+        essai?.let { applicationIdSuffix = ".$it" }
+        manifestPlaceholders["appLabel"] = essai?.let { "CarboGO $it" } ?: "@string/app_name"
         minSdk = 26
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
@@ -102,12 +107,12 @@ android {
             all { test ->
                 // Le cœur Rust de l'hôte (target/debug), chargé par JNA pendant les tests.
                 test.systemProperty("jna.library.path", File(repoRoot, "target/debug").path)
+                // Où Robolectric télécharge android-all (miroir au besoin).
+                findProperty("carbogo.robolectricRepo")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
                 // ./gradlew testDebugUnitTest -Pcarbogo.captures --tests '*CapturesTest*'
                 if (project.hasProperty("carbogo.captures")) {
                     test.systemProperty("carbogo.captures", File(repoRoot, "docs/captures/brut").path)
                     test.systemProperty("roborazzi.test.record", "true")
-                    // Où Robolectric télécharge android-all (miroir au besoin).
-                    findProperty("carbogo.robolectricRepo")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
                     listOf("from", "to").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
                 }
             }
@@ -161,16 +166,25 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
         "cargo build -p carbogo-ffi && cargo run -p carbogo-ffi --bin uniffi-bindgen -- generate " +
             "--library '${hostLib.path}' --language kotlin --no-format --out-dir '${uniffiDir.get().asFile.path}'",
     )
-    inputs.dir(File(repoRoot, "crates/carbogo-ffi"))
+    // Tout le cœur : les tests chargent cette bibliothèque.
+    inputs.dir(File(repoRoot, "crates"))
+    inputs.file(File(repoRoot, "Cargo.lock"))
     outputs.dir(uniffiDir)
 }
 
 // ---- Paquets de données ------------------------------------------------------
 
-val copyData = tasks.register<Copy>("copyData") {
-    description = "Embarque les paquets de données compressés (carbogo-builder)"
+val copyData = tasks.register<Sync>("copyData") {
+    description = "Embarque les paquets régionaux compressés (carbogo-builder packs)"
+    // Seulement les fichiers cités par le manifeste : un dossier de sortie garde les anciens.
+    val manifest = File(dataDir, "manifest.json")
+    val names = if (manifest.exists()) {
+        Regex("\"compressed_name\":\\s*\"([^\"]+)\"").findAll(manifest.readText()).map { it.groupValues[1] }.toList()
+    } else {
+        emptyList()
+    }
     from(dataDir) {
-        include("network.sqlite.zst", "timetable.bin.zst", "manifest.json")
+        include(names + "manifest.json")
     }
     into(dataAssetsDir.map { it.dir("data") })
     doFirst {

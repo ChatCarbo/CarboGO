@@ -1,0 +1,122 @@
+package io.github.chatcarbo.carbogo
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.chatcarbo.carbogo.ui.CarboApp
+import io.github.chatcarbo.carbogo.ui.CarboGoTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+/**
+ * Ajout puis retrait d'une région depuis les réglages, avec le vrai cœur Rust et les
+ * paquets embarqués (out/). Ignoré sans paquets. Avec -Pcarbogo.captures, garde aussi
+ * des captures (region-*.png).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+class RegionsTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val out: File? = System.getProperty("carbogo.captures")?.let(::File)
+
+    private fun waitFor(what: String, cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + 120_000
+        while (!cond()) {
+            if (System.currentTimeMillis() > end) throw AssertionError("délai dépassé : $what")
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            Thread.sleep(50)
+        }
+        rule.waitForIdle()
+    }
+
+    private fun shot(name: String) {
+        val dir = out ?: return
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "region-$name.png").path)
+    }
+
+    @Test
+    fun `ajouter puis retirer le Centre-Val de Loire`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val packs = CarboData.available(app)
+        val centre = packs.firstOrNull { it.id == "fr-cvl" }
+        assumeTrue("paquets régionaux absents de out/", centre != null && packs.any { it.required })
+
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading }
+        assertEquals(listOf("fr-idfm"), s().regions.filter { it.on }.map { it.id })
+        val find = { name: String ->
+            vm.edit(Field.TO, name)
+            waitFor("recherche $name") { s().suggestions.isNotEmpty() }
+            s().suggestions.first()
+        }
+        vm.addPlace("Maison", find("Gare de Lyon").idx)
+        vm.clearAll()
+
+        // Ajout, depuis l'écran des réglages.
+        vm.open(Screen.PREFS)
+        rule.waitForIdle()
+        shot("1-avant")
+        rule.onNodeWithText(centre!!.name).performScrollTo().performClick()
+        waitFor("ajout") { s().dataNote == "Région ajoutée" && !s().dataBusy }
+        assertEquals(setOf("fr-idfm", "fr-trains", "fr-cvl"), s().regions.filter { it.on }.map { it.id }.toSet())
+        assertTrue("trains nécessaires aux cars", s().regions.first { it.id == "fr-trains" }.locked)
+        assertEquals("Gare de Lyon", vm.station(s().places.single().station)?.name)
+        shot("2-apres")
+
+        // Un jour de semaine ordinaire, de Chartres au métro.
+        val today = LocalDate.now(PARIS)
+        val offset = (1..13).first { today.plusDays(it.toLong()).dayOfWeek == DayOfWeek.TUESDAY }
+        vm.startSearch(Field.FROM)
+        vm.edit(Field.FROM, "Chartres")
+        waitFor("Chartres") { s().suggestions.isNotEmpty() }
+        val chartres = s().suggestions.first()
+        assertEquals("Chartres", chartres.name)
+        vm.choose(chartres)
+        vm.choose(find("Nation"))
+        vm.setWhen(offset, 8 * 60)
+        waitFor("itinéraires") { !s().searching && s().plans.isNotEmpty() }
+        val direct = s().plans.indexOfFirst { p -> p.legs.any { it.line?.let(s().lines::get)?.network == "TER" } }
+        assertTrue("un TER part de Chartres", direct >= 0)
+        assertTrue(Navigo.exitStation(s().plans[direct], vm::station) != null)
+        shot("3-trajets")
+        vm.select(direct)
+        waitFor("détail") { s().screen == Screen.DETAIL }
+        shot("4-detail")
+
+        // Retrait : retour à l'Île-de-France seule, favori compris.
+        vm.clearAll()
+        vm.setRegion("fr-cvl", false)
+        waitFor("retrait") { s().dataNote == "Région retirée" && !s().dataBusy }
+        assertEquals(listOf("fr-idfm"), CarboData.installed(app)!!.packs.map { it.id })
+        assertTrue(s().lines.values.all { it.network.isEmpty() })
+        assertEquals("Gare de Lyon", vm.station(s().places.single().station)?.name)
+        assertFalse(CarboData.hasUpdate(app))
+    }
+}

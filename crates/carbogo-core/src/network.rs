@@ -2,6 +2,7 @@
 //! grille spatiale en mémoire pour les gares à proximité.
 
 use crate::{Result, distance_m};
+use carbogo_raptor::Mode;
 use rusqlite::{Connection, OpenFlags};
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,6 +18,10 @@ pub struct Line {
     pub color: u32,
     pub text_color: u32,
     pub replacement: bool,
+    /// Réseau hors Île-de-France (« Rémi », « TER ») ; vide pour IDFM.
+    pub network: String,
+    pub school: bool,
+    pub reservation: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +51,8 @@ pub struct Network {
     areas: Vec<Vec<String>>,
     /// Numéro de zone d'arrêt -> gare.
     area_station: HashMap<String, u32>,
+    /// Zone d'arrêt d'un paquet régional (identifiant entier) -> gare.
+    foreign_areas: HashMap<String, u32>,
     /// Affluence estimée : (gare, type de jour) -> niveau de chaque heure.
     crowd: HashMap<(u32, u8), [u8; 24]>,
     /// Position moyenne des quais : (gare, ligne) -> (lat, lon).
@@ -54,7 +61,7 @@ pub struct Network {
 
 /// Clé de tri d'un résultat : nom différent de la saisie, mots de liaison
 /// absents, hors forfait, nom qui ne commence pas par la saisie, desserte.
-type SearchRank = (bool, usize, bool, bool, std::cmp::Reverse<usize>);
+type SearchRank = (bool, usize, bool, bool, bool, std::cmp::Reverse<usize>);
 
 /// Mots qui peuvent manquer dans le nom d'une gare sans l'exclure.
 const FILLER: [&str; 12] = [
@@ -98,12 +105,30 @@ pub fn area_number(id: &str) -> Option<&str> {
     (!num.is_empty() && num.bytes().all(|b| b.is_ascii_digit())).then_some(num)
 }
 
+/// Identifiant d'un autre réseau qu'IDFM (paquets régionaux) ?
+fn is_foreign(id: &str) -> bool {
+    id.contains(':') && !id.split(':').any(|p| p == "IDFM" || p == "STIF")
+}
+
 /// La table existe-t-elle ? Les paquets plus anciens n'ont pas toutes les tables :
 /// une table absente est normale, mais une table présente et illisible est une erreur.
 fn has_table(db: &Connection, name: &str) -> Result<bool> {
     Ok(db.query_row(
         "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = ?1",
         [name],
+        |r| r.get::<_, i64>(0),
+    )? > 0)
+}
+
+/// Bus ou autocar ?
+fn is_road(mode: u32) -> bool {
+    [Mode::Bus as u32, Mode::Autocar as u32].contains(&mode)
+}
+
+fn has_column(db: &Connection, table: &str, column: &str) -> Result<bool> {
+    Ok(db.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2",
+        [table, column],
         |r| r.get::<_, i64>(0),
     )? > 0)
 }
@@ -125,11 +150,17 @@ impl Network {
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
+        // Colonnes ajoutées par le format 3 (paquets régionaux).
+        let extra = if has_column(&db, "lines", "network")? {
+            "network, school, reservation"
+        } else {
+            "'', 0, 0"
+        };
         let lines = db
-            .prepare(
-                "SELECT line_idx, line_id, short_name, long_name, mode, color, text_color, replacement
+            .prepare(&format!(
+                "SELECT line_idx, line_id, short_name, long_name, mode, color, text_color, replacement, {extra}
                  FROM lines ORDER BY line_idx",
-            )?
+            ))?
             .query_map([], |r| {
                 Ok(Line {
                     idx: r.get(0)?,
@@ -140,6 +171,9 @@ impl Network {
                     color: r.get(5)?,
                     text_color: r.get(6)?,
                     replacement: r.get(7)?,
+                    network: r.get(8)?,
+                    school: r.get(9)?,
+                    reservation: r.get(10)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -217,6 +251,7 @@ impl Network {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
         }
         let mut areas = vec![Vec::new(); stations.len()];
+        let mut foreign_areas = HashMap::new();
         // Numéro de zone -> gare ; `None` si deux gares le revendiquent (ambigu :
         // pas de rapprochement plutôt qu'une fusion arbitraire).
         let mut claims: HashMap<String, Option<u32>> = HashMap::new();
@@ -224,11 +259,16 @@ impl Network {
             let Some(a) = areas.get_mut(s as usize) else {
                 return Err(invalid("station_areas : gare inconnue"));
             };
-            if let Some(num) = area_number(&id) {
+            // Seulement les zones IDFM : « tao:…:00001046 » n'a rien à voir avec
+            // « IDFM:1046 », et ne doit pas la rendre ambiguë.
+            if let Some(num) = area_number(&id).filter(|_| !is_foreign(&id)) {
                 let e = claims.entry(num.to_string()).or_insert(Some(s));
                 if *e != Some(s) {
                     *e = None;
                 }
+            }
+            if is_foreign(&id) {
+                foreign_areas.insert(id.clone(), s);
             }
             a.push(id);
         }
@@ -311,6 +351,7 @@ impl Network {
             search_names,
             areas,
             area_station,
+            foreign_areas,
         })
     }
 
@@ -336,6 +377,9 @@ impl Network {
     /// Gare qui regroupe une zone d'arrêt IDFM. Accepte « IDFM:71264 »,
     /// « stop_area:IDFM:71264 » ou « STIF:StopArea:SP:71264: ».
     pub fn station_for_area(&self, id: &str) -> Option<u32> {
+        if is_foreign(id) {
+            return self.foreign_areas.get(id).copied();
+        }
         self.area_station.get(area_number(id)?).copied()
     }
 
@@ -388,11 +432,18 @@ impl Network {
             let missing_filler = q.iter().filter(|w| !has(w)).count();
             let st = &self.stations[i];
             let flat = name.join(" ");
+            // À nom égal, une gare ferrée passe avant un arrêt de bus : « Chartres » est la
+            // gare, pas l'arrêt francilien du même nom.
+            let rail = st
+                .lines
+                .iter()
+                .any(|&l| !is_road(self.lines[l as usize].mode));
             hits.push((
                 i as u32,
                 (
                     flat != joined,
                     missing_filler,
+                    flat == joined && !rail,
                     !st.navigo,
                     !flat.starts_with(&joined),
                     std::cmp::Reverse(st.lines.len()),

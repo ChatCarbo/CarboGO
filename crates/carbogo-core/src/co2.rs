@@ -19,6 +19,11 @@ pub struct Co2Factors {
     /// Tramway, tram-train et câble.
     pub tram: f64,
     pub bus: f64,
+    /// TER, avec la part de lignes non électrifiées : bien plus que le RER.
+    pub ter: f64,
+    pub intercites: f64,
+    /// Autocar interurbain thermique.
+    pub coach: f64,
     /// Vélo personnel et Vélib mécanique (fabrication seule).
     pub bike: f64,
     /// Vélib électrique.
@@ -38,6 +43,9 @@ impl Default for Co2Factors {
             rail: 9.78,
             tram: 4.28,
             bus: 122.0,
+            ter: 27.69,
+            intercites: 8.98,
+            coach: 37.56,
             bike: 0.17,
             ebike: 11.0,
             fart_litre: 18.0,
@@ -56,6 +64,9 @@ impl Co2Factors {
                 "rail" => &mut self.rail,
                 "tram" => &mut self.tram,
                 "bus" => &mut self.bus,
+                "ter" => &mut self.ter,
+                "intercites" => &mut self.intercites,
+                "coach" => &mut self.coach,
                 "bike" => &mut self.bike,
                 "ebike" => &mut self.ebike,
                 "fart_litre" => &mut self.fart_litre,
@@ -74,7 +85,10 @@ impl Co2Factors {
     pub fn for_mode(&self, mode: Mode) -> f64 {
         match mode {
             Mode::Metro => self.metro,
-            Mode::Rer | Mode::Transilien | Mode::Ter => self.rail,
+            Mode::Rer | Mode::Transilien => self.rail,
+            Mode::Ter => self.ter,
+            Mode::Intercites => self.intercites,
+            Mode::Autocar => self.coach,
             Mode::Tram | Mode::Cable => self.tram,
             Mode::Bus => self.bus,
         }

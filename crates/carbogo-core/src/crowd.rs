@@ -39,7 +39,7 @@ const MAX_TARGET_M: f64 = 500.0;
 /// 200 m et plus).
 fn middle_band_m(mode: Option<Mode>) -> f64 {
     match mode {
-        Some(Mode::Rer | Mode::Transilien | Mode::Ter) => 50.0,
+        Some(Mode::Rer | Mode::Transilien | Mode::Ter | Mode::Intercites) => 50.0,
         _ => 20.0,
     }
 }
@@ -149,7 +149,7 @@ impl Engine {
             return None;
         }
         let mode = Mode::from_u32(self.network.line(line)?.mode);
-        if matches!(mode, Some(Mode::Bus) | None) {
+        if matches!(mode, Some(Mode::Bus | Mode::Autocar) | None) {
             return None;
         }
         // Prochaine montée : seulement une correspondance, pas la sortie finale.
@@ -161,6 +161,11 @@ impl Engine {
             .take_while(|l| l.kind != LegKind::Ride)
             .any(|l| l.kind == LegKind::Walk);
         if between_walk {
+            return None;
+        }
+        // Les flux SNCF et régionaux n'ont qu'un point par gare, pas la place des quais.
+        let regional = |l: u32| self.network.line(l).is_none_or(|l| !l.network.is_empty());
+        if regional(line) || regional(next.line?) {
             return None;
         }
         let n = leg.stations.len();

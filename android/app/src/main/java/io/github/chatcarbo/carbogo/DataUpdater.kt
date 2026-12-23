@@ -2,7 +2,6 @@ package io.github.chatcarbo.carbogo
 
 import android.content.Context
 import android.net.ConnectivityManager
-import io.github.chatcarbo.carbogo.core.decompressZstdChecked
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -10,23 +9,23 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Récupère le paquet horaires publié chaque semaine sur la GitHub Release
- * « donnees-v<format> » du dépôt (routine .github/workflows/donnees.yml).
+ * Récupère les paquets horaires publiés chaque semaine sur la GitHub Release
+ * « donnees-v<format> » du dépôt.
  *
- * Seul le manifeste (moins de 1 ko) est lu à chaque vérification ; les fichiers
- * (une dizaine de Mo) ne sont téléchargés que s'ils sont plus récents, vérifiés
- * par leur empreinte SHA-256 avant et après décompression, puis rangés dans
- * files/data-maj. [CarboData.open] les installe ensuite.
+ * Seul le manifeste (quelques ko) est lu à chaque vérification ; seuls les paquets de
+ * l'Île-de-France et des régions choisies sont téléchargés, s'ils sont plus récents,
+ * vérifiés par leur empreinte SHA-256, puis rangés dans files/packs. [CarboData.open]
+ * les installe ensuite.
  * Aucune donnée personnelle n'est envoyée : de simples téléchargements de fichiers.
  */
 class DataUpdater(private val context: Context) {
     sealed interface Outcome {
         /** Le téléphone a déjà les horaires les plus récents. */
         data object UpToDate : Outcome
-        /** Nouveau paquet téléchargé, prêt à être installé. */
-        data class Ready(val manifest: DataManifest) : Outcome
-        /** Nouveau paquet disponible, mais on attend le Wi-Fi. */
-        data class WaitingWifi(val manifest: DataManifest) : Outcome
+        /** Nouveaux paquets téléchargés, prêts à être installés. */
+        data object Ready : Outcome
+        /** Nouveaux paquets disponibles ([size] octets), mais on attend le Wi-Fi. */
+        data class WaitingWifi(val size: Long) : Outcome
         data class Failed(val reason: String) : Outcome
     }
 
@@ -35,37 +34,39 @@ class DataUpdater(private val context: Context) {
     fun metered(): Boolean =
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
-    /** Vérifie la release et télécharge le paquet s'il est plus récent. Bloquant. */
+    /** Vérifie la release et télécharge les paquets plus récents. Bloquant. */
     fun check(allowMetered: Boolean): Outcome {
-        if (BuildConfig.DATA_URL.isBlank()) return Outcome.UpToDate
+        val upToDate = { if (CarboData.hasUpdate(context)) Outcome.Ready else Outcome.UpToDate }
+        if (BuildConfig.DATA_URL.isBlank()) return upToDate()
         val remote = try {
             DataManifest.parse(fetch("$base/manifest.json").toString(Charsets.UTF_8))
                 ?: return Outcome.Failed("paquet illisible")
         } catch (e: Exception) {
             return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucun paquet publié" else "hors ligne")
         }
-        // Un autre format attendra une nouvelle version de l'app.
-        if (remote.format != CarboData.FORMAT) return Outcome.UpToDate
-        val staged = CarboData.staged(context)
-        if (staged != null && !remote.newerThan(staged)) {
-            return if (staged.newerThan(CarboData.installed(context))) Outcome.Ready(staged) else Outcome.UpToDate
-        }
-        if (!remote.newerThan(CarboData.installed(context))) return Outcome.UpToDate
-        if (!allowMetered && metered()) return Outcome.WaitingWifi(remote)
+        CarboData.saveCatalog(context, remote)
+        val here = CarboData.available(context)
+        val missing = CarboData.wantedIds(context).mapNotNull(remote::pack)
+            .filter { p -> p.newerThan(here.firstOrNull { it.id == p.id }) }
+        if (missing.isEmpty()) return upToDate()
+        if (!allowMetered && metered()) return Outcome.WaitingWifi(missing.sumOf { it.downloadSize })
         return try {
-            download(remote)
-            Outcome.Ready(remote)
+            missing.forEach(::download)
+            Outcome.Ready
         } catch (e: Exception) {
-            CarboData.stagingDir(context).deleteRecursively()
             Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) "fichier abîmé" else "téléchargement interrompu")
+        } finally {
+            tmpDir().deleteRecursively()
         }
     }
 
-    private fun download(m: DataManifest) {
-        val dir = CarboData.stagingDir(context)
+    private fun tmpDir() = File(context.cacheDir, "paquet")
+
+    private fun download(p: PackInfo) {
+        val dir = tmpDir()
         dir.deleteRecursively()
         dir.mkdirs()
-        for (f in m.files) {
+        for (f in p.files) {
             val zst = File(dir, f.compressedName)
             val digest = MessageDigest.getInstance("SHA-256")
             val conn = open("$base/${f.compressedName}")
@@ -89,20 +90,12 @@ class DataUpdater(private val context: Context) {
                 conn.disconnect()
             }
             if (hex(digest.digest()) != f.compressedSha256) throw IOException("empreinte de ${f.compressedName}")
-            val plain = File(dir, f.name)
-            // Décompression bornée à la taille annoncée, empreinte vérifiée avant
-            // que le fichier n'apparaisse sous son nom (C34).
-            try {
-                decompressZstdChecked(zst.path, plain.path, f.size.toULong(), f.sha256)
-            } catch (e: Exception) {
-                throw IOException("empreinte de ${f.name}", e)
-            }
-            zst.delete()
         }
-        // Le manifeste en dernier : sa présence signale un paquet complet.
-        val tmp = File(dir, "manifest.json.tmp")
-        tmp.writeText(m.raw)
-        if (!tmp.renameTo(File(dir, "manifest.json"))) throw IOException("écriture du manifeste")
+        // La description en dernier : sa présence signale un paquet complet.
+        CarboData.writeText(File(dir, "pack.json"), p.raw)
+        val to = File(CarboData.packsDir(context).apply { mkdirs() }, p.id)
+        to.deleteRecursively()
+        if (!dir.renameTo(to)) throw IOException("rangement de ${p.id}")
     }
 
     private class HttpStatus(val code: Int) : IOException("HTTP $code")

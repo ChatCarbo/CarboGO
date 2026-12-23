@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -919,6 +920,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         line?.let { Box(Modifier.clickable { ridesOpen = !ridesOpen }) { LineBadge(it) } }
                     }
                     val direction = vm.station(leg.direction)?.name
+                    line?.let(::networkLabel)?.let { Hint(it) }
                     Hint(
                         listOfNotNull(
                             direction?.let { "Direction $it" },
@@ -929,6 +931,9 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         ).joinToString(" · "),
                     )
                     if (line?.replacement == true) Hint("Bus de remplacement")
+                    if (line?.reservation == true) {
+                        Text("Réservation obligatoire", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8A4B00))
+                    }
                     LegLiveRow(leg, s, vm.station(leg.direction)?.name)
                     if (canOpen) {
                         Text(
@@ -1270,7 +1275,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                 is AvoidCandidate.Line -> OptionRow(onClick = { vm.toggleLine(cand.line.idx); vm.searchAvoid("") }) {
                     LineBadge(cand.line)
                     Spacer(Modifier.width(10.dp))
-                    Text(cand.line.longName, fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(listOfNotNull(networkLabel(cand.line), cand.line.longName).joinToString(" · "), fontSize = 14.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
                 is AvoidCandidate.Station -> OptionRow(onClick = { vm.toggleStation(cand.station.idx); vm.searchAvoid("") }) {
                     Icon(Icons.Filled.LocationOn, null, tint = Muted)
@@ -1373,6 +1378,33 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
     s.backupNote?.let { Hint(it) }
 }
 
+/** Réglages : régions ajoutées à l'Île-de-France. */
+@Composable
+private fun RegionPrefs(s: PlannerState, vm: PlannerViewModel) {
+    Text("Régions", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Hint("Ajoutez les trains et les cars autour de l'Île-de-France. Tout reste calculé sur le téléphone, sans réseau.")
+    s.regions.forEach { r ->
+        val enabled = !r.locked && !s.dataBusy && !s.following
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled) { vm.setRegion(r.id, !r.on) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = r.on, onCheckedChange = null, enabled = enabled, colors = CheckboxDefaults.colors(checkedColor = Forest), modifier = Modifier.padding(horizontal = 10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(r.name, fontSize = 14.sp, color = Ink)
+                val size = if (r.size < 10_000_000) "%.1f".format(java.util.Locale.FRANCE, r.size / 1e6) else "${(r.size + 500_000) / 1_000_000}"
+                Hint("$size Mo · jusqu'au ${frenchDate(r.lastDay)}")
+            }
+        }
+    }
+    if (s.dataBusy) androidx.compose.material3.LinearProgressIndicator(color = Forest, modifier = Modifier.fillMaxWidth())
+    if (s.following) Hint("Le choix des régions attend la fin du trajet en cours.")
+    if (s.lines.values.any { it.school }) SwitchRow("Proposer les cars scolaires", s.schoolLines, vm::setSchoolLines)
+    if (s.regions.any { it.on && !it.locked }) {
+        Hint("Retirer une région retire aussi ses gares de vos favoris. Hors Île-de-France, les horaires sont théoriques : ni temps réel ni info trafic.")
+    }
+}
+
 @Composable
 private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Horaires", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -1432,6 +1464,10 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
         Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
     }
+    if (s.regions.size > 1) {
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+        RegionPrefs(s, vm)
+    }
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
     RealtimePrefs(s, vm)
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
@@ -1484,6 +1520,7 @@ private fun AboutTab(s: PlannerState) {
     )
     Hint("Temps réel et info trafic : Île-de-France Mobilités (PRIM), licence ouverte Etalab.")
     Hint("Données horaires : Île-de-France Mobilités, licence ouverte Etalab" + (s.dataVersion?.let { " · version $it" } ?: ""))
+    s.attribution.drop(1).takeIf { it.isNotEmpty() }?.let { Hint("Horaires des régions, via transport.data.gouv.fr : ${it.joinToString(" ; ")}.") }
     Hint(
         "Affluence estimée : validations sur le réseau ferré publiées par Île-de-France Mobilités (licences ODbL et ouverte Etalab)" +
             (s.crowdPeriod?.let { p -> " · comptages du ${p.replace("/", " au ")}" } ?: "") +

@@ -20,14 +20,19 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
-      - name: Paquets de données (GTFS IDFM)
+      - name: Paquets de données (Île-de-France et régions)
         run: |
-          curl -fsSL --retry 3 -o IDFM-gtfs.zip https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
-          cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
-          sed -n '/## Affluence estimée/,$p' out/rapport.md | head -20 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=Affluence::$l"; done
+          # Rien n'est encore publié pour la V2 : 28 jours, pour que l'APK d'essai serve un mois.
+          cargo run --release -p carbogo-builder -- packs --out out --days 28 $opt
+          if [ -f out/alertes.txt ]; then
+            while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
+          fi
+          # Seulement cette section : le rapport des autres régions suit.
+          sed -n '/## Affluence estimée/,/^---$/p' out/rapport.md > affluence.txt
+          while IFS= read -r l; do if [ -n "$l" ]; then echo "::notice title=Affluence::$l"; fi; done < affluence.txt
       - name: Build
         env:
           # Adresse publique du relais (relay/README.md) ; vide = horaires théoriques.
@@ -36,8 +41,11 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e
+          # carbogo.essai : app « CarboGO v2 », installable à côté de la V1.
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+          ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts \
+            -Pcarbogo.robolectricRepo=https://maven-central.storage-download.googleapis.com/maven2 \
+            -Pcarbogo.essai=v2 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.

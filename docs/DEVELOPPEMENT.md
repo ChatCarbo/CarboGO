@@ -52,6 +52,28 @@ plus mise à jour.
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
 
+### Paquets régionaux (V2, en test)
+
+```sh
+cargo run --release -p carbogo-builder -- packs --only fr-trains,fr-cvl --out out
+```
+
+[`regions.toml`](../crates/carbogo-builder/regions.toml) décrit les paquets et leurs flux,
+téléchargés dans `gtfs-cache/` depuis l'archive de transport.data.gouv.fr. `out/` reçoit
+`network-<id>.sqlite`, `timetable-<id>.bin`, un manifeste commun, `rapport.md` et
+`alertes.txt` (vide si tout va bien). `--previous manifest.json` donne le manifeste
+publié : un paquet qui échoue y est repris tant qu'il est valable. Le workflow
+**Paquets V2** les construit pour chaque pull request, sans les publier.
+
+L'app embarque ces paquets, puis fusionne sur le téléphone l'Île-de-France et les régions
+choisies (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
+
+```sh
+cargo run --release -p carbogo-core --example fusion -- fusion \
+  out/network-idfm.sqlite out/timetable-idfm.bin out/network-trains.sqlite out/timetable-trains.bin
+cargo run --release -p carbogo-core --example trajet -- fusion/network.sqlite fusion/timetable.bin 48.4482 1.4810 48.8483 2.3959
+```
+
 Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
@@ -148,12 +170,15 @@ Outils à installer une fois : Rust, les cibles Android
 
 ```sh
 # 1. paquets de données (une fois par semaine suffit), écrits dans out/
-cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out
+cargo run --release -p carbogo-builder -- packs --out out
 # 2. APK de debug : Gradle compile aussi le cœur Rust et génère les liaisons Kotlin
 export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370
 cd android && ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 ```
+
+`-Pcarbogo.essai=v2` donne une app d'essai à part, « CarboGO v2 », qui s'installe à côté de
+la version publiée sans toucher à ses données.
 
 Pour aller plus vite en développement, mettre `carbogo.abis=arm64-v8a` dans
 `android/gradle.properties`. Android Studio ouvre directement le dossier `android/`.

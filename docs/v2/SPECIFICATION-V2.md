@@ -26,8 +26,8 @@ L'audit du 19/12/2026 a vérifié chaque flux sur transport.data.gouv.fr et mesu
 | ID paquet | Contenu | Flux (transport.data.gouv.fr) | Taille mesurée |
 | :--- | :--- | :--- | :--- |
 | `fr-idfm` | **Île-de-France** *(socle V1)* : Métro, RER, Transilien, Tram, Bus, et TER coupés en bordure | IDFM | 10,7 Mo |
-| `fr-trains` | **Trains du Bassin** : TER et Intercités des 5 régions et de l'IDF, de bout en bout | Réseau SNCF TGV, Intercités et TER (GTFS national) | ≤ 0,93 Mo (France entière) |
-| `fr-cvl` | **Centre-Val de Loire** *(pilote V2)* : cars Rémi, Filibus (Chartres), Linéad (Dreux), Amelys (Montargis), TAO (Orléans) | Rémi + réseaux urbains, ou agrégat JVMalin | ≈ 0,4 à 0,6 Mo |
+| `fr-trains` | **Trains du Bassin** : TER et Intercités des 5 régions et de l'IDF, de bout en bout | Réseau SNCF TGV, Intercités et TER (GTFS national) | 0,5 Mo (mesuré le 23/12) |
+| `fr-cvl` | **Centre-Val de Loire** *(pilote V2)* : cars Rémi, Filibus (Chartres), Linéad (Dreux), Amelys (Montargis), TAO (Orléans) | Rémi + réseaux urbains, ou agrégat JVMalin | 0,9 à 1,05 Mo (mesuré le 23/12) |
 | `fr-hdf` | **Hauts-de-France** : cars Oise (4 périmètres) et Aisne, Corolis (Beauvais), AXO (Creil) | Réseaux interurbains 60 et 02 + urbains | ≈ 1,2 Mo |
 | `fr-nor` | **Normandie** : cars Nomad, Transurbain (Évreux), SNgo! (Vernon) | Nomad Car + urbains | ≈ 0,5 Mo |
 | `fr-bfc` | **Bourgogne-Franche-Comté** : cars Mobigo Yonne | Mobigo 89 (flux départemental) | ≈ 0,03 Mo |
@@ -37,7 +37,8 @@ Flux écartés :
 * **Mobigo « lignes régulières de la Région »** : expire le 31/12/2026 et compte 2 038 arrêts sans coordonnées. On prend le flux départemental de l'Yonne.
 * **Intercom (Sens)** : expire le 31/12/2026, sans mise à jour depuis septembre. À réévaluer en janvier.
 * **Flux TER régionaux** (Hauts-de-France, agrégats Normandie et Grand Est) : ils doublent le GTFS national SNCF.
-* **TGV** : réservation obligatoire, ils sont exclus de `fr-trains` (ou marqués comme tels si on les garde un jour).
+* **TGV** : réservation obligatoire, ils sont exclus de `fr-trains`. De même les OUIGO (classiques compris), ICE, Lyria, Intercités de nuit, cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
+* Les Intercités de jour sont gardés, mais Paris – Clermont et Paris – Limoges – Toulouse sont à réservation obligatoire ([SNCF Connect](https://www.sncf-connect.com/intercites)) : leurs lignes portent `reservation = 1`, que l'app devra afficher.
 
 > **Ordre de déploiement recommandé** : valider d'abord toute la chaîne technique sur `fr-trains` + `fr-cvl` en pilote (Chartres → Paris-Montparnasse), puis activer les 4 autres régions par configuration.
 
@@ -48,54 +49,42 @@ Flux écartés :
 Le `manifest.json` publié chaque semaine sur GitHub Releases évolue pour exposer une liste de paquets indépendants, chacun avec son propre `dataset_id` et ses dates de validité.
 
 ### Exemple de `manifest.json` v2
+Un seul paquet est montré ; les autres ont la même forme. Chaque fichier garde ses empreintes, que l'app vérifie, et son nom publié contient la version et le début de l'empreinte.
 ```json
 {
-  "version": "2027.01.10",
+  "version": "2027.01.11",
   "schema_version": 2,
+  "generated_at": "2027-01-11T03:40:00Z",
   "packs": [
     {
-      "id": "fr-idfm",
-      "name": "Île-de-France",
-      "required": true,
-      "dataset_id": "…",
-      "valid_from": "2027-01-11",
-      "valid_until": "2027-01-24",
-      "files": {
-        "network": "network-idfm.sqlite",
-        "timetable": "timetable-idfm.bin"
-      },
-      "size_bytes": 10700000
-    },
-    {
-      "id": "fr-trains",
-      "name": "Trains du Bassin Parisien (TER, Intercités)",
-      "required": false,
-      "dataset_id": "…",
-      "valid_from": "2027-01-11",
-      "valid_until": "2027-01-24",
-      "files": {
-        "network": "network-trains.sqlite",
-        "timetable": "timetable-trains.bin"
-      },
-      "size_bytes": 900000
-    },
-    {
       "id": "fr-cvl",
-      "name": "Centre-Val de Loire (Rémi, Filibus, Linéad)",
+      "name": "Centre-Val de Loire (Rémi, Filibus, Linéad, Amelys, TAO)",
       "required": false,
       "depends_on": ["fr-trains"],
-      "dataset_id": "…",
+      "format": 3,
+      "version": "20270111-14",
+      "dataset_id": "36f680dcd8c493e4",
       "valid_from": "2027-01-11",
       "valid_until": "2027-01-24",
       "files": {
-        "network": "network-cvl.sqlite",
-        "timetable": "timetable-cvl.bin"
+        "network": {
+          "name": "network-cvl.sqlite",
+          "size": 3076096,
+          "sha256": "…",
+          "compressed_name": "network-cvl.sqlite.20270111-14-32b54a53.zst",
+          "compressed_size": 623337,
+          "compressed_sha256": "…"
+        },
+        "timetable": { "name": "timetable-cvl.bin", "…": "…" }
       },
-      "size_bytes": 500000
+      "size_bytes": 1102872,
+      "attribution": ["Région Centre-Val de Loire (JVMalin), ODbL", "…"]
     }
   ]
 }
 ```
+
+Les flux SNCF, Rémi et Linéad sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
 
 ### Poids
 * Mesuré : chaque paquet régional de cars pèse entre **0,02 et 1,2 Mo** compressé. `fr-trains` pèse moins de 1 Mo.
@@ -115,12 +104,15 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 ### Jonctions automatiques
 * Une gare SNCF (`StopArea:OCE<UIC>`) est reliée à la gare IDFM de même nom située à moins de **150 m**. L'audit retrouve ainsi 22 gares sur 22, gares parisiennes comprises (de 33 à 142 m).
 * Les arrêts de cars régionaux sont reliés aux gares voisines par la même règle (distance + marche à pied), comme les correspondances « dans une même gare » que fait déjà `carbogo-builder`.
-* `junctions.toml` ne sert qu'aux **exceptions** : forcer ou interdire une jonction, corriger un temps de correspondance.
+* Règle écrite le 23/12 (`carbogo-core/src/merge.rs`) : une gare SNCF à 150 m au plus d'une gare ferrée du socle (centre ou quais), avec un mot du nom en commun, est **la même gare**. 60 gares sur 60, aucune fausse jonction. Le TER y reprend les temps de correspondance que donne IDFM ; les autres sont estimés à pied (3 min au moins).
+* Entre réseaux différents, deux arrêts sont reliés à pied à 400 m au plus si l'un est une gare, 200 m sinon.
+* `junctions.toml` ne sert qu'aux **exceptions** : forcer ou interdire une jonction, corriger un temps de correspondance. Aucune n'est nécessaire à ce jour : le fichier n'existe pas encore.
 * Les jonctions sont décrites par des **identifiants texte stables** (`stop_id`, code UIC), jamais par des index, pour qu'une mise à jour d'un paquet ne casse pas celles d'un autre.
 
 ### Dédoublonnage des TER
 * Quand `fr-trains` est installé, les TER IDFM coupés sont retirés au profit du train complet.
-* La clé est le **numéro de train et le jour** : `trip_short_name` côté IDFM (ex. 891205), `trip_headsign` côté SNCF.
+* Vérifié le 23/12 sur 14 jours : les 4 000 passages (numéro, jour) de TER du flux IDFM se retrouvent tous dans le flux SNCF.
+* La clé est le **numéro de train et le jour** (table `train_numbers` des paquets) : `trip_short_name` côté IDFM (ex. 891205), `trip_headsign` côté SNCF.
 * Sans `fr-trains`, l'app garde les TER IDFM tels quels (comportement V1).
 
 ### Stratégie technique dans `carbogo-raptor`
@@ -135,10 +127,10 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 ### 5.1. `carbogo-builder` (Pipeline GitHub Actions)
 * Fichier déclaratif `regions.toml` : pour chaque paquet, **plusieurs flux** (l'Oise en a 4, plus les réseaux urbains) désignés par leur identifiant de ressource transport.data.gouv.fr, avec un filtre facultatif par départements ou par réseau.
 * **Téléchargement** depuis l'archive de transport.data.gouv.fr (`history[].permanent_url`) plutôt que depuis les serveurs d'origine : un seul hôte, un fichier validé, et les versions précédentes disponibles.
-* **Classification par source** : aujourd'hui `classify.rs` range les trains SNCF en « Transilien » et les autocars en « Bus ». Il faut des modes TER, Intercités et Autocar interurbain (CO₂ et badges justes), et l'exclusion des TGV.
+* **Classification par source** : le produit SNCF (TER, Intercités, TGV, car TER…) se lit dans le `stop_id`, course par course ; une même ligne TER mêle des trains et des cars, qui deviennent deux lignes. Modes ajoutés : Intercités et Autocar.
 * **Tolérance aux pannes** : la construction prend moins de 2 s par flux. Un seul job traite tous les paquets l'un après l'autre et note les échecs, puis écrit le manifeste une seule fois. Ça évite que plusieurs jobs écrivent dans la même release. En cas d'échec, on garde le paquet précédent, et une **alerte** se déclenche s'il lui reste moins de 7 jours de validité. Un paquet expiré est retiré du manifeste.
 * **Normalisation rurale** :
-  * Détection et marquage des **circuits scolaires** (filtre optionnel dans l'UI).
+  * Détection et marquage des **circuits scolaires** (filtre optionnel dans l'UI), par le nom de la ligne et des listes dans `regions.toml`. Les flux n'ont pas de champ pour ça.
   * Gestion stricte des exceptions `calendar_dates.txt` (vacances scolaires zones B et C, jours de marché). Les mesures de taille se font hors vacances, car l'offre de cars y est divisée par deux.
 
 ### 5.2. `carbogo-realtime` (Temps réel)
@@ -158,11 +150,11 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 
 ## 6. Feuille de route de mise en œuvre
 
-1. **Prérequis** : V1 Île-de-France publiée et stabilisée sur GitHub Releases et F-Droid.
+1. **Prérequis** : V1 publiée sur GitHub Releases. ChatCarbo a lancé la V2 le 23/12/2026 sans attendre F-Droid.
 2. **Audit des flux** : ✅ fait le 19/12/2026 ([audit-flux-gtfs.md](audit-flux-gtfs.md)). À refaire chaque trimestre et à la rentrée de septembre (fin de validité de la plupart des flux).
-3. **`carbogo-builder`** : `regions.toml`, téléchargement depuis l'archive transport.data.gouv.fr, classification TER / Intercités / Autocar, paquets `network-<id>.sqlite` et `timetable-<id>.bin`, job CI unique avec repli et alerte.
-4. **Jonctions et dédoublonnage** : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
-5. **Fusion sur le téléphone** : fusion des paquets actifs en un `timetable.bin` local et table de correspondance des index.
-6. **Interface Android** : écran de gestion des paquets, badges tarifaires, facteurs CO₂.
+3. **`carbogo-builder`** (✅ écrit le 23/12/2026 pour `fr-idfm`, `fr-trains` et `fr-cvl` ; la publication attend la fin des tests internes) : `regions.toml`, téléchargement depuis l'archive transport.data.gouv.fr, classification TER / Intercités / Autocar, paquets `network-<id>.sqlite` et `timetable-<id>.bin`, job CI unique avec repli et alerte.
+4. **Jonctions et dédoublonnage** (✅ écrit le 23/12/2026) : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
+5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
+6. **Interface Android** (✅ première version le 23/12/2026) : régions à cocher dans les réglages, nom du réseau et réservation sur chaque étape, cars scolaires écartés par défaut, facteurs CO₂. Reste : cartes hors ligne par région, version signée et F-Droid avec les nouveaux paquets (`version.yml` et la recette construisent encore ceux de la V1).
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` en bêta, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges`.
 8. **V2.1** : temps réel GTFS-RT via le relais.

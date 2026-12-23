@@ -1,0 +1,50 @@
+# Paquets régionaux de la V2 (regions.toml) : construits et vérifiés, pas publiés.
+#
+# Tant que la V2 est en test interne, les paquets restent des artefacts de cette tâche.
+# Les horaires de la V1 (donnees.yml, release « donnees-v2 ») n'en dépendent pas.
+name: Paquets V2
+on:
+  pull_request:
+    paths:
+      - 'crates/carbogo-builder/**'
+      - 'crates/carbogo-raptor/src/format.rs'
+      - '.github/workflows/paquets.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: paquets-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Télécharger les validations (affluence)
+        run: bash .github/scripts/telecharger-validations.sh validations
+      - name: Construire les paquets
+        run: |
+          opt=""
+          ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
+          cargo run --release -p carbogo-builder -- packs --out out $opt
+      - name: Rapport
+        if: always()
+        run: |
+          # Le résumé de GitHub est limité à 1 Mo : le rapport entier est dans l'artefact.
+          [ -f out/rapport.md ] && head -c 900000 out/rapport.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f out/alertes.txt ]; then
+            while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquets-v2
+          path: |
+            out/*.zst
+            out/manifest.json
+            out/rapport.md
+            out/alertes.txt
