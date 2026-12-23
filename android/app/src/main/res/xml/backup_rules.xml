@@ -8,12 +8,13 @@
     <exclude domain="sharedpref" path="secret.xml" />
     <exclude domain="sharedpref" path="carbogo.xml" />
     <!-- Fichiers téléchargés ou tirés de l'APK, recréés au besoin (C41) : paquet
-         horaires installé ou en attente, carte hors ligne, info trafic. -->
+         horaires installé ou en attente, cartes hors ligne, info trafic. -->
     <exclude domain="file" path="data/" />
     <exclude domain="file" path="data-maj/" />
     <exclude domain="file" path="carte/" />
     <exclude domain="file" path="carte-maj/" />
     <exclude domain="file" path="carte-ancienne/" />
+    <exclude domain="file" path="cartes/" />
     <exclude domain="file" path="trafic.json" />
     <exclude domain="file" path="trafic.etag" />
 </full-backup-content>

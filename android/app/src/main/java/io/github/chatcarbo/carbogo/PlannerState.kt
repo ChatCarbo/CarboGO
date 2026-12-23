@@ -108,18 +108,11 @@ data class PlannerState(
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
     val schoolLines: Boolean = false,
-    /** Carte hors ligne : option activée, style local (null = carte en ligne), version, état. */
-    val offlineMap: Boolean = false,
+    /** Cartes hors ligne : style local qui les réunit (null = carte en ligne) et état de chaque zone. */
     val offlineStyle: String? = null,
-    val offlineVersion: String? = null,
-    val offlineBusy: Boolean = false,
-    /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
-    val offlineProgress: Int? = null,
-    val offlineNote: String? = null,
+    val offlineZones: List<OfflineZoneState> = OfflineZone.entries.map { OfflineZoneState(it) },
     /** Résultat du dernier export ou import des données. */
     val backupNote: String? = null,
-    /** Taille de la carte publiée, en octets (connue après la première vérification). */
-    val offlineSize: Long? = null,
     val lines: Map<UInt, LineInfo> = emptyMap(),
     val screen: Screen = Screen.HOME,
     // Position

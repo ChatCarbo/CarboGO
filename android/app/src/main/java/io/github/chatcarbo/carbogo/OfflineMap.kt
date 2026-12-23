@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import android.content.Context
 import android.net.ConnectivityManager
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
@@ -29,20 +30,48 @@ data class MapManifest(
     }
 }
 
+/** Zones proposées en carte hors ligne : [id] = identifiant dans construire-carte.sh. */
+enum class OfflineZone(val id: String, val label: String, val covers: String) {
+    IDF("idf", "Île-de-France", "Et les gares desservies au-delà : Épernon, Creil, Château-Thierry…"),
+    CVL("cvl", "Centre-Val de Loire", "Toute la région"),
+    HDF("hdf", "Hauts-de-France", "Oise, Aisne et Somme"),
+    NOR("nor", "Normandie", "Toute la région"),
+    BFC("bfc", "Bourgogne-Franche-Comté", "Yonne, Nièvre, Côte-d'Or et Saône-et-Loire"),
+    GES("ges", "Grand Est", "Marne, Aube, Ardennes et Haute-Marne"),
+}
+
+/** État d'une zone dans les réglages. */
+data class OfflineZoneState(
+    val zone: OfflineZone,
+    val on: Boolean = false,
+    /** Taille de la carte publiée, en octets (connue après la première vérification). */
+    val size: Long? = null,
+    /** Version installée (AAAAMMJJ) ; null si la carte n'est pas sur le téléphone. */
+    val version: String? = null,
+    /** Téléchargement ou vérification en cours, ou en attente derrière une autre carte. */
+    val busy: Boolean = false,
+    /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
+    val progress: Int? = null,
+    val note: String? = null,
+)
+
 /**
- * Carte hors ligne de l'Île-de-France, en option (Réglages → Carte hors ligne).
+ * Carte hors ligne d'une zone, en option (Réglages → Cartes hors ligne).
  *
  * Construite chaque mois par la CI à partir d'OpenStreetMap (tuiles vectorielles
  * PMTiles au schéma OpenMapTiles, style Liberty d'OpenFreeMap, polices et
- * pictogrammes) et publiée sur la release « carte-v<format> ». Une fois
- * téléchargée, la carte ne demande plus aucun réseau : la position et le trajet
- * affichés ne quittent pas le téléphone. Elle couvre toutes les gares desservies, plus environ 5 km.
+ * pictogrammes) et publiée sur la release « carte-v<format> » (Île-de-France) ou
+ * « cartes-regions-v<format> ». Une fois téléchargée, la carte ne demande plus
+ * aucun réseau : la position et le trajet affichés ne quittent pas le téléphone.
  *
- * Les fichiers sont téléchargés dans files/carte-maj, vérifiés (SHA-256),
- * décompressés, puis mis en place par renommage : la carte affichée n'est jamais
- * modifiée en place.
+ * Les fichiers sont téléchargés à part, vérifiés (SHA-256), décompressés, puis mis
+ * en place par renommage : la carte affichée n'est jamais modifiée en place.
  */
-class OfflineMap(private val context: Context) {
+class OfflineMap(
+    private val context: Context,
+    val zone: OfflineZone,
+    private val dataUrl: String = BuildConfig.DATA_URL,
+) {
     sealed interface Outcome {
         data object UpToDate : Outcome
         data class Installed(val manifest: MapManifest) : Outcome
@@ -50,30 +79,26 @@ class OfflineMap(private val context: Context) {
         data class Failed(val reason: String) : Outcome
     }
 
-    private val base = BuildConfig.DATA_URL.trimEnd('/') + "/carte-v$FORMAT"
-    private val dir get() = File(context.filesDir, "carte")
-    private val staging get() = File(context.filesDir, "carte-maj")
+    private val idf = zone == OfflineZone.IDF
+    private val base = dataUrl.trimEnd('/') + (if (idf) "/carte-v$FORMAT" else "/cartes-regions-v$FORMAT")
+    private val manifestUrl = if (idf) "$base/carte.json" else "$base/carte-${zone.id}.json"
+
+    // L'Île-de-France garde son dossier de la V1 : la carte déjà téléchargée reste valable.
+    private val dir = if (idf) File(context.filesDir, "carte") else File(context.filesDir, "cartes/${zone.id}")
+    private val staging = File(dir.path + "-maj")
+    private val previous = File(dir.path + "-ancienne")
+    private val tiles = "${zone.id}.pmtiles"
 
     /** Carte installée, ou null. */
     fun installed(): MapManifest? {
         val d = dir
-        if (!File(d, "idf.pmtiles").exists() || !File(d, "style.json").exists()) return null
+        if (!File(d, tiles).exists() || !File(d, "style.json").exists()) return null
         return MapManifest.parse(File(d, "carte.json").takeIf { it.exists() }?.readText())
-    }
-
-    /** Style MapLibre de la carte installée, chemins locaux compris ; null sans carte. */
-    fun style(): String? {
-        installed() ?: return null
-        return try {
-            File(dir, "style.json").readText().replace("{CARTE}", "file://" + dir.absolutePath)
-        } catch (e: IOException) {
-            null
-        }
     }
 
     /** Taille de la carte publiée (pour l'afficher avant de télécharger), ou null hors ligne. */
     fun remote(): MapManifest? = try {
-        MapManifest.parse(fetch("$base/carte.json").toString(Charsets.UTF_8))?.takeIf { it.format == FORMAT }
+        MapManifest.parse(fetch(manifestUrl).toString(Charsets.UTF_8))?.takeIf { it.format == FORMAT }
     } catch (e: Exception) {
         null
     }
@@ -81,11 +106,14 @@ class OfflineMap(private val context: Context) {
     fun metered(): Boolean =
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
-    /** Télécharge et installe la carte si elle est absente ou plus ancienne que celle publiée. Bloquant. */
-    fun update(allowMetered: Boolean, progress: (Int) -> Unit = {}): Outcome {
-        if (BuildConfig.DATA_URL.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
+    /**
+     * Télécharge et installe la carte si elle est absente ou plus ancienne que celle publiée. Bloquant.
+     * [wanted] : relu pendant le téléchargement, qui s'arrête dès que la carte n'est plus demandée.
+     */
+    fun update(allowMetered: Boolean, wanted: () -> Boolean = { true }, progress: (Int) -> Unit = {}): Outcome {
+        if (dataUrl.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
         val remote = try {
-            MapManifest.parse(fetch("$base/carte.json").toString(Charsets.UTF_8)) ?: return Outcome.Failed("carte illisible")
+            MapManifest.parse(fetch(manifestUrl).toString(Charsets.UTF_8)) ?: return Outcome.Failed("carte illisible")
         } catch (e: Exception) {
             return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucune carte publiée" else "hors ligne")
         }
@@ -93,8 +121,10 @@ class OfflineMap(private val context: Context) {
         val current = installed()
         if (current != null && current.version >= remote.version) return Outcome.UpToDate
         if (!allowMetered && metered()) return Outcome.WaitingWifi(remote)
+        // Archive et carte décompressée coexistent un moment.
+        if (context.filesDir.usableSpace < 2 * remote.size) return Outcome.Failed("pas assez de place (il faut ${2 * remote.size / 1_000_000} Mo libres)")
         return try {
-            download(remote, progress)
+            download(remote, wanted, progress)
             Outcome.Installed(remote)
         } catch (e: Exception) {
             staging.deleteRecursively()
@@ -105,10 +135,11 @@ class OfflineMap(private val context: Context) {
     /** Supprime la carte du téléphone. */
     fun remove() {
         staging.deleteRecursively()
+        previous.deleteRecursively()
         dir.deleteRecursively()
     }
 
-    private fun download(m: MapManifest, progress: (Int) -> Unit) {
+    private fun download(m: MapManifest, wanted: () -> Boolean, progress: (Int) -> Unit) {
         val st = staging
         st.deleteRecursively()
         st.mkdirs()
@@ -130,6 +161,7 @@ class OfflineMap(private val context: Context) {
                         val pct = (done * 100 / m.size.coerceAtLeast(1)).toInt().coerceIn(0, 100)
                         if (pct != last) {
                             last = pct
+                            if (!wanted()) throw IOException("carte plus demandée")
                             progress(pct)
                         }
                     }
@@ -142,10 +174,10 @@ class OfflineMap(private val context: Context) {
         val pack = File(st, "pack")
         unzip(zip, pack)
         zip.delete()
-        if (!File(pack, "idf.pmtiles").exists() || !File(pack, "style.json").exists()) throw IOException("carte incomplète")
+        if (!File(pack, tiles).exists() || !File(pack, "style.json").exists()) throw IOException("carte incomplète")
         File(pack, "carte.json").writeText(m.raw)
         // Mise en place : l'ancienne carte est écartée, puis supprimée.
-        val old = File(context.filesDir, "carte-ancienne")
+        val old = previous
         old.deleteRecursively()
         if (dir.exists() && !dir.renameTo(old)) throw IOException("remplacement de la carte")
         if (!pack.renameTo(dir)) throw IOException("installation de la carte")
@@ -199,5 +231,45 @@ class OfflineMap(private val context: Context) {
     companion object {
         /** Format de carte lu par cette version de l'app (format de carte.json). */
         const val FORMAT = 1
+
+        /**
+         * Style MapLibre qui réunit les cartes installées de [zones], chemins locaux compris ; null sans carte.
+         * Polices, pictogrammes et couches viennent de la carte la plus récente. Chaque couche
+         * est répétée pour chaque zone juste à sa suite : les routes d'une zone restent ainsi
+         * au-dessus des forêts de sa voisine, et sous les noms des deux.
+         */
+        fun style(context: Context, zones: Collection<OfflineZone>): String? {
+            val maps = OfflineZone.entries.filter { it in zones }.map { OfflineMap(context, it) }
+                .mapNotNull { m -> m.installed()?.let { m to it.version } }
+            val main = maps.maxByOrNull { it.second }?.first ?: return null
+            return try {
+                val style = File(main.dir, "style.json").readText().replace("{CARTE}", "file://" + main.dir.absolutePath)
+                merge(style, maps.map { it.first }.filter { it !== main }.associate { it.zone.id to "pmtiles://file://${File(it.dir, it.tiles).absolutePath}" })
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        /** Ajoute au [style] d'une carte les tuiles d'autres zones ([others] : identifiant → adresse). */
+        internal fun merge(style: String, others: Map<String, String>): String {
+            if (others.isEmpty()) return style
+            val root = JSONObject(style)
+            val sources = root.getJSONObject("sources")
+            val main = sources.keys().next()
+            others.forEach { (id, url) ->
+                sources.put("$main-$id", JSONObject(sources.getJSONObject(main).toString()).put("url", url))
+            }
+            val layers = root.getJSONArray("layers")
+            val all = JSONArray()
+            for (i in 0 until layers.length()) {
+                val layer = layers.getJSONObject(i)
+                all.put(layer)
+                if (layer.optString("source") != main) continue
+                others.keys.forEach { id ->
+                    all.put(JSONObject(layer.toString()).put("id", "${layer.getString("id")}-$id").put("source", "$main-$id"))
+                }
+            }
+            return root.put("layers", all).toString()
+        }
     }
 }

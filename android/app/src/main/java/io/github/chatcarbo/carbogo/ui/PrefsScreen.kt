@@ -53,26 +53,36 @@ import kotlin.math.roundToInt
 /** Réglages : horaires de la semaine (paquet publié chaque lundi, téléchargé par l'app). */
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadOfflineMapSize() }
-    Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    val size = s.offlineSize?.let { " (environ ${it / 1_000_000} Mo)" } ?: ""
-    SwitchRow("Télécharger la carte de l'Île-de-France$size", s.offlineMap, vm::setOfflineMap)
+    LaunchedEffect(Unit) { vm.loadOfflineMapSizes() }
+    Text("Cartes hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Hint("Choisissez les régions dont la carte doit s'afficher sans réseau. Le téléchargement commence tout de suite, en Wi-Fi ou en réseau mobile.")
+    s.offlineZones.forEach { z ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { vm.setOfflineMap(z.zone, !z.on) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = z.on, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Forest), modifier = Modifier.padding(horizontal = 10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(z.zone.label + (z.size?.let { " · ${it / 1_000_000} Mo" } ?: ""), fontSize = 14.sp, color = Ink)
+                Hint(z.zone.covers)
+                listOfNotNull(
+                    z.version?.takeIf { it.length == 8 }?.let { v -> "Carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
+                    z.progress?.let { "Téléchargement : $it %" } ?: z.note,
+                ).takeIf { it.isNotEmpty() }?.let { Hint(it.joinToString(" · ")) }
+                z.progress?.let { pct ->
+                    androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                }
+            }
+        }
+    }
+    if (s.offlineZones.any { it.on } && s.offlineZones.none { it.busy }) {
+        OutlinedButton(onClick = { vm.checkOfflineMaps(force = true) }) { Text("Vérifier maintenant", color = Navy) }
+    }
     Hint(
-        "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
-            "Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +
-            "Elle couvre l'Île-de-France et les gares desservies au-delà (Épernon, Creil, Château-Thierry…), avec une marge d'environ 5 km. Désactiver supprime la carte du téléphone.",
+        "Dès qu'une carte est installée, plus aucune tuile n'est demandée en ligne : hors des régions choisies, le fond reste vide. " +
+            "Les cartes sont mises à jour une fois par mois (vérifiées chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +
+            "Décocher une région supprime sa carte du téléphone.",
     )
-    s.offlineProgress?.let { pct ->
-        androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-        Hint("Téléchargement : $pct %")
-    }
-    if (s.offlineMap && !s.offlineBusy) {
-        OutlinedButton(onClick = { vm.checkOfflineMap(force = true) }) { Text("Vérifier maintenant", color = Navy) }
-    }
-    listOfNotNull(
-        s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "Carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
-        s.offlineNote,
-    ).forEach { Hint(it) }
 }
 
 /** Réglages : guidage écran éteint (optimisation de batterie). */
@@ -284,7 +294,7 @@ private fun AboutTab(s: PlannerState) {
     )
     Hint("Badge « forfait Navigo » : d'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.")
     Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
-    Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
+    Hint("Cartes hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
     Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
     Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
     Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.")
