@@ -36,6 +36,24 @@ services Google.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
 
+## Comparatif
+
+| | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
+|---|---|---|---|---|
+| Zone | Île-de-France, trains et une partie des cars et bus des 5 régions voisines | Île-de-France | France et Europe | monde |
+| Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
+| Temps réel | Île-de-France, prévu pour les autres régions | ✅ | ✅ | ✅ |
+| CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |
+| Billets | ❌ | ✅ | ✅ | via Google Wallet (Navigo) |
+| Publicité | aucune | non annoncée | oui | oui |
+| Données collectées par l'éditeur | aucune* | oui | oui | oui |
+| Code libre | ✅ | ❌ | ❌ | ❌ |
+| iPhone | ❌ | ✅ | ✅ | ✅ |
+
+<sub>D'après les fiches et pages d'aide des éditeurs, décembre 2026. « Non annoncé » : pas trouvé
+dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
+parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).</sub>
+
 ## Avancement
 
 L'app a été testée en conditions réelles par 3 testeurs.
