@@ -1,14 +1,20 @@
-# Carte hors ligne de l'Île-de-France (option de l'app) : construite le premier
-# lundi de chaque mois à partir d'OpenStreetMap et publiée sur la release
-# « carte-v1 ». L'app la télécharge seulement si l'utilisateur l'active.
+# Cartes hors ligne (option de l'app) : l'Île-de-France sur la release « carte-v1 »,
+# les régions voisines sur « cartes-regions-v1 ». Construites le premier lundi de
+# chaque mois à partir d'OpenStreetMap. L'app télécharge seulement celles que
+# l'utilisateur choisit.
 name: Carte
 on:
   schedule:
     - cron: '0 4 1-7 * 1'   # premier lundi du mois, 4 h UTC
   workflow_dispatch:
     inputs:
+      cartes:
+        description: "Cartes à construire"
+        type: choice
+        options: [toutes, regions, idf]
+        default: toutes
       publish:
-        description: "Publier la carte pour les téléphones"
+        description: "Publier pour les téléphones"
         type: boolean
         default: true
   pull_request:
@@ -26,6 +32,11 @@ permissions:
 
 jobs:
   carte:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(inputs.cartes == 'idf' && '["idf"]' || inputs.cartes == 'regions' && '["cvl","hdf","nor","bfc","ges"]' || '["idf","cvl","hdf","nor","bfc","ges"]') }}
+    name: carte ${{ matrix.id }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +47,17 @@ jobs:
       - name: Construire la carte
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/construire-carte.sh carte
+        run: bash .github/scripts/construire-carte.sh carte ${{ matrix.id }}
+      - name: Garder la carte quelques jours pour vérification
+        if: github.event_name == 'pull_request' && matrix.id != 'idf'
+        uses: actions/upload-artifact@v4
+        with:
+          name: carte-${{ matrix.id }}
+          path: carte
+          compression-level: 0
+          retention-days: 3
       - name: Publier pour les téléphones
         if: github.event_name == 'schedule' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/publier-carte.sh carte
+        run: bash .github/scripts/publier-carte.sh carte ${{ matrix.id }}
