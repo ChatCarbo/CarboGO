@@ -25,6 +25,11 @@ android {
 
     defaultConfig {
         applicationId = "io.github.chatcarbo.carbogo"
+        // Essais internes : ./gradlew assembleDebug -Pcarbogo.essai=v2 donne une app à part,
+        // « CarboGO v2 », qui s'installe à côté de la version publiée.
+        val essai = findProperty("carbogo.essai") as String?
+        essai?.let { applicationIdSuffix = ".$it" }
+        manifestPlaceholders["appLabel"] = essai?.let { "CarboGO $it" } ?: "@string/app_name"
         minSdk = 26
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
@@ -167,10 +172,17 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
 
 // ---- Paquets de données ------------------------------------------------------
 
-val copyData = tasks.register<Copy>("copyData") {
-    description = "Embarque les paquets de données compressés (carbogo-builder)"
+val copyData = tasks.register<Sync>("copyData") {
+    description = "Embarque les paquets régionaux compressés (carbogo-builder packs)"
+    // Seulement les fichiers cités par le manifeste : un dossier de sortie garde les anciens.
+    val manifest = File(dataDir, "manifest.json")
+    val names = if (manifest.exists()) {
+        Regex("\"compressed_name\":\\s*\"([^\"]+)\"").findAll(manifest.readText()).map { it.groupValues[1] }.toList()
+    } else {
+        emptyList()
+    }
     from(dataDir) {
-        include("network.sqlite.zst", "timetable.bin.zst", "manifest.json")
+        include(names + "manifest.json")
     }
     into(dataAssetsDir.map { it.dir("data") })
     doFirst {

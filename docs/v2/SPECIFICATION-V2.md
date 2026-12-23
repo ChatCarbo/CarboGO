@@ -104,7 +104,9 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 ### Jonctions automatiques
 * Une gare SNCF (`StopArea:OCE<UIC>`) est reliée à la gare IDFM de même nom située à moins de **150 m**. L'audit retrouve ainsi 22 gares sur 22, gares parisiennes comprises (de 33 à 142 m).
 * Les arrêts de cars régionaux sont reliés aux gares voisines par la même règle (distance + marche à pied), comme les correspondances « dans une même gare » que fait déjà `carbogo-builder`.
-* `junctions.toml` ne sert qu'aux **exceptions** : forcer ou interdire une jonction, corriger un temps de correspondance.
+* Règle écrite le 23/12 (`carbogo-core/src/merge.rs`) : une gare SNCF à 150 m au plus d'une gare ferrée du socle (centre ou quais), avec un mot du nom en commun, est **la même gare**. 60 gares sur 60, aucune fausse jonction. Le TER y reprend les temps de correspondance que donne IDFM ; les autres sont estimés à pied (3 min au moins).
+* Entre réseaux différents, deux arrêts sont reliés à pied à 400 m au plus si l'un est une gare, 200 m sinon.
+* `junctions.toml` ne sert qu'aux **exceptions** : forcer ou interdire une jonction, corriger un temps de correspondance. Aucune n'est nécessaire à ce jour : le fichier n'existe pas encore.
 * Les jonctions sont décrites par des **identifiants texte stables** (`stop_id`, code UIC), jamais par des index, pour qu'une mise à jour d'un paquet ne casse pas celles d'un autre.
 
 ### Dédoublonnage des TER
@@ -151,8 +153,8 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 1. **Prérequis** : V1 publiée sur GitHub Releases. ChatCarbo a lancé la V2 le 23/12/2026 sans attendre F-Droid.
 2. **Audit des flux** : ✅ fait le 19/12/2026 ([audit-flux-gtfs.md](audit-flux-gtfs.md)). À refaire chaque trimestre et à la rentrée de septembre (fin de validité de la plupart des flux).
 3. **`carbogo-builder`** (✅ écrit le 23/12/2026 pour `fr-idfm`, `fr-trains` et `fr-cvl` ; la publication attend la fin des tests internes) : `regions.toml`, téléchargement depuis l'archive transport.data.gouv.fr, classification TER / Intercités / Autocar, paquets `network-<id>.sqlite` et `timetable-<id>.bin`, job CI unique avec repli et alerte.
-4. **Jonctions et dédoublonnage** : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
-5. **Fusion sur le téléphone** : fusion des paquets actifs en un `timetable.bin` local et table de correspondance des index.
-6. **Interface Android** : écran de gestion des paquets, badges tarifaires, facteurs CO₂.
+4. **Jonctions et dédoublonnage** (✅ écrit le 23/12/2026) : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
+5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
+6. **Interface Android** (✅ première version le 23/12/2026) : régions à cocher dans les réglages, nom du réseau et réservation sur chaque étape, cars scolaires écartés par défaut, facteurs CO₂. Reste : cartes hors ligne par région, version signée et F-Droid avec les nouveaux paquets (`version.yml` et la recette construisent encore ceux de la V1).
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` en bêta, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges`.
 8. **V2.1** : temps réel GTFS-RT via le relais.

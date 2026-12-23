@@ -32,6 +32,10 @@ fun lineLabel(l: LineInfo): String {
     return if (l.replacement) "$base (bus de remplacement)" else base
 }
 
+/** Réseau d'une ligne hors Île-de-France (« Réseau Rémi »), sauf si son nom le dit déjà. */
+fun networkLabel(l: LineInfo): String? =
+    l.network.takeIf { it.isNotBlank() && !modeName(l.mode).equals(it, true) }?.let { "Réseau $it" }
+
 fun hexColor(c: UInt): String = "#%06X".format(c.toInt() and 0xFFFFFF)
 
 /** Texte d'une pastille de ligne : « 9 », « RER A », « Bus 56 », « P », « T3a », « TER ». */

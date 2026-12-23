@@ -196,6 +196,11 @@ data class PlannerState(
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
     val dataMobile: Boolean = false,
+    /** Régions proposées et choisies ; vide si le paquet ne concerne que l'Île-de-France. */
+    val regions: List<Region> = emptyList(),
+    /** Sources des horaires installés, pour « À propos ». */
+    val attribution: List<String> = emptyList(),
+    val schoolLines: Boolean = false,
     /** Carte hors ligne : option activée, style local (null = carte en ligne), version, état. */
     val offlineMap: Boolean = false,
     val offlineStyle: String? = null,
@@ -424,7 +429,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             val app = getApplication<Application>()
             val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-            val manifest = withContext(Dispatchers.IO) { CarboData.installed(app) }
+            val (manifest, regions) = withContext(Dispatchers.IO) { CarboData.installed(app) to CarboData.regions(app) }
             val factors = c.co2Factors()
             co2Factors = factors
             // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
@@ -437,8 +442,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     dataVersion = version,
                     navigoKnown = c.navigoKnown(),
                     crowdPeriod = c.crowdPeriod(),
-                    dataStart = manifest?.serviceStart,
-                    dataLast = manifest?.lastDay,
+                    dataStart = manifest?.base?.firstDay,
+                    dataLast = manifest?.base?.lastDay,
+                    regions = regions,
+                    attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
+                    schoolLines = prefs.schoolLines,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,
@@ -481,12 +489,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
             val note = when (outcome) {
                 DataUpdater.Outcome.UpToDate -> "Horaires à jour"
-                is DataUpdater.Outcome.Ready -> "Nouveaux horaires téléchargés"
+                DataUpdater.Outcome.Ready -> "Nouveaux horaires téléchargés"
                 is DataUpdater.Outcome.WaitingWifi ->
-                    "Nouveaux horaires disponibles (${outcome.manifest.downloadSize / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
+                    "Nouveaux horaires disponibles (${outcome.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
                 is DataUpdater.Outcome.Failed -> "Vérification impossible : ${outcome.reason}"
             }
-            _state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
+            val regions = withContext(Dispatchers.IO) { CarboData.regions(getApplication()) }
+            _state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt, regions = regions) }
             if (outcome is DataUpdater.Outcome.Ready) onDataReady()
         }
     }
@@ -518,7 +527,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (idle) applyDataUpdate() else _state.update { it.copy(dataPending = true) }
     }
 
-    fun applyDataUpdate() {
+    fun applyDataUpdate() = applyDataUpdate("Nouveaux horaires installés")
+
+    private fun applyDataUpdate(done: String) {
         val previous = core ?: return
         viewModelScope.launch {
             liveJob?.cancel()
@@ -529,6 +540,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             val toAreas = areas(_state.value.to)
             load(previous)
             val c = core ?: return@launch
+            // L'ancien réseau est resté en place si le nouveau n'a pas pu être installé.
+            val kept = withContext(Dispatchers.IO) { CarboData.hasUpdate(getApplication()) }
             val remap = { e: Endpoint?, a: List<String>? ->
                 if (a == null) e else c.stationsForAreas(a).firstOrNull()?.let { station(it) }?.let { Endpoint.At(it) }
             }
@@ -542,11 +555,42 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     fromStations = emptySet(), toStations = emptySet(),
                     tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                     plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), detours = emptyMap(),
-                    dataNote = "Nouveaux horaires installés",
+                    dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else done,
+                    dataBusy = false,
                 )
             }
             _state.value.location?.let { refreshNearby(it) }
         }
+    }
+
+    /**
+     * Ajoute ou retire une région : télécharge son paquet s'il n'est pas dans l'app
+     * (l'appui vaut accord sur réseau mobile), puis refait le réseau du téléphone.
+     */
+    fun setRegion(id: String, on: Boolean) {
+        val s = _state.value
+        if (s.dataBusy || s.following || dataJob?.isActive == true || core == null) return
+        prefs.regions = if (on) prefs.regions + id else prefs.regions - id
+        dataJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            _state.update { it.copy(dataBusy = true, dataNote = if (on) "Ajout de la région…" else "Retrait de la région…") }
+            val failed = withContext(Dispatchers.IO) {
+                val here = CarboData.available(app).map { it.id }
+                if (CarboData.wantedIds(app).all { it in here }) null else dataUpdater.check(allowMetered = true) as? DataUpdater.Outcome.Failed
+            }
+            if (failed != null) {
+                prefs.regions = if (on) prefs.regions - id else prefs.regions + id
+                val regions = withContext(Dispatchers.IO) { CarboData.regions(app) }
+                _state.update { it.copy(dataBusy = false, regions = regions, dataNote = "Téléchargement impossible : ${failed.reason}") }
+                return@launch
+            }
+            applyDataUpdate(if (on) "Région ajoutée" else "Région retirée")
+        }
+    }
+
+    fun setSchoolLines(on: Boolean) {
+        prefs.schoolLines = on
+        _state.update { it.copy(schoolLines = on) }
     }
 
     /** Active la carte hors ligne (téléchargement immédiat) ou la supprime du téléphone. */
@@ -934,7 +978,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         epochDay = today() + _state.value.dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
-        avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
+        avoidLines = (s.avoidLines + s.tempAvoidLines + if (s.schoolLines) emptySet() else s.lines.values.filter { it.school }.map { it.idx }).toList(),
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow()).toList(),
     )
 

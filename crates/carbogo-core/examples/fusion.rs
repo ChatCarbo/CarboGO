@@ -16,6 +16,7 @@ fn main() {
         })
         .collect();
     let out: &Path = &a[0];
+    std::fs::create_dir_all(out).expect("dossier de sortie");
     let t = std::time::Instant::now();
     let stats = merge(
         &packs,
