@@ -40,9 +40,6 @@ pub struct LineInfo {
     /// Réseau hors Île-de-France (« Rémi », « TER ») ; vide pour IDFM.
     #[uniffi(default = "")]
     pub network: String,
-    /// Circuit surtout scolaire.
-    #[uniffi(default = false)]
-    pub school: bool,
     /// Réservation obligatoire (TGV, certains Intercités).
     #[uniffi(default = false)]
     pub reservation: bool,
@@ -601,7 +598,6 @@ impl CarboGo {
                 text_color: l.text_color,
                 replacement: l.replacement,
                 network: l.network.clone(),
-                school: l.school,
                 reservation: l.reservation,
             })
             .collect()

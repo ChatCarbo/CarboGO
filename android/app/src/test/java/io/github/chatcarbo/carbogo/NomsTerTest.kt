@@ -16,7 +16,7 @@ import java.time.LocalDate
 /** « TER P13 » à Épernon ne disait rien au voyageur (ChatCarbo, 23/12) : « TER » et le parcours. */
 class NomsTerTest {
     private fun ligne(idx: UInt, court: String, long: String, mode: UInt, reseau: String = "TER") =
-        LineInfo(idx, "l$idx", court, long, mode, 0u, 0u, false, reseau, false, false)
+        LineInfo(idx, "l$idx", court, long, mode, 0u, 0u, false, reseau, false)
 
     @Test
     fun le_code_sncf_n_est_plus_le_nom_de_la_ligne() {

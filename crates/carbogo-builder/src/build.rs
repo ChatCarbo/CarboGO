@@ -32,7 +32,6 @@ pub struct Line {
     pub agency: String,
     /// Réseau affiché hors Île-de-France (« Rémi », « TER ») ; vide sinon.
     pub network: String,
-    pub school: bool,
     pub reservation: bool,
 }
 
@@ -204,7 +203,6 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
                     replacement: mode == Mode::Bus && is_rail_name(&r.short_name),
                     agency,
                     network: r.network.clone(),
-                    school: r.school,
                     reservation: r.reservation,
                 });
             }
@@ -591,7 +589,6 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
             Mode::Tgv => product.unwrap_or("TGV").to_string(),
             _ => r.network.clone(),
         },
-        school: r.school,
         reservation: r.reservation || mode == Mode::Tgv,
     }
 }

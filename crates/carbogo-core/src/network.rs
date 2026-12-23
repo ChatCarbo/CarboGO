@@ -20,7 +20,6 @@ pub struct Line {
     pub replacement: bool,
     /// Réseau hors Île-de-France (« Rémi », « TER ») ; vide pour IDFM.
     pub network: String,
-    pub school: bool,
     pub reservation: bool,
 }
 
@@ -152,9 +151,9 @@ impl Network {
         )?;
         // Colonnes ajoutées par le format 3 (paquets régionaux).
         let extra = if has_column(&db, "lines", "network")? {
-            "network, school, reservation"
+            "network, reservation"
         } else {
-            "'', 0, 0"
+            "'', 0"
         };
         let lines = db
             .prepare(&format!(
@@ -172,8 +171,7 @@ impl Network {
                     text_color: r.get(6)?,
                     replacement: r.get(7)?,
                     network: r.get(8)?,
-                    school: r.get(9)?,
-                    reservation: r.get(10)?,
+                    reservation: r.get(9)?,
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;

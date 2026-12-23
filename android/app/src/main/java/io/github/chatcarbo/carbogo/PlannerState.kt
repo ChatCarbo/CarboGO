@@ -110,7 +110,6 @@ data class PlannerState(
     val regions: List<Region> = emptyList(),
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
-    val schoolLines: Boolean = false,
     val tgv: Boolean = false,
     /** Cartes hors ligne : style local qui les réunit (null = carte en ligne) et état de chaque zone. */
     val offlineStyle: String? = null,

@@ -153,8 +153,6 @@ pub struct Route {
     pub source: SourceKind,
     /// Nom du réseau affiché (« Rémi », « Filibus ») ; vide pour l'Île-de-France.
     pub network: String,
-    /// Circuit scolaire, ou renfort d'un établissement.
-    pub school: bool,
     /// Réservation obligatoire.
     pub reservation: bool,
 }
@@ -231,12 +229,18 @@ pub struct Diagnostics {
     pub stops_bad_coords: Vec<String>,
     /// Arrêts complétés par les coordonnées de leur zone d'arrêt parente.
     pub stops_coords_from_parent: usize,
+    /// Zones sans coordonnées, placées au milieu de leurs arrêts.
+    pub stops_coords_from_children: usize,
     /// Horaires illisibles (« 8:65 », « 25:00:00:00 »…) : la course est écartée.
     pub bad_times: Vec<String>,
     /// stop_sequence en double dans une course : la course est écartée.
     pub duplicate_sequences: usize,
     /// Lignes de stop_times.txt dont la course est inconnue.
     pub stop_times_unknown_trip: usize,
+    /// Passages à un arrêt absent de stops.txt (réseaux régionaux) : course écartée.
+    pub stop_times_unknown_stop: usize,
+    /// Circuits scolaires retirés du paquet.
+    pub school_routes: Vec<String>,
     /// Services utilisés par des courses mais absents de calendar.txt et calendar_dates.txt.
     pub services_without_calendar: Vec<String>,
     /// Courses décrites par frequencies.txt : écartées (pas de départs inventés).
@@ -294,6 +298,20 @@ pub struct Gtfs {
     /// Courses hors du périmètre du paquet (voir `zones::exclude_outside`).
     pub outside_trip: Vec<bool>,
     pub diagnostics: Diagnostics,
+}
+
+/// Position d'un arrêt d'un réseau régional. Certains producteurs inversent latitude et
+/// longitude (Berck), ou placent un arrêt au Sahara (Toul) : on rétablit ou on écarte.
+fn regional_coords(lat: f64, lon: f64) -> (f64, f64) {
+    // La métropole et ses abords.
+    let near = |la: f64, lo: f64| (41.0..=52.0).contains(&la) && (-6.0..=10.0).contains(&lo);
+    if near(lat, lon) {
+        (lat, lon)
+    } else if near(lon, lat) {
+        (lon, lat)
+    } else {
+        (f64::NAN, f64::NAN)
+    }
 }
 
 /// Heure GTFS « HH:MM:SS » (heures au-delà de 24 permises) en secondes depuis
@@ -424,6 +442,10 @@ impl Gtfs {
                     r.s(lat).parse::<f64>().unwrap_or(f64::NAN),
                     r.s(lon).parse::<f64>().unwrap_or(f64::NAN),
                 );
+                let (la, lo) = match source {
+                    SourceKind::Regional => regional_coords(la, lo),
+                    _ => (la, lo),
+                };
                 let ok = valid_coords(la, lo);
                 g.stops.push(Stop {
                     id: sid.to_string(),
@@ -454,6 +476,25 @@ impl Gtfs {
                     }
                     None => g.diagnostics.stops_bad_coords.push(g.stops[i].id.clone()),
                 }
+            }
+            // À l'inverse, une zone sans position prend le milieu de ses arrêts : la gare
+            // affichée porte les coordonnées de la zone.
+            let mut middle: HashMap<usize, (f64, f64, f64)> = HashMap::new();
+            for s in g.stops.iter().filter(|s| s.has_coords()) {
+                let Some(&p) = s.parent.as_deref().and_then(|p| stop_ids.get(p)) else {
+                    continue;
+                };
+                if !g.stops[p as usize].has_coords() {
+                    let m = middle.entry(p as usize).or_default();
+                    *m = (m.0 + s.lat, m.1 + s.lon, m.2 + 1.0);
+                }
+            }
+            g.diagnostics.stops_coords_from_children += middle.len();
+            for (p, (lat, lon, n)) in middle {
+                g.stops[p].lat = lat / n;
+                g.stops[p].lon = lon / n;
+                let id = &g.stops[p].id;
+                g.diagnostics.stops_bad_coords.retain(|s| s != id);
             }
         }
 
@@ -638,6 +679,12 @@ impl Gtfs {
                     return Ok(());
                 };
                 let Some(&stop) = stop_ids.get(r.s(sid)) else {
+                    // Un petit réseau mal exporté ne perd que la course concernée.
+                    if source == SourceKind::Regional {
+                        diag.stop_times_unknown_stop += 1;
+                        invalid[trip as usize] = true;
+                        return Ok(());
+                    }
                     bail!("stop_id inconnu : {}", r.s(sid))
                 };
                 let (a, d) = (parse_time(r.s(arr)), parse_time(r.s(dep)));
@@ -752,6 +799,44 @@ impl Gtfs {
         }
     }
 
+    /// Retire les lignes refusées par `keep` (selon leur rang), avec leurs courses.
+    pub fn retain_routes(&mut self, keep: &[bool]) {
+        fn retain<T>(v: &mut Vec<T>, keep: &[bool]) {
+            let mut i = 0;
+            v.retain(|_| {
+                i += 1;
+                keep[i - 1]
+            });
+        }
+        // Nouveau rang de chaque élément gardé.
+        let ranks = |keep: &[bool]| -> Vec<u32> {
+            keep.iter()
+                .scan(0, |n, &k| {
+                    *n += k as u32;
+                    Some(n.saturating_sub(1))
+                })
+                .collect()
+        };
+        let trips: Vec<bool> = self.trips.iter().map(|t| keep[t.route as usize]).collect();
+        let (route_rank, trip_rank) = (ranks(keep), ranks(&trips));
+        retain(&mut self.routes, keep);
+        retain(&mut self.trips, &trips);
+        for v in [
+            &mut self.frequency_trip,
+            &mut self.invalid_trip,
+            &mut self.outside_trip,
+        ] {
+            retain(v, &trips);
+        }
+        for t in &mut self.trips {
+            t.route = route_rank[t.route as usize];
+        }
+        self.stop_times.retain(|s| trips[s.trip as usize]);
+        for s in &mut self.stop_times {
+            s.trip = trip_rank[s.trip as usize];
+        }
+    }
+
     /// Dernier jour décrit par les calendriers.
     pub fn last_day(&self) -> Option<NaiveDate> {
         self.services
@@ -839,9 +924,12 @@ impl Diagnostics {
     fn append(&mut self, o: Diagnostics) {
         self.stops_bad_coords.extend(o.stops_bad_coords);
         self.stops_coords_from_parent += o.stops_coords_from_parent;
+        self.stops_coords_from_children += o.stops_coords_from_children;
         self.bad_times.extend(o.bad_times);
         self.duplicate_sequences += o.duplicate_sequences;
         self.stop_times_unknown_trip += o.stop_times_unknown_trip;
+        self.stop_times_unknown_stop += o.stop_times_unknown_stop;
+        self.school_routes.extend(o.school_routes);
         self.services_without_calendar
             .extend(o.services_without_calendar);
         self.frequency_trips += o.frequency_trips;
@@ -889,5 +977,13 @@ mod tests {
         ] {
             assert!(!valid_coords(la, lo), "{la} {lo}");
         }
+    }
+
+    #[test]
+    fn coordonnees_regionales() {
+        assert_eq!(regional_coords(48.68, 5.89), (48.68, 5.89));
+        assert_eq!(regional_coords(1.594, 50.415), (50.415, 1.594));
+        assert!(regional_coords(27.14, -3.40).0.is_nan());
+        assert!(regional_coords(f64::NAN, 2.0).0.is_nan());
     }
 }

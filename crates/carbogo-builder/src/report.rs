@@ -229,8 +229,6 @@ pub fn outer(m: &Model) -> String {
             .collect();
         (v.len(), v.join(", "))
     };
-    let (n, list) = names(|l| l.school);
-    let _ = writeln!(s, "\nCircuits scolaires marqués ({n}) : {list}.");
     let (n, list) = names(|l| l.reservation);
     let _ = writeln!(s, "\nLignes à réservation obligatoire ({n}) : {list}.");
     let _ = writeln!(
@@ -247,7 +245,7 @@ pub fn diagnostics(g: &Gtfs, m: &Model) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "\n## Contrôles du GTFS\n");
     let _ = writeln!(s, "| Contrôle | Nombre | Traitement |\n|---|---|---|");
-    let rows: [(&str, usize, &str); 16] = [
+    let rows: [(&str, usize, &str); 18] = [
         (
             "Courses aux horaires qui reculent",
             st.trips_rejected_times,
@@ -282,6 +280,16 @@ pub fn diagnostics(g: &Gtfs, m: &Model) -> String {
             "Lignes de stop_times.txt d'une course inconnue",
             d.stop_times_unknown_trip,
             "ignorées",
+        ),
+        (
+            "Zones sans coordonnées",
+            d.stops_coords_from_children,
+            "placées au milieu de leurs arrêts",
+        ),
+        (
+            "Passages à un arrêt inconnu (réseaux régionaux)",
+            d.stop_times_unknown_stop,
+            "course écartée",
         ),
         (
             "Départs avant l'arrivée au même arrêt",
@@ -344,6 +352,11 @@ pub fn diagnostics(g: &Gtfs, m: &Model) -> String {
         }
     };
     list(&mut s, "Arrêts sans coordonnées", &d.stops_bad_coords);
+    // En entier : c'est le seul endroit où voir qu'une ligne ordinaire est partie à tort.
+    if !d.school_routes.is_empty() {
+        let (n, all) = (d.school_routes.len(), d.school_routes.join(", "));
+        let _ = writeln!(s, "\nCircuits scolaires retirés ({n}) : {all}");
+    }
     list(&mut s, "Horaires illisibles", &d.bad_times);
     list(
         &mut s,

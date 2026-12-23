@@ -734,7 +734,7 @@ fn write_network(
         copy(
             "lines",
             "line_idx, line_id, short_name, long_name, mode, color, text_color, sort_order, \
-             replacement, network, school, reservation",
+             replacement, network, reservation",
             &|v| {
                 add(&mut v[0], o.line);
                 true

@@ -45,7 +45,7 @@ attribution = "SNCF, ODbL"
 
 [[pack]]
 id = "fr-cvl"
-name = "Centre-Val de Loire (Rémi, Filibus, Linéad, Amelys, TAO)"
+name = "Centre-Val de Loire (villes et cars Rémi)"
 depends_on = ["fr-trains"]
 min_size_ratio = 0.25
 
@@ -102,70 +102,111 @@ prefix = "tao:"
 optional = true
 attribution = "Orléans Métropole, Licence Ouverte 2.0"
 
-# Les flux de l'Oise et de l'Aisne n'indiquent aucune licence sur transport.data.gouv.fr
-# (vérifié le 23/12/2026) : à éclaircir avant de publier ce paquet.
+[[pack.feed]]
+name = "Fil Bleu (Tours)"
+network = "Fil Bleu"
+source = "regional"
+dataset = "638157af7f6b7cd00e2908e1"
+resource = 80694
+prefix = "tours:"
+optional = true
+attribution = "Tours Métropole (Fil Bleu), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "AggloBus (Bourges)"
+network = "AggloBus"
+source = "regional"
+dataset = "5e6193339ce2e72071f4c8c2"
+resource = 83519
+prefix = "bourges:"
+optional = true
+attribution = "Bourges Plus (AggloBus), ODbL"
+
+[[pack.feed]]
+name = "Azalys (Blois)"
+network = "Azalys"
+source = "regional"
+dataset = "5e6193349ce2e72071f4c8c4"
+resource = 83526
+prefix = "blois:"
+optional = true
+attribution = "Agglopolys (Azalys), ODbL"
+
+[[pack.feed]]
+name = "Horizon (Châteauroux)"
+network = "Horizon"
+source = "regional"
+dataset = "62bf8ab7cafeeffcada1f85d"
+resource = 84169
+prefix = "chateauroux:"
+optional = true
+attribution = "Châteauroux Métropole (Horizon), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Move (Vendôme)"
+network = "Move"
+source = "regional"
+dataset = "63b5402bf7fee11e3a3daa4c"
+resource = 82832
+prefix = "vendome:"
+optional = true
+attribution = "Territoires Vendômois (Move), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Vib' (Vierzon)"
+network = "Le Vib'"
+source = "regional"
+dataset = "5bd9af8a8b4c413b079f1ee3"
+resource = 82554
+prefix = "vierzon:"
+optional = true
+attribution = "Vierzon-Sologne-Berry (Le Vib'), ODbL"
+
+[[pack.feed]]
+name = "CVL Mobilité (Chinon)"
+network = "CVL Mobilité"
+source = "regional"
+dataset = "66c34c7a027570b9c8916e62"
+resource = 82150
+prefix = "chinon:"
+optional = true
+attribution = "Chinon, Vienne et Loire (CVL Mobilité), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TIG (Issoudun)"
+network = "TIG"
+source = "regional"
+dataset = "5e6193339ce2e7207cf4c8f2"
+resource = 83531
+prefix = "issoudun:"
+optional = true
+attribution = "Pays d'Issoudun (TIG), ODbL"
+
+[[pack.feed]]
+name = "Le Bus (Amboise)"
+network = "Le Bus"
+source = "regional"
+dataset = "5ebf2f52c2d896a9498e4418"
+resource = 83528
+prefix = "amboise:"
+optional = true
+attribution = "Ville d'Amboise (Le Bus), ODbL"
+
+[[pack.feed]]
+name = "Nosbus (Nogent-le-Rotrou)"
+network = "Nosbus"
+source = "regional"
+dataset = "60a5133609291f30ffca1d53"
+resource = 79576
+prefix = "nogent-le-rotrou:"
+optional = true
+attribution = "Ville de Nogent-le-Rotrou (Nosbus), ODbL"
+
 [[pack]]
 id = "fr-hdf"
-name = "Hauts-de-France (cars Oise et Aisne, Beauvais, Creil, Compiègne…)"
+name = "Hauts-de-France, villes (Lille, Amiens, Valenciennes…)"
 depends_on = ["fr-trains"]
 min_size_ratio = 0.25
-
-[[pack.feed]]
-name = "Oise, périmètre 1"
-network = "Oise"
-source = "regional"
-dataset = "667005da13503ed936c4be66"
-resource = 81820
-prefix = "oise1:"
-coach = true
-# Les lignes à quatre chiffres desservent les établissements.
-school = ["6???"]
-attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
-
-[[pack.feed]]
-name = "Oise, périmètre 2"
-network = "Oise"
-source = "regional"
-dataset = "667005da13503ed936c4be66"
-resource = 81821
-prefix = "oise2:"
-coach = true
-school = ["6???"]
-attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
-
-[[pack.feed]]
-name = "Oise, périmètre 3"
-network = "Oise"
-source = "regional"
-dataset = "667005da13503ed936c4be66"
-resource = 81822
-prefix = "oise3:"
-coach = true
-school = ["6???"]
-attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
-
-[[pack.feed]]
-name = "Oise, périmètre 4"
-network = "Oise"
-source = "regional"
-dataset = "667005da13503ed936c4be66"
-resource = 81823
-prefix = "oise4:"
-coach = true
-optional = true
-school = ["6???"]
-attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
-
-[[pack.feed]]
-name = "Aisne"
-network = "Aisne"
-source = "regional"
-dataset = "66d25e446c064cce497093a1"
-resource = 82170
-prefix = "aisne:"
-coach = true
-reservation = ["*_TAD"]
-attribution = "Région Hauts-de-France (cars de l'Oise et de l'Aisne)"
 
 [[pack.feed]]
 name = "Corolis (Beauvais)"
@@ -259,9 +300,420 @@ prefix = "fablio:"
 optional = true
 attribution = "Agglomération de Château-Thierry (Fablio), Licence Ouverte 2.0"
 
+[[pack.feed]]
+name = "Ilévia (Lille)"
+network = "Ilévia"
+source = "regional"
+dataset = "665fe73f1da7949369f23bb5"
+resource = 81995
+prefix = "lille:"
+attribution = "Métropole européenne de Lille (Ilévia), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ametis (Amiens)"
+network = "Ametis"
+source = "regional"
+dataset = "6033a87b4e276fd6499986bf"
+resource = 80705
+prefix = "amiens:"
+optional = true
+attribution = "Amiens Métropole (Ametis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transvilles (Valenciennes)"
+network = "Transvilles"
+source = "regional"
+dataset = "63eb6d550f2b31a8efe618fe"
+resource = 84121
+prefix = "valenciennes:"
+optional = true
+attribution = "Valenciennes Métropole et Porte du Hainaut (Transvilles), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tadao (Lens, Béthune)"
+network = "Tadao"
+source = "regional"
+dataset = "600ee0e9d319b4c4b84bd748"
+resource = 83643
+prefix = "lens-bethune:"
+optional = true
+attribution = "Artois Mobilités (Tadao), ODbL"
+
+[[pack.feed]]
+name = "DK'Bus (Dunkerque)"
+network = "DK'Bus"
+source = "regional"
+dataset = "5c123acf634f417c2d2e8ab4"
+resource = 82683
+prefix = "dunkerque:"
+optional = true
+attribution = "Communauté urbaine de Dunkerque (DK'Bus), ODbL"
+
+[[pack.feed]]
+name = "Évéole (Douai)"
+network = "Évéole"
+source = "regional"
+dataset = "5fff2eb33452677715ff8fe6"
+resource = 79544
+prefix = "douai:"
+optional = true
+attribution = "Douaisis Agglo (Évéole), ODbL"
+
+[[pack.feed]]
+name = "Artis (Arras)"
+network = "Artis"
+source = "regional"
+dataset = "68b169c0157d0b9b1d417479"
+resource = 83372
+prefix = "arras:"
+optional = true
+attribution = "Communauté urbaine d'Arras (Artis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SITAC (Calais)"
+network = "SITAC"
+source = "regional"
+dataset = "6670560d00478a9b4a2d0233"
+resource = 83807
+prefix = "calais:"
+optional = true
+attribution = "Grand Calais Terres et Mers (SITAC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Marinéo (Boulogne-sur-Mer)"
+network = "Marinéo"
+source = "regional"
+dataset = "5b0d18ed88ee3836341f603d"
+resource = 51449
+prefix = "boulogne-sur-mer:"
+optional = true
+attribution = "Agglomération du Boulonnais (Marinéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Stibus (Maubeuge)"
+network = "Stibus"
+source = "regional"
+dataset = "6abcdca4928f582ed8af5b8c"
+resource = 84240
+prefix = "maubeuge:"
+optional = true
+attribution = "Maubeuge Val de Sambre (Stibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUC (Cambrai)"
+network = "TUC"
+source = "regional"
+dataset = "642d3a69aef912ff2c151122"
+resource = 80751
+prefix = "cambrai:"
+optional = true
+attribution = "Agglomération de Cambrai (TUC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mouvéo (Saint-Omer)"
+network = "Mouvéo"
+source = "regional"
+dataset = "5ed7997e20371802a7ee1400"
+resource = 83987
+prefix = "saint-omer:"
+optional = true
+attribution = "Pays de Saint-Omer (Mouvéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "BAAG (Abbeville)"
+network = "BAAG"
+source = "regional"
+dataset = "6673e093cfce64c1c7d5820d"
+resource = 84232
+prefix = "abbeville:"
+optional = true
+attribution = "Baie de Somme (BAAG), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Hop'Bus (Hazebrouck)"
+network = "Hop'Bus"
+source = "regional"
+dataset = "685572caa318890ea3139e64"
+resource = 83202
+prefix = "hazebrouck:"
+optional = true
+attribution = "Cœur de Flandre Agglo (Hop'Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "CA2BM (Berck)"
+network = "CA2BM"
+source = "regional"
+dataset = "685cf81c5dac32ff8e0b7cee"
+resource = 83315
+prefix = "berck:"
+optional = true
+attribution = "Deux Baies en Montreuillois (CA2BM), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Arc-en-Ciel (Caudry)"
+network = "Arc-en-Ciel"
+source = "regional"
+dataset = "68c28089c27ce940258e2133"
+resource = 83396
+prefix = "caudry:"
+optional = true
+attribution = "Caudrésis-Catésis (Arc-en-Ciel), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Lyneo (Chauny, Tergnier)"
+network = "Lyneo"
+source = "regional"
+dataset = "6346d17f9892afa936386d93"
+resource = 80221
+prefix = "chauny-tergnier:"
+optional = true
+attribution = "Chauny Tergnier La Fère (Lyneo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Villéo Retzéo (Villers-Cotterêts)"
+network = "Villéo Retzéo"
+source = "regional"
+dataset = "65e72f6f6bad2a3cc278acb9"
+resource = 82689
+prefix = "villers-cotterets:"
+optional = true
+attribution = "Retz-en-Valois (Villéo Retzéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mobi (Crépy-en-Valois)"
+network = "Mobi"
+source = "regional"
+dataset = "649404cdbf4319d37e474f98"
+resource = 81058
+prefix = "crepy-en-valois:"
+optional = true
+attribution = "Pays de Valois (Mobi), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Lib'Bus (Noyon)"
+network = "Lib'Bus"
+source = "regional"
+dataset = "64a825cc960362ee03ac5340"
+resource = 81054
+prefix = "noyon:"
+optional = true
+attribution = "Pays Noyonnais (Lib'Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Bus (Clermont)"
+network = "Le Bus"
+source = "regional"
+dataset = "64a717392b51b69db1b44220"
+resource = 81056
+prefix = "clermont:"
+optional = true
+attribution = "Pays du Clermontois (Le Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Aire'Mob (Chantilly)"
+network = "Aire'Mob"
+source = "regional"
+dataset = "64a7294782315740773493bc"
+resource = 81042
+prefix = "chantilly:"
+optional = true
+attribution = "Aire cantilienne (Aire'Mob), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TOHM (Pont-Sainte-Maxence)"
+network = "TOHM"
+source = "regional"
+dataset = "64a80c10c56f9928b3f98d8f"
+resource = 81034
+prefix = "pont-sainte-maxence:"
+optional = true
+attribution = "Pays d'Oise et d'Halatte (TOHM), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "PassThelle Bus (Chambly)"
+network = "PassThelle Bus"
+source = "regional"
+dataset = "64a714c26b6c9709cb559444"
+resource = 81068
+prefix = "chambly:"
+optional = true
+attribution = "Communauté Thelloise (PassThelle Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sablons Bus (Méru)"
+network = "Sablons Bus"
+source = "regional"
+dataset = "64a70ea48ac48fd73181d7e5"
+resource = 81070
+prefix = "meru:"
+optional = true
+attribution = "Communauté des Sablons (Sablons Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Hoplà (Estrées-Saint-Denis)"
+network = "Hoplà"
+source = "regional"
+dataset = "659eb61087e7a31564db6157"
+resource = 81519
+prefix = "estrees-saint-denis:"
+optional = true
+attribution = "Plaine d'Estrées (Hoplà), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Libellule (Liancourt)"
+network = "Libellule"
+source = "regional"
+dataset = "69a6f2ca10dcf3d189434a2c"
+resource = 83922
+prefix = "liancourt:"
+optional = true
+attribution = "Liancourtois (Libellule), ODbL"
+
+[[pack.feed]]
+name = "Navette de l'aéroport (Aéroport de Lille)"
+network = "Navette de l'aéroport"
+source = "regional"
+dataset = "68c805f159d6b94af5184dd7"
+resource = 84261
+prefix = "aeroport-de-lille:"
+optional = true
+attribution = "Métropole européenne de Lille (Navette de l'aéroport), Licence Ouverte 2.0"
+
+# Les cars des cinq départements n'indiquent aucune licence sur transport.data.gouv.fr
+# (vérifié le 23/12/2026) : à éclaircir avant de publier ce paquet. Il est séparé des
+# villes pour ne pas les bloquer.
+[[pack]]
+id = "fr-hdfcars"
+name = "Hauts-de-France, cars interurbains"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Oise, périmètre 1"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81820
+prefix = "oise1:"
+coach = true
+# Les lignes à quatre chiffres desservent les établissements.
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Oise, périmètre 2"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81821
+prefix = "oise2:"
+coach = true
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Oise, périmètre 3"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81822
+prefix = "oise3:"
+coach = true
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Oise, périmètre 4"
+network = "Oise"
+source = "regional"
+dataset = "667005da13503ed936c4be66"
+resource = 81823
+prefix = "oise4:"
+coach = true
+optional = true
+school = ["6???"]
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Aisne"
+network = "Aisne"
+source = "regional"
+dataset = "66d25e446c064cce497093a1"
+resource = 82170
+prefix = "aisne:"
+coach = true
+reservation = ["*_TAD"]
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Nord, secteur 1"
+network = "Nord"
+source = "regional"
+dataset = "667005c713503ed936c4be46"
+resource = 81832
+prefix = "nord1:"
+coach = true
+optional = true
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Nord, secteur 2"
+network = "Nord"
+source = "regional"
+dataset = "667005c713503ed936c4be46"
+resource = 81828
+prefix = "nord2:"
+coach = true
+optional = true
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Nord, secteur 3"
+network = "Nord"
+source = "regional"
+dataset = "667005c713503ed936c4be46"
+resource = 81829
+prefix = "nord3:"
+coach = true
+optional = true
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Nord, secteur 4"
+network = "Nord"
+source = "regional"
+dataset = "667005c713503ed936c4be46"
+resource = 81830
+prefix = "nord4:"
+coach = true
+optional = true
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Pas-de-Calais"
+network = "Pas-de-Calais"
+source = "regional"
+dataset = "66d25e146c064cce49709399"
+resource = 82169
+prefix = "pas-de-calais:"
+coach = true
+optional = true
+attribution = "Région Hauts-de-France (cars interurbains)"
+
+[[pack.feed]]
+name = "Somme"
+network = "Somme"
+source = "regional"
+dataset = "66970a3d58c639f7658e70c8"
+resource = 82277
+prefix = "somme:"
+coach = true
+optional = true
+attribution = "Région Hauts-de-France (cars interurbains)"
+
 [[pack]]
 id = "fr-nor"
-name = "Normandie (cars Nomad, Évreux, Vernon)"
+name = "Normandie (villes et cars Nomad)"
 depends_on = ["fr-trains"]
 min_size_ratio = 0.25
 
@@ -292,44 +744,455 @@ resource = 80655
 optional = true
 attribution = "Seine Normandie Agglomération (SN'go!), Licence Ouverte 2.0"
 
+[[pack.feed]]
+name = "Astuce (Rouen)"
+network = "Astuce"
+source = "regional"
+dataset = "5cd4321f8b4c4137d1244318"
+resource = 64973
+prefix = "rouen:"
+optional = true
+attribution = "Métropole Rouen Normandie (Astuce), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "LiA (Le Havre)"
+network = "LiA"
+source = "regional"
+dataset = "617c12b7f9aaa6853cf6d303"
+resource = 84037
+prefix = "le-havre:"
+optional = true
+attribution = "Le Havre Seine Métropole (LiA), ODbL"
+
+[[pack.feed]]
+name = "Cap Cotentin (Cherbourg)"
+network = "Cap Cotentin"
+source = "regional"
+dataset = "63451c30ca900b76c684eabe"
+resource = 79831
+prefix = "cherbourg:"
+optional = true
+attribution = "Agglomération du Cotentin (Cap Cotentin), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Semo (Louviers)"
+network = "Semo"
+source = "regional"
+dataset = "63ce63e875b5484b930b83b7"
+resource = 81338
+prefix = "louviers:"
+optional = true
+attribution = "Agglomération Seine-Eure (Semo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "DeepMob (Dieppe)"
+network = "DeepMob"
+source = "regional"
+dataset = "63fdc0169f43bbfe92318dd5"
+resource = 80680
+prefix = "dieppe:"
+optional = true
+attribution = "Dieppe-Maritime (DeepMob), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Astrobus (Lisieux)"
+network = "Astrobus"
+source = "regional"
+dataset = "66a0ad19939764ceea2ac82b"
+resource = 82140
+prefix = "lisieux:"
+optional = true
+attribution = "Lisieux Normandie (Astrobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Rezo'Bus (Bolbec)"
+network = "Rezo'Bus"
+source = "regional"
+dataset = "6197acd5243de76054d8648d"
+resource = 83783
+prefix = "bolbec:"
+optional = true
+attribution = "Caux Seine Agglo (Rezo'Bus), ODbL"
+
+[[pack.feed]]
+name = "Néva (Granville)"
+network = "Néva"
+source = "regional"
+dataset = "6787cc7c9e4b5b19e7d0e876"
+resource = 82721
+prefix = "granville:"
+optional = true
+attribution = "Granville, Terre et Mer (Néva), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ficibus (Fécamp)"
+network = "Ficibus"
+source = "regional"
+dataset = "66f6a275ab99f02749ce59f3"
+resource = 82311
+prefix = "fecamp:"
+optional = true
+attribution = "Fécamp Caux Littoral (Ficibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Némus (Flers)"
+network = "Némus"
+source = "regional"
+dataset = "65a7fe45b1b081e97eeaf308"
+resource = 83782
+prefix = "flers:"
+optional = true
+attribution = "Flers Agglo (Némus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Argentan Bus (Argentan)"
+network = "Argentan Bus"
+source = "regional"
+dataset = "66f680c6dc0a5b339ab8755f"
+resource = 82315
+prefix = "argentan:"
+optional = true
+attribution = "Argentan Intercom (Argentan Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Hobus (Honfleur)"
+network = "Hobus"
+source = "regional"
+dataset = "6780d441ff240aee47bd194f"
+resource = 82711
+prefix = "honfleur:"
+optional = true
+attribution = "Pays de Honfleur-Beuzeville (Hobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Vikibus (Yvetot)"
+network = "Vikibus"
+source = "regional"
+dataset = "669a23fad869acc2ee2b9588"
+resource = 81975
+prefix = "yvetot:"
+optional = true
+attribution = "Yvetot Normandie (Vikibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Cosibus (Coutances)"
+network = "Cosibus"
+source = "regional"
+dataset = "66f6a09f8a073faedda1e369"
+resource = 82312
+prefix = "coutances:"
+optional = true
+attribution = "Coutances Mer et Bocage (Cosibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "MOCA (Barentin)"
+network = "MOCA"
+source = "regional"
+dataset = "66f6ab6327261b88e3b36e33"
+resource = 82309
+prefix = "barentin:"
+optional = true
+attribution = "Caux-Austreberthe (MOCA), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "I'Bus (Bernay)"
+network = "I'Bus"
+source = "regional"
+dataset = "648b0a691678a3bfb2ebbe35"
+resource = 84161
+prefix = "bernay:"
+optional = true
+attribution = "Intercom Bernay Terres de Normandie (I'Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Bus (Pont-Audemer)"
+network = "Le Bus"
+source = "regional"
+dataset = "66f6a8e0e308c66a6e41e503"
+resource = 82310
+prefix = "pont-audemer:"
+optional = true
+attribution = "Pont-Audemer, Val de Risle (Le Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tiva (Vire)"
+network = "Tiva"
+source = "regional"
+dataset = "69370023d64be9613ce1da25"
+resource = 83846
+prefix = "vire:"
+optional = true
+attribution = "Intercom de la Vire au Noireau (Tiva), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navette du Mont-Saint-Michel (Pontorson)"
+network = "Navette du Mont-Saint-Michel"
+source = "regional"
+dataset = "691ae57155fa2d9d100fe1b4"
+resource = 83642
+prefix = "pontorson:"
+optional = true
+attribution = "Région Normandie (Navette du Mont-Saint-Michel), Licence Ouverte 2.0"
+
+# Pas de flux à part pour ces villes, ou sans licence (Caen) : l'agrégat de la Région les
+# publie sous Licence Ouverte. Il ne sert pas pour les autres : il lui manque parfois un
+# réseau entier (Le Havre au 12/01/2027).
+[[pack.feed]]
+name = "Twisto (Caen)"
+network = "Twisto"
+source = "regional"
+dataset = "5ced52ed8b4c4177b679d377"
+resource = 81942
+prefix = "caen:"
+agencies = ["Twisto*"]
+optional = true
+attribution = "Région Normandie, agrégat régional (Twisto), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Altobus (Alençon)"
+network = "Altobus"
+source = "regional"
+dataset = "5ced52ed8b4c4177b679d377"
+resource = 81942
+prefix = "alencon:"
+agencies = ["Altobus*"]
+optional = true
+attribution = "Région Normandie, agrégat régional (Altobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Bybus (Bayeux)"
+network = "Bybus"
+source = "regional"
+dataset = "5ced52ed8b4c4177b679d377"
+resource = 81942
+prefix = "bayeux:"
+agencies = ["Bybus*"]
+optional = true
+attribution = "Région Normandie, agrégat régional (Bybus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Bagnoles (Bagnoles-de-l'Orne)"
+network = "Bagnoles"
+source = "regional"
+dataset = "5ced52ed8b4c4177b679d377"
+resource = 81942
+prefix = "bagnoles-de-l-orne:"
+agencies = ["Bagnoles*"]
+optional = true
+attribution = "Région Normandie, agrégat régional (Bagnoles), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SLAM (Saint-Lô)"
+network = "SLAM"
+source = "regional"
+dataset = "5ced52ed8b4c4177b679d377"
+resource = 81942
+prefix = "saint-lo:"
+agencies = ["SLAM*"]
+optional = true
+attribution = "Région Normandie, agrégat régional (SLAM), Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-bfc"
-name = "Bourgogne-Franche-Comté (cars Mobigo de l'Yonne)"
+name = "Bourgogne-Franche-Comté (villes et cars Mobigo)"
 depends_on = ["fr-trains"]
 min_size_ratio = 0.25
 
+# Le flux régional réunit les cars des sept départements : ne pas ajouter en plus les
+# flux départementaux du même jeu, ils portent les mêmes courses.
 [[pack.feed]]
-name = "Mobigo Yonne"
+name = "Mobigo"
 network = "Mobigo"
 source = "regional"
 dataset = "5f2c9a79e4e713875a58be26"
-resource = 84072
+resource = 83931
+prefix = "mobigo:"
 coach = true
 attribution = "Région Bourgogne-Franche-Comté (Mobigo), Licence Ouverte 2.0"
 
+[[pack.feed]]
+name = "Divia (Dijon)"
+network = "Divia"
+source = "regional"
+dataset = "5d31d8b69ce2e703da90b699"
+resource = 80742
+prefix = "dijon:"
+optional = true
+attribution = "Dijon Métropole (Divia), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ginko (Besançon)"
+network = "Ginko"
+source = "regional"
+dataset = "5b5b090988ee385b10198107"
+resource = 80590
+prefix = "besancon:"
+optional = true
+attribution = "Grand Besançon Métropole (Ginko), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Optymo (Belfort)"
+network = "Optymo"
+source = "regional"
+dataset = "5b11435b88ee387a7f45434c"
+resource = 79374
+prefix = "belfort:"
+optional = true
+attribution = "Grand Belfort (Optymo), ODbL"
+
+[[pack.feed]]
+name = "Évolity (Montbéliard)"
+network = "Évolity"
+source = "regional"
+dataset = "5e5e62548b4c415ab68ec380"
+resource = 81944
+prefix = "montbeliard:"
+optional = true
+attribution = "Pays de Montbéliard (Évolity), ODbL"
+
+[[pack.feed]]
+name = "Zoom (Chalon-sur-Saône)"
+network = "Zoom"
+source = "regional"
+dataset = "61127204f7722f5b42a70586"
+resource = 82664
+prefix = "chalon-sur-saone:"
+optional = true
+attribution = "Grand Chalon (Zoom), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tréma (Mâcon)"
+network = "Tréma"
+source = "regional"
+dataset = "5c0f8c7e634f41201cf158a6"
+resource = 84156
+prefix = "macon:"
+optional = true
+attribution = "Mâconnais Beaujolais (Tréma), ODbL"
+
+[[pack.feed]]
+name = "Léo (Auxerre)"
+network = "Léo"
+source = "regional"
+dataset = "5bec4c588b4c4165a5e3d43d"
+resource = 78934
+prefix = "auxerre:"
+optional = true
+attribution = "Communauté de l'Auxerrois (Léo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tanéo (Nevers)"
+network = "Tanéo"
+source = "regional"
+dataset = "5b0ffbe888ee3873de5d2fc8"
+resource = 81227
+prefix = "nevers:"
+optional = true
+attribution = "Nevers Agglomération (Tanéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Intercom (Sens)"
+network = "Intercom"
+source = "regional"
+dataset = "66794be70cbcd135b68c0282"
+resource = 81898
+prefix = "sens:"
+optional = true
+attribution = "Grand Sénonais (Intercom), ODbL"
+
+[[pack.feed]]
+name = "MonRézo (Le Creusot, Montceau)"
+network = "MonRézo"
+source = "regional"
+dataset = "5d14f47a634f4155ae63a796"
+resource = 82999
+prefix = "le-creusot-montceau:"
+optional = true
+attribution = "Creusot Montceau (MonRézo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Grandole Mobilités (Dole)"
+network = "Grandole Mobilités"
+source = "regional"
+dataset = "5e2087978b4c41738e555328"
+resource = 81254
+prefix = "dole:"
+optional = true
+attribution = "Grand Dole (Grandole Mobilités), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Côte&Bus (Beaune)"
+network = "Côte&Bus"
+source = "regional"
+dataset = "5bf52498634f410a498457b6"
+resource = 82660
+prefix = "beaune:"
+optional = true
+attribution = "Beaune Côte et Sud (Côte&Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Moova (Vesoul)"
+network = "Moova"
+source = "regional"
+dataset = "5cdac0058b4c4107cf50adaa"
+resource = 81222
+prefix = "vesoul:"
+optional = true
+attribution = "Agglomération de Vesoul (Moova), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "ECLA Mobilité (Lons-le-Saunier)"
+network = "ECLA Mobilité"
+source = "regional"
+dataset = "670f89d5f59a60474d3d7ecd"
+resource = 82415
+prefix = "lons-le-saunier:"
+optional = true
+attribution = "Espace communautaire Lons Agglomération (ECLA Mobilité), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Papillon (Cosne-Cours-sur-Loire)"
+network = "Papillon"
+source = "regional"
+dataset = "698db559cc87c3cf7bded873"
+resource = 83859
+prefix = "cosne-cours-sur-loire:"
+optional = true
+attribution = "Cœur de Loire (Papillon), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ça roule (Autun)"
+network = "Ça roule"
+source = "regional"
+dataset = "60d03cf9a14cb33ff81682a2"
+resource = 83383
+prefix = "autun:"
+optional = true
+attribution = "Grand Autunois Morvan (Ça roule), ODbL"
+
+[[pack.feed]]
+name = "PLM (Paray-le-Monial)"
+network = "PLM"
+source = "regional"
+dataset = "6aa9446178ca04675cf33d92"
+resource = 84245
+prefix = "paray-le-monial:"
+optional = true
+attribution = "Grand Charolais (PLM), Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-ges"
-name = "Grand Est (cars Marne et Aube, Reims, Troyes, Châlons, Épernay)"
+name = "Grand Est (villes et cars Fluo)"
 depends_on = ["fr-trains"]
 min_size_ratio = 0.25
 
 [[pack.feed]]
-name = "Fluo Marne"
+name = "Fluo"
 network = "Fluo"
 source = "regional"
-dataset = "63b4c3d2998fd84635a80dc8"
-resource = 80421
-prefix = "fluo51:"
-coach = true
-attribution = "Région Grand Est (Fluo), Licence Ouverte 2.0"
-
-[[pack.feed]]
-name = "Fluo Aube"
-network = "Fluo"
-source = "regional"
-dataset = "63b4c3d25a09dd67fc9dde9b"
-resource = 80415
-prefix = "fluo10:"
+dataset = "69174dc1b9e078a6679087b4"
+resource = 83635
+prefix = "fluo:"
 coach = true
 attribution = "Région Grand Est (Fluo), Licence Ouverte 2.0"
 
@@ -377,3 +1240,343 @@ optional = true
 # Une école par ligne : un nom de village en quatre lettres, ou « F_ » et deux lettres.
 school = ["BACO", "COND", "DAMP", "JALO", "LVEU", "MATO", "SARR", "SOMM", "SOUD", "VRAU", "F_??"]
 attribution = "Fluo Grand Est (SITAC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "CTS (Strasbourg)"
+network = "CTS"
+source = "regional"
+dataset = "5ae1715488ee384c8ba0342b"
+resource = 79220
+prefix = "strasbourg:"
+optional = true
+attribution = "Eurométropole de Strasbourg (CTS), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Stan (Nancy)"
+network = "Stan"
+source = "regional"
+dataset = "63b4c3d2d7857ab0c49dde9a"
+resource = 83710
+prefix = "nancy:"
+optional = true
+attribution = "Métropole du Grand Nancy (Stan), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SUB (Nancy, périphérie)"
+network = "SUB"
+source = "regional"
+dataset = "63b4c3d300fbf8e5ed9dde9d"
+resource = 80431
+prefix = "nancy-peripherie:"
+optional = true
+attribution = "Multipôle Nancy Sud Lorraine (SUB), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Met' (Metz)"
+network = "Le Met'"
+source = "regional"
+dataset = "546609c1c751df1a6f6c8d07"
+resource = 80725
+prefix = "metz:"
+optional = true
+attribution = "Metz Métropole (Le Met'), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Soléa (Mulhouse)"
+network = "Soléa"
+source = "regional"
+dataset = "63b4c3d300fbf8e5ed9dde9e"
+resource = 80787
+prefix = "mulhouse:"
+optional = true
+attribution = "Mulhouse Alsace Agglomération (Soléa), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TeMo'b (Thionville)"
+network = "TeMo'b"
+source = "regional"
+dataset = "63b4c3d106d317f5caa80dca"
+resource = 80459
+prefix = "thionville:"
+optional = true
+attribution = "Thionville Fensch (TeMo'b), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Trace (Colmar)"
+network = "Trace"
+source = "regional"
+dataset = "63b4c3d206d317f5caa80dce"
+resource = 80479
+prefix = "colmar:"
+optional = true
+attribution = "Colmar Agglomération (Trace), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TAC (Charleville-Mézières)"
+network = "TAC"
+source = "regional"
+dataset = "63b4c3d206d317f5caa80dcd"
+resource = 80451
+prefix = "charleville-mezieres:"
+optional = true
+attribution = "Ardenne Métropole (TAC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Imagine (Épinal)"
+network = "Imagine"
+source = "regional"
+dataset = "63b4c3d2998fd84635a80dcb"
+resource = 80461
+prefix = "epinal:"
+optional = true
+attribution = "Agglomération d'Épinal (Imagine), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ritmo (Haguenau)"
+network = "Ritmo"
+source = "regional"
+dataset = "63b4c3d2d7857ab0c49dde9c"
+resource = 80449
+prefix = "haguenau:"
+optional = true
+attribution = "Agglomération de Haguenau (Ritmo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Distribus (Saint-Louis)"
+network = "Distribus"
+source = "regional"
+dataset = "63b4c3d22989785f7e9dde9d"
+resource = 80437
+prefix = "saint-louis:"
+optional = true
+attribution = "Saint-Louis Agglomération (Distribus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Forbus (Forbach)"
+network = "Forbus"
+source = "regional"
+dataset = "63b4c3d255130e7bb19dde9a"
+resource = 80467
+prefix = "forbach:"
+optional = true
+attribution = "Forbach Porte de France (Forbus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Cabus (Sarreguemines)"
+network = "Cabus"
+source = "regional"
+dataset = "63b4c3d25e8da006139dde9a"
+resource = 80469
+prefix = "sarreguemines:"
+optional = true
+attribution = "Sarreguemines Confluences (Cabus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TGL (Longwy)"
+network = "TGL"
+source = "regional"
+dataset = "664f4eefa1d5dcbfa43655d9"
+resource = 84148
+prefix = "longwy:"
+optional = true
+attribution = "Grand Longwy (TGL), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sylvia (Saint-Dié-des-Vosges)"
+network = "Sylvia"
+source = "regional"
+dataset = "63b4c3d355130e7bb19dde9d"
+resource = 80453
+prefix = "saint-die-des-vosges:"
+optional = true
+attribution = "Saint-Dié-des-Vosges (Sylvia), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transavold (Saint-Avold)"
+network = "Transavold"
+source = "regional"
+dataset = "63b4c3d25a09dd67fc9dde9a"
+resource = 82413
+prefix = "saint-avold:"
+optional = true
+attribution = "Saint-Avold Synergie (Transavold), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ticéa (Saint-Dizier)"
+network = "Ticéa"
+source = "regional"
+dataset = "63b4c3d274694a83b49dde9c"
+resource = 80477
+prefix = "saint-dizier:"
+optional = true
+attribution = "Saint-Dizier Der et Vallées (Ticéa), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Rézo (Verdun)"
+network = "Rézo"
+source = "regional"
+dataset = "63b4c3d255130e7bb19dde9c"
+resource = 80772
+prefix = "verdun:"
+optional = true
+attribution = "Grand Verdun (Rézo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUB (Bar-le-Duc)"
+network = "TUB"
+source = "regional"
+dataset = "63b4c3d35e8da006139dde9d"
+resource = 80441
+prefix = "bar-le-duc:"
+optional = true
+attribution = "Bar-le-Duc Sud Meuse (TUB), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Elsa (Sélestat)"
+network = "Elsa"
+source = "regional"
+dataset = "63b4c3d35a09dd67fc9dde9e"
+resource = 80401
+prefix = "selestat:"
+optional = true
+attribution = "Communauté de Sélestat (Elsa), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Pass'O (Obernai)"
+network = "Pass'O"
+source = "regional"
+dataset = "63b4c3d106d317f5caa80dc9"
+resource = 80439
+prefix = "obernai:"
+optional = true
+attribution = "Pays de Sainte-Odile (Pass'O), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Colibri (Toul)"
+network = "Colibri"
+source = "regional"
+dataset = "63b4c3d25c38a3ee979dde9c"
+resource = 80463
+prefix = "toul:"
+optional = true
+attribution = "Terres Touloises (Colibri), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Bus (Pont-à-Mousson)"
+network = "Le Bus"
+source = "regional"
+dataset = "63b4c3d2998fd84635a80dca"
+resource = 80465
+prefix = "pont-a-mousson:"
+optional = true
+attribution = "Bassin de Pont-à-Mousson (Le Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Sit (Pompey)"
+network = "Le Sit"
+source = "regional"
+dataset = "63b4c3d25e8da006139dde9b"
+resource = 80475
+prefix = "pompey:"
+optional = true
+attribution = "Bassin de Pompey (Le Sit), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "T'MM (Neuves-Maisons)"
+network = "T'MM"
+source = "regional"
+dataset = "63b4c3d22989785f7e9dde9c"
+resource = 82388
+prefix = "neuves-maisons:"
+optional = true
+attribution = "Moselle et Madon (T'MM), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navette Sel et Vermois (Dombasle-sur-Meurthe)"
+network = "Navette Sel et Vermois"
+source = "regional"
+dataset = "63b4c3d206d317f5caa80dcc"
+resource = 82907
+prefix = "dombasle-sur-meurthe:"
+optional = true
+attribution = "Pays du Sel et du Vermois (Navette Sel et Vermois), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Lunéo (Lunéville)"
+network = "Lunéo"
+source = "regional"
+dataset = "5f96eb173872ca11a2acda3b"
+resource = 83509
+prefix = "luneville:"
+optional = true
+attribution = "Lunéville à Baccarat (Lunéo), ODbL"
+
+[[pack.feed]]
+name = "Le Fil (Briey)"
+network = "Le Fil"
+source = "regional"
+dataset = "63b4c3d25a09dd67fc9dde9d"
+resource = 80445
+prefix = "briey:"
+optional = true
+attribution = "Orne Lorraine Confluences (Le Fil), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Isibus (Sarrebourg)"
+network = "Isibus"
+source = "regional"
+dataset = "63b4c3d255130e7bb19dde9b"
+resource = 80447
+prefix = "sarrebourg:"
+optional = true
+attribution = "Sarrebourg Moselle Sud (Isibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Riv'Connect (Maizières-lès-Metz)"
+network = "Riv'Connect"
+source = "regional"
+dataset = "68774bead800132d17a4e0d9"
+resource = 83277
+prefix = "maizieres-les-metz:"
+optional = true
+attribution = "Rives de Moselle (Riv'Connect), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Cmonbus (Chaumont)"
+network = "Cmonbus"
+source = "regional"
+dataset = "63b4c3d22989785f7e9dde9a"
+resource = 80410
+prefix = "chaumont:"
+optional = true
+attribution = "Agglomération de Chaumont (Cmonbus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Linggo (Langres)"
+network = "Linggo"
+source = "regional"
+dataset = "63b4c3d25c38a3ee979dde9b"
+resource = 80403
+prefix = "langres:"
+optional = true
+attribution = "Grand Langres (Linggo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUM (Sainte-Menehould)"
+network = "TUM"
+source = "regional"
+dataset = "63b4c3d25a09dd67fc9dde9c"
+resource = 80471
+prefix = "sainte-menehould:"
+optional = true
+attribution = "Argonne Champenoise (TUM), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Neobus (Neufchâteau)"
+network = "Neobus"
+source = "regional"
+dataset = "6336e373c213575294234b26"
+resource = 79814
+prefix = "neufchateau:"
+optional = true
+attribution = "Ouest Vosgien (Neobus), Licence Ouverte 2.0"

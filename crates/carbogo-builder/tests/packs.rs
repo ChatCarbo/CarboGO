@@ -273,14 +273,14 @@ fn trains_et_cars() {
         ]
     );
 
-    // Centre : autocars et bus, identifiants préfixés, circuit scolaire marqué.
+    // Centre : autocars et bus, identifiants préfixés, circuit scolaire retiré.
     let db = Connection::open(out.join("network-cvl.sqlite")).unwrap();
     assert_eq!(
         rows(
             &db,
-            "SELECT line_id, mode, network, school FROM lines ORDER BY line_id"
+            "SELECT line_id, mode, network FROM lines ORDER BY line_id"
         ),
-        ["R:L1|8|Rémi|0", "R:L300|8|Rémi|1", "filibus:A|4|Filibus|0"]
+        ["R:L1|8|Rémi", "filibus:A|4|Filibus"]
     );
 
     // Manifeste : fichiers présents, empreintes justes, sources citées.
@@ -355,10 +355,129 @@ fn types_etendus_scolaire_et_a_la_demande() {
     assert_eq!(
         rows(
             &db,
-            "SELECT short_name, mode, school, reservation FROM lines
+            "SELECT short_name, mode, reservation FROM lines
              WHERE network = 'Filibus' ORDER BY line_id"
         ),
-        ["501|4|0|0", "515|4|1|0", "807|4|0|1"]
+        ["501|4|0", "807|4|1"]
+    );
+}
+
+/// Un lycée pour terminus ne fait pas un circuit scolaire : l'offre décide.
+#[test]
+fn terminus_au_lycee() {
+    let d = setup();
+    let at: &[&str] = &["1", "2"];
+    let ids: Vec<String> = (0..7).map(|i| format!("c{i}")).collect();
+    let mut trips = vec![("a", "A", "", at), ("b", "B", "", at)];
+    trips.extend(ids.iter().map(|i| (i.as_str(), "C", "", at)));
+    let dir = d.path().join("filibus");
+    feed(
+        &dir,
+        "20270601",
+        &[
+            ("1", "Forum", 48.4440, 1.4900),
+            ("2", "Madeleine", 48.4500, 1.5200),
+        ],
+        &[
+            ("A", "A", "Gare - Lycée Monnet", 0),
+            ("B", "B", "Gare - Lycée Fulbert", 3),
+            ("C", "C", "Gare - Collège Moulin", 3),
+        ],
+        &trips,
+    );
+    // B ne roule qu'en semaine, et peu ; A roule le week-end ; C souvent, en semaine.
+    std::fs::write(
+        dir.join("calendar.txt"),
+        "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n\
+         S,1,1,1,1,1,0,0,20261201,20270601\nT,1,1,1,1,1,1,0,20261201,20270601\n",
+    )
+    .unwrap();
+    let t = std::fs::read_to_string(dir.join("trips.txt")).unwrap();
+    std::fs::write(dir.join("trips.txt"), t.replace("A,S,a", "A,T,a")).unwrap();
+    pack(d.path(), day(0), false).unwrap();
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name FROM lines WHERE network = 'Filibus' ORDER BY line_id"
+        ),
+        ["A", "C"]
+    );
+    let report = std::fs::read_to_string(d.path().join("out/rapport.md")).unwrap();
+    assert!(report.contains("Filibus B (Gare - Lycée Fulbert)"));
+}
+
+/// Une zone sans position ou un arrêt inconnu ne coûte plus le paquet entier.
+#[test]
+fn arrets_mal_renseignes() {
+    let d = setup();
+    let dir = d.path().join("filibus");
+    std::fs::write(
+        dir.join("stops.txt"),
+        "stop_id,stop_name,stop_lat,stop_lon,parent_station\n\
+         Z,Forum,,,\n1,Forum,48.4440,1.4900,Z\n2,Madeleine,48.4500,1.5200,\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("trips.txt"),
+        "route_id,service_id,trip_id\nA,S,1\nA,S,2\n",
+    )
+    .unwrap();
+    let st = dir.join("stop_times.txt");
+    let t = std::fs::read_to_string(&st).unwrap();
+    std::fs::write(
+        &st,
+        t + "2,09:00:00,09:00:00,1,0\n2,10:00:00,10:00:00,INCONNU,1\n",
+    )
+    .unwrap();
+    let r = pack(d.path(), day(0), false).unwrap();
+    assert_eq!(r.alerts, Vec::<String>::new());
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT name, CAST(round(lat * 1000) AS INTEGER) FROM stations
+             WHERE stop_id LIKE 'filibus:%' ORDER BY name"
+        ),
+        ["Forum|48444", "Madeleine|48450"]
+    );
+}
+
+/// D'un agrégat régional, on ne prend que les exploitants demandés.
+#[test]
+fn agregat_filtre_par_exploitant() {
+    let d = setup();
+    let dir = d.path().join("filibus");
+    std::fs::write(
+        dir.join("agency.txt"),
+        "agency_id,agency_name\nX,Altobus (Alençon)\nY,Nomad Train\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("routes.txt"),
+        "route_id,agency_id,route_short_name,route_long_name,route_type\n\
+         T,Y,TER,Caen - Alençon,2\nA,X,A,Forum - Madeleine,3\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("trips.txt"),
+        "route_id,service_id,trip_id\nT,S,9\nA,S,1\n",
+    )
+    .unwrap();
+    let regions = REGIONS.replace(
+        "file = \"filibus\"",
+        "file = \"filibus\"\nagencies = [\"Altobus*\"]",
+    );
+    std::fs::write(d.path().join("regions.toml"), regions).unwrap();
+    let r = pack(d.path(), day(0), false).unwrap();
+    assert_eq!(r.alerts, Vec::<String>::new());
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT line_id, mode FROM lines WHERE network = 'Filibus'"
+        ),
+        ["filibus:A|4"]
     );
 }
 
@@ -380,7 +499,7 @@ fn flux_secondaire_absent_ou_court() {
         r.alerts
     );
     let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
-    assert_eq!(rows(&db, "SELECT COUNT(*) FROM lines"), ["2"]);
+    assert_eq!(rows(&db, "SELECT COUNT(*) FROM lines"), ["1"]);
 }
 
 #[test]

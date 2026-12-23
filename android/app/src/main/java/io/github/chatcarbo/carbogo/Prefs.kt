@@ -76,11 +76,6 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("regions", null).orEmpty().toSet()
         set(v) = sp.edit().putStringSet("regions", v).apply()
 
-    /** Proposer aussi les lignes surtout scolaires des régions (non par défaut : elles ne roulent pas pendant les vacances). */
-    var schoolLines: Boolean
-        get() = sp.getBoolean("school_lines", false)
-        set(v) = sp.edit().putBoolean("school_lines", v).apply()
-
     /** Proposer aussi les TGV et OUIGO (non par défaut : ils se paient et se réservent à part). */
     var tgv: Boolean
         get() = sp.getBoolean("tgv", false)

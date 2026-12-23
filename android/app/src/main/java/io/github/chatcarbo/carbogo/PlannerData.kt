@@ -61,7 +61,6 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     dataLast = manifest?.base?.lastDay,
                     regions = regions,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
-                    schoolLines = prefs.schoolLines,
                     tgv = prefs.tgv,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
@@ -197,11 +196,6 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             applyDataUpdate(if (on) "Région ajoutée" else "Région retirée")
         }
-    }
-
-    fun setSchoolLines(on: Boolean) {
-        prefs.schoolLines = on
-        state.update { it.copy(schoolLines = on) }
     }
 
     fun setTgv(on: Boolean) {
