@@ -68,7 +68,7 @@ pub struct Model {
     /// Courses GTFS d'origine de chaque course du paquet (dans l'ordre des courses
     /// du paquet) : (`trip_id` GTFS, jours de service dans la fenêtre).
     pub trip_sources: Vec<Vec<(String, u32)>>,
-    /// Numéros des trains TER et Intercités : (rang de la course dans le paquet, jours,
+    /// Numéros des trains TER, Intercités et TGV : (rang de la course dans le paquet, jours,
     /// numéro). Un même train a le même numéro chez IDFM et chez SNCF.
     pub train_numbers: Vec<(u32, u32, String)>,
     /// Position moyenne des quais (ou arrêts) de chaque ligne dans les gares ferrées,
@@ -103,7 +103,7 @@ pub struct Stats {
     pub trips_rejected_frequencies: usize,
     /// Courses écartées : elles desservent un arrêt sans coordonnées valides.
     pub trips_rejected_coords: usize,
-    /// Courses écartées parce que leur produit n'entre pas dans le paquet (TGV, trains
+    /// Courses écartées parce que leur produit n'entre pas dans le paquet (ICE, trains
     /// de nuit…), par produit SNCF.
     pub excluded_products: BTreeMap<String, usize>,
     /// Courses de la fenêtre hors du périmètre géographique du paquet.
@@ -328,17 +328,18 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
 
     // 3 bis. Lignes des autres sources : une par ligne GTFS et par mode, seulement si
     // elle circule dans la fenêtre.
-    let mut used: Vec<(u32, Mode)> = trips
-        .iter()
-        .map(|t| (t.route, t.mode))
-        .filter(|k| !line_of.contains_key(k))
-        .collect();
-    used.sort_unstable();
-    used.dedup();
-    for (route, mode) in used {
+    // Avec un de ses arrêts, qui donne le produit SNCF (TGV INOUI ou OUIGO).
+    let mut used: BTreeMap<(u32, Mode), u32> = BTreeMap::new();
+    for t in &trips {
+        if !line_of.contains_key(&(t.route, t.mode)) {
+            used.entry((t.route, t.mode)).or_insert(t.stops[0]);
+        }
+    }
+    for ((route, mode), stop) in used {
         let r = &g.routes[route as usize];
+        let product = sncf_product(&g.stops[stop as usize].id);
         line_of.insert((route, mode), lines.len() as u32);
-        lines.push(outer_line(route, r, mode, agency_of(r)));
+        lines.push(outer_line(route, r, mode, product, agency_of(r)));
     }
     for t in &mut trips {
         t.line = line_of[&(t.route, t.mode)];
@@ -548,12 +549,13 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
 }
 
 /// Ligne d'une source autre qu'IDFM.
-fn outer_line(route: u32, r: &Route, mode: Mode, agency: String) -> Line {
+fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: String) -> Line {
     let sncf = r.source == SourceKind::Sncf;
-    // Les cars d'une ligne TER forment une ligne à part ; l'identifiant ne dépend pas
+    // Les cars d'une ligne TER et les TGV forment une ligne à part ; l'identifiant ne dépend pas
     // de ce qui circule cette semaine-là, pour rester stable d'un paquet à l'autre.
     let line_id = match mode {
         Mode::Autocar if sncf => format!("{}#car", r.id),
+        Mode::Tgv => format!("{}#tgv", r.id),
         _ => r.id.clone(),
     };
     // SNCF nomme « INCONNU » les lignes sans nom, et numérote les Intercités (« 560A »)
@@ -561,6 +563,7 @@ fn outer_line(route: u32, r: &Route, mode: Mode, agency: String) -> Line {
     let known = |s: &str| !s.is_empty() && s != "INCONNU";
     let short_name = match mode {
         Mode::Intercites => "Intercités".to_string(),
+        Mode::Tgv => product.unwrap_or("TGV").to_string(),
         _ if sncf && !known(&r.short_name) => "TER".to_string(),
         _ => r.short_name.clone(),
     };
@@ -574,16 +577,22 @@ fn outer_line(route: u32, r: &Route, mode: Mode, agency: String) -> Line {
         short_name,
         long_name,
         mode,
-        color: r.color,
+        // SNCF ne donne pas de couleur à ses TGV : grise, la ligne se perdrait sur la carte.
+        color: match (mode, product) {
+            (Mode::Tgv, Some("OUIGO")) => 0xD6006D,
+            (Mode::Tgv, _) => 0x9B2743,
+            _ => r.color,
+        },
         text_color: r.text_color,
         replacement: false,
         agency,
         network: match mode {
             Mode::Intercites => "Intercités".to_string(),
+            Mode::Tgv => product.unwrap_or("TGV").to_string(),
             _ => r.network.clone(),
         },
         school: r.school,
-        reservation: r.reservation,
+        reservation: r.reservation || mode == Mode::Tgv,
     }
 }
 

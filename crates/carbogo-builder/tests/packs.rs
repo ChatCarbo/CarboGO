@@ -70,6 +70,7 @@ const REGIONS: &str = r#"
 id = "fr-trains"
 name = "Trains"
 departments = ["28", "75"]
+national = ["OUIGO"]
 [[pack.feed]]
 name = "SNCF"
 network = "TER"
@@ -105,6 +106,11 @@ const CAR_CH: &str = "StopPoint:OCECar TER-87394007";
 const CAR_PM: &str = "StopPoint:OCECar TER-87391003";
 const TGV_CH: &str = "StopPoint:OCETGV INOUI-87394007";
 const TGV_PM: &str = "StopPoint:OCETGV INOUI-87391003";
+const OUIGO_PM: &str = "StopPoint:OCEOUIGO-87391003";
+const OUIGO_LY: &str = "StopPoint:OCEOUIGO-87722025";
+const TGV_LY: &str = "StopPoint:OCETGV INOUI-87722025";
+const ICE_CH: &str = "StopPoint:OCEICE-87394007";
+const ICE_PM: &str = "StopPoint:OCEICE-87391003";
 const IC_PM: &str = "StopPoint:OCEINTERCITES-87391003";
 const IC_CH: &str = "StopPoint:OCEINTERCITES-87394007";
 const TER_LY: &str = "StopPoint:OCETrain TER-87722025";
@@ -126,6 +132,11 @@ fn setup() -> tempfile::TempDir {
             (CAR_PM, "Paris Montparnasse", pm.0, pm.1),
             (TGV_PM, "Paris Montparnasse", pm.0, pm.1),
             (IC_PM, "Paris Montparnasse", pm.0, pm.1),
+            (ICE_CH, "Chartres", ch.0, ch.1),
+            (ICE_PM, "Paris Montparnasse", pm.0, pm.1),
+            (OUIGO_PM, "Paris Montparnasse", pm.0, pm.1),
+            (OUIGO_LY, "Lyon", 45.7606, 4.8594),
+            (TGV_LY, "Lyon", 45.7606, 4.8594),
             (TER_LY, "Lyon", 45.7606, 4.8594),
             (TER_VI, "Vienne", 45.5215, 4.8742),
         ],
@@ -133,6 +144,8 @@ fn setup() -> tempfile::TempDir {
             ("L1", "P13", "Paris - Chartres", 2),
             ("L2", "INCONNU", " -", 2),
             ("L3", "560A", "Paris - Brive", 2),
+            ("L4", "633D", "Paris - Lyon", 2),
+            ("L5", "601A", "Paris - Lyon TGV", 2),
         ],
         &[
             ("t1", "L1", "862400", &[TER_CH, TER_PM]),
@@ -141,6 +154,10 @@ fn setup() -> tempfile::TempDir {
             ("t4", "L2", "862402", &[TER_CH, TER_PM]),
             ("t5", "L3", "3600", &[IC_PM, IC_CH]),
             ("t6", "L1", "886000", &[TER_LY, TER_VI]),
+            // Un seul arrêt dans le Bassin : gardé pour OUIGO, déclaré « national ».
+            ("t7", "L4", "7800", &[OUIGO_PM, OUIGO_LY]),
+            ("t8", "L5", "6600", &[TGV_PM, TGV_LY]),
+            ("t9", "L2", "9550", &[ICE_CH, ICE_PM]),
         ],
     );
     feed(
@@ -220,7 +237,7 @@ fn trains_et_cars() {
     assert_eq!(r.alerts, Vec::<String>::new());
     let out = d.path().join("out");
 
-    // Trains : TGV et course hors du Bassin écartés, le car TER est une ligne à part.
+    // Trains : ICE et courses hors du Bassin écartés, TGV à réservation, le car TER est une ligne à part.
     let db = Connection::open(out.join("network-trains.sqlite")).unwrap();
     assert_eq!(
         rows(
@@ -231,12 +248,14 @@ fn trains_et_cars() {
             "L1|P13|Paris - Chartres|6|TER|0",
             "L1#car|P13|Paris - Chartres|8|TER|0",
             "L2|TER||6|TER|0",
+            "L2#tgv|TGV INOUI||9|TGV INOUI|1",
             "L3|Intercités|Paris - Brive|7|Intercités|1",
+            "L4#tgv|OUIGO|Paris - Lyon|9|OUIGO|1",
         ]
     );
     assert_eq!(
         rows(&db, "SELECT name, navigo FROM stations ORDER BY name"),
-        ["Chartres|0", "Paris Montparnasse|0"]
+        ["Chartres|0", "Lyon|0", "Paris Montparnasse|0"]
     );
     // Les quatorze jours, pour chaque train ; un car typé « Rail » garde son numéro.
     assert_eq!(
@@ -244,7 +263,14 @@ fn trains_et_cars() {
             &db,
             "SELECT number, days FROM train_numbers ORDER BY number"
         ),
-        ["3600|16383", "39000|16383", "862400|16383", "862402|16383"]
+        [
+            "3600|16383",
+            "39000|16383",
+            "7800|16383",
+            "8400|16383",
+            "862400|16383",
+            "862402|16383"
+        ]
     );
 
     // Centre : autocars et bus, identifiants préfixés, circuit scolaire marqué.

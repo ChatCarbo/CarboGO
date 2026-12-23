@@ -22,6 +22,7 @@ pub struct Co2Factors {
     /// TER, avec la part de lignes non électrifiées : bien plus que le RER.
     pub ter: f64,
     pub intercites: f64,
+    pub tgv: f64,
     /// Autocar interurbain thermique.
     pub coach: f64,
     /// Vélo personnel et Vélib mécanique (fabrication seule).
@@ -45,6 +46,7 @@ impl Default for Co2Factors {
             bus: 122.0,
             ter: 27.69,
             intercites: 8.98,
+            tgv: 2.93,
             coach: 37.56,
             bike: 0.17,
             ebike: 11.0,
@@ -66,6 +68,7 @@ impl Co2Factors {
                 "bus" => &mut self.bus,
                 "ter" => &mut self.ter,
                 "intercites" => &mut self.intercites,
+                "tgv" => &mut self.tgv,
                 "coach" => &mut self.coach,
                 "bike" => &mut self.bike,
                 "ebike" => &mut self.ebike,
@@ -89,6 +92,7 @@ impl Co2Factors {
             Mode::Ter => self.ter,
             Mode::Intercites => self.intercites,
             Mode::Autocar => self.coach,
+            Mode::Tgv => self.tgv,
             Mode::Tram | Mode::Cable => self.tram,
             Mode::Bus => self.bus,
         }

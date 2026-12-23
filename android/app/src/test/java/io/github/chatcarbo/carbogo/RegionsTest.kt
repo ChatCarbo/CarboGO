@@ -4,11 +4,15 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.chatcarbo.carbogo.ui.CarboApp
@@ -184,5 +188,34 @@ class RegionsTest {
         vm.showNextTrip()
         waitFor("trajets du jour") { !s().searching && s().plans.isNotEmpty() }
         assertFalse(s().arriveBy)
+
+        // TGV et OUIGO : écartés par défaut, proposés d'un geste, avec la réservation.
+        val withTgv = { s().plans.indexOfFirst { p -> p.legs.any { it.line?.let(s().lines::get)?.mode == MODE_TGV } } }
+        vm.setWhen(monday, 16 * 60 + 30)
+        waitFor("trajets sans TGV") { !s().searching && !s().searchingNext }
+        assertEquals(-1, withTgv())
+        assertTrue(s().tgvLeftOut)
+        vm.setWhen(monday, 21 * 60 + 35)
+        waitFor("plus de trajet") { !s().searching && !s().searchingNext }
+        shot("7-offre-tgv")
+        rule.onNodeWithText("Chercher aussi en TGV et OUIGO").performScrollTo().performClick()
+        waitFor("recherche avec TGV") { s().tgv && !s().searching && !s().searchingNext }
+        vm.setWhen(monday, 16 * 60 + 30)
+        waitFor("trajets en TGV") { !s().searching && withTgv() >= 0 }
+        shot("8-trajets-tgv")
+        vm.select(withTgv())
+        waitFor("détail du TGV") { s().screen == Screen.DETAIL }
+        rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Réserver sur SNCF Connect"))
+        shot("9-detail-tgv")
+
+        // Hors des cinq régions : Paris – Lyon direct.
+        val paris = find("Gare de Lyon")
+        val lyon = find("Lyon Part Dieu")
+        vm.startSearch(Field.FROM)
+        vm.choose(paris)
+        vm.choose(lyon)
+        vm.setWhen(monday, 8 * 60)
+        waitFor("Paris - Lyon") { !s().searching && s().plans.isNotEmpty() }
+        assertTrue(s().plans.any { p -> p.transfers == 0u && p.arrive - p.depart < 150u && p.legs.any { it.line?.let(s().lines::get)?.mode == MODE_TGV } })
     }
 }

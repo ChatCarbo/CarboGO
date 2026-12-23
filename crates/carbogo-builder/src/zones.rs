@@ -4,6 +4,7 @@
 //! france-geojson, simplifié à environ 400 m : bien assez pour décider si un train
 //! dessert une région. Il ne contient que les départements du Grand Bassin Parisien.
 
+use crate::classify::sncf_product;
 use crate::gtfs::Gtfs;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -44,8 +45,9 @@ fn in_ring(ring: &[(f64, f64)], lat: f64, lon: f64) -> bool {
 }
 
 /// Marque hors périmètre les courses qui ont moins de deux arrêts dans les
-/// départements donnés. Les courses gardées le sont en entier.
-pub fn exclude_outside(g: &mut Gtfs, codes: &[String]) {
+/// départements donnés, sauf celles des produits SNCF `national`. Les courses gardées le
+/// sont en entier.
+pub fn exclude_outside(g: &mut Gtfs, codes: &[String], national: &[String]) {
     if codes.is_empty() {
         return;
     }
@@ -55,9 +57,15 @@ pub fn exclude_outside(g: &mut Gtfs, codes: &[String]) {
         .iter()
         .map(|s| s.has_coords() && zones.iter().any(|z| z.contains(s.lat, s.lon)))
         .collect();
+    let everywhere: Vec<bool> = g
+        .stops
+        .iter()
+        .map(|s| sncf_product(&s.id).is_some_and(|p| national.iter().any(|n| n == p)))
+        .collect();
     let mut count = vec![0u32; g.trips.len()];
     for st in &g.stop_times {
-        count[st.trip as usize] += inside[st.stop as usize] as u32;
+        let stop = st.stop as usize;
+        count[st.trip as usize] += (inside[stop] || everywhere[stop]) as u32;
     }
     g.outside_trip = count.iter().map(|&n| n < 2).collect();
 }
