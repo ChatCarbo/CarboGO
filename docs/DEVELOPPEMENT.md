@@ -164,15 +164,17 @@ Actions, artefact `apk`).
 ## Version signée
 
 Le workflow **Version signée** ([`version.yml`](../.github/workflows/version.yml)) construit
-les APK de release, les ouvre sur un émulateur avec une clé jetable, puis attend un accord
-avant de les signer avec la vraie clé et de préparer un **brouillon** de release. Rien n'est
-public tant que le brouillon n'est pas publié à la main.
+l'app au format Google Play (AAB), ouvre le même code sur un émulateur avec une clé jetable, puis
+attend un accord avant de signer l'AAB et de préparer un **brouillon** de release, sans APK
+(choix du 23/12/2026 ; les APK de la 1.0.0 et de la 1.0.1 restent en ligne). Rien n'est envoyé à
+Google ni publié sans un geste à la main.
 
 ### La clé, une seule fois
 
-Android n'accepte une mise à jour que si elle est signée avec la même clé. **Clé ou mot de
-passe perdus : plus aucune mise à jour possible** pour les téléphones déjà équipés, il
-faudrait désinstaller l'app. La clé et son mot de passe ne vont ni dans le dépôt, ni dans une
+Cette clé a signé les APK de GitHub. Pour Google Play, elle sert seulement de clé d'importation :
+Google signe l'app installée avec une clé qu'il crée lui-même, et peut remplacer la clé
+d'importation si elle est perdue. On ne passe donc pas d'un APK de GitHub à la version du Play Store
+sans désinstaller. La clé et son mot de passe ne vont ni dans le dépôt, ni dans une
 conversation, ni dans un ticket.
 
 1. Créer la clé, dans PowerShell (`keytool` vient avec un JDK ; celui d'Android Studio est
@@ -204,10 +206,18 @@ conversation, ni dans un ticket.
    (déjà bons pour la première version), fusionner dans `main`.
 2. Actions > **Version signée** > Run workflow, sur `main`.
 3. Quand GitHub le demande, « Review deployments » > approuver `signature`.
-4. Page Releases : installer l'APK du brouillon sur un téléphone, puis « Publish release ».
-   GitHub crée alors le tag `v<version>`.
+4. Dans la page de l'exécution, télécharger `aab-google-play`, le dézipper et l'envoyer dans la
+   Play Console, en test interne d'abord.
+5. Une fois l'app essayée depuis le Play Store, page Releases > « Publish release » : GitHub crée le
+   tag `v<version>`, à partir duquel F-Droid construira.
 
-L'empreinte du certificat, dans les notes, doit rester la même d'une version à l'autre.
+## Google Play
+
+`./gradlew bundlePlay -Pcarbogo.play` produit l'AAB (`app/build/outputs/bundle/play/`), et
+`assemblePlay` un APK d'essai du même code. Cette version n'a pas la permission d'optimisation de
+batterie, que Google restreint. Son code de version est `versionCode × 10 + 4`.
+
+Fiche, déclarations et étapes : [`docs/google-play/`](google-play/README.md).
 
 ## F-Droid
 
@@ -219,7 +229,7 @@ propose de les télécharger au premier lancement.
   [`docs/fdroid/io.github.chatcarbo.carbogo.yml`](fdroid/io.github.chatcarbo.carbogo.yml).
   Elle contient l'adresse du relais (`carbogo.relayUrl`), à changer là-bas aussi si le relais déménage.
 - Textes et images de la fiche : `fastlane/metadata/android/`. À chaque version, ajouter un
-  fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1, 2 ou 3>.txt`).
+  fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1, 2 ou 3>.txt`), et un pour Google Play (`+ 4`).
 - Le job `fdroid` du workflow **Version signée** construit l'app avec les versions de Rust et
   de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur.
 

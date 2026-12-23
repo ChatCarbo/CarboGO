@@ -1,0 +1,3 @@
+* Drag anywhere at the top of a trip panel to expand it.
+* Location use is explained before Android asks for permission.
+* Privacy policy in Settings > About.

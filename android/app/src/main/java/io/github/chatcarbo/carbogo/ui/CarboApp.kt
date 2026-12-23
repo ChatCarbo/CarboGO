@@ -92,6 +92,13 @@ private val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
 
+/** Doit rester d'accord avec docs/CONFIDENTIALITE.md. */
+private const val LOCATION_NOTICE =
+    "CarboGO utilise votre position pour montrer les départs autour de vous, partir de là où vous êtes et vous guider pendant « Y aller », " +
+        "même écran éteint ou app en arrière-plan, jusqu'à l'arrivée ou « Arrêter ».\n\n" +
+        "Pour tracer un chemin à pied, le point de départ, donc parfois votre position, est envoyé au service d'itinéraire de l'IGN. " +
+        "CarboGO n'a ni compte, ni publicité, ni pistage."
+
 /** Hauteur du panneau du bas, en part de l'écran, selon l'écran affiché. */
 private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.HOME -> null
@@ -110,12 +117,28 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         vm.onLocationPermission(res.values.any { it })
     }
+    var explainLocation by remember { mutableStateOf(false) }
     val askLocation = {
         if (LOCATION_PERMISSIONS.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
             vm.onLocationPermission(true)
         } else {
-            launcher.launch(LOCATION_PERMISSIONS)
+            explainLocation = true
         }
+    }
+    // Usage de la position expliqué avant la demande d'Android (règle « User Data » de Google Play).
+    if (explainLocation) {
+        AlertDialog(
+            onDismissRequest = { explainLocation = false },
+            title = { Text("Votre position") },
+            text = { Text(LOCATION_NOTICE) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explainLocation = false
+                    launcher.launch(LOCATION_PERMISSIONS)
+                }) { Text("Continuer") }
+            },
+            dismissButton = { TextButton(onClick = { explainLocation = false }) { Text("Pas maintenant") } },
+        )
     }
     LaunchedEffect(Unit) {
         // Aucune demande au lancement : on utilise la position seulement si elle a déjà été accordée.
@@ -470,7 +493,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
         when {
             !s.hasLocationPermission -> item {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text("Activez la localisation pour voir les prochains départs autour de vous. Elle ne sert qu'écran ouvert et ne quitte pas le téléphone.", fontSize = 14.sp, color = Ink)
+                    Text("Activez la localisation pour voir les prochains départs autour de vous. Elle sert app ouverte et pendant « Y aller ».", fontSize = 14.sp, color = Ink)
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = askLocation) { Text("Activer la localisation") }
                 }

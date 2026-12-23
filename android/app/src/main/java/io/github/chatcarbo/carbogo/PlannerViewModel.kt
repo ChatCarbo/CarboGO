@@ -2198,6 +2198,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Au premier « Y aller » : proposer d'exclure l'app de l'optimisation de batterie (une seule fois). */
     fun shouldAskBattery(): Boolean {
+        // Version Google Play : seulement le bouton des réglages, pas de liste ouverte en plein départ.
+        if (BuildConfig.PLAY) return false
         val app = getApplication<Application>()
         if (Battery.ignoring(app) || prefs.batteryAsked) return false
         prefs.batteryAsked = true

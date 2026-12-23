@@ -1,0 +1,58 @@
+# Règles de confidentialité de CarboGO
+
+Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
+Dernière mise à jour : 23 décembre 2026.
+
+CarboGO n'a ni compte, ni publicité, ni statistiques, ni pistage. Les trajets sont calculés sur
+le téléphone. Certaines fonctions ont besoin d'Internet : cette page dit ce qu'elles envoient, et à qui.
+
+## Votre position
+
+Android vous demande l'autorisation, et l'app fonctionne aussi sans. La position sert à :
+
+- montrer les départs autour de vous et partir de là où vous êtes, app ouverte ;
+- vous guider pendant « Y aller », même écran éteint ou app en arrière-plan. Une notification reste
+  affichée. Le guidage s'arrête à l'arrivée ou avec « Arrêter ».
+
+Le calcul se fait sur le téléphone. **Votre position précise est envoyée dans un cas** : quand un
+chemin à pied part de là où vous êtes, ou doit être recalculé en route, elle est transmise à l'IGN
+comme point de départ. Votre position n'est jamais envoyée aux développeurs de CarboGO.
+
+## Ce qui est envoyé, et à qui
+
+| Fonction | Destinataire | Données envoyées |
+|---|---|---|
+| Chemins à pied | Géoplateforme de l'IGN | points de départ et d'arrivée de la marche, parfois votre position |
+| Recherche d'adresse | Géoplateforme de l'IGN | texte saisi |
+| Prochains passages | relais de CarboGO, hébergé par Cloudflare, qui interroge Île-de-France Mobilités | numéros des arrêts du trajet |
+| Prochains passages et info trafic, si vous avez saisi votre propre clé PRIM | Île-de-France Mobilités | numéros des arrêts et votre clé |
+| Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
+| Fond de carte en ligne | OpenFreeMap | zone de carte affichée |
+| Vélib | Vélib Métropole | aucune donnée sur vous |
+| Horaires et carte hors ligne | GitHub | aucune donnée sur vous |
+
+Comme pour tout accès à Internet, chaque service voit aussi l'adresse IP de l'appareil. Toutes les
+connexions sont chiffrées (HTTPS). Rien n'est vendu, ni utilisé pour la publicité.
+
+Le relais de CarboGO garde l'adresse IP en mémoire vive, le temps de limiter les abus,
+sans l'enregistrer. Les autres services appliquent leurs propres règles.
+
+## Ce qui reste sur le téléphone
+
+Favoris, réglages, compteur de CO₂, succès et les 200 derniers chemins à pied restent sur le
+téléphone. Ils ne sont pas copiés dans la sauvegarde en ligne d'Android. Ils en sortent seulement si
+vous exportez une sauvegarde, partagez un trajet ou transférez vos données vers un nouveau téléphone.
+
+## Effacer vos données
+
+Désinstallez l'app, ou effacez ses données dans les réglages d'Android. Vous pouvez aussi retirer
+l'accès à la position à tout moment. CarboGO ne garde aucune donnée sur vous en ligne : il n'y a rien
+à y supprimer.
+
+## Contact
+
+Par l'adresse e-mail affichée sur la fiche Google Play de CarboGO, ou par un
+[ticket public sur GitHub](https://github.com/ChatCarbo/CarboGO/issues) (n'y écrivez rien de personnel).
+
+Tout changement de ces règles est visible dans
+[l'historique de cette page](https://github.com/ChatCarbo/CarboGO/commits/main/docs/CONFIDENTIALITE.md).

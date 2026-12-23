@@ -27,10 +27,11 @@ fi
 
 mkdir -p "$out"
 shopt -s nullglob
-apks=("$src"/app-*-release-unsigned.apk)
+apks=("$src"/app-*-unsigned.apk)
 [ ${#apks[@]} -gt 0 ] || { echo "::error::Aucun APK à signer dans $src"; exit 1; }
 for apk in "${apks[@]}"; do
-  abi=$(basename "$apk" -release-unsigned.apk)
+  abi=$(basename "$apk" -unsigned.apk)
+  abi=${abi%-release}
   signed="$out/CarboGO-$version-${abi#app-}.apk"
   "$apksigner" sign --ks "$ks" --ks-key-alias "$alias" --ks-pass env:KEYSTORE_PASSWORD \
     --v4-signing-enabled false --out "$signed" "$apk"

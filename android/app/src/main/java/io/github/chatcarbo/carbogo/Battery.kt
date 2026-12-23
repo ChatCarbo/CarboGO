@@ -21,6 +21,11 @@ object Battery {
     fun request(context: Context) {
         val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
         val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        // Google Play réserve la demande directe à d'autres usages (src/play/AndroidManifest.xml).
+        if (BuildConfig.PLAY) {
+            runCatching { context.startActivity(list) }
+            return
+        }
         runCatching { context.startActivity(direct) }.onFailure { runCatching { context.startActivity(list) } }
     }
 }
