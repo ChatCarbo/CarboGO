@@ -34,6 +34,7 @@ Builds:
     ndk: 30.0.16248370
     gradleprops:
       - carbogo.abis=armeabi-v7a
+      - carbogo.relayUrl=https://carbogo-relais.gerome-j-c.workers.dev
 
   - versionName: 1.0.1
     versionCode: 22
@@ -51,6 +52,7 @@ Builds:
     ndk: 30.0.16248370
     gradleprops:
       - carbogo.abis=arm64-v8a
+      - carbogo.relayUrl=https://carbogo-relais.gerome-j-c.workers.dev
 
   - versionName: 1.0.1
     versionCode: 23
@@ -68,6 +70,7 @@ Builds:
     ndk: 30.0.16248370
     gradleprops:
       - carbogo.abis=x86_64
+      - carbogo.relayUrl=https://carbogo-relais.gerome-j-c.workers.dev
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
