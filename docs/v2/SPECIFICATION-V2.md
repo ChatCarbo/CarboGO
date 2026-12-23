@@ -28,10 +28,10 @@ L'audit du 19/12/2026 a vérifié chaque flux sur transport.data.gouv.fr et mesu
 | `fr-idfm` | **Île-de-France** *(socle V1)* : Métro, RER, Transilien, Tram, Bus, et TER coupés en bordure | IDFM | 10,7 Mo |
 | `fr-trains` | **Trains du Bassin** : TER et Intercités des 5 régions et de l'IDF, de bout en bout | Réseau SNCF TGV, Intercités et TER (GTFS national) | 0,5 Mo (mesuré le 23/12) |
 | `fr-cvl` | **Centre-Val de Loire** *(pilote V2)* : cars Rémi, Filibus (Chartres), Linéad (Dreux), Amelys (Montargis), TAO (Orléans) | Rémi + réseaux urbains, ou agrégat JVMalin | 0,9 à 1,05 Mo (mesuré le 23/12) |
-| `fr-hdf` | **Hauts-de-France** : cars Oise (4 périmètres) et Aisne, Corolis (Beauvais), AXO (Creil) | Réseaux interurbains 60 et 02 + urbains | ≈ 1,2 Mo |
-| `fr-nor` | **Normandie** : cars Nomad, Transurbain (Évreux), SNgo! (Vernon) | Nomad Car + urbains | ≈ 0,5 Mo |
-| `fr-bfc` | **Bourgogne-Franche-Comté** : cars Mobigo Yonne | Mobigo 89 (flux départemental) | ≈ 0,03 Mo |
-| `fr-ges` | **Grand Est** : cars Fluo Marne et Aube, TCAT (Troyes) | Fluo 51, Fluo 10 + TCAT | ≈ 0,1 Mo |
+| `fr-hdf` | **Hauts-de-France** : cars Oise (4 périmètres) et Aisne, Corolis (Beauvais), AXO (Creil), TIC (Compiègne), TUL (Laon), TUS (Soissons), Pastel (Saint-Quentin), Fablio (Château-Thierry) | Réseaux interurbains 60 et 02 + urbains | 1,16 Mo (28 jours, mesuré le 23/12) |
+| `fr-nor` | **Normandie** : cars Nomad, Transurbain (Évreux), SN'go! (Vernon) | Nomad Car + urbains | 0,66 Mo (28 jours, mesuré le 23/12) |
+| `fr-bfc` | **Bourgogne-Franche-Comté** : cars Mobigo Yonne | Mobigo 89 (flux départemental) | 0,04 Mo (28 jours, mesuré le 23/12) |
+| `fr-ges` | **Grand Est** : cars Fluo Marne et Aube, TCAT (Troyes), Grand Reims Mobilités, Mouvéo (Épernay), SITAC (Châlons) | Fluo 51, Fluo 10 + urbains | 0,55 Mo (28 jours, mesuré le 23/12) |
 
 Flux écartés :
 * **Mobigo « lignes régulières de la Région »** : expire le 31/12/2026 et compte 2 038 arrêts sans coordonnées. On prend le flux départemental de l'Yonne.
@@ -39,6 +39,10 @@ Flux écartés :
 * **Flux TER régionaux** (Hauts-de-France, agrégats Normandie et Grand Est) : ils doublent le GTFS national SNCF.
 * **TGV** : réservation obligatoire, ils sont exclus de `fr-trains`. De même les OUIGO (classiques compris), ICE, Lyria, Intercités de nuit, cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
 * Les Intercités de jour sont gardés, mais Paris – Clermont et Paris – Limoges – Toulouse sont à réservation obligatoire ([SNCF Connect](https://www.sncf-connect.com/intercites)) : leurs lignes portent `reservation = 1`, que l'app devra afficher.
+
+Points à surveiller (23/12/2026) :
+* **Licence de l'Oise et de l'Aisne** : non précisée sur transport.data.gouv.fr. À éclaircir auprès de la Région Hauts-de-France avant de publier `fr-hdf`.
+* **Fins de validité proches** : Fablio le 31/12/2026, TIC le 03/01/2027, AXO et TUS le 31/01/2027, l'Oise (périmètre 4) le 05/02/2027. Ces flux sont facultatifs : le paquet se construit sans eux, avec une alerte.
 
 > **Ordre de déploiement recommandé** : valider d'abord toute la chaîne technique sur `fr-trains` + `fr-cvl` en pilote (Chartres → Paris-Montparnasse), puis activer les 4 autres régions par configuration.
 
@@ -156,5 +160,5 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 4. **Jonctions et dédoublonnage** (✅ écrit le 23/12/2026) : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
 5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
 6. **Interface Android** (✅ première version le 23/12/2026) : régions à cocher dans les réglages, nom du réseau et réservation sur chaque étape, cars scolaires écartés par défaut, facteurs CO₂. Reste : cartes hors ligne par région, version signée et F-Droid avec les nouveaux paquets (`version.yml` et la recette construisent encore ceux de la V1).
-7. **Déploiement progressif** : `fr-trains` + `fr-cvl` en bêta, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges`.
+7. **Déploiement progressif** : `fr-trains` + `fr-cvl` dans le premier APK de test, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges` (✅ paquets écrits le 23/12/2026, en test interne).
 8. **V2.1** : temps réel GTFS-RT via le relais.

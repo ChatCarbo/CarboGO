@@ -169,12 +169,20 @@ pub fn matches(pattern: &str, s: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// Le fichier du dépôt se lit et ses paquets pilotes sont là.
+    /// Le fichier du dépôt se lit et ses paquets sont là.
     #[test]
     fn regions_du_depot() {
         let r = Regions::parse(include_str!("../regions.toml")).unwrap();
         let ids: Vec<&str> = r.packs.iter().map(|p| p.id.as_str()).collect();
-        for id in ["fr-idfm", "fr-trains", "fr-cvl"] {
+        for id in [
+            "fr-idfm",
+            "fr-trains",
+            "fr-cvl",
+            "fr-hdf",
+            "fr-nor",
+            "fr-bfc",
+            "fr-ges",
+        ] {
             assert!(ids.contains(&id), "{id}");
         }
         assert!(r.packs.iter().any(|p| p.required));

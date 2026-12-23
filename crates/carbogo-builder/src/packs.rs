@@ -212,6 +212,10 @@ fn fallback(old: Option<&PackEntry>, today: NaiveDate) -> Option<(PackEntry, i64
     (left > 0).then(|| (old.unwrap().clone(), left))
 }
 
+/// Types GTFS étendus : autobus scolaire, et transport à la demande.
+const SCHOOL_BUS: u32 = 712;
+const ON_DEMAND_BUS: u32 = 715;
+
 /// Flux prêt à fusionner, avec la version retenue pour le rapport.
 struct Loaded {
     gtfs: Gtfs,
@@ -274,9 +278,12 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         let n = r.short_name.as_str();
         let listed = |l: &[String]| l.iter().any(|p| matches(p, n));
         r.school = feed.source == SourceKind::Regional
-            && (is_school_name(n, &r.long_name) || listed(&feed.school))
+            && (r.route_type == SCHOOL_BUS
+                || is_school_name(n, &r.long_name)
+                || listed(&feed.school))
             && !listed(&feed.not_school);
-        r.reservation = listed(&feed.reservation);
+        r.reservation = listed(&feed.reservation)
+            || (feed.source == SourceKind::Regional && r.route_type == ON_DEMAND_BUS);
         r.network = feed.network.clone();
         if feed.coach && matches!(r.route_type, 3 | 700..=716) {
             r.route_type = 200;
