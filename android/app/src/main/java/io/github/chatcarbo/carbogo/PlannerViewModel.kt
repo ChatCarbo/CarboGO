@@ -48,7 +48,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         live.setForeground(on)
         if (on) {
             data.checkData(force = false)
-            data.checkOfflineMap(force = false)
+            data.checkOfflineMaps(force = false)
         }
     }
 
@@ -172,15 +172,15 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshTraffic(force: Boolean = false) = live.refreshTraffic(force)
     fun setPersonalKey(key: String?) = live.setPersonalKey(key)
 
-    // ---------------------------------------------------------------- horaires, régions, carte hors ligne
+    // ---------------------------------------------------------------- horaires, régions, cartes hors ligne
 
     fun applyDataUpdate() = data.applyDataUpdate()
     fun checkData(force: Boolean) = data.checkData(force)
-    fun checkOfflineMap(force: Boolean) = data.checkOfflineMap(force)
+    fun checkOfflineMaps(force: Boolean) = data.checkOfflineMaps(force)
     fun downloadFirstData() = data.downloadFirstData()
-    fun loadOfflineMapSize() = data.loadOfflineMapSize()
+    fun loadOfflineMapSizes() = data.loadOfflineMapSizes()
     fun setDataMobile(on: Boolean) = data.setDataMobile(on)
-    fun setOfflineMap(on: Boolean) = data.setOfflineMap(on)
+    fun setOfflineMap(zone: OfflineZone, on: Boolean) = data.setOfflineMap(zone, on)
     fun setRegion(id: String, on: Boolean) = data.setRegion(id, on)
     fun setSchoolLines(on: Boolean) = data.setSchoolLines(on)
 

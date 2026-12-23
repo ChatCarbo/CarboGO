@@ -77,7 +77,8 @@ cargo run --release -p carbogo-core --example trajet -- fusion/network.sqlite fu
 Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
-pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`.
+pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`. Les régions voisines suivent la même recette
+(`construire-carte.sh <dossier> cvl`, `hdf`, `nor`, `bfc` ou `ges`) sur `cartes-regions-v1`.
 
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
