@@ -6,7 +6,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-carbogo-core = { version = "0.1.0", path = "../carbogo-core" }
+carbogo-core = { path = "../carbogo-core" }
 sha2 = "0.11.3"
 thiserror = "2.0.21"
 uniffi = { version = "0.33.0", features = ["cli"] }

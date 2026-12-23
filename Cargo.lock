@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "carbogo-builder"
-version = "0.1.0"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "carbogo-raptor",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "carbogo-core"
-version = "0.1.0"
+version = "1.0.2"
 dependencies = [
  "carbogo-builder",
  "carbogo-raptor",
@@ -282,7 +282,7 @@ dependencies = [
 
 [[package]]
 name = "carbogo-ffi"
-version = "0.1.0"
+version = "1.0.2"
 dependencies = [
  "carbogo-builder",
  "carbogo-core",
@@ -296,7 +296,7 @@ dependencies = [
 
 [[package]]
 name = "carbogo-raptor"
-version = "0.1.0"
+version = "1.0.2"
 dependencies = [
  "bytemuck",
  "criterion",

@@ -1,11 +1,11 @@
 # Audit CarboGO C01-C43 : résultats
 
 Revue et corrections du 18/12/2026 sur la branche `claude/project-thread-fotccf`, à
-partir des trois rapports rangés dans `docs/audits/` :
+partir des trois rapports rangés dans ce dossier :
 
-- `audit-01-C01-C12.md` : cœur (`carbogo-core`) ;
-- `audit-02-C13-C33.md` : RAPTOR, format du paquet, constructeur GTFS, tests d'acceptation R/D/G/A ;
-- `audit-03-C34-C43.md` : façade UniFFI, Android, relais.
+- [`audit-01-C01-C12.md`](audit-01-C01-C12.md) : cœur (`carbogo-core`) ;
+- [`audit-02-C13-C33.md`](audit-02-C13-C33.md) : RAPTOR, format du paquet, constructeur GTFS, tests d'acceptation R/D/G/A ;
+- [`audit-03-C34-C43.md`](audit-03-C34-C43.md) : façade UniFFI, Android, relais.
 
 Chaque constat a été vérifié sur le code avant correction. « Confirmé » veut dire
 reproduit par un test qui échoue sur le code d'origine (commit `05c45d4`), ou établi

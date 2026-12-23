@@ -9,7 +9,7 @@ repository.workspace = true
 anyhow = "1.0.105"
 chrono = "0.4.46"
 clap = { version = "4.6.10", features = ["derive"] }
-carbogo-raptor = { version = "0.1.0", path = "../carbogo-raptor" }
+carbogo-raptor = { path = "../carbogo-raptor" }
 csv = "1.4.0"
 hex = "0.4.3"
 rusqlite = { version = "0.44.0", features = ["bundled"] }

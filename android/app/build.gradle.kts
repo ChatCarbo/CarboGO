@@ -27,7 +27,8 @@ android {
         applicationId = "io.github.chatcarbo.carbogo"
         minSdk = 26
         targetSdk = 36
-        // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
+        // À augmenter tous les deux à chaque version publiée, avec version dans Cargo.toml
+        // (et Cargo.lock). Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
         versionCode = 3
         versionName = "1.0.2"
