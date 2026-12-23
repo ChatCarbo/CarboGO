@@ -17,11 +17,14 @@ CREATE TABLE lines (
     line_id TEXT NOT NULL UNIQUE,     -- ex. "IDFM:C01371"
     short_name TEXT NOT NULL,
     long_name TEXT NOT NULL,
-    mode INTEGER NOT NULL,            -- 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER
+    mode INTEGER NOT NULL,            -- 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités, 8 autocar
     color INTEGER NOT NULL,           -- 0xRRGGBB
     text_color INTEGER NOT NULL,
     sort_order INTEGER NOT NULL,
-    replacement INTEGER NOT NULL      -- 1 = bus de remplacement d'un RER ou Transilien
+    replacement INTEGER NOT NULL,     -- 1 = bus de remplacement d'un RER ou Transilien
+    network TEXT NOT NULL DEFAULT '', -- réseau hors Île-de-France : « Rémi », « TER »…
+    school INTEGER NOT NULL DEFAULT 0, -- 1 = circuit scolaire
+    reservation INTEGER NOT NULL DEFAULT 0 -- 1 = réservation obligatoire
 );
 
 CREATE TABLE stations (
@@ -71,6 +74,13 @@ CREATE TABLE trip_ids (               -- courses GTFS d'origine de chaque course
     PRIMARY KEY (trip, trip_id)
 ) WITHOUT ROWID;
 
+CREATE TABLE train_numbers (          -- numéros des TER et Intercités, communs à IDFM et SNCF
+    trip INTEGER NOT NULL,            -- rang global de la course dans timetable.bin
+    days INTEGER NOT NULL,            -- jours de service (bit 0 = premier jour du paquet)
+    number TEXT NOT NULL,             -- ex. "860512"
+    PRIMARY KEY (trip, number)
+) WITHOUT ROWID;
+
 CREATE TABLE crowd (                  -- affluence estimée en gare (validations IDFM)
     station_idx INTEGER NOT NULL,
     day_type INTEGER NOT NULL,        -- 0 semaine, 1 samedi, 2 dimanche et fêtes
@@ -79,7 +89,7 @@ CREATE TABLE crowd (                  -- affluence estimée en gare (validations
 ) WITHOUT ROWID;
 
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
-    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, bike, ebike
+    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, coach, bike, ebike
     g_per_km REAL NOT NULL
 );
 "#;
@@ -93,6 +103,10 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("rail", 9.78),
     ("tram", 4.28),
     ("bus", 122.0),
+    // Relevés le 23/12/2026 dans le code d'Impact CO₂ (usage et fabrication).
+    ("ter", 27.69),
+    ("intercites", 8.98),
+    ("coach", 37.56),
     ("bike", 0.17),
     ("ebike", 11.0),
     // g de CO₂e par « litre de prout de vache » (pas des g/km ; voir carbogo-core co2.rs).
@@ -122,7 +136,9 @@ pub fn write(
         for (k, v) in meta {
             st.execute(params![k, v])?;
         }
-        let mut st = tx.prepare("INSERT INTO lines VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")?;
+        let mut st = tx.prepare(
+            "INSERT INTO lines VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        )?;
         for (i, l) in m.lines.iter().enumerate() {
             let so = g.routes[l.gtfs_route as usize]
                 .sort_order
@@ -136,7 +152,10 @@ pub fn write(
                 l.color,
                 l.text_color,
                 so,
-                l.replacement
+                l.replacement,
+                l.network,
+                l.school,
+                l.reservation
             ])?;
         }
         let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
@@ -157,6 +176,10 @@ pub fn write(
             for (id, days) in sources {
                 st.execute(params![trip as i64, *days as i64, id])?;
             }
+        }
+        let mut st = tx.prepare("INSERT INTO train_numbers VALUES (?1, ?2, ?3)")?;
+        for (trip, days, number) in &m.train_numbers {
+            st.execute(params![trip, days, number])?;
         }
         let mut st = tx.prepare("INSERT INTO quays VALUES (?1, ?2, ?3, ?4)")?;
         for q in &m.quays {
@@ -258,6 +281,12 @@ pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
         |r| r.get(0),
     )?;
     ensure!(bad_trips == 0, "références invalides dans trip_ids");
+    let bad_numbers: i64 = db.query_row(
+        "SELECT COUNT(*) FROM train_numbers WHERE trip < 0 OR trip >= ?1 OR days <= 0 OR number = ''",
+        [n_trips],
+        |r| r.get(0),
+    )?;
+    ensure!(bad_numbers == 0, "références invalides dans train_numbers");
     Ok(())
 }
 
@@ -441,6 +470,7 @@ mod tests {
             quays: vec![],
             navigo_zones_known: true,
             trip_sources: Vec::new(),
+            train_numbers: Vec::new(),
         };
         let z = |zdc: &str| crate::validations::Crowd {
             zdc: zdc.into(),

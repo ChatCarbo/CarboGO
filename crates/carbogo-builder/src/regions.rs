@@ -1,0 +1,209 @@
+//! Lecture de `regions.toml` : les paquets à construire et leurs flux.
+
+use crate::classify::SourceKind;
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Regions {
+    #[serde(rename = "pack")]
+    pub packs: Vec<Pack>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pack {
+    /// Identifiant stable, « fr-cvl ». La partie après « fr- » nomme les fichiers.
+    pub id: String,
+    pub name: String,
+    /// Paquet socle : sans lui, rien n'est publié.
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub depends_on: Vec<String>,
+    /// Ne garder que les courses qui ont au moins deux arrêts dans ces départements.
+    #[serde(default)]
+    pub departments: Vec<String>,
+    /// Ajouter l'affluence tirée des validations (Île-de-France).
+    #[serde(default)]
+    pub validations: bool,
+    /// Taille minimale par rapport au paquet précédent : en dessous, le nouveau est
+    /// refusé (flux tronqué). Plus basse pour les cars, dont l'offre fond aux vacances.
+    #[serde(default = "half")]
+    pub min_size_ratio: f64,
+    #[serde(rename = "feed")]
+    pub feeds: Vec<Feed>,
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Feed {
+    /// Nom du flux dans le rapport et les alertes.
+    pub name: String,
+    /// Nom du réseau affiché aux voyageurs ; vide pour l'Île-de-France.
+    #[serde(default)]
+    pub network: String,
+    pub source: SourceKind,
+    /// Jeu de données et ressource sur transport.data.gouv.fr.
+    #[serde(default)]
+    pub dataset: String,
+    #[serde(default)]
+    pub resource: u64,
+    /// Fichier local (relatif à `regions.toml`), à la place de l'archive : tests.
+    pub file: Option<PathBuf>,
+    /// Préfixe des identifiants, quand ceux du flux ne sont pas uniques (« 1 »).
+    #[serde(default)]
+    pub prefix: String,
+    /// Les bus de ce flux sont des autocars interurbains.
+    #[serde(default)]
+    pub coach: bool,
+    /// Flux secondaire : s'il manque, le paquet est construit sans lui, avec une alerte.
+    #[serde(default)]
+    pub optional: bool,
+    /// Numéros des circuits scolaires que leur nom ne trahit pas (« * » et « ? » permis).
+    #[serde(default)]
+    pub school: Vec<String>,
+    /// Numéros des lignes ordinaires au nom trompeur (terminus à un lycée).
+    #[serde(default)]
+    pub not_school: Vec<String>,
+    /// Numéros des lignes à réservation obligatoire.
+    #[serde(default)]
+    pub reservation: Vec<String>,
+    /// Mention légale : producteur et licence.
+    pub attribution: String,
+}
+
+impl Pack {
+    /// Suffixe des fichiers : « fr-cvl » donne « network-cvl.sqlite ».
+    pub fn suffix(&self) -> &str {
+        self.id.strip_prefix("fr-").unwrap_or(&self.id)
+    }
+}
+
+impl Regions {
+    pub fn load(path: &Path) -> Result<Regions> {
+        let text = std::fs::read_to_string(path)
+            .with_context(|| format!("lecture de {}", path.display()))?;
+        let mut r = Regions::parse(&text).with_context(|| path.display().to_string())?;
+        let base = path.parent().unwrap_or(Path::new("."));
+        for f in r.packs.iter_mut().flat_map(|p| &mut p.feeds) {
+            f.file = f.file.take().map(|p| base.join(p));
+        }
+        Ok(r)
+    }
+
+    pub fn parse(text: &str) -> Result<Regions> {
+        let r: Regions = toml::from_str(text)?;
+        let mut ids = HashSet::new();
+        for p in &r.packs {
+            // L'identifiant entre dans des noms de fichiers et d'assets.
+            ensure!(
+                !p.suffix().is_empty()
+                    && p.id
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
+                "identifiant de paquet invalide : {:?}",
+                p.id
+            );
+            ensure!(ids.insert(p.id.as_str()), "paquet en double : {}", p.id);
+            ensure!(
+                p.feeds.iter().any(|f| !f.optional),
+                "{} : au moins un flux doit être obligatoire",
+                p.id
+            );
+            ensure!(
+                (0.0..=1.0).contains(&p.min_size_ratio),
+                "{} : min_size_ratio entre 0 et 1",
+                p.id
+            );
+            for d in &p.departments {
+                ensure!(
+                    crate::zones::departments().contains_key(d),
+                    "{} : département sans contour : {d}",
+                    p.id
+                );
+            }
+            for f in &p.feeds {
+                ensure!(
+                    f.file.is_some() || (!f.dataset.is_empty() && f.resource > 0),
+                    "{} / {} : il faut dataset et resource",
+                    p.id,
+                    f.name
+                );
+            }
+        }
+        for p in &r.packs {
+            for d in &p.depends_on {
+                ensure!(ids.contains(d.as_str()), "{} dépend de {d}, inconnu", p.id);
+            }
+        }
+        Ok(r)
+    }
+}
+
+/// Correspondance simple : « ? » pour un caractère, « * » pour une suite quelconque.
+pub fn matches(pattern: &str, s: &str) -> bool {
+    fn go(p: &[char], s: &[char]) -> bool {
+        match p.split_first() {
+            None => s.is_empty(),
+            Some(('*', rest)) => (0..=s.len()).any(|i| go(rest, &s[i..])),
+            Some((c, rest)) => s
+                .split_first()
+                .is_some_and(|(x, tail)| (*c == '?' || c == x) && go(rest, tail)),
+        }
+    }
+    go(
+        &pattern.chars().collect::<Vec<_>>(),
+        &s.chars().collect::<Vec<_>>(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Le fichier du dépôt se lit et ses paquets pilotes sont là.
+    #[test]
+    fn regions_du_depot() {
+        let r = Regions::parse(include_str!("../regions.toml")).unwrap();
+        let ids: Vec<&str> = r.packs.iter().map(|p| p.id.as_str()).collect();
+        for id in ["fr-idfm", "fr-trains", "fr-cvl"] {
+            assert!(ids.contains(&id), "{id}");
+        }
+        assert!(r.packs.iter().any(|p| p.required));
+    }
+
+    #[test]
+    fn regions_invalides() {
+        let feed = "[[pack.feed]]\nname='x'\nsource='regional'\nfile='x.zip'\nattribution='x'\n";
+        let ok = format!("[[pack]]\nid='fr-x'\nname='X'\n{feed}");
+        Regions::parse(&ok).unwrap();
+        for bad in [
+            ok.replace("fr-x", "../x"),
+            ok.replace("name='X'", "name='X'\ndepends_on=['fr-y']"),
+            ok.replace("name='X'", "name='X'\ndepartments=['99']"),
+            ok.replace("file='x.zip'\n", ""),
+            ok.replace("file=", "optional=true\nfile="),
+            ok.replace("file=", "fichier=1\nfile="),
+            format!("{ok}{ok}"),
+        ] {
+            assert!(Regions::parse(&bad).is_err(), "accepté :\n{bad}");
+        }
+    }
+
+    #[test]
+    fn motifs() {
+        assert!(matches("3??", "312"));
+        assert!(!matches("3??", "3"));
+        assert!(matches("D*", "D"));
+        assert!(matches("D*", "D12"));
+        assert!(!matches("D*", "1D"));
+    }
+}

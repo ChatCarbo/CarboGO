@@ -14,7 +14,7 @@ fun formatTime(minutes: UInt): String {
 fun formatDuration(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "%d h %02d".format(minutes / 60, minutes % 60)
 
-val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER")
+val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car")
 
 fun modeName(mode: UInt): String = MODE_NAMES.getOrElse(mode.toInt()) { "?" }
 
@@ -26,6 +26,7 @@ fun lineTextColor(l: LineInfo): Color = Color(0xFF000000 or l.textColor.toLong()
 fun lineLabel(l: LineInfo): String {
     val base = when (l.mode.toInt()) {
         1, 2, 6 -> if (l.shortName.equals("TER", true)) "TER" else "${modeName(l.mode)} ${l.shortName}"
+        7 -> "Intercités"
         else -> "${modeName(l.mode)} ${l.shortName}"
     }
     return if (l.replacement) "$base (bus de remplacement)" else base
@@ -37,6 +38,7 @@ fun hexColor(c: UInt): String = "#%06X".format(c.toInt() and 0xFFFFFF)
 fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
     1 -> "RER ${l.shortName}"
     4 -> "Bus ${l.shortName}"
+    8 -> "Car ${l.shortName}"
     6 -> if (l.shortName.isBlank()) "TER" else l.shortName
     else -> l.shortName
 }

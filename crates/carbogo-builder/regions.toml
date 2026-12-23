@@ -1,0 +1,101 @@
+# Paquets de données de la V2 et leurs flux (docs/v2/SPECIFICATION-V2.md).
+#
+# Les flux viennent de l'archive de transport.data.gouv.fr : `dataset` est
+# l'identifiant du jeu de données, `resource` celui du GTFS dans ce jeu. Les autres
+# champs sont décrits dans src/regions.rs.
+
+[[pack]]
+id = "fr-idfm"
+name = "Île-de-France"
+required = true
+validations = true
+
+[[pack.feed]]
+name = "IDFM"
+source = "idfm"
+dataset = "6449c52caeceb71273a42dd3"
+resource = 80921
+attribution = "Île-de-France Mobilités"
+
+# Tous les trains du Bassin, de bout en bout. Les TGV, les OUIGO, les trains de nuit et
+# les cars à réservation sont écartés par le builder (classify.rs, sncf_mode).
+[[pack]]
+id = "fr-trains"
+name = "Trains du Bassin Parisien (TER, Intercités)"
+departments = [
+    "75", "77", "78", "91", "92", "93", "94", "95", # Île-de-France
+    "18", "28", "36", "37", "41", "45",             # Centre-Val de Loire
+    "02", "59", "60", "62", "80",                   # Hauts-de-France
+    "14", "27", "50", "61", "76",                   # Normandie
+    "21", "25", "39", "58", "70", "71", "89", "90", # Bourgogne-Franche-Comté
+    "08", "10", "51", "52", "54", "55", "57", "67", "68", "88", # Grand Est
+]
+
+[[pack.feed]]
+name = "SNCF"
+network = "TER"
+source = "sncf"
+dataset = "6853c089b3ed5781f6adfdf7"
+resource = 83582
+# Intercités Paris - Clermont et Paris - Limoges - Toulouse, avec leurs branches.
+reservation = ["722?", "560?", "555?"]
+attribution = "SNCF, ODbL"
+
+[[pack]]
+id = "fr-cvl"
+name = "Centre-Val de Loire (Rémi, Filibus, Linéad, Amelys, TAO)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Rémi"
+network = "Rémi"
+source = "regional"
+dataset = "5e6193359ce2e7207cf4c8f5"
+resource = 83530
+coach = true
+attribution = "Région Centre-Val de Loire (JVMalin), ODbL"
+
+[[pack.feed]]
+name = "Filibus (Chartres)"
+network = "Filibus"
+source = "regional"
+dataset = "5d307087634f4152aca84a8b"
+resource = 80587
+prefix = "filibus:"
+optional = true
+school = ["D??", "N9?"]
+not_school = ["141"]
+attribution = "Chartres Métropole Transports, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Linéad (Dreux)"
+network = "Linéad"
+source = "regional"
+dataset = "5e6193349ce2e7207cf4c8f4"
+resource = 83529
+prefix = "linead:"
+optional = true
+# Les lignes à trois chiffres et les navettes N desservent les établissements.
+school = ["1??", "2??", "3??", "N??"]
+attribution = "Agglo du Pays de Dreux (JVMalin), ODbL"
+
+[[pack.feed]]
+name = "Amelys (Montargis)"
+network = "Amelys"
+source = "regional"
+dataset = "5c516d8a634f41284daa2402"
+resource = 83326
+prefix = "amelys:"
+optional = true
+attribution = "Agglomération Montargoise, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TAO (Orléans)"
+network = "TAO"
+source = "regional"
+dataset = "61fb1b864ba517c310952886"
+resource = 83751
+prefix = "tao:"
+optional = true
+attribution = "Orléans Métropole, Licence Ouverte 2.0"

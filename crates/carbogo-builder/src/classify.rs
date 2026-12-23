@@ -7,6 +7,75 @@ use carbogo_raptor::Mode;
 const RER: [&str; 5] = ["A", "B", "C", "D", "E"];
 const TRANSILIEN: [&str; 9] = ["H", "J", "K", "L", "N", "P", "R", "U", "V"];
 
+/// D'où vient un flux : chaque source a ses règles de classement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceKind {
+    /// Île-de-France Mobilités.
+    #[default]
+    Idfm,
+    /// GTFS national SNCF : le produit (TER, Intercités, TGV…) est dans le `stop_id`.
+    Sncf,
+    /// Réseau régional ou urbain : cars, bus et trams.
+    Regional,
+}
+
+/// Produit commercial SNCF d'un arrêt : « StopPoint:OCETrain TER-87394007 » donne
+/// « Train TER ».
+pub fn sncf_product(stop_id: &str) -> Option<&str> {
+    let (product, _uic) = stop_id.strip_prefix("StopPoint:OCE")?.rsplit_once('-')?;
+    Some(product)
+}
+
+/// Mode d'un produit SNCF, ou `None` s'il n'entre pas dans les paquets : trains à
+/// réservation (TGV INOUI, OUIGO, ICE, Lyria, trains de nuit, et « Train », nom des
+/// OUIGO classiques), cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
+/// Un produit inconnu est écarté, et le rapport le liste.
+pub fn sncf_mode(product: &str) -> Option<Mode> {
+    match product {
+        "Train TER" | "Navette" => Some(Mode::Ter),
+        "INTERCITES" => Some(Mode::Intercites),
+        "Car TER" => Some(Mode::Autocar),
+        _ => None,
+    }
+}
+
+/// Le nom d'une ligne désigne-t-il un circuit scolaire ou un renfort d'établissement ?
+pub fn is_school_name(short_name: &str, long_name: &str) -> bool {
+    const WORDS: [&str; 8] = [
+        "scolaire",
+        "scolaires",
+        "college",
+        "lycee",
+        "ecole",
+        "ecoles",
+        "renfort",
+        "cfa",
+    ];
+    [short_name, long_name].iter().any(|n| {
+        n.to_lowercase()
+            .replace(['é', 'è', 'ê'], "e")
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| WORDS.contains(&w))
+    })
+}
+
+/// Mode d'une course, selon la source de sa ligne. Chez SNCF, il dépend de la course
+/// et pas de la ligne : une même ligne TER mêle des trains et des cars.
+pub fn trip_mode(route: &Route, agency_name: &str, first_stop_id: &str) -> Option<Mode> {
+    match route.source {
+        SourceKind::Idfm => mode_of(route, agency_name),
+        SourceKind::Sncf => sncf_product(first_stop_id).and_then(sncf_mode),
+        // Le bus d'un réseau de cars reste un bus ici : `regions.toml` dit lesquels
+        // sont des autocars, en changeant le type de la ligne (200).
+        SourceKind::Regional => match route.route_type {
+            200..=209 => Some(Mode::Autocar),
+            2 | 100..=117 => Some(Mode::Ter),
+            _ => mode_of(route, agency_name),
+        },
+    }
+}
+
 /// Mode CarboGo d'une ligne GTFS, ou `None` si le type n'est pas pris en charge.
 pub fn mode_of(route: &Route, agency_name: &str) -> Option<Mode> {
     let sn = route.short_name.trim();
@@ -105,6 +174,7 @@ mod tests {
             color: 0,
             text_color: 0,
             sort_order: None,
+            ..Default::default()
         }
     }
 
@@ -120,6 +190,69 @@ mod tests {
         assert_eq!(mode_of(&route("38", 3), ""), Some(Mode::Bus));
         assert_eq!(mode_of(&route("C1", 6), ""), Some(Mode::Cable));
         assert_eq!(mode_of(&route("X", 4), ""), None);
+    }
+
+    #[test]
+    fn produits_sncf() {
+        let mode = |id| {
+            trip_mode(
+                &Route {
+                    source: SourceKind::Sncf,
+                    ..route("K80", 2)
+                },
+                "SNCF VOYAGEURS",
+                id,
+            )
+        };
+        assert_eq!(mode("StopPoint:OCETrain TER-87394007"), Some(Mode::Ter));
+        // Un car TER d'une ligne typée « Rail » est un autocar.
+        assert_eq!(mode("StopPoint:OCECar TER-87394007"), Some(Mode::Autocar));
+        assert_eq!(
+            mode("StopPoint:OCEINTERCITES-87547000"),
+            Some(Mode::Intercites)
+        );
+        for out in [
+            "StopPoint:OCEINTERCITES de nuit-87547000",
+            "StopPoint:OCETGV INOUI-87391003",
+            "StopPoint:OCEOUIGO-87391003",
+            "StopPoint:OCETrain-87547000",
+            "StopPoint:OCENouveau produit-87547000",
+            "StopArea:OCE87547000",
+        ] {
+            assert_eq!(mode(out), None, "{out}");
+        }
+    }
+
+    #[test]
+    fn autocars_et_trams_regionaux() {
+        let mode = |ty| {
+            trip_mode(
+                &Route {
+                    source: SourceKind::Regional,
+                    ..route("A", ty)
+                },
+                "",
+                "",
+            )
+        };
+        // Une ligne « A » de tram (Orléans) ou de bus (Chartres) n'est pas un RER.
+        assert_eq!(mode(0), Some(Mode::Tram));
+        assert_eq!(mode(3), Some(Mode::Bus));
+        assert_eq!(mode(200), Some(Mode::Autocar));
+    }
+
+    #[test]
+    fn circuits_scolaires() {
+        assert!(is_school_name(
+            "101",
+            "Renfort BARJOUVILLE Hotbrou - Collège J. Moulin"
+        ));
+        assert!(is_school_name("300", "Navettes scolaires"));
+        assert!(!is_school_name("1", "Dreux - Chartres"));
+        assert!(!is_school_name(
+            "C",
+            "Navette Coralys - MONTARGIS Office du Tourisme"
+        ));
     }
 
     #[test]

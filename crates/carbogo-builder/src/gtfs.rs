@@ -4,6 +4,7 @@
 //! remplacés par des indices denses dès la lecture pour tenir les ~11 millions
 //! d'horaires du GTFS IDFM en mémoire raisonnable.
 
+use crate::classify::SourceKind;
 use anyhow::{Context, Result, bail};
 use chrono::NaiveDate;
 use std::collections::HashMap;
@@ -138,7 +139,7 @@ pub struct Agency {
     pub name: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Route {
     pub id: String,
     pub agency_id: String,
@@ -148,6 +149,14 @@ pub struct Route {
     pub color: u32,
     pub text_color: u32,
     pub sort_order: Option<u32>,
+    /// Règles de classement du flux d'où vient la ligne.
+    pub source: SourceKind,
+    /// Nom du réseau affiché (« Rémi », « Filibus ») ; vide pour l'Île-de-France.
+    pub network: String,
+    /// Circuit scolaire, ou renfort d'un établissement.
+    pub school: bool,
+    /// Réservation obligatoire.
+    pub reservation: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -185,6 +194,9 @@ pub struct Trip {
     pub route: u32,
     pub service: u32,
     pub shape: Option<u32>,
+    /// Numéro de train (« 860512 »), commun aux flux IDFM et SNCF : il sert à
+    /// reconnaître un même TER dans deux paquets.
+    pub number: Option<String>,
 }
 
 /// Un passage d'une course à un arrêt. Heures en secondes depuis minuit
@@ -279,6 +291,8 @@ pub struct Gtfs {
     pub frequency_trip: Vec<bool>,
     /// Courses écartées à la lecture (horaire illisible, stop_sequence en double).
     pub invalid_trip: Vec<bool>,
+    /// Courses hors du périmètre du paquet (voir `zones::exclude_outside`).
+    pub outside_trip: Vec<bool>,
     pub diagnostics: Diagnostics,
 }
 
@@ -318,7 +332,13 @@ fn parse_date(s: &str) -> Option<NaiveDate> {
 }
 
 impl Gtfs {
+    /// Lit le GTFS d'Île-de-France Mobilités.
     pub fn load(path: &Path) -> Result<Gtfs> {
+        Self::load_as(path, SourceKind::Idfm)
+    }
+
+    /// Lit un GTFS avec les règles de classement de sa source.
+    pub fn load_as(path: &Path, source: SourceKind) -> Result<Gtfs> {
         let mut src = Source::open(path)?;
         let mut g = Gtfs::default();
 
@@ -371,6 +391,8 @@ impl Gtfs {
                     color: parse_color(r.os(co), 0x777777),
                     text_color: parse_color(r.os(tc), 0xFFFFFF),
                     sort_order: r.os(so).parse().ok(),
+                    source,
+                    ..Default::default()
                 });
                 Ok(())
             })?;
@@ -528,6 +550,13 @@ impl Gtfs {
                 t.col("trip_id")?,
                 t.opt("shape_id"),
             );
+            // Où lire le numéro de train : trip_short_name chez IDFM, trip_headsign
+            // chez SNCF.
+            let number = match source {
+                SourceKind::Idfm => t.opt("trip_short_name"),
+                SourceKind::Sncf => t.opt("trip_headsign"),
+                SourceKind::Regional => None,
+            };
             t.for_each(|r| {
                 let Some(&route) = route_ids.get(r.s(rid)) else {
                     bail!("route_id inconnu : {}", r.s(rid))
@@ -548,6 +577,11 @@ impl Gtfs {
                     route,
                     service: svc,
                     shape: shape_ids.get(r.os(shp)).copied(),
+                    number: Some(r.os(number))
+                        .filter(|n| {
+                            !n.is_empty() && is_rail_type(g.routes[route as usize].route_type)
+                        })
+                        .map(str::to_string),
                 });
                 Ok(())
             })?;
@@ -676,6 +710,7 @@ impl Gtfs {
             })?;
         }
 
+        g.outside_trip = vec![false; g.trips.len()];
         g.frequency_trip = vec![false; g.trips.len()];
         if let Some(t) = src.csv("frequencies.txt")? {
             g.has_frequencies = true;
@@ -690,6 +725,128 @@ impl Gtfs {
             g.diagnostics.frequency_trips = g.frequency_trip.iter().filter(|&&b| b).count();
         }
         Ok(g)
+    }
+}
+
+/// Type de ligne ferrée, de base ou étendu.
+fn is_rail_type(t: u32) -> bool {
+    t == 2 || (100..=117).contains(&t)
+}
+
+/// Fusion de plusieurs flux dans un même paquet.
+impl Gtfs {
+    /// Ajoute `prefix` à tous les identifiants : deux réseaux urbains ont chacun
+    /// une ligne « 1 » et un arrêt « GARE ».
+    pub fn prefix_ids(&mut self, prefix: &str) {
+        if prefix.is_empty() {
+            return;
+        }
+        let add = |s: &mut String| s.insert_str(0, prefix);
+        self.routes.iter_mut().for_each(|r| add(&mut r.id));
+        self.trips.iter_mut().for_each(|t| add(&mut t.id));
+        for s in &mut self.stops {
+            add(&mut s.id);
+            if let Some(p) = &mut s.parent {
+                add(p);
+            }
+        }
+    }
+
+    /// Dernier jour décrit par les calendriers.
+    pub fn last_day(&self) -> Option<NaiveDate> {
+        self.services
+            .iter()
+            .flat_map(|s| s.end.into_iter().chain(s.added.iter().copied()))
+            .max()
+    }
+
+    /// Ajoute les lignes, arrêts et courses d'un autre flux. Un identifiant présent
+    /// dans les deux est une erreur : il faut alors un préfixe dans `regions.toml`.
+    pub fn append(&mut self, mut o: Gtfs) -> Result<()> {
+        fn clash<'a>(
+            what: &str,
+            a: impl Iterator<Item = &'a String>,
+            b: impl Iterator<Item = &'a String>,
+        ) -> Result<()> {
+            let seen: std::collections::HashSet<&String> = a.collect();
+            for id in b {
+                if seen.contains(id) {
+                    bail!("{what} commun à deux flux : {id} (ajouter un préfixe)");
+                }
+            }
+            Ok(())
+        }
+        clash(
+            "route_id",
+            self.routes.iter().map(|r| &r.id),
+            o.routes.iter().map(|r| &r.id),
+        )?;
+        clash(
+            "stop_id",
+            self.stops.iter().map(|s| &s.id),
+            o.stops.iter().map(|s| &s.id),
+        )?;
+        clash(
+            "trip_id",
+            self.trips.iter().map(|t| &t.id),
+            o.trips.iter().map(|t| &t.id),
+        )?;
+        let (routes, stops, trips, services, shapes) = (
+            self.routes.len() as u32,
+            self.stops.len() as u32,
+            self.trips.len() as u32,
+            self.services.len() as u32,
+            self.shapes.len() as u32,
+        );
+        // Les exploitants n'ont pas d'identifiant unique d'un flux à l'autre (il est
+        // souvent vide) : le rang de la première ligne du flux les distingue.
+        let agency = |id: &str| format!("{routes}/{id}");
+        for r in &mut o.routes {
+            r.agency_id = agency(&r.agency_id);
+        }
+        self.agencies
+            .extend(o.agencies.into_iter().map(|(k, v)| (agency(&k), v)));
+        for t in &mut o.trips {
+            t.route += routes;
+            t.service += services;
+            t.shape = t.shape.map(|s| s + shapes);
+        }
+        for st in &mut o.stop_times {
+            st.trip += trips;
+            st.stop += stops;
+        }
+        for t in &mut o.transfers {
+            t.from += stops;
+            t.to += stops;
+        }
+        self.routes.append(&mut o.routes);
+        self.stops.append(&mut o.stops);
+        self.trips.append(&mut o.trips);
+        self.services.append(&mut o.services);
+        self.shapes.append(&mut o.shapes);
+        self.stop_times.append(&mut o.stop_times);
+        self.transfers.append(&mut o.transfers);
+        self.frequency_trip.append(&mut o.frequency_trip);
+        self.invalid_trip.append(&mut o.invalid_trip);
+        self.outside_trip.append(&mut o.outside_trip);
+        self.has_frequencies |= o.has_frequencies;
+        self.diagnostics.append(o.diagnostics);
+        Ok(())
+    }
+}
+
+impl Diagnostics {
+    fn append(&mut self, o: Diagnostics) {
+        self.stops_bad_coords.extend(o.stops_bad_coords);
+        self.stops_coords_from_parent += o.stops_coords_from_parent;
+        self.bad_times.extend(o.bad_times);
+        self.duplicate_sequences += o.duplicate_sequences;
+        self.stop_times_unknown_trip += o.stop_times_unknown_trip;
+        self.services_without_calendar
+            .extend(o.services_without_calendar);
+        self.frequency_trips += o.frequency_trips;
+        self.transfers_route_or_trip_specific += o.transfers_route_or_trip_specific;
+        self.transfers_unknown_stop += o.transfers_unknown_stop;
     }
 }
 

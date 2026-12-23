@@ -1,13 +1,15 @@
 //! Transformation du GTFS en modèle CarboGo : lignes, gares regroupées,
 //! paquet horaires unique (tous les modes, tous les bus).
 
-use crate::classify::{is_forced_out_of_navigo, is_navigo_zone, is_rail_name, mode_of};
-use crate::gtfs::{Gtfs, StopTime};
+use crate::classify::{
+    SourceKind, is_forced_out_of_navigo, is_navigo_zone, is_rail_name, mode_of, sncf_product,
+    trip_mode,
+};
+use crate::gtfs::{Gtfs, Route, StopTime};
 use carbogo_raptor::format::{MAX_DAYS, NO_DROP_OFF, NO_PICKUP, StopRoute, Transfer};
 use carbogo_raptor::{Mode, TimetableData};
 use chrono::NaiveDate;
-use std::collections::HashMap;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Vitesse de marche pour les correspondances : 4,5 km/h.
 pub const WALK_M_PER_MIN: f64 = 75.0;
@@ -28,6 +30,10 @@ pub struct Line {
     /// Bus de remplacement d'un train (nommé comme une ligne de RER ou de Transilien).
     pub replacement: bool,
     pub agency: String,
+    /// Réseau affiché hors Île-de-France (« Rémi », « TER ») ; vide sinon.
+    pub network: String,
+    pub school: bool,
+    pub reservation: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -62,6 +68,9 @@ pub struct Model {
     /// Courses GTFS d'origine de chaque course du paquet (dans l'ordre des courses
     /// du paquet) : (`trip_id` GTFS, jours de service dans la fenêtre).
     pub trip_sources: Vec<Vec<(String, u32)>>,
+    /// Numéros des trains TER et Intercités : (rang de la course dans le paquet, jours,
+    /// numéro). Un même train a le même numéro chez IDFM et chez SNCF.
+    pub train_numbers: Vec<(u32, u32, String)>,
     /// Position moyenne des quais (ou arrêts) de chaque ligne dans les gares ferrées,
     /// pour le conseil de placement dans la rame.
     pub quays: Vec<Quay>,
@@ -94,6 +103,11 @@ pub struct Stats {
     pub trips_rejected_frequencies: usize,
     /// Courses écartées : elles desservent un arrêt sans coordonnées valides.
     pub trips_rejected_coords: usize,
+    /// Courses écartées parce que leur produit n'entre pas dans le paquet (TGV, trains
+    /// de nuit…), par produit SNCF.
+    pub excluded_products: BTreeMap<String, usize>,
+    /// Courses de la fenêtre hors du périmètre géographique du paquet.
+    pub trips_outside: usize,
     /// Départs antérieurs à l'arrivée au même arrêt, ramenés à l'arrivée.
     pub times_dep_before_arr: usize,
     /// Heures interpolées selon shape_dist_traveled (le reste : selon le rang de l'arrêt).
@@ -156,19 +170,29 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         ..Default::default()
     };
 
-    // 1. Lignes prises en charge.
-    let mut route_line: Vec<Option<u32>> = vec![None; g.routes.len()];
-    let mut lines: Vec<Line> = Vec::new();
-    for (i, r) in g.routes.iter().enumerate() {
-        let agency = g
-            .agencies
+    // 1. Lignes prises en charge en Île-de-France : toutes, même sans course dans la
+    // fenêtre. Celles des autres sources sont créées avec leurs courses (étape 3 bis).
+    let agency_of = |r: &Route| {
+        g.agencies
             .get(&r.agency_id)
             .map(|a| a.name.clone())
-            .unwrap_or_default();
+            .unwrap_or_default()
+    };
+    let mut line_of: HashMap<(u32, Mode), u32> = HashMap::new();
+    let mut supported = vec![true; g.routes.len()];
+    let mut lines: Vec<Line> = Vec::new();
+    for (i, r) in g.routes.iter().enumerate() {
+        if r.source != SourceKind::Idfm {
+            continue;
+        }
+        let agency = agency_of(r);
         match mode_of(r, &agency) {
-            None => *stats.ignored_route_types.entry(r.route_type).or_default() += 1,
+            None => {
+                *stats.ignored_route_types.entry(r.route_type).or_default() += 1;
+                supported[i] = false;
+            }
             Some(mode) => {
-                route_line[i] = Some(lines.len() as u32);
+                line_of.insert((i as u32, mode), lines.len() as u32);
                 lines.push(Line {
                     gtfs_route: i as u32,
                     line_id: r.id.clone(),
@@ -179,6 +203,9 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
                     text_color: r.text_color,
                     replacement: mode == Mode::Bus && is_rail_name(&r.short_name),
                     agency,
+                    network: r.network.clone(),
+                    school: r.school,
+                    reservation: r.reservation,
                 });
             }
         }
@@ -202,7 +229,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
     // 3. Horaires regroupés par course, triés, interpolés, en minutes.
     let in_window = |trip: u32| {
         let t = &g.trips[trip as usize];
-        route_line[t.route as usize].is_some() && service_bits[t.service as usize] != 0
+        supported[t.route as usize] && service_bits[t.service as usize] != 0
     };
     let flagged = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(false);
     let mut sts: Vec<StopTime> = g
@@ -215,6 +242,8 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
 
     struct TripTimes {
         source: u32,
+        route: u32,
+        mode: Mode,
         line: u32,
         calendar: u32,
         shape: Option<u32>,
@@ -245,6 +274,20 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             continue;
         }
         let t = &g.trips[trip as usize];
+        if flagged(&g.outside_trip, trip) {
+            stats.trips_outside += 1;
+            continue;
+        }
+        let route = &g.routes[t.route as usize];
+        let first_stop = g.stops[chunk[0].stop as usize].id.as_str();
+        let Some(mode) = trip_mode(route, &agency_of(route), first_stop) else {
+            let product = sncf_product(first_stop).unwrap_or("type de ligne inconnu");
+            *stats
+                .excluded_products
+                .entry(product.to_string())
+                .or_default() += 1;
+            continue;
+        };
         let times = match times_in_minutes(chunk) {
             Ok(t) => t,
             Err(TimesError::Backwards) => {
@@ -269,7 +312,9 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             .collect();
         trips.push(TripTimes {
             source: trip,
-            line: route_line[t.route as usize].unwrap(),
+            route: t.route,
+            mode,
+            line: 0,
             calendar: service_bits[t.service as usize],
             shape: t.shape,
             stops: chunk.iter().map(|s| s.stop).collect(),
@@ -280,6 +325,24 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
     }
     drop(sts);
     stats.trips_in_window = trips.len();
+
+    // 3 bis. Lignes des autres sources : une par ligne GTFS et par mode, seulement si
+    // elle circule dans la fenêtre.
+    let mut used: Vec<(u32, Mode)> = trips
+        .iter()
+        .map(|t| (t.route, t.mode))
+        .filter(|k| !line_of.contains_key(k))
+        .collect();
+    used.sort_unstable();
+    used.dedup();
+    for (route, mode) in used {
+        let r = &g.routes[route as usize];
+        line_of.insert((route, mode), lines.len() as u32);
+        lines.push(outer_line(route, r, mode, agency_of(r)));
+    }
+    for t in &mut trips {
+        t.line = line_of[&(t.route, t.mode)];
+    }
 
     // 4. Gares : arrêt -> zone d'arrêt parente -> regroupement par nom et proximité.
     let stop_index: HashMap<&str, u32> = g
@@ -391,7 +454,13 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         st.navigo =
             (!any_zone || !train_only || station_zone[i]) && !is_forced_out_of_navigo(&st.name);
     }
-    let navigo_zones_known = any_zone;
+    // Un paquet régional est hors forfait Navigo : c'est la gare d'Île-de-France, dans
+    // son propre paquet, qui dit si le forfait y est valable.
+    let regional = g.routes.iter().all(|r| r.source != SourceKind::Idfm) && !g.routes.is_empty();
+    if regional {
+        stations.iter_mut().for_each(|s| s.navigo = false);
+    }
+    let navigo_zones_known = any_zone || regional;
 
     // 6 bis. Quais : moyenne des arrêts GTFS d'une ligne dans une gare ferrée.
     let quays = quays_of(
@@ -441,8 +510,33 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         &mut trip_sources,
     );
 
+    let numbers: HashMap<&str, &str> = trips
+        .iter()
+        .filter(|t| {
+            matches!(t.mode, Mode::Ter | Mode::Intercites)
+                || g.routes[t.route as usize].source == SourceKind::Sncf
+        })
+        .filter_map(|t| {
+            let t = &g.trips[t.source as usize];
+            Some((t.id.as_str(), t.number.as_deref()?))
+        })
+        .collect();
+    let mut by_number: BTreeMap<(u32, &str), u32> = BTreeMap::new();
+    for (i, sources) in trip_sources.iter().enumerate() {
+        for (id, days) in sources {
+            if let Some(&n) = numbers.get(id.as_str()) {
+                *by_number.entry((i as u32, n)).or_default() |= days;
+            }
+        }
+    }
+    let train_numbers = by_number
+        .into_iter()
+        .map(|((trip, n), days)| (trip, days, n.to_string()))
+        .collect();
+
     Model {
         lines,
+        train_numbers,
         stations,
         patterns,
         timetable,
@@ -453,6 +547,46 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
     }
 }
 
+/// Ligne d'une source autre qu'IDFM.
+fn outer_line(route: u32, r: &Route, mode: Mode, agency: String) -> Line {
+    let sncf = r.source == SourceKind::Sncf;
+    // Les cars d'une ligne TER forment une ligne à part ; l'identifiant ne dépend pas
+    // de ce qui circule cette semaine-là, pour rester stable d'un paquet à l'autre.
+    let line_id = match mode {
+        Mode::Autocar if sncf => format!("{}#car", r.id),
+        _ => r.id.clone(),
+    };
+    // SNCF nomme « INCONNU » les lignes sans nom, et numérote les Intercités (« 560A »)
+    // avec un code interne qu'aucun voyageur ne connaît.
+    let known = |s: &str| !s.is_empty() && s != "INCONNU";
+    let short_name = match mode {
+        Mode::Intercites => "Intercités".to_string(),
+        _ if sncf && !known(&r.short_name) => "TER".to_string(),
+        _ => r.short_name.clone(),
+    };
+    let long_name = Some(r.long_name.trim())
+        .filter(|n| n.chars().any(char::is_alphanumeric))
+        .unwrap_or_default()
+        .to_string();
+    Line {
+        gtfs_route: route,
+        line_id,
+        short_name,
+        long_name,
+        mode,
+        color: r.color,
+        text_color: r.text_color,
+        replacement: false,
+        agency,
+        network: match mode {
+            Mode::Intercites => "Intercités".to_string(),
+            _ => r.network.clone(),
+        },
+        school: r.school,
+        reservation: r.reservation,
+    }
+}
+
 fn quays_of<'a>(
     g: &Gtfs,
     trips: impl Iterator<Item = (u32, &'a [u32])>,
@@ -460,7 +594,7 @@ fn quays_of<'a>(
     lines: &[Line],
     stations: &[Station],
 ) -> Vec<Quay> {
-    let is_bus = |l: u32| matches!(lines[l as usize].mode, Mode::Bus);
+    let is_bus = |l: u32| matches!(lines[l as usize].mode, Mode::Bus | Mode::Autocar);
     let rail_station: Vec<bool> = stations
         .iter()
         .map(|s| s.lines.iter().any(|&l| !is_bus(l)))

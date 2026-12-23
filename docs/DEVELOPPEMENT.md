@@ -52,6 +52,19 @@ plus mise à jour.
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
 
+### Paquets régionaux (V2, en test)
+
+```sh
+cargo run --release -p carbogo-builder -- packs --only fr-trains,fr-cvl --out out
+```
+
+[`regions.toml`](../crates/carbogo-builder/regions.toml) décrit les paquets et leurs flux,
+téléchargés dans `gtfs-cache/` depuis l'archive de transport.data.gouv.fr. `out/` reçoit
+`network-<id>.sqlite`, `timetable-<id>.bin`, un manifeste commun, `rapport.md` et
+`alertes.txt` (vide si tout va bien). `--previous manifest.json` donne le manifeste
+publié : un paquet qui échoue y est repris tant qu'il est valable. Le workflow
+**Paquets V2** les construit pour chaque pull request, sans les publier.
+
 Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
