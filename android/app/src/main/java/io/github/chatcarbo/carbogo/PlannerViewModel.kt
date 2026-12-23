@@ -300,6 +300,8 @@ data class PlannerState(
     val personalKey: Boolean = false,
     /** Prochains passages par gare (index de gare). */
     val live: Map<UInt, StopLive> = emptyMap(),
+    /** Aucun passage en direct reçu : raison de la panne (voir [Outage]). */
+    val liveError: String? = null,
     val traffic: Traffic? = null,
     /** Raison de l'échec de la dernière lecture de l'info trafic. */
     val trafficError: String? = null,
@@ -541,7 +543,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     toText = if (to == null) "" else it.toText,
                     fromStations = emptySet(), toStations = emptySet(),
                     tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
-                    plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), detours = emptyMap(),
+                    plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
                     dataNote = "Nouveaux horaires installés",
                 )
             }
@@ -966,7 +968,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
-                _state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap()) }
+                _state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap(), liveError = null) }
                 touch()
                 addSober(c, from, to, minutes, s, plans)
                 addDetours(c, from, to, minutes, s, plans)
@@ -1998,7 +2000,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val stations = liveStations(_state.value)
         if (stations.isEmpty()) return
         viewModelScope.launch {
-            val byStation = withContext(Dispatchers.IO) {
+            val (byStation, failure) = withContext(Dispatchers.IO) {
                 val areas = stations.associateWith { st -> c.stationAreas(st).mapNotNull { PrimParse.areaNumber(it) } }
                 // Au plus 20 zones d'arrêt (deux appels groupés au relais).
                 val wanted = areas.values.flatten().distinct().take(20)
@@ -2007,9 +2009,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     val lives = nums.mapNotNull { res[it] }
                     val visits = lives.flatMap { it.visits }.sortedBy { it.expectedS }
                     StopLive(visits, if (visits.isEmpty()) lives.firstNotNullOfOrNull { it.error } else null)
-                }
+                } to Outage.of(res.values)
             }
-            _state.update { it.copy(live = it.live + byStation) }
+            _state.update { it.copy(live = it.live + byStation, liveError = failure) }
         }
     }
 
@@ -2082,7 +2084,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setPersonalKey(key: String?) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { rt.setPersonalKey(key) }
-            _state.update { it.copy(realtime = rt.available, personalKey = rt.hasPersonalKey, live = emptyMap()) }
+            _state.update { it.copy(realtime = rt.available, personalKey = rt.hasPersonalKey, live = emptyMap(), liveError = null) }
             refreshTraffic(force = true)
             refreshLive()
         }
