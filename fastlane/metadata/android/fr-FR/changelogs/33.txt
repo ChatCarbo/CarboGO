@@ -2,3 +2,4 @@
 * L'usage de la position est expliqué avant la demande d'Android.
 * Règles de confidentialité dans Réglages > À propos.
 * Message clair quand le temps réel est indisponible.
+* « Y aller » explique quand la localisation manque et propose de l'activer.

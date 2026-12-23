@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -21,6 +22,7 @@ import io.github.chatcarbo.carbogo.core.Co2FactorsInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.PlanRequest
 import io.github.chatcarbo.carbogo.core.StationInfo
+import io.github.chatcarbo.carbogo.ui.LOCATION_PERMISSIONS
 import io.github.chatcarbo.carbogo.ui.hexColor
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import kotlinx.coroutines.Dispatchers
@@ -670,6 +672,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun onLocationPermission(granted: Boolean) {
         _state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1) }
         if (granted) refreshLocation()
+    }
+
+    /** Localisation autorisée ? Relit la réponse d'Android : elle a pu être donnée dans les réglages du téléphone. */
+    fun locationAllowed(): Boolean {
+        if (_state.value.hasLocationPermission) return true
+        val granted = LOCATION_PERMISSIONS.any {
+            ContextCompat.checkSelfPermission(getApplication(), it) == PackageManager.PERMISSION_GRANTED
+        }
+        if (granted) onLocationPermission(true)
+        return granted
     }
 
     @SuppressLint("MissingPermission")
@@ -1409,12 +1421,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
      */
     @SuppressLint("MissingPermission")
     fun startFollowing() {
-        val s = _state.value
-        if (s.selectedPlan == null) return
-        if (!s.hasLocationPermission) {
-            _state.update { it.copy(error = "Activez la localisation pour suivre le trajet.") }
-            return
-        }
+        // Sans localisation, GoButton l'explique avant d'arriver ici.
+        if (_state.value.selectedPlan == null || !locationAllowed()) return
         val lm = getApplication<Application>().getSystemService(LocationManager::class.java) ?: return
         stopFollowing()
         onRoute = false
