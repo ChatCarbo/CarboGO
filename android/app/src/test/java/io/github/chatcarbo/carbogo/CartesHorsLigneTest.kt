@@ -1,0 +1,218 @@
+package io.github.chatcarbo.carbogo
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import com.sun.net.httpserver.HttpServer
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Carte hors ligne automatique : morceaux à garder, téléchargement et choix du fond. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
+class CartesHorsLigneTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val files = HashMap<String, ByteArray>()
+    private val asked = ArrayList<String>()
+    private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+        createContext("/") { x ->
+            val range = x.requestHeaders.getFirst("Range")
+            asked += x.requestURI.path.substringAfterLast('/') + (range?.let { " $it" } ?: "")
+            var body = files[x.requestURI.path]
+            if (body != null && range != null) {
+                val (from, to) = range.removePrefix("bytes=").split('-').map { it.toInt() }
+                body = body.copyOfRange(from, to + 1)
+            }
+            x.sendResponseHeaders(if (body == null) 404 else if (range != null) 206 else 200, body?.size?.toLong() ?: -1)
+            body?.let(x.responseBody::write)
+            x.close()
+        }
+        start()
+    }
+    private val carte = OfflineMap(app, "http://127.0.0.1:${server.address.port}")
+    private val dossier = File(app.filesDir, "carte-auto")
+
+    private val paris = GeoPoint(48.8566, 2.3522)
+    private val reims = GeoPoint(49.2575, 4.0335)
+    private val area = MapCell.at(paris, MapCell.AREA)
+    private val streets = MapCell.at(paris, MapCell.STREETS)
+    private val east = streets.copy(x = streets.x + 1)
+
+    @After
+    fun arrete() = server.stop(0)
+
+    private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b)
+    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+    /** Trame zstd sans compression : assez pour le vrai décompresseur. */
+    private fun zstd(b: ByteArray): ByteArray = ByteBuffer.allocate(b.size + 12).order(ByteOrder.LITTLE_ENDIAN)
+        .putInt(0xFD2FB528.toInt()).put(0xA0.toByte()).putInt(b.size)
+        .put((1 or (b.size shl 3)).toByte()).put((b.size shr 5).toByte()).put((b.size shr 13).toByte())
+        .put(b).array()
+
+    /** Met une carte en ligne, comme decouper-carte.py : une tuile de texte par morceau. */
+    private fun publier(version: String, texts: Map<MapCell, String>) {
+        val dir = "/carte-auto-v1"
+        val bin = ByteArrayOutputStream()
+        val index = ByteArrayOutputStream()
+        for ((c, text) in texts) {
+            val z = when (c.zoom) { 0 -> 0; MapCell.AREA -> 9; else -> 13 }
+            val shift = z - c.zoom
+            val tile = text.toByteArray()
+            val raw = ByteBuffer.allocate(13 + tile.size).put(z.toByte()).putInt(c.x shl shift).putInt(c.y shl shift).putInt(tile.size).put(tile).array()
+            val packed = zstd(raw)
+            index.write(
+                ByteBuffer.allocate(53).put(c.zoom.toByte()).putShort(c.x.toShort()).putShort(c.y.toShort())
+                    .putLong(bin.size().toLong()).putInt(packed.size).putInt(raw.size).put(sha(raw)).array(),
+            )
+            bin.write(packed)
+        }
+        val zip = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z ->
+                z.putNextEntry(ZipEntry("style.json"))
+                z.write(
+                    """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":14}},
+                    "glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf","layers":[]}""".toByteArray(),
+                )
+            }
+        }.toByteArray()
+        files["$dir/carte-auto.$version.bin"] = bin.toByteArray()
+        files["$dir/index.$version"] = zstd(index.toByteArray())
+        files["$dir/habillage.zip"] = zip
+        files["$dir/carte-auto.json"] = """{"format":1,"version":"$version","name":"carte-auto.$version.bin","size":${bin.size()},
+            "index":{"name":"index.$version","size":${index.size()},"sha256":"${hex(sha(index.toByteArray()))}"},
+            "assets":{"name":"habillage.zip","size":${zip.size},"sha256":"${hex(sha(zip))}"}}""".toByteArray()
+    }
+
+    private val tout = mapOf(MapCell.BASE to "base", area to "environs", streets to "rues", east to "rues-est")
+
+    private fun bases() = dossier.listFiles().orEmpty().filter { it.name.endsWith(".mbtiles") }.sortedBy { it.name }
+
+    private fun tuiles(): List<String> = SQLiteDatabase.openDatabase(bases().last().path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+        db.rawQuery("SELECT tile_data FROM tiles ORDER BY zoom_level, tile_column", null).use { c ->
+            generateSequence { if (c.moveToNext()) c.getBlob(0) else null }.map { GZIPInputStream(it.inputStream()).readBytes().decodeToString() }.toList()
+        }
+    }
+
+    @Test
+    fun telecharge_seulement_les_morceaux_utiles() {
+        // Restes des cartes par région : effacés une fois la nouvelle carte installée.
+        val ancienne = File(app.filesDir, "cartes/ges").apply { mkdirs() }
+        publier("20261224", tout)
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(listOf(MapCell.BASE, area, streets), allowMetered = true))
+        assertEquals(listOf("base", "environs", "rues"), tuiles())
+        assertFalse(ancienne.exists())
+        // Morceaux qui se suivent dans le fichier : une seule demande.
+        assertEquals(1, asked.count { it.contains("bytes=") })
+
+        // Rien de neuf : aucune demande. Une région jamais publiée n'y change rien.
+        asked.clear()
+        val loin = MapCell(MapCell.STREETS, 1, 1)
+        assertEquals(OfflineMap.Outcome.UpToDate, carte.sync(listOf(MapCell.BASE, streets, loin), allowMetered = true))
+        assertTrue(asked.isEmpty())
+
+        // Un morceau de plus : lui seul est demandé, les autres restent.
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(listOf(MapCell.BASE, east), allowMetered = true))
+        assertEquals(listOf("base", "environs", "rues", "rues-est"), tuiles())
+        assertEquals(1, asked.count { it.contains("bytes=") })
+        assertFalse(asked.contains("habillage.zip"))
+
+        val style = JSONObject(carte.view()!!.style(12)).getJSONObject("sources").getJSONObject("osm")
+        assertEquals(12, style.getInt("maxzoom"))
+        assertEquals("mbtiles://${bases().last().absolutePath}?file={x}/{y}/{z}.mlt", style.getJSONArray("tiles").getString(0))
+
+        carte.remove()
+        assertNull(carte.view())
+    }
+
+    @Test
+    fun carte_du_mois_et_morceau_change() {
+        publier("20261224", tout)
+        carte.sync(tout.keys.toList(), allowMetered = true)
+        // Une semaine plus tard, seules les rues ont changé.
+        val etat = File(dossier, "etat.json")
+        etat.writeText(JSONObject(etat.readText()).put("checked_at", 0).toString())
+        publier("20270104", tout + (streets to "rues neuves"))
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(listOf(MapCell.BASE, area, streets), allowMetered = true))
+        assertEquals(listOf("base", "environs", "rues neuves", "rues-est"), tuiles())
+        assertEquals("20270104", carte.summary()!!.first)
+    }
+
+    @Test
+    fun echecs() {
+        assertEquals(OfflineMap.Outcome.Failed("aucune carte publiée"), carte.sync(listOf(MapCell.BASE), allowMetered = true))
+        publier("20261224", tout)
+        // Réglage coupé en route : rien n'est gardé.
+        assertTrue(carte.sync(tout.keys.toList(), allowMetered = true, keep = { false }) is OfflineMap.Outcome.Failed)
+        assertNull(carte.view())
+        // Fichier abîmé.
+        files["/carte-auto-v1/carte-auto.20261224.bin"]!!.let { it[it.size - 1] = 0 }
+        assertTrue(carte.sync(tout.keys.toList(), allowMetered = true) is OfflineMap.Outcome.Failed)
+    }
+
+    @Test
+    fun morceaux_a_garder() {
+        val here = MapNeed(here = paris).cells()
+        assertEquals(MapCell.BASE, here.first())
+        assertTrue(area in here && streets in here)
+        // 3 km autour de la position : 4 carrés de 6 km au plus.
+        assertTrue(here.count { it.zoom == MapCell.STREETS } in 1..4)
+
+        // Paris-Reims en train : les rues aux deux bouts et le long de la voie.
+        val trajet = MapNeed(legs = listOf(listOf(paris, reims) to false)).cells()
+        assertTrue(MapCell.at(reims, MapCell.STREETS) in trajet)
+        assertTrue(MapCell.at(GeoPoint(49.057, 3.193), MapCell.STREETS) in trajet)
+        // Paris-Marseille : les rues seulement aux deux bouts.
+        val marseille = GeoPoint(43.3027, 5.3806)
+        val long = MapNeed(legs = listOf(listOf(paris, marseille) to false)).cells()
+        assertTrue(MapCell.at(marseille, MapCell.STREETS) in long)
+        assertTrue(long.count { it.zoom == MapCell.STREETS } <= 8)
+    }
+
+    @Test
+    fun choix_du_fond() {
+        val vue = OfflineView("{}", MapNeed(here = paris).cells().toSet())
+        fun box(p: GeoPoint, d: Double = 0.005) = MapBox(p.lat - d, p.lon - d, p.lat + d, p.lon + d)
+        fun pick(shown: MapGround?, v: OfflineView?, p: GeoPoint, online: Boolean, zoom: Double = 15.0, follow: Boolean = false, d: Double = 0.005) =
+            MapGround.pick(shown, v, box(p, d), zoom, online, follow)
+
+        // Sans carte sur le téléphone, celle en ligne.
+        assertEquals(MapGround.ONLINE, pick(null, null, paris, online = false))
+        // Position couverte : la carte du téléphone, même avec du réseau.
+        val ici = pick(null, vue, paris, online = true)
+        assertSame(vue, ici.view)
+        // Ailleurs : en ligne, ou à défaut la vue d'ensemble agrandie.
+        assertEquals(MapGround.ONLINE, pick(ici, vue, reims, online = true))
+        assertEquals(OfflineView.BASE_ZOOM, pick(ici, vue, reims, online = false).maxZoom)
+        // Passé en ligne, on y reste tant que l'utilisateur déplace la carte avec du réseau.
+        assertEquals(MapGround.ONLINE, pick(MapGround.ONLINE, vue, paris, online = true))
+        assertSame(vue, pick(MapGround.ONLINE, vue, paris, online = false).view)
+        // Une carte complétée ne remplace pas celle affichée si celle-ci suffit.
+        val neuve = OfflineView("{}", MapNeed(here = reims).cells().toSet() + MapNeed(here = paris).cells())
+        assertSame(vue, pick(ici, neuve, paris, online = true).view)
+        assertSame(neuve, pick(ici, neuve, reims, online = true).view)
+        // Pendant « Y aller », un bord d'écran manquant ne fait pas quitter la carte du téléphone.
+        assertSame(vue, pick(ici, vue, paris, online = true, follow = true, d = 0.2).view)
+        // Carte supprimée : retour en ligne.
+        assertEquals(MapGround.ONLINE, pick(ici, null, paris, online = false))
+    }
+}

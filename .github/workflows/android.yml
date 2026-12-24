@@ -49,3 +49,18 @@ jobs:
         with:
           name: apk
           path: android/app/build/outputs/apk/**/*.apk
+
+  # Carte automatique : téléchargement autour de la position, puis affichage sans réseau.
+  carte:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick
+      - run: bash .github/scripts/essayer-carte.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures io.github.chatcarbo.carbogo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-carte, path: captures }

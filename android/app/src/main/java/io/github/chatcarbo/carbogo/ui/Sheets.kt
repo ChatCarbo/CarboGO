@@ -1315,29 +1315,28 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
-/** Réglages : horaires de la semaine (paquet publié chaque lundi, téléchargé par l'app). */
+/** Réglages : carte gardée sur le téléphone, sans rien à choisir. */
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadOfflineMapSize() }
     Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    val size = s.offlineSize?.let { " (environ ${it / 1_000_000} Mo)" } ?: ""
-    SwitchRow("Télécharger la carte de l'Île-de-France$size", s.offlineMap, vm::setOfflineMap)
-    Hint(
-        "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
-            "Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +
-            "Elle couvre l'Île-de-France et les gares desservies au-delà (Épernon, Creil, Château-Thierry…), avec une marge d'environ 5 km. Désactiver supprime la carte du téléphone.",
-    )
-    s.offlineProgress?.let { pct ->
-        androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-        Hint("Téléchargement : $pct %")
-    }
-    if (s.offlineMap && !s.offlineBusy) {
-        OutlinedButton(onClick = { vm.checkOfflineMap(force = true) }) { Text("Vérifier maintenant", color = Navy) }
+    SwitchRow("Garder la carte autour de moi", s.offlineOn, vm::setOfflineMap)
+    if (s.offlineOn) {
+        Hint(
+            "La carte autour de votre position, de vos favoris et des trajets que vous ouvrez se télécharge toute seule, " +
+                (if (s.dataMobile) "en Wi-Fi ou en réseau mobile." else "en Wi-Fi.") + " Ailleurs, elle s'affiche avec du réseau.",
+        )
+    } else {
+        Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
     }
     listOfNotNull(
-        s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "Carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
-        s.offlineNote,
-    ).forEach { Hint(it) }
+        s.offlineBytes.takeIf { it > 0 }?.let { "${(it + 500_000) / 1_000_000} Mo sur le téléphone" },
+        s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
+    ).takeIf { it.isNotEmpty() }?.let { Hint(it.joinToString(" · ")) }
+    s.offlineProgress?.let { pct ->
+        Hint("Téléchargement : $pct %")
+        androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+    }
+    s.offlineNote?.let { Hint(it) }
 }
 
 /** Réglages : guidage écran éteint (optimisation de batterie). */
