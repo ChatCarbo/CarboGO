@@ -1,7 +1,11 @@
 # Relais CarboGO
 
 Le relais garde la clé PRIM hors de l'APK. C'est un Worker Cloudflare gratuit et un
-bucket R2 **privé** :
+bucket R2 **privé**.
+
+**Un seul relais pour la V1 et la V2.** Son code de référence est dans la branche `main` : on le
+corrige là, on le déploie **toujours depuis `main`**, puis on reporte `relay/` à l'identique dans
+`v2`. Les deux versions se partagent la limite de 100 000 requêtes par jour.
 
 - `GET /arrivals?stops=71264,42587` : prochains passages de 1 à 10 zones d'arrêt
   IDFM. Chaque zone est mise en cache 30 s : mille personnes qui regardent Châtelet
@@ -48,7 +52,7 @@ Il faut Node.js 20 ou plus et un compte Cloudflare gratuit.
    `carbogo-trafic` → Settings → Public access → R2.dev subdomain → **Disallow**.
 3. Donner la clé PRIM au relais (elle est demandée, puis chiffrée chez Cloudflare) :
    `npx wrangler secret put PRIM_KEY`
-4. Publier : `npx wrangler deploy`. Noter l'adresse du Worker, du type
+4. Publier, depuis la branche `main` : `npx wrangler deploy`. Noter l'adresse du Worker, du type
    `https://carbogo-relais.<compte>.workers.dev`.
 5. Vérifier : ouvrir `https://carbogo-relais.<compte>.workers.dev/arrivals?stops=71264`
    (Châtelet), puis `…/trips?t=tao:1` : `{"runs":[]}` veut dire que le flux d'Orléans est lu.
@@ -57,7 +61,16 @@ Il faut Node.js 20 ou plus et un compte Cloudflare gratuit.
    account → Billing → Notifications → ajouter une alerte « Usage-based billing »
    sur R2 et Workers. Un mail arrive si un coût apparaît.
 
-Ensuite, ajouter l'adresse dans les variables du dépôt GitHub (Settings → Secrets and
+Mise à jour, ensuite :
+
+```sh
+git fetch && git checkout main && git pull
+cd relay && npx wrangler deploy
+```
+
+`…/health` doit alors afficher la `VERSION` de `src/index.js`.
+
+Au premier déploiement, ajouter l'adresse dans les variables du dépôt GitHub (Settings → Secrets and
 variables → Actions → **Variables**, pas Secrets, car elle est publique) :
 
 | Variable | Valeur |
@@ -89,10 +102,11 @@ plus : l'info trafic passe par le Worker.
 
 `npm test` (Node 20+) vérifie la réduction des réponses PRIM (même logique que l'app)
 les écritures de la tâche planifiée, la lecture des flux GTFS-RT, et que chaque réseau de
-`src/flux.js` existe dans `crates/carbogo-builder/regions.toml`.
+`src/flux.js` existe dans `crates/carbogo-builder/regions.toml` (ce fichier n'est que dans `v2` :
+le contrôle est sauté dans `main`).
 
 ## Ajouter ou retirer un réseau
 
-Une ligne dans `src/flux.js`, avec le préfixe du réseau dans `regions.toml`, puis un nouveau
-déploiement : l'app n'a pas à changer. Vérifier d'abord que les `trip_id` du flux temps réel
+Une ligne dans `src/flux.js`, avec le préfixe du réseau dans `regions.toml` (branche `v2`), puis un nouveau
+déploiement depuis `main` : l'app n'a pas à changer. Vérifier d'abord que les `trip_id` du flux temps réel
 sont ceux des horaires, sinon aucune course n'est reconnue.
