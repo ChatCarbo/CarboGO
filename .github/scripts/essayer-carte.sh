@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Essai de la carte automatique sur un émulateur : la carte se télécharge autour de la
-# position, puis s'affiche sans réseau. essayer-carte.sh <apk x86_64> <dossier de sortie>
+# position, puis s'affiche sans réseau. essayer-carte.sh <apk x86_64> <dossier de sortie> [paquet]
 set -euo pipefail
 apk=$1 out=$2
-pkg=io.github.chatcarbo.carbogo.v2
+pkg=${3:-io.github.chatcarbo.carbogo.v2}
 image="system-images;android-34;default;x86_64"
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
 export ANDROID_AVD_HOME="$HOME/.android/avd"

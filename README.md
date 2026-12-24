@@ -81,7 +81,7 @@ région entière.
 
 | | Avant | Maintenant |
 |---|---|---|
-| Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://maplibre.org/maplibre-tile-spec/) (MapLibre Tile) |
+| Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://github.com/maplibre/maplibre-tile-spec) (MapLibre Tile) |
 | Compression du téléchargement | gzip, tuile par tuile | Zstandard (niveau 19), par morceau de carte |
 | Lecture sur le téléphone | gzip | gzip : MapLibre lit les tuiles directement |
 | Tuiles de la Champagne-Ardenne | 86 Mo | 59 Mo (31 % de moins) |
