@@ -230,7 +230,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                     HomeOverlay(s, vm, askLocation, Modifier.align(Alignment.TopCenter))
                     Sheet(null) { HomeSheet(s, vm, askLocation) }
                 }
-                Screen.SEARCH -> SearchScreen(s, vm)
+                Screen.SEARCH -> SearchScreen(s, vm, askLocation)
                 Screen.RESULTS -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
                     Sheet(fraction, onResize = vm::setResultsExpanded) { ResultsSheet(s, vm) }
@@ -585,7 +585,7 @@ private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
 // ------------------------------------------------------------------ recherche
 
 @Composable
-private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
+private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit) {
     var favDialog by remember { mutableStateOf<StationInfo?>(null) }
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
@@ -612,6 +612,9 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            if (s.error != null && !s.hasLocationPermission && (s.from == Endpoint.Here || s.to == Endpoint.Here)) {
+                TextButton(onClick = askLocation) { Text("Activer la localisation", color = Forest, fontWeight = FontWeight.SemiBold) }
+            }
             if (canSearch(fieldStatus(s.fromText, s.from?.let(::endpointName)), fieldStatus(s.toText, s.to?.let(::endpointName)))) {
                 Button(
                     onClick = vm::plan,
