@@ -46,8 +46,8 @@ class RegionsTest {
 
     private val out: File? = System.getProperty("carbogo.captures")?.let(::File)
 
-    private fun waitFor(what: String, cond: () -> Boolean) {
-        val end = System.currentTimeMillis() + 120_000
+    private fun waitFor(what: String, timeoutMs: Long = 120_000, cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
         while (!cond()) {
             if (System.currentTimeMillis() > end) throw AssertionError("délai dépassé : $what")
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
@@ -298,7 +298,8 @@ class RegionsTest {
         // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
         vm.addAllRegions()
-        waitFor("toutes les régions") { s().regions.size >= 13 && s().regionAdd == null }
+        // Toute la France à fusionner : plus d'une minute sur un ordinateur lent.
+        waitFor("toutes les régions", timeoutMs = 400_000) { s().regions.size >= 13 && s().regionAdd == null }
         val networks = s().lines.values.map { it.network }.toSet()
         listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo", "Aléop", "BreizhGo", "TBM", "Tisséo", "TAG", "ZOU !").forEach {
             assertTrue("réseau absent : $it", it in networks)
