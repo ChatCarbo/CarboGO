@@ -23,6 +23,7 @@ timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sle
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_COARSE_LOCATION
 "$adb" shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
 
+rate=0
 photo() { # nom lon lat : ouvre l'app à cet endroit et garde l'écran et le journal
   "$adb" shell am force-stop "$pkg"
   "$adb" logcat -c
@@ -33,6 +34,7 @@ photo() { # nom lon lat : ouvre l'app à cet endroit et garde l'écran et le jou
   "$adb" logcat -d > "$out/$1.txt"
   convert "$out/$1.png" -crop +0+130 +repage "$out/$1-c.png"
   echo "::notice title=$1::$(grep -E 'Mbgl|MapLibre' "$out/$1.txt" | grep -cE ' [EW] ' || true) alerte(s) MapLibre, $(grep -c 'FATAL EXCEPTION' "$out/$1.txt" || true) plantage(s), $(identify -format '%k' "$out/$1-c.png") couleurs"
+  if grep -qE 'parse failed|FATAL EXCEPTION' "$out/$1.txt"; then echo "::error title=$1::carte illisible ou plantage"; rate=1; fi
   grep -E 'Mbgl|MapLibre|FATAL EXCEPTION|AndroidRuntime' "$out/$1.txt" | grep -E ' [EW] ' | cut -c1-300 | sort | uniq -c | sort -rn | head -8 || true
 }
 etat() { "$adb" shell "run-as $pkg cat files/carte-auto/etat.json" 2> /dev/null; }
@@ -63,3 +65,4 @@ photo paris-6-sans-reseau 2.3522 48.8566
 # Planche lisible dans le journal du job (les artefacts demandent un compte GitHub).
 montage "$out"/*-c.png -tile 6x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
 base64 -w 3000 "$out/planche.jpg" | sed 's/^/PLANCHE /'
+exit "$rate"

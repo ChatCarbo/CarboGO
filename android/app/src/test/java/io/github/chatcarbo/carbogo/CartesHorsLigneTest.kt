@@ -91,7 +91,7 @@ class CartesHorsLigneTest {
                 z.putNextEntry(ZipEntry("style.json"))
                 z.write(
                     """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":14}},
-                    "glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf","layers":[]}""".toByteArray(),
+                    "glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf","layers":[{"id":"fond"},{"id":"rues","source":"osm"}]}""".toByteArray(),
                 )
             }
         }.toByteArray()
@@ -136,7 +136,10 @@ class CartesHorsLigneTest {
         assertEquals(1, asked.count { it.contains("bytes=") })
         assertFalse(asked.contains("habillage.zip"))
 
-        val style = JSONObject(carte.view()!!.style(12)).getJSONObject("sources").getJSONObject("osm")
+        // Source nommée autrement que celle du fond en ligne : MapLibre confondrait leurs formats.
+        val whole = JSONObject(carte.view()!!.style(12))
+        assertEquals("telephone-osm", whole.getJSONArray("layers").getJSONObject(1).getString("source"))
+        val style = whole.getJSONObject("sources").getJSONObject("telephone-osm")
         assertEquals(12, style.getInt("maxzoom"))
         assertEquals("mbtiles://${bases().last().absolutePath}?file={x}/{y}/{z}.mlt", style.getJSONArray("tiles").getString(0))
 
