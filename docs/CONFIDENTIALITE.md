@@ -30,7 +30,13 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Fond de carte en ligne, hors des secteurs gardés sur le téléphone | OpenFreeMap | zone de carte affichée |
 | Vélib | Vélib Métropole | aucune donnée sur vous |
 | Horaires | GitHub | aucune donnée sur vous |
-| Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : ils indiquent les secteurs où vous êtes, où vous allez et vos favoris, jamais votre position précise |
+| Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
+
+**Carte hors ligne** : l'app la présente au premier lancement et ne télécharge rien avant votre choix.
+GitHub voit quels carrés sont téléchargés, jamais votre position précise. Avec le temps, ces carrés
+peuvent indiquer la zone, à quelques kilomètres près, où vous habitez, travaillez ou allez souvent.
+Vous pouvez la couper dans Réglages → Carte hors ligne : la carte s'affiche alors en ligne, et
+OpenFreeMap voit la zone affichée.
 
 Comme pour tout accès à Internet, chaque service voit aussi l'adresse IP de l'appareil. Toutes les
 connexions sont chiffrées (HTTPS). Rien n'est vendu, ni utilisé pour la publicité.

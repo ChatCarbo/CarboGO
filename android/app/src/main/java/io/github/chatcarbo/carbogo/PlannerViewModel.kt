@@ -200,7 +200,9 @@ data class PlannerState(
     val dataMobile: Boolean = false,
     /** Carte gardée sur le téléphone autour de la position et des trajets ; null si rien n'est encore installé. */
     val offlineView: OfflineView? = null,
-    val offlineOn: Boolean = true,
+    val offlineOn: Boolean = false,
+    /** Premier lancement : présenter la carte hors ligne et ce que GitHub en voit, avant tout téléchargement. */
+    val offlineAsk: Boolean = false,
     /** Version (AAAAMMJJ) et place occupée, en octets. */
     val offlineVersion: String? = null,
     val offlineBytes: Long = 0,
@@ -546,6 +548,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setOfflineMap(on: Boolean) = map.setOfflineMap(on)
+    fun postponeOfflineMap() = map.postponeChoice()
 
     fun setDataMobile(on: Boolean) {
         prefs.dataMobile = on
