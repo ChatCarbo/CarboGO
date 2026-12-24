@@ -47,7 +47,7 @@ L'audit du 19/12/2026 a vérifié chaque flux sur transport.data.gouv.fr et mesu
 | `fr-ara` | **Auvergne-Rhône-Alpes** : Cars Région et une soixantaine de réseaux, dont TAG (Grenoble), sans Lyon | 4,6 Mo |
 | `fr-paca` | **Provence-Alpes-Côte d'Azur** : ZOU ! et une trentaine de réseaux, dont Marseille et Nice | 4,9 Mo |
 | `fr-cor` | **Corse** : cars, Bastia, Ajaccio ; sans les trains | 0,1 Mo |
-| `fr-lyon` | **Lyon et le Rhône** : TCL, à part à cause de la Licence Mobilités ; compte Grand Lyon requis (secrets GitHub) | mesuré par la CI |
+| `fr-lyon` | **Lyon et le Rhône** : TCL, à part à cause de la Licence Mobilités ; compte Grand Lyon requis (secrets GitHub) | 1,5 Mo (14 jours) |
 
 **Outre-mer** : cinq paquets, `fr-reu` (0,9 Mo), `fr-mtq` (0,6), `fr-glp` (0,3), `fr-guf` (0,1) et `fr-myt` (moins de 0,1). Les horaires sont en heure locale : l'app passe à l'heure du lieu de départ (`Territory.kt`). Pas encore de carte hors ligne ni de temps réel outre-mer.
 

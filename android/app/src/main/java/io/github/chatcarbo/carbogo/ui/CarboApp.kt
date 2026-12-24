@@ -828,7 +828,7 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
 
 /** Mesuré le 24/12 : de 11 Mo à Épernon à 33 Mo pour un trajet Meaux-Rambouillet, style et polices compris. */
 internal const val MAP_SIZE =
-    "En général 10 à 35 Mo à télécharger. La carte prend plus de place sur le téléphone, car elle y est décompressée."
+    "En général 10 à 25 Mo à télécharger. La carte prend plus de place sur le téléphone, car elle y est décompressée."
 
 /** Ce que voit l'hébergeur de la carte (docs/CONFIDENTIALITE.md). */
 internal const val MAP_NOTICE =
