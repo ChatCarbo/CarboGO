@@ -415,7 +415,7 @@ précédent n'est pas publié.
 
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
 - **Hors ligne** (option, Réglages → Carte hors ligne) : la carte de l'Île-de-France et des
-  gares desservies au-delà, plus environ 5 km. La routine **Carte** (premier lundi du mois)
+  gares desservies au-delà, plus environ 5 km. La routine **Carte** (le 1er du mois)
   construit avec Planetiler, à partir d'OpenStreetMap, des tuiles au schéma OpenMapTiles et au
   format MLT, avec le style Liberty, ses polices et ses pictogrammes. Elle les découpe en
   morceaux compressés en Zstandard (niveau 19) sur la release `carte-auto-v1`, commune avec la
