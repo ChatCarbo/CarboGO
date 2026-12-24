@@ -69,6 +69,7 @@ releve() {
   pic=$("$adb" shell cat "/proc/$pid/status" | sed -n 's/^VmHWM:[^0-9]*\([0-9]*\).*/\1/p')
   echo "$1 : $((pss / 1000)) Mo maintenant, $((pic / 1000)) Mo au plus haut" | tee -a "$out/memoire.txt"
 }
+noter() { echo "::notice title=Mémoire sur émulateur de 2 Go (ordre de grandeur)::$(paste -sd'|' "$out/memoire.txt" | sed 's/|/%0A/g')"; }
 ouvrir() { "$adb" shell am force-stop "$pkg"; "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null; sleep 20; }
 [ "$(paquets)" = "fr-idfm fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
 ouvrir
@@ -77,8 +78,10 @@ releve "Île-de-France et trains"
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_COARSE_LOCATION
 # Descripteur 3 : adb viderait l'entrée standard.
 while read -r id lat lon <&3; do
-  "$adb" emu geo fix "$lon" "$lat" > /dev/null
   "$adb" shell am force-stop "$pkg"
+  # Android rend telle quelle une position de moins de 30 s : sans attendre, l'app se croirait
+  # encore dans la région d'avant.
+  sleep 35
   "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null
   for _ in $(seq 30); do
     # L'émulateur ne donne sa position qu'au moment où on la fixe.
@@ -91,6 +94,8 @@ while read -r id lat lon <&3; do
     *" $id "*) sleep 5; releve "+ $id" ;;
     *)
       "$adb" logcat -d > "$out/journal-regions.txt"
+      noter
+      "$adb" shell dumpsys location | grep -i "last location" | head -5 || true
       echo "::error title=Région absente::$id ne s'est pas ajouté à la position $lat, $lon ; installés : $(paquets)"
       exit 1
       ;;
@@ -109,4 +114,4 @@ if "$adb" logcat -d | grep -q "FATAL EXCEPTION"; then
   echo "::error title=Plantage::L'app a planté pendant l'ajout des régions."
   exit 1
 fi
-echo "::notice title=Mémoire sur émulateur de 2 Go (ordre de grandeur)::$(paste -sd'|' "$out/memoire.txt" | sed 's/|/%0A/g')"
+noter
