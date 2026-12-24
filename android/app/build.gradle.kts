@@ -25,6 +25,11 @@ android {
 
     defaultConfig {
         applicationId = "io.github.chatcarbo.carbogo"
+        // Essais internes : ./gradlew assembleDebug -Pcarbogo.essai=v1 donne une app à part,
+        // « CarboGO v1 », qui s'installe à côté de la version publiée.
+        val essai = findProperty("carbogo.essai") as String?
+        essai?.let { applicationIdSuffix = ".$it" }
+        manifestPlaceholders["appLabel"] = essai?.let { "CarboGO $it" } ?: "@string/app_name"
         minSdk = 26
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée, avec version dans Cargo.toml

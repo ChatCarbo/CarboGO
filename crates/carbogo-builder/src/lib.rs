@@ -2,6 +2,7 @@
 
 pub mod build;
 pub mod classify;
+pub mod communes;
 pub mod gtfs;
 pub mod network;
 pub mod report;
@@ -106,6 +107,8 @@ pub fn dataset_id(m: &build::Model) -> u64 {
     h.update(tt.to_bytes());
     for s in &m.stations {
         h.update(s.stop_id.as_bytes());
+        h.update([0]);
+        h.update(s.city.as_bytes());
         h.update([0]);
     }
     for l in &m.lines {

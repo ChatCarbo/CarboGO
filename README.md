@@ -98,6 +98,7 @@ Horaires et temps réel : Île-de-France Mobilités
 ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
 Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
+Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.
 

@@ -14,8 +14,10 @@ pub struct Co2Factors {
     /// Voiture thermique, la référence.
     pub car: f64,
     pub metro: f64,
-    /// RER, Transilien et TER.
+    /// RER et Transilien.
     pub rail: f64,
+    /// TER, avec la part de lignes non électrifiées : bien plus que le RER.
+    pub ter: f64,
     /// Tramway, tram-train et câble.
     pub tram: f64,
     pub bus: f64,
@@ -36,6 +38,7 @@ impl Default for Co2Factors {
             car: 142.0,
             metro: 4.44,
             rail: 9.78,
+            ter: 27.69,
             tram: 4.28,
             bus: 122.0,
             bike: 0.17,
@@ -54,6 +57,7 @@ impl Co2Factors {
                 "car" => &mut self.car,
                 "metro" => &mut self.metro,
                 "rail" => &mut self.rail,
+                "ter" => &mut self.ter,
                 "tram" => &mut self.tram,
                 "bus" => &mut self.bus,
                 "bike" => &mut self.bike,
@@ -74,7 +78,8 @@ impl Co2Factors {
     pub fn for_mode(&self, mode: Mode) -> f64 {
         match mode {
             Mode::Metro => self.metro,
-            Mode::Rer | Mode::Transilien | Mode::Ter => self.rail,
+            Mode::Rer | Mode::Transilien => self.rail,
+            Mode::Ter => self.ter,
             Mode::Tram | Mode::Cable => self.tram,
             Mode::Bus => self.bus,
         }
@@ -123,6 +128,14 @@ mod tests {
         let rer = 13.0 * f.for_mode(Mode::Rer);
         assert_eq!(saved_g(car, rer), 1720);
         assert_eq!(saved_g(100.0, 200.0), 0);
+    }
+
+    /// Un paquet d'avant le 24/12 n'a pas de facteur TER : celui de l'app sert, pas celui du RER.
+    #[test]
+    fn ter_plus_emetteur_que_le_rer() {
+        let old = Co2Factors::default().with(&[("rail".into(), 9.78)]);
+        assert_eq!(old.for_mode(Mode::Transilien), 9.78);
+        assert_eq!(old.for_mode(Mode::Ter), 27.69);
     }
 
     /// CO2-04 : marche (0 g), vélo (0,6 g) et Vélib mécanique donnent la même

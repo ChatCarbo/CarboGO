@@ -30,7 +30,8 @@ CREATE TABLE stations (
     name TEXT NOT NULL,
     lat REAL NOT NULL,
     lon REAL NOT NULL,
-    navigo INTEGER NOT NULL DEFAULT 1 -- 0 = hors forfait Navigo
+    navigo INTEGER NOT NULL DEFAULT 1, -- 0 = hors forfait Navigo
+    city TEXT NOT NULL DEFAULT ''     -- commune ; vide si inconnue
 );
 
 CREATE TABLE station_areas (          -- zones d'arrêt IDFM d'une gare regroupée (temps réel)
@@ -79,7 +80,7 @@ CREATE TABLE crowd (                  -- affluence estimée en gare (validations
 ) WITHOUT ROWID;
 
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
-    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, bike, ebike
+    key TEXT PRIMARY KEY,             -- car, metro, rail, ter, tram, bus, bike, ebike
     g_per_km REAL NOT NULL
 );
 "#;
@@ -91,6 +92,7 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("car", 142.0),
     ("metro", 4.44),
     ("rail", 9.78),
+    ("ter", 27.69),
     ("tram", 4.28),
     ("bus", 122.0),
     ("bike", 0.17),
@@ -139,12 +141,14 @@ pub fn write(
                 l.replacement
             ])?;
         }
-        let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+        let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
         let mut sl = tx.prepare("INSERT INTO station_lines VALUES (?1, ?2)")?;
         // Une zone d'arrêt appartient à une seule gare : une collision est une erreur.
         let mut sa = tx.prepare("INSERT INTO station_areas VALUES (?1, ?2)")?;
         for (i, s) in m.stations.iter().enumerate() {
-            st.execute(params![i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo])?;
+            st.execute(params![
+                i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo, s.city
+            ])?;
             for a in &s.areas {
                 sa.execute(params![a, i as i64])?;
             }
@@ -423,6 +427,7 @@ mod tests {
             stop_id: id.into(),
             areas: areas.iter().map(|a| a.to_string()).collect(),
             name: id.into(),
+            city: String::new(),
             lat: 48.8,
             lon: 2.3,
             navigo: true,

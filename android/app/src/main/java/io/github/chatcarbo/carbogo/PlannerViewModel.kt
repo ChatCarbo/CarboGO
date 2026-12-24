@@ -1,5 +1,8 @@
 package io.github.chatcarbo.carbogo
 
+import android.net.NetworkCapabilities
+import android.net.Network
+import android.net.ConnectivityManager
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.pm.PackageManager
@@ -179,6 +182,13 @@ sealed interface AvoidCandidate {
     data class Station(val station: StationInfo) : AvoidCandidate
 }
 
+/** Premier trajet possible quand la recherche ne donne rien : jours après aujourd'hui, minutes depuis minuit. */
+data class NextTrip(val dayOffset: Int, val depart: Int, val arriveDayOffset: Int, val arrive: Int)
+
+/** Début du service (4 h) et nombre de jours suivants essayés quand une recherche ne donne rien. */
+private const val SERVICE_START = 240
+private const val NEXT_TRIP_DAYS = 3
+
 data class PlannerState(
     val loading: Boolean = true,
     val error: String? = null,
@@ -232,6 +242,10 @@ data class PlannerState(
     /** Jours après aujourd'hui (0 = aujourd'hui), dans la limite du paquet horaires. */
     val dayOffset: Int = 0,
     val plans: List<PlanInfo> = emptyList(),
+    /** Sans aucun trajet à l'heure demandée : le premier trouvé ensuite, ou null. */
+    val nextTrip: NextTrip? = null,
+    /** Recherche de `nextTrip` en cours. */
+    val searchingNext: Boolean = false,
     /** Sobre : vélo ou marche (≤ 30 min) jusqu'à une gare, puis transports ; le moins de CO₂ d'abord. */
     val soberPlans: List<PlanInfo> = emptyList(),
     val selected: Int = 0,
@@ -386,6 +400,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var mapJob: Job? = null
 
     init {
+        watchNetwork()
         viewModelScope.launch {
             val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
             _state.update {
@@ -472,7 +487,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (dataJob?.isActive == true || core == null) return
         val now = System.currentTimeMillis()
         if (!force && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
-            if (CarboData.hasUpdate(getApplication())) onDataReady()
+            viewModelScope.launch { if (withContext(Dispatchers.IO) { CarboData.hasUpdate(getApplication()) }) onDataReady() }
             return
         }
         dataJob = viewModelScope.launch {
@@ -543,7 +558,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     toText = if (to == null) "" else it.toText,
                     fromStations = emptySet(), toStations = emptySet(),
                     tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
-                    plans = emptyList(), soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
+                    plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
                     dataNote = "Nouveaux horaires installés",
                 )
             }
@@ -645,6 +660,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
             it.copy(
                 screen = Screen.SEARCH,
+                error = null,
                 from = from,
                 fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText,
                 editing = field,
@@ -782,7 +798,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(tempAvoidLines = emptySet(), tempAvoidStations = emptySet()) }
         val label = when (e) {
             Endpoint.Here -> HERE_LABEL
-            is Endpoint.At -> e.station.name
+            is Endpoint.At -> e.station.label
             is Endpoint.Place -> e.address.label
         }
         _state.update {
@@ -809,7 +825,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 fromStations = emptySet(), toStations = emptySet(),
                 tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                 minutes = null, arriveBy = false, dayOffset = 0,
-                plans = emptyList(), soberPlans = emptyList(), tiles = null, error = null,
+                plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, error = null,
                 suggestions = emptyList(), addresses = emptyList(),
                 editing = Field.FROM,
             )
@@ -820,7 +836,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun goTo(s: StationInfo) {
         _state.update {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
-            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.name)
+            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.label)
         }
         if (_state.value.from == null) startSearch(Field.FROM) else plan()
     }
@@ -831,9 +847,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 from = from?.let { s -> Endpoint.At(s) } ?: Endpoint.Here,
-                fromText = from?.name ?: HERE_LABEL,
+                fromText = from?.label ?: HERE_LABEL,
                 to = Endpoint.At(to),
-                toText = to.name,
+                toText = to.label,
             )
         }
         plan()
@@ -876,9 +892,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 LegType.RIDE -> {
                     val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) } ?: "?"
                     val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
-                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.name ?: "?"} à ${station(leg.toStation)?.name ?: "?"}"
+                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}"
                 }
-                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.name?.let { " jusqu'à $it" } ?: "")
+                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "")
                 LegType.TRANSFER -> {}
                 LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
             }
@@ -914,6 +930,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         plan()
     }
 
+    /** Affiche le premier trajet possible, proposé quand l'heure demandée n'en donne aucun. */
+    fun showNextTrip() {
+        val next = _state.value.nextTrip ?: return
+        _state.update { it.copy(arriveBy = false) }
+        setWhen(next.dayOffset, next.depart)
+    }
+
     fun select(i: Int) {
         _state.update { it.copy(selected = i, screen = Screen.DETAIL) }
         loadStreetPaths()
@@ -936,18 +959,19 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState) = PlanRequest(
+    private fun request(from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, dayOffset: Int = _state.value.dayOffset) = PlanRequest(
         from = from,
         to = to,
-        epochDay = today() + _state.value.dayOffset.toUInt(),
+        epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
-        avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow()).toList(),
+        avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
     )
 
     /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
-    private fun closedNow(): Set<UInt> = _state.value.let { if (it.dayOffset == 0) it.closedStations else emptySet() }
+    private fun closedNow(dayOffset: Int = _state.value.dayOffset): Set<UInt> =
+        if (dayOffset == 0) _state.value.closedStations else emptySet()
 
     fun plan() {
         val s = _state.value
@@ -956,11 +980,18 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
             if (s.from == Endpoint.Here || s.to == Endpoint.Here) {
-                _state.update { it.copy(error = "Position inconnue : activez la localisation ou choisissez une gare.") }
+                // Un favori touché depuis l'accueil : la recherche s'ouvre pour montrer pourquoi, et choisir une gare.
+                _state.update {
+                    it.copy(
+                        error = "Position inconnue : activez la localisation ou choisissez une gare.",
+                        screen = if (it.screen == Screen.HOME) Screen.SEARCH else it.screen,
+                        editing = null, suggestions = emptyList(), addresses = emptyList(),
+                    )
+                }
             }
             return
         }
-        _state.update { it.copy(searching = true, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        _state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
         // (withContext lève CancellationException au retour d'un travail annulé).
@@ -974,7 +1005,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
-                _state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, detours = emptyMap(), live = emptyMap(), liveError = null) }
+                _state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, searchingNext = plans.isEmpty(), detours = emptyMap(), live = emptyMap(), liveError = null) }
+                if (plans.isEmpty()) {
+                    val next = nextTrip(c, from, to, s)
+                    _state.update { it.copy(nextTrip = next, searchingNext = false) }
+                }
                 touch()
                 addSober(c, from, to, minutes, s, plans)
                 addDetours(c, from, to, minutes, s, plans)
@@ -986,9 +1021,34 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     msg
                 }
-                _state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, error = text) }
+                _state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, searchingNext = false, error = text) }
             }
         }
+    }
+
+    /**
+     * Premier trajet après une recherche sans résultat. Le soir, les derniers trains vers une ville
+     * lointaine sont partis : on reprend au début du service des jours suivants. En « Arriver à »,
+     * on commence par le jour demandé, où un trajet peut exister mais arriver plus tard.
+     */
+    private suspend fun nextTrip(c: CarboGo, from: PlaceArg, to: PlaceArg, s: PlannerState): NextTrip? {
+        val firstDay = if (s.arriveBy) s.dayOffset else s.dayOffset + 1
+        for (day in firstDay..minOf(s.dayOffset + NEXT_TRIP_DAYS, MAX_DAYS_AHEAD)) {
+            val start = if (day == 0) maxOf(SERVICE_START, nowMinutes()) else SERVICE_START
+            val found = withContext(Dispatchers.Default) {
+                // Au-delà des horaires embarqués, le cœur lève une erreur : rien à proposer.
+                try { c.suggest(request(from, to, start, s, day)) } catch (e: CarboException) { null }
+            } ?: return null
+            val first = found.minByOrNull { it.arrive } ?: continue
+            // Même arrivée en partant le plus tard possible, plutôt que d'attendre en route dès 4 h.
+            val p = if (first.arrive >= 1440u) first else withContext(Dispatchers.Default) {
+                try { c.suggestArriveBy(request(from, to, first.arrive.toInt(), s, day)) } catch (e: CarboException) { emptyList() }
+            }.filter { it.depart >= first.depart }.maxByOrNull { it.depart } ?: first
+            val depart = p.depart.toInt()
+            val arrive = p.arrive.toInt()
+            return NextTrip(day + depart / 1440, depart % 1440, day + arrive / 1440, arrive % 1440)
+        }
+        return null
     }
 
     /**
@@ -1130,6 +1190,28 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(streetPaths = it.streetPaths + (key to street.points), streetSteps = it.streetSteps + (key to street.steps)) }
             }
         }
+    }
+
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /** Réseau retrouvé pendant qu'un trajet est ouvert : les chemins restés en ligne droite sont redemandés. */
+    private fun watchNetwork() {
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java) ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var online = false
+
+            override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) {
+                val now = c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (now && !online) viewModelScope.launch { if (_state.value.screen == Screen.DETAIL) loadStreetPaths() }
+                online = now
+            }
+
+            override fun onLost(network: Network) {
+                online = false
+            }
+        }
+        // Sans surveillance possible (trop d'abonnements), l'app marche comme avant.
+        if (runCatching { cm.registerDefaultNetworkCallback(callback) }.isSuccess) networkCallback = callback
     }
 
     private var lastWalkReroute = 0L
@@ -1819,9 +1901,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun endpointLabel(e: Endpoint?, station: UInt?): String = when (e) {
-        is Endpoint.At -> e.station.name
+        is Endpoint.At -> e.station.label
         is Endpoint.Place -> e.address.label
-        else -> station(station)?.name ?: HERE_LABEL
+        else -> station(station)?.label ?: HERE_LABEL
     }
 
     /** Recalcule depuis la position actuelle, même destination, et suit le meilleur trajet. */
@@ -1987,7 +2069,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (byArea.isNotEmpty()) return byArea.toSet()
         line ?: return emptySet()
         return names.mapNotNull { name ->
-            val hits = runCatching { c.search(name, 10u) }.getOrDefault(emptyList())
+            // Large : la recherche donne aussi les arrêts de la ville, et la gare est choisie par sa ligne.
+            val hits = runCatching { c.search(name, 200u) }.getOrDefault(emptyList())
             Closures.matchStation(name, line, hits.map { Triple(it.idx, it.name, it.lines) })
         }.toSet()
     }
@@ -2236,6 +2319,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        networkCallback?.let { getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
         stopFollowing()
         super.onCleared()
     }

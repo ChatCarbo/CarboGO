@@ -22,8 +22,17 @@ timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 "$adb" install "$apk"
 "$adb" logcat -c
-"$adb" shell am start -W -n "$pkg/.MainActivity"
-sleep 40
+"$adb" shell am start -n "$pkg/.MainActivity"
+# Pendant que les horaires se préparent, l'app doit répondre : une touche sans effet, et Android
+# signale une app bloquée au bout de 5 s.
+for _ in $(seq 10); do sleep 1; "$adb" shell input keyevent KEYCODE_SHIFT_LEFT; done
+sleep 30
+"$adb" logcat -d > "$out/demarrage.txt"
+echo "::notice title=Première image::$(grep -o "Displayed $pkg.*" "$out/demarrage.txt" | head -1)"
+if grep -q "ANR in $pkg" "$out/demarrage.txt"; then
+  echo "::error title=App bloquée au démarrage::$(grep -A4 "ANR in $pkg" "$out/demarrage.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+  exit 1
+fi
 if [ "$mode" = sans-horaires ]; then
   "$adb" shell uiautomator dump /sdcard/premier.xml > /dev/null
   "$adb" pull /sdcard/premier.xml "$out/premier.xml" > /dev/null
