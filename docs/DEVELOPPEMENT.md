@@ -60,8 +60,8 @@ Le workflow **Carte** (le 1er du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
 pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour les versions 1.0.0 à 1.0.2.
-Les suivantes utilisent `construire-carte.sh <dossier> auto` : l'Île-de-France et les régions voisines
-découpées en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v2`.
+Les suivantes utilisent `construire-carte.sh <dossier> auto` : toute la France métropolitaine,
+découpée en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v2`.
 
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),

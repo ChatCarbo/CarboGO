@@ -15,12 +15,12 @@ else
   manifest=carte-auto.json
   release=carte-auto-v
   title="Carte automatique CarboGO"
-  what="Carte de l'Île-de-France et des cinq régions voisines, en morceaux que l'app prend autour de vous et de vos trajets,"
+  what="Carte de la France métropolitaine, en morceaux que l'app prend autour de vous et de vos trajets,"
 fi
 fmt=$(jq -r .format "$out/$manifest")
 name=$(jq -r .name "$out/$manifest")
 # Carte automatique : l'index et l'habillage (style, polices) accompagnent les tuiles.
-mapfile -t extra < <(jq -r '.index.name // empty, .assets.name // empty' "$out/$manifest")
+mapfile -t extra < <(jq -r '.index.name // empty, .assets.name // empty, (.suite[]? | .name, .index.name)' "$out/$manifest")
 tag="$release$fmt"
 if ! gh release view "$tag" > /dev/null 2>&1; then
   gh release create "$tag" --prerelease --latest=false \
@@ -31,7 +31,7 @@ Données : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, style Li
 fi
 old=$(mktemp)
 gh release download "$tag" -p "$manifest" -O "$old" 2> /dev/null || echo '{}' > "$old"
-prev=$(jq -r '.name, .index.name, .assets.name | strings' "$old")
+prev=$(jq -r '(.name, .index.name, .assets.name, (.suite[]? | .name, .index.name)) | strings' "$old")
 before=$(jq -r '.size // 0' "$old")
 now=$(jq -r .size "$out/$manifest")
 if [ "$now" -lt $((before / 2)) ]; then
