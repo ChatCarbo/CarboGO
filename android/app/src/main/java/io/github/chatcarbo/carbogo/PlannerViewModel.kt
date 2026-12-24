@@ -32,6 +32,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<PlannerState> = ctx.state
 
     init {
+        if (BuildConfig.ESSAI) Measures.recordCrashes(app)
         viewModelScope.launch { data.start() }
         viewModelScope.launch { map.start() }
         // « Arrêter » dans la notification de guidage.
@@ -49,6 +50,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     /** Appelé par l'activité : le temps réel ne tourne qu'au premier plan. */
     fun setForeground(on: Boolean) {
         live.setForeground(on)
+        position.setForeground(on)
         if (on) {
             data.checkData(force = false)
             map.check()

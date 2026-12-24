@@ -14,11 +14,12 @@ Google.
   <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
 </p>
 <p align="center">
-  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="160">
-  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="160">
-  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="160">
-  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="160">
-  <img src="docs/captures/07-succes.png" alt="Succès" width="160">
+  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="130">
+  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="130">
+  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="130">
+  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="130">
+  <img src="docs/captures/07-succes.png" alt="Succès" width="130">
+  <img src="docs/captures/08-panne.png" alt="Temps réel indisponible : un message, et les horaires prévus" width="130">
 </p>
 
 ## Fonctions
@@ -41,6 +42,19 @@ Google.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte gardée toute seule autour de vous, de
   vos favoris et de vos trajets.
+
+## Téléphone
+
+| | Minimum | Conseillé |
+|---|---|---|
+| Processeur | 32 bits (`armeabi-v7a`), plus lent | 64 bits récent (`arm64-v8a`) |
+| Android | 10 | 14 ou plus |
+| Mémoire | 3 Go | 6 Go ou plus |
+| Espace libre | 500 Mo | 1 Go, avec la carte hors ligne |
+
+<sub>D'après nos essais de décembre 2026 sur un OnePlus One de 2014 (32 bits), un Zenfone de 2018, un
+Meizu Note 21 et un Nothing Phone. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
+essayées. L'espace libre est une estimation, cinq régions et mises à jour comprises.</sub>
 
 ## Comparatif
 
@@ -122,3 +136,5 @@ Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplat
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.
+
+<p align="right"><sub><a href="https://liberapay.com/ChatCarbo/donate">Faire un don</a></sub></p>

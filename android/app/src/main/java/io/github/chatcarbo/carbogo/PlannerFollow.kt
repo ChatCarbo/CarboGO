@@ -189,7 +189,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         offRouteMutedUntil = 0L
         moveHeading = null
         headingAnchor = null
-        followListener = LocationListener { onFollowFix(it) }
+        followListener = FixListener { onFollowFix(it) }
         followStartedAt = System.currentTimeMillis()
         lastGpsAt = 0L
         gpsHeadingAt = 0L
