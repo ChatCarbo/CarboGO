@@ -720,10 +720,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private fun onLocation(loc: Location) {
         val p = GeoPoint(loc.latitude, loc.longitude)
         _state.update {
+            // « Ma position » par défaut, sauf si le départ est en cours de saisie ou vient d'être effacé.
+            val untouched = it.from == null && it.fromText.isEmpty() && it.editing != Field.FROM
             it.copy(
                 location = p,
-                from = it.from ?: Endpoint.Here,
-                fromText = if (it.from == null) HERE_LABEL else it.fromText,
+                from = if (untouched) Endpoint.Here else it.from,
+                fromText = if (untouched) HERE_LABEL else it.fromText,
             )
         }
         refreshNearby(p)
@@ -755,7 +757,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- recherche
 
-    fun edit(field: Field, text: String) {
+    fun edit(field: Field, typed: String) {
+        // Écrire dans « Ma position » la remplace, au lieu de chercher « Ma positionLille ».
+        val here = _state.value.let { if (field == Field.FROM) it.from else it.to } == Endpoint.Here
+        val text = if (here) typedOver(HERE_LABEL, typed) else typed
         _state.update {
             if (field == Field.FROM) it.copy(fromText = text, from = null, fromStations = emptySet(), editing = field)
             else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
@@ -1245,6 +1250,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun currentTrip(): FavTrip? {
         val s = _state.value
         val to = (s.to as? Endpoint.At)?.station?.idx ?: return null
+        // Un favori ne garde que des gares : une adresse de départ y deviendrait « Ma position ».
+        if (s.from is Endpoint.Place) return null
         return FavTrip((s.from as? Endpoint.At)?.station?.idx, to)
     }
 
@@ -1736,12 +1743,15 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             arrived(plan)
             return
         }
+        val off = distanceToPath(p, points)
+        if (off < 300) onRoute = true
         // Dans un train, un métro ou un bus, le tracé relie les gares en ligne
         // droite : la voie s'en écarte facilement. Jamais d'écart ni de recalcul.
         if (inVehicle()) {
             offWalkFixes = 0
             offRouteFixes = 0
-            onRoute = true
+            // Rouler compte comme être en route ; l'heure prévue du train seule, non.
+            if (System.currentTimeMillis() - fastAt < 3 * 60_000) onRoute = true
             if (_state.value.offRoute) _state.update { it.copy(offRoute = false) }
             return
         }
@@ -1751,7 +1761,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             val l = plan.legs.getOrNull(i)
             l != null && (l.kind == LegType.WALK || l.kind == LegType.BIKE) && l.path.size >= 2
         }
-        if (nearest != null && !_state.value.rerouting) {
+        // Trajet consulté de loin (autre départ que « Ma position ») : rien à recalculer d'ici avant de l'avoir rejoint.
+        val joined = onRoute || s.from == Endpoint.Here
+        if (nearest != null && joined && !_state.value.rerouting) {
             val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
             offWalkFixes = when (walkOffVerdict(walkOff, accuracy)) {
                 WalkOff.OFF -> offWalkFixes + 1
@@ -1766,8 +1778,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (!judge) return
-        val off = distanceToPath(p, points)
-        if (off < 300) onRoute = true
         offRouteFixes = if (onRoute && off > 250) offRouteFixes + 1 else 0
         if (off < 150 && _state.value.offRoute) _state.update { it.copy(offRoute = false) }
         // Écart confirmé (3 positions) : on propose de recalculer, sans rien imposer.
