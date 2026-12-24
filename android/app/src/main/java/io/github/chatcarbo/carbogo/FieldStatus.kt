@@ -19,5 +19,12 @@ fun fieldStatus(text: String, chosenName: String?): FieldStatus = when {
     else -> FieldStatus.Unmatched
 }
 
+/** Ce que l'utilisateur vient d'écrire dans un champ qui affichait [label] ; vide s'il a seulement effacé. */
+fun typedOver(label: String, typed: String): String {
+    val start = typed.commonPrefixWith(label).length
+    val end = typed.drop(start).commonSuffixWith(label.drop(start)).length
+    return typed.substring(start, typed.length - end)
+}
+
 /** La recherche d'itinéraires ne se lance que si départ et arrivée sont des lieux reconnus. */
 fun canSearch(from: FieldStatus, to: FieldStatus): Boolean = from is FieldStatus.Recognized && to is FieldStatus.Recognized
