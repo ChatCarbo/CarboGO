@@ -176,9 +176,10 @@ IDFM:Q2,IDFM:Q1,2,420
             (
                 "stops.txt",
                 "
-stop_id,stop_name,stop_lat,stop_lon
-REMI28:Quay:71139,Gare routière,48.4490,1.4830
-REMI28:Quay:2,Voves,48.2700,1.6250
+stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station
+REMI28:Quay:71139,Gare routière,48.4490,1.4830,0,
+REMI28:Zone:2,Voves,48.2700,1.6250,1,
+REMI28:Quay:2,Voves,48.2700,1.6250,0,REMI28:Zone:2
 ",
             ),
             (
@@ -340,6 +341,19 @@ fn identifiants_regionaux() {
         e.network.station_for_area("REMI28:Quay:71139"),
         Some(chartres)
     );
+}
+
+/// Le temps réel des régions cite les quais ; ceux d'Île-de-France ne sont pas gardés.
+#[test]
+fn quais_pour_le_temps_reel() {
+    let (_d, _, e) = merged();
+    let mut voves = e.network.live_stops(find(&e, "Voves"));
+    voves.sort();
+    assert_eq!(voves, ["REMI28:Quay:2", "REMI28:Zone:2"]);
+    let paris = e.network.live_stops(find(&e, "Montparnasse"));
+    assert!(paris.contains(&"StopPoint:OCETrain TER-87391003".to_string()));
+    assert!(paris.contains(&"IDFM:71139".to_string()), "{paris:?}");
+    assert!(!paris.contains(&"IDFM:Q1".to_string()), "{paris:?}");
 }
 
 #[test]

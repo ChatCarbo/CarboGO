@@ -117,7 +117,10 @@ Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
   entre deux gares comprises (pas les changements de quai) ;
 - `network.sqlite` garde les `trip_id` GTFS de chaque course (table `trip_ids`) ; le
   temps réel prend la course de même référence SIRI quand elle existe, sinon un
-  rapprochement prudent (ligne, heure prévue à 90 s, destination), sans certitude.
+  rapprochement prudent (ligne, heure prévue à 90 s, destination), sans certitude ;
+- hors Île-de-France (V2.1), la course est reconnue par son `trip_id` exact, ou par son numéro
+  pour un train SNCF ; la table `stop_points` donne les quais de chaque gare, que ces flux
+  citent. Un paquet trop ancien n'a plus les bons `trip_id` : l'app affiche l'horaire prévu.
 
 ```sh
 # temps de calcul sur un vrai paquet (médiane, 95e centile)

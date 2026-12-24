@@ -328,8 +328,15 @@ class KeyVault(context: Context) {
     }
 }
 
-/** Résultat pour une zone d'arrêt : passages, ou raison de l'échec (voir [Outage]). */
-data class StopLive(val visits: List<Visit>, val error: String? = null)
+/** Résultat pour une zone d'arrêt ou une gare : passages, ou raison de l'échec (voir [Outage]). */
+data class StopLive(
+    val visits: List<Visit>,
+    val error: String? = null,
+    /** Lignes régionales dont le réseau n'a pas de temps réel. */
+    val without: Set<String> = emptySet(),
+    /** Lignes régionales dont le temps réel est en panne. */
+    val failed: Set<String> = emptySet(),
+)
 
 /** Panne du temps réel (relais, quota PRIM, clé, réseau) : raisons et messages affichés. */
 object Outage {
@@ -389,6 +396,7 @@ class RealtimeClient(context: Context, private val relayUrl: String = BuildConfi
     private val trafficFile = File(context.filesDir, "trafic.json")
     private val etagFile = File(context.filesDir, "trafic.etag")
     private val stopCache = HashMap<String, Pair<Long, StopLive>>()
+    private val tripCache = HashMap<String, Pair<Long, TripLive>>()
     private var traffic: Traffic? = null
     /** Pourquoi la dernière lecture de l'info trafic a échoué (voir [Outage] ; null = réussie). */
     @Volatile var trafficError: String? = null
@@ -469,6 +477,38 @@ class RealtimeClient(context: Context, private val relayUrl: String = BuildConfi
             if (o.has("error")) StopLive(emptyList(), o.optString("error"))
             else StopLive(PrimParse.relayVisits(o.optJSONArray("visits")))
         }
+    }
+
+    /**
+     * Courses hors Île-de-France, par leur identifiant dans le paquet. Toujours par le relais :
+     * la clé PRIM personnelle ne sert qu'à l'Île-de-France.
+     */
+    fun trips(ids: Collection<String>): Map<String, TripLive> {
+        if (!relayConfigured) return emptyMap()
+        val now = System.currentTimeMillis()
+        val out = HashMap<String, TripLive>()
+        val todo = ArrayList<String>()
+        synchronized(tripCache) {
+            tripCache.values.removeAll { it.first <= now }
+            for (id in ids.distinct()) {
+                val hit = tripCache[id]
+                if (hit != null) out[id] = hit.second else todo += id
+            }
+        }
+        for (part in todo.chunked(MAX_TRIPS)) {
+            val query = part.joinToString("&") { "t=" + URLEncoder.encode(it, "UTF-8") }
+            val fresh = when (val r = get("$relayUrl/trips?$query")) {
+                is Http.Ok -> runCatching { RegionalLive.parse(JSONObject(r.body), part) }
+                    .getOrElse { part.associateWith { TripLive(error = Outage.UNREADABLE) } }
+                is Http.Fail -> part.associateWith { TripLive(error = r.reason) }
+                is Http.NotModified -> part.associateWith { TripLive(error = Outage.UNREADABLE) }
+            }
+            synchronized(tripCache) {
+                fresh.forEach { (id, live) -> tripCache[id] = (now + if (live.error == null) 30_000 else 10_000) to live }
+            }
+            out += fresh
+        }
+        return out
     }
 
     /**
@@ -556,6 +596,9 @@ class RealtimeClient(context: Context, private val relayUrl: String = BuildConfi
         Http.Fail(if (online()) Outage.UNREACHABLE else Outage.OFFLINE)
     }
 
+    /** Pas d'accès à Internet : aucun réseau ne peut répondre. */
+    val offline: Boolean get() = !online()
+
     private fun online(): Boolean =
         connectivity.getNetworkCapabilities(connectivity.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 
@@ -567,6 +610,8 @@ class RealtimeClient(context: Context, private val relayUrl: String = BuildConfi
 
     companion object {
         private const val PRIM = "https://prim.iledefrance-mobilites.fr/marketplace"
+        /** Même limite que MAX_TRIPS dans relay/src/trips.js. */
+        private const val MAX_TRIPS = 20
         /** Lecture automatique de l'info trafic : au plus toutes les 5 min. */
         const val AUTO_TRAFFIC_MS = 5 * 60_000L
         /** Bouton « Actualiser » : au plus toutes les 2 min, le rythme du relais. */
