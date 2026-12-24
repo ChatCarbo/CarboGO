@@ -30,6 +30,8 @@ android {
         val essai = findProperty("carbogo.essai") as String?
         essai?.let { applicationIdSuffix = ".$it" }
         manifestPlaceholders["appLabel"] = essai?.let { "CarboGO $it" } ?: "@string/app_name"
+        // Réglages > Mesures : mémoire et durées, dans l'app d'essai seulement.
+        buildConfigField("boolean", "ESSAI", (essai != null).toString())
         minSdk = 26
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
@@ -180,9 +182,18 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
 val copyData = tasks.register<Sync>("copyData") {
     description = "Embarque les paquets régionaux compressés (carbogo-builder packs)"
     // Seulement les fichiers cités par le manifeste : un dossier de sortie garde les anciens.
+    // Une région installée au besoin (elle a une liste d'arrêts) n'embarque que cette liste ;
+    // l'app d'essai les embarque toutes, car rien n'est encore publié pour la V2.
     val manifest = File(dataDir, "manifest.json")
+    val all = project.hasProperty("carbogo.essai")
+    inputs.property("toutes", all)
     val names = if (manifest.exists()) {
-        Regex("\"compressed_name\":\\s*\"([^\"]+)\"").findAll(manifest.readText()).map { it.groupValues[1] }.toList()
+        val packs = (groovy.json.JsonSlurper().parse(manifest) as Map<*, *>)["packs"] as List<*>
+        packs.flatMap { p ->
+            val files = (p as Map<*, *>)["files"] as Map<*, *>
+            val keep = if (all || "stops" !in files) files.values else listOf(files["stops"])
+            keep.map { (it as Map<*, *>)["compressed_name"] as String }
+        }
     } else {
         emptyList()
     }

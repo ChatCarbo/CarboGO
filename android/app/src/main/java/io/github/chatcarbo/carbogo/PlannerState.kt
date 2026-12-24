@@ -106,6 +106,10 @@ data class PlannerState(
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
     val dataMobile: Boolean = false,
+    /** Régions installées, au-delà de l'Île-de-France et des trains. */
+    val regions: List<String> = emptyList(),
+    /** Région en cours d'ajout, ou qui n'a pas pu l'être. */
+    val regionAdd: RegionAdd? = null,
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
     /** Cartes hors ligne : style local qui les réunit (null = carte en ligne) et état de chaque zone. */
@@ -130,6 +134,8 @@ data class PlannerState(
     val editing: Field? = null,
     val suggestions: List<StationInfo> = emptyList(),
     val addresses: List<Address> = emptyList(),
+    /** Arrêts trouvés dans les régions pas encore installées. */
+    val regionStops: List<RegionStop> = emptyList(),
     /** null = maintenant ; sinon minutes depuis minuit. */
     val minutes: Int? = null,
     /** « Arriver à » : `minutes` est l'heure d'arrivée voulue. */

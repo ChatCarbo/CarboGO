@@ -8,6 +8,7 @@ pub mod crowd;
 mod engine;
 pub mod merge;
 mod network;
+mod stops;
 
 pub use co2::Co2Factors;
 pub use crowd::{CarPosition, Placement};
@@ -16,6 +17,7 @@ pub use engine::{
     query_minutes, valid_point,
 };
 pub use network::{Line, Network, Station, area_number};
+pub use stops::{RegionStop, StopIndex};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

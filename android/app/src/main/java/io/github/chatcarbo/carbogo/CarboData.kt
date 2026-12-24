@@ -3,6 +3,8 @@ package io.github.chatcarbo.carbogo
 import android.content.Context
 import io.github.chatcarbo.carbogo.core.CarboGo
 import io.github.chatcarbo.carbogo.core.PackPaths
+import io.github.chatcarbo.carbogo.core.StopFile
+import io.github.chatcarbo.carbogo.core.StopIndex
 import io.github.chatcarbo.carbogo.core.decompressZstdChecked
 import io.github.chatcarbo.carbogo.core.mergePacks
 import org.json.JSONArray
@@ -34,10 +36,18 @@ data class PackInfo(
     val lastDay: LocalDate,
     val network: DataFile,
     val timetable: DataFile,
+    /** Arrêts d'une région installée au besoin ; null pour un paquet toujours installé. */
+    val stops: DataFile?,
     val attribution: List<String>,
 ) {
     val files: List<DataFile> get() = listOf(network, timetable)
     val downloadSize: Long get() = files.sumOf { it.compressedSize }
+
+    /** Région que l'app n'installe qu'au premier besoin ([RegionsPart]). */
+    val onDemand: Boolean get() = stops != null
+
+    /** Région sans le détail du paquet : « Hauts-de-France, cars interurbains » → « Hauts-de-France ». */
+    val regionName: String get() = name.substringBefore(" (").substringBefore(",")
 
     /** Ce paquet est-il plus récent que [other] (premier jour, puis date de construction) ? */
     fun newerThan(other: PackInfo?): Boolean = other == null || ORDER.compare(this, other) > 0
@@ -68,6 +78,7 @@ data class PackInfo(
                 lastDay = LocalDate.parse(o.getString("valid_until")),
                 network = file("network"),
                 timetable = file("timetable"),
+                stops = if (files.has("stops")) file("stops") else null,
                 attribution = strings(o.optJSONArray("attribution")),
             )
         }
@@ -117,9 +128,10 @@ data class DataManifest(val packs: List<PackInfo>) {
  * - l'APK (assets/data, .zst) ;
  * - les téléchargements de [DataUpdater] (files/packs/<id>, .zst vérifiés).
  *
- * L'Île-de-France et toutes les régions sont décompressées, fusionnées par le cœur
- * Rust et rangées dans files/data, seul endroit que l'app lit ensuite. manifest.json y
- * décrit les paquets du résultat.
+ * L'Île-de-France, les trains et les régions déjà utiles ([Prefs.regions]) sont
+ * décompressés, fusionnés par le cœur Rust et rangés dans files/data, seul endroit que
+ * l'app lit ensuite. manifest.json y décrit les paquets du résultat. Les autres régions
+ * n'ont sur le téléphone que la liste de leurs arrêts ([regionIndex]).
  *
  * Les fichiers sont remplacés par renommage, jamais modifiés en place : un moteur
  * encore ouvert sur l'ancien réseau continue de fonctionner. Quand le réseau change,
@@ -155,6 +167,9 @@ object CarboData {
         null
     }
 
+    /** Fichiers de paquets réellement dans l'APK : son manifeste décrit aussi les régions à télécharger. */
+    private fun bundledFiles(context: Context): Set<String> = context.assets.list("data").orEmpty().toSet()
+
     /** Paquet téléchargé, complet et vérifié. */
     private fun downloaded(context: Context, id: String): PackInfo? {
         val d = File(packsDir(context), id)
@@ -168,7 +183,8 @@ object CarboData {
 
     /** La version la plus récente de chaque paquet présent sur le téléphone. */
     fun available(context: Context): List<PackInfo> {
-        val bundled = bundled(context)?.packs.orEmpty()
+        val inApk = bundledFiles(context)
+        val bundled = bundled(context)?.packs.orEmpty().filter { p -> p.files.all { it.compressedName in inApk } }
         val ids = bundled.map { it.id } + packsDir(context).list().orEmpty().sorted()
         return ids.distinct().mapNotNull { id ->
             listOfNotNull(bundled.firstOrNull { it.id == id }, downloaded(context, id)).maxWithOrNull(PackInfo.ORDER)
@@ -176,34 +192,67 @@ object CarboData {
     }
 
     /** Paquets à installer, le socle d'abord ; vide sans socle. */
-    private fun wanted(context: Context): List<PackInfo> = wanted(available(context))
+    private fun wanted(context: Context): List<PackInfo> = wanted(available(context), Prefs(context).regions)
 
     /**
-     * Toutes les régions, toujours. Un paquet qui n'est plus publié finit par ne plus couvrir
-     * aucun jour du socle : on le laisse de côté plutôt que de montrer des gares sans passage.
+     * Le socle, les paquets toujours installés, et les régions de [regions]. Un paquet qui
+     * n'est plus publié finit par ne plus couvrir aucun jour du socle : on le laisse de côté
+     * plutôt que de montrer des gares sans passage.
      */
-    fun wanted(here: List<PackInfo>): List<PackInfo> {
+    fun wanted(here: List<PackInfo>, regions: Set<String>): List<PackInfo> {
         val base = here.firstOrNull { it.required } ?: return emptyList()
-        return listOf(base) + here.filter { !it.required && !it.lastDay.isBefore(base.firstDay) }
+        return listOf(base) + here.filter { !it.required && (!it.onDemand || it.id in regions) && !it.lastDay.isBefore(base.firstDay) && !it.firstDay.isAfter(base.lastDay) }
     }
+
+    /** Les régions [ids] peuvent-elles être installées sans rien télécharger, avec des horaires encore valables ? */
+    fun usable(context: Context, ids: Set<String>, today: LocalDate): Boolean =
+        wanted(available(context), ids).filter { !it.lastDay.isBefore(today) }.map { it.id }.containsAll(ids)
 
     private fun same(a: DataManifest?, b: List<PackInfo>): Boolean = a?.packs?.map { it.datasetId } == b.map { it.datasetId }
 
     /** Le réseau installé est-il à refaire (horaires plus récents) ? */
     fun hasUpdate(context: Context): Boolean = wanted(context).let { it.isNotEmpty() && !same(installed(context), it) }
 
+    /** Réseau fusionné dans files/data-maj, prêt à remplacer celui qui est installé. */
+    class Prepared internal constructor(internal val packs: List<PackInfo>)
+
     /**
-     * Prépare le réseau (paquets les plus récents) si besoin et ouvre le
-     * cœur Rust. [previous] : moteur déjà ouvert (rechargement à chaud), pour retrouver
-     * favoris et évitements.
+     * Décompresse et fusionne les paquets à installer, sans toucher au réseau en service :
+     * c'est la partie longue. Null s'il n'y a rien à changer, ou si rien de mieux que le
+     * réseau installé n'a pu être préparé.
      */
     @Synchronized
-    fun open(context: Context, previous: CarboGo? = null): CarboGo? {
+    fun prepare(context: Context): Prepared? {
+        val wanted = wanted(context)
+        return if (wanted.isEmpty() || same(installed(context), wanted)) null else prepare(context, wanted)
+    }
+
+    private fun prepare(context: Context, wanted: List<PackInfo>): Prepared? = try {
+        build(context, wanted)
+    } catch (e: Exception) {
+        // Un paquet téléchargé est peut-être illisible : on les oublie et on revient à ceux
+        // de l'APK. Sinon (plus de place ?), on garde le réseau installé, ou l'Île-de-France seule.
+        packsDir(context).deleteRecursively()
+        val again = wanted(context)
+        try {
+            build(context, again.ifEmpty { throw e })
+        } catch (e: Exception) {
+            if (installed(context) != null) null else build(context, again.take(1).ifEmpty { throw e })
+        }
+    }
+
+    /**
+     * Ouvre le cœur Rust sur le réseau le plus récent, après l'avoir préparé si besoin.
+     * [previous] : moteur déjà ouvert (rechargement à chaud), pour retrouver favoris et
+     * évitements. [prepared] : résultat de [prepare], déjà fait.
+     */
+    @Synchronized
+    fun open(context: Context, previous: CarboGo? = null, prepared: Prepared? = null): CarboGo? {
         val d = dir(context).apply { mkdirs() }
         val current = installed(context)
-        val wanted = wanted(context)
+        var wanted = prepared?.packs ?: wanted(context)
         if (wanted.isEmpty() && current == null) return null
-        if (current != null && (wanted.isEmpty() || same(current, wanted))) {
+        if (prepared == null && current != null && (wanted.isEmpty() || same(current, wanted))) {
             try {
                 return openIn(d)
             } catch (e: Exception) {
@@ -224,34 +273,34 @@ object CarboData {
                 null
             }
         }
-        val core = try {
-            install(context, wanted)
-        } catch (e: Exception) {
-            // Un paquet téléchargé est peut-être illisible : on les oublie et on revient à ceux
-            // de l'APK. Sinon (plus de place ?), on garde le réseau installé, ou l'Île-de-France seule.
-            packsDir(context).deleteRecursively()
-            val again = wanted(context)
-            try {
-                install(context, again.ifEmpty { throw e })
-            } catch (e: Exception) {
-                if (installed(context) != null) return openIn(d)
-                install(context, again.take(1).ifEmpty { throw e })
+        val ready = prepared ?: run {
+            // Un réseau d'avant les régions au besoin les contient toutes : on garde celles des favoris.
+            val used = keys?.stations?.values.orEmpty().flatten()
+            if (current?.packs.orEmpty().any { it.id !in wanted.map { w -> w.id } } && used.isNotEmpty()) {
+                regionIndex(context)?.use { prefs.regions += it.packsOf(used) }
+                wanted = wanted(context)
             }
+            prepare(context, wanted) ?: return openIn(d)
         }
+        val core = install(context, ready)
         keys?.applyTo(core, prefs)
         return core
     }
 
-    private fun openIn(d: File): CarboGo = paths(d).let { (n, t) -> CarboGo.open(n, t) }
+    private fun openIn(d: File): CarboGo {
+        val start = System.nanoTime()
+        return paths(d).let { (n, t) -> CarboGo.open(n, t) }.also { Measures.openMs = (System.nanoTime() - start) / 1_000_000 }
+    }
 
-    /** Décompresse et fusionne [packs] à part, puis remplace le réseau installé. */
-    private fun install(context: Context, packs: List<PackInfo>): CarboGo {
+    /** Décompresse et fusionne [packs] dans [workDir]. */
+    private fun build(context: Context, packs: List<PackInfo>): Prepared {
+        val start = System.nanoTime()
         val work = workDir(context)
         work.deleteRecursively()
         work.mkdirs()
         try {
             val files = packs.map { p ->
-                val to = { f: DataFile, name: String -> File(work, name).path.also { unpack(context, p, f, it) } }
+                val to = { f: DataFile, name: String -> File(work, name).path.also { unpack(context, p.id, f, it) } }
                 PackPaths(to(p.network, "${p.id}.sqlite"), to(p.timetable, "${p.id}.bin"))
             }
             val (network, timetable) = paths(work)
@@ -262,14 +311,28 @@ object CarboData {
                 CarboGo.open(network, timetable).close()
             } else {
                 mergePacks(files, network, timetable)
+                files.forEach { File(it.network).delete(); File(it.timetable).delete() }
             }
+            Measures.prepareMs = (System.nanoTime() - start) / 1_000_000
+            return Prepared(packs)
+        } catch (e: Exception) {
+            work.deleteRecursively()
+            throw e
+        }
+    }
+
+    /** Remplace le réseau installé par celui de [build]. */
+    private fun install(context: Context, ready: Prepared): CarboGo {
+        val work = workDir(context)
+        try {
+            val (network, timetable) = paths(work)
             val d = dir(context)
             // Manifeste effacé d'abord : une installation interrompue entre les deux
             // renommages ne passe pas pour un réseau complet (C05).
             File(d, "manifest.json").delete()
             rename(File(network), File(d, NETWORK))
             rename(File(timetable), File(d, TIMETABLE))
-            writeText(File(d, "manifest.json"), DataManifest(packs).toJson())
+            writeText(File(d, "manifest.json"), DataManifest(ready.packs).toJson())
             return openIn(d)
         } finally {
             work.deleteRecursively()
@@ -277,8 +340,8 @@ object CarboData {
     }
 
     /** Taille et empreinte sont vérifiées avant que [to] n'apparaisse (C34). */
-    private fun unpack(context: Context, p: PackInfo, f: DataFile, to: String) {
-        val local = File(File(packsDir(context), p.id), f.compressedName)
+    private fun unpack(context: Context, id: String, f: DataFile, to: String) {
+        val local = File(File(packsDir(context), id), f.compressedName)
         if (local.exists()) {
             decompressZstdChecked(local.path, to, f.size.toULong(), f.sha256)
             return
@@ -290,6 +353,58 @@ object CarboData {
         } finally {
             tmp.delete()
         }
+    }
+
+    // ---------------------------------------------------------------- régions à installer au besoin
+
+    /** Arrêts des régions, décompressés (<empreinte>.tsv), et dernier manifeste publié. */
+    private fun stopsDir(context: Context) = File(context.filesDir, "stops")
+
+    private fun stopsFile(context: Context, f: DataFile) = File(stopsDir(context), "${f.sha256}.tsv")
+
+    /** Régions proposées : la description la plus récente de chacune, de l'APK ou du dernier manifeste publié. */
+    fun regions(context: Context): List<PackInfo> {
+        val published = DataManifest.parse(File(stopsDir(context), "manifest.json").takeIf { it.exists() }?.readText())
+        return (published?.packs.orEmpty() + bundled(context)?.packs.orEmpty())
+            .filter { it.onDemand }
+            .groupBy { it.id }
+            .map { (_, same) -> same.maxWith(PackInfo.ORDER) }
+    }
+
+    /** Arrêts des régions que [remote] décrit mais dont la liste n'est pas encore sur le téléphone. */
+    fun missingStops(context: Context, remote: DataManifest): List<DataFile> {
+        val inApk = bundledFiles(context)
+        return remote.packs.mapNotNull { it.stops }.filter { !stopsFile(context, it).exists() && it.compressedName !in inApk }
+    }
+
+    fun storeStops(context: Context, f: DataFile, zst: File) {
+        stopsDir(context).mkdirs()
+        decompressZstdChecked(zst.path, stopsFile(context, f).path, f.size.toULong(), f.sha256)
+    }
+
+    /** Retient le manifeste publié, une fois les listes d'arrêts sur le téléphone, et oublie les anciennes. */
+    fun storeCatalogue(context: Context, remote: DataManifest) {
+        stopsDir(context).mkdirs()
+        writeText(File(stopsDir(context), "manifest.json"), remote.toJson())
+        val keep = regions(context).mapNotNull { it.stops?.sha256 }.map { "$it.tsv" }
+        stopsDir(context).listFiles { f -> f.extension == "tsv" && f.name !in keep }?.forEach { it.delete() }
+    }
+
+    /** Arrêts de toutes les régions ; null si aucune liste n'est lisible. */
+    @Synchronized
+    fun regionIndex(context: Context): StopIndex? = try {
+        val files = regions(context).mapNotNull { p ->
+            val f = p.stops ?: return@mapNotNull null
+            val to = stopsFile(context, f)
+            if (!to.exists()) {
+                stopsDir(context).mkdirs()
+                unpack(context, p.id, f, to.path)
+            }
+            StopFile(p.id, to.path)
+        }
+        if (files.isEmpty()) null else StopIndex.open(files)
+    } catch (e: Exception) {
+        null
     }
 
     private fun rename(from: File, to: File) {

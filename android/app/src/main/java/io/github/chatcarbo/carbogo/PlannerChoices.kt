@@ -22,6 +22,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val places = state.value.places.filter { it.station != station && it.label != label } + FavPlace(label, station)
         prefs.places = places
         state.update { it.copy(places = places) }
+        regions.onFavourites()
     }
 
     fun removePlace(p: FavPlace) {
@@ -41,6 +42,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val trips = state.value.trips.let { if (t in it) it - t else it + t }
         prefs.trips = trips
         state.update { it.copy(trips = trips) }
+        regions.onFavourites()
     }
 
     fun removeTrip(t: FavTrip) {

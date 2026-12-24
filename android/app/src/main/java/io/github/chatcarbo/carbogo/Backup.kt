@@ -87,6 +87,18 @@ object Backup {
             .toString(2)
     }
 
+    /** Zones d'arrêt des gares citées par le fichier, pour ajouter leurs régions avant [import] ; vide s'il est illisible. */
+    fun areas(text: String): List<String> = try {
+        val root = JSONObject(text)
+        val items = { o: JSONObject?, key: String -> o?.optJSONArray(key)?.let { a -> (0 until a.length()).mapNotNull(a::optJSONObject) }.orEmpty() }
+        val stations = items(root, "places").map { it.optJSONObject("station") } +
+            items(root, "trips").flatMap { listOf(it.optJSONObject("from"), it.optJSONObject("to")) } +
+            items(root.optJSONObject("avoid"), "stations")
+        stations.mapNotNull { it?.optJSONArray("areas") }.flatMap { a -> (0 until a.length()).map(a::getString) }
+    } catch (e: org.json.JSONException) {
+        emptyList()
+    }
+
     /** Fusionne le fichier avec les données du téléphone. Lève [IllegalArgumentException] si le fichier n'est pas une sauvegarde lisible. */
     fun import(core: CarboGo, prefs: Prefs, ledger: Co2Ledger, text: String, today: LocalDate): Summary {
         val root = try {

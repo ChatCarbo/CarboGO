@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = PlannerContext(app, viewModelScope)
     private val data = ctx.data
+    private val regions = ctx.regions
     private val position = ctx.position
     private val search = ctx.search
     private val choices = ctx.choices
@@ -86,7 +87,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             Screen.SETTINGS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
         }
         ctx.state.update {
-            it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), pickField = null)
+            it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(), pickField = null)
         }
         if (target == Screen.HOME && s.dataPending) data.onDataReady()
         return true
@@ -104,6 +105,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun choose(s: StationInfo) = search.choose(s)
     fun chooseAddress(a: Address) = search.chooseAddress(a)
+    fun chooseRegionStop(s: RegionStop) = search.chooseRegionStop(s)
     fun chooseHere(field: Field) = search.chooseHere(field)
     fun chooseSort(mode: SortMode) = search.chooseSort(mode)
     fun clearAll() = search.clearAll()
@@ -175,6 +177,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- horaires, régions, cartes hors ligne
 
+    fun addAllRegions() = regions.addAll()
+    fun clearRegions() = regions.clear()
+    fun addRegions() = regions.retry()
     fun applyDataUpdate() = data.applyDataUpdate()
     fun checkData(force: Boolean) = data.checkData(force)
     fun checkOfflineMaps(force: Boolean) = data.checkOfflineMaps(force)

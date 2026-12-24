@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("data_mobile", false)
         set(v) = sp.edit().putBoolean("data_mobile", v).apply()
 
+    /** Régions ajoutées au premier besoin (identifiants de paquets), installées et mises à jour avec le reste. */
+    var regions: Set<String>
+        get() = sp.getStringSet("regions", null).orEmpty().toSet()
+        set(v) = sp.edit().putStringSet("regions", v).apply()
+
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }
         set(v) = putArray("places", v.map { JSONObject().put("label", it.label).put("station", it.station.toLong()) })

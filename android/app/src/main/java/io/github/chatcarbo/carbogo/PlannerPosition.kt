@@ -76,6 +76,7 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
             )
         }
         refreshNearby(p)
+        regions.onPosition(p)
     }
 
     fun refreshNearby(p: GeoPoint) {

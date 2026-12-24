@@ -46,9 +46,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.Measures
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Réglages : horaires de la semaine (paquet publié chaque lundi, téléchargé par l'app). */
 @Composable
@@ -147,7 +151,12 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         "Horaires : dates inconnues"
     }
     Text(range, fontSize = 14.sp, color = Ink)
-    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 30 Mo). Île-de-France, cinq régions voisines, TGV et OUIGO de toute la France sont toujours compris.")
+    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 16 Mo). L'Île-de-France et les trains, TGV et OUIGO compris, sont toujours là.")
+    Hint(
+        "Les horaires d'une région voisine (2 à 4 Mo) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
+            "GitHub, qui les héberge, voit alors quelle région est téléchargée, jamais votre position ni votre trajet." +
+            if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
+    )
     SwitchRow("Télécharger aussi sur réseau mobile", s.dataMobile, vm::setDataMobile)
     if (!s.dataMobile) Hint("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -165,6 +174,30 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         null
     }
     listOfNotNull(s.dataNote, checked).forEach { Hint(it) }
+}
+
+/** APK d'essai : mémoire et durées à relever sur un vrai téléphone. */
+@Composable
+private fun MeasuresPrefs(s: PlannerState, vm: PlannerViewModel) {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    LaunchedEffect(s.regions, s.dataBusy) {
+        while (true) {
+            text = withContext(Dispatchers.IO) { Measures.read(context).text(s.regions) }
+            delay(2000)
+        }
+    }
+    Text("Mesures (version d'essai)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Text(text, fontSize = 14.sp, color = Ink)
+    RegionBanner(s.regionAdd, vm::addRegions)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                .setPrimaryClip(android.content.ClipData.newPlainText("Mesures CarboGO", text))
+        }) { Text("Copier", color = Navy) }
+        OutlinedButton(onClick = vm::addAllRegions) { Text("Ajouter toutes les régions", color = Navy) }
+        OutlinedButton(onClick = vm::clearRegions) { Text("Retirer les régions", color = Navy) }
+    }
 }
 
 /** Écran « Réglages », avec un onglet « À propos » à part (retour du 17/12). */
@@ -194,6 +227,10 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
 
 @Composable
 private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
+    if (io.github.chatcarbo.carbogo.BuildConfig.ESSAI) {
+        MeasuresPrefs(s, vm)
+        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    }
     OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
         Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
     }

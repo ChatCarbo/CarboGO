@@ -1,7 +1,7 @@
 # Règles de confidentialité de CarboGO
 
 Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
-Dernière mise à jour : 23 décembre 2026.
+Dernière mise à jour : 24 décembre 2026.
 
 CarboGO n'a ni compte, ni publicité, ni statistiques, ni pistage. Les trajets sont calculés sur
 le téléphone. Certaines fonctions ont besoin d'Internet : cette page dit ce qu'elles envoient, et à qui.
@@ -30,7 +30,13 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
 | Fond de carte en ligne | OpenFreeMap | zone de carte affichée |
 | Vélib | Vélib Métropole | aucune donnée sur vous |
-| Horaires et carte hors ligne | GitHub | aucune donnée sur vous |
+| Horaires d'Île-de-France et des trains, carte hors ligne | GitHub | aucune donnée sur vous |
+| Horaires d'une région voisine | GitHub | nom de la région téléchargée |
+
+Les horaires d'une région voisine se téléchargent tout seuls dès qu'un trajet, un favori ou votre
+position y mène, puis chaque semaine. GitHub voit donc, avec votre adresse IP, quelle région vous
+intéresse, et rien de plus précis : ni la ville, ni le trajet, ni la position. C'est le téléphone qui
+reconnaît la région, avec une liste d'arrêts qu'il a déjà.
 
 « Réserver sur SNCF Connect » ouvre le site ou l'application de SNCF Connect et copie votre trajet
 (gares, date et heure) dans le presse-papiers du téléphone. CarboGO ne l'envoie pas : SNCF Connect
