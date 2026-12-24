@@ -128,7 +128,7 @@ android {
 }
 
 // F-Droid veut un code de version différent par APK ; Android refuse ensuite tout code plus
-// petit : ces rangs ne doivent plus changer après la première version publiée.
+// petit : ces rangs ne doivent plus changer après la première version publiée. Seul arm64-v8a est distribué.
 // L'AAB de Google Play (et son APK d'essai) a son propre rang, 4 : un code différent pour chaque fichier publié.
 val abiRank = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
 val playRank = 4
