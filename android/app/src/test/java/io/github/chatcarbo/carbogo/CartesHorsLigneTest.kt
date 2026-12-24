@@ -48,7 +48,7 @@ class CartesHorsLigneTest {
         }
         start()
     }
-    private val carte = OfflineMap(app, "http://127.0.0.1:${server.address.port}")
+    private val carte = OfflineMap(app, "http://127.0.0.1:${server.address.port}", embedded = false)
     private val dossier = File(app.filesDir, "carte-auto")
 
     private val paris = GeoPoint(48.8566, 2.3522)

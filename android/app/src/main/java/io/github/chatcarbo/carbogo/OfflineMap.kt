@@ -56,6 +56,8 @@ private data class Held(val sha256: String, val bytes: Long, val seen: Long)
 class OfflineMap(
     private val context: Context,
     private val dataUrl: String = BuildConfig.DATA_URL,
+    /** APK d'essai qui contient sa carte (-Pcarbogo.carte) : rien n'est téléchargé. */
+    val embedded: Boolean = context.assets.list(EMBEDDED).orEmpty().contains(MANIFEST),
 ) {
     sealed interface Outcome {
         /** Rien à télécharger. */
@@ -64,9 +66,6 @@ class OfflineMap(
         data object WaitingWifi : Outcome
         data class Failed(val reason: String) : Outcome
     }
-
-    /** APK d'essai qui contient sa carte (-Pcarbogo.carte) : rien n'est téléchargé. */
-    val embedded = context.assets.list(EMBEDDED).orEmpty().contains(MANIFEST)
 
     private val base = dataUrl.trimEnd('/') + "/carte-auto-v$FORMAT"
     private val dir = File(context.filesDir, "carte-auto")
