@@ -612,6 +612,11 @@ impl CarboGo {
         self.engine.network.station_areas(idx).to_vec()
     }
 
+    /// Zones et quais d'une gare, tels que les cite le temps réel hors Île-de-France.
+    pub fn live_stops(&self, idx: u32) -> Vec<String> {
+        self.engine.network.live_stops(idx)
+    }
+
     /// Gares qui regroupent ces zones d'arrêt IDFM (info trafic), sans doublon.
     pub fn stations_for_areas(&self, ids: Vec<String>) -> Vec<u32> {
         let mut out: Vec<u32> = ids

@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.VELIB_SELECTED
 import io.github.chatcarbo.carbogo.core.CarboGo
+import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -11,6 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 /** Temps réel et info trafic : passages, gares fermées, contournements. */
 internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
@@ -131,33 +133,75 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         }.toSet()
     }
 
-    /** Gares dont on veut les passages : départs du trajet ouvert, ou premières montées de la liste. */
-    private fun liveStations(s: PlannerState): List<UInt> {
+    /** Étapes dont on veut le temps réel : toutes celles du trajet ouvert, ou les premières de la liste. */
+    private fun liveLegs(s: PlannerState): List<LegInfo> {
         if (s.dayOffset != 0) return emptyList()
         val plans = if (s.screen == Screen.DETAIL) listOfNotNull(s.selectedPlan) else s.plans.take(10)
-        val legs = if (s.screen == Screen.DETAIL) plans.flatMap { p -> p.legs.filter { it.kind == LegType.RIDE } }
+        return if (s.screen == Screen.DETAIL) plans.flatMap { p -> p.legs.filter { it.kind == LegType.RIDE } }
         else plans.mapNotNull { p -> p.legs.firstOrNull { it.kind == LegType.RIDE } }
-        return legs.mapNotNull { it.fromStation }.distinct()
     }
 
     fun refreshLive() {
         val c = core ?: return
         if (!rt.available) return
-        val stations = liveStations(state.value)
-        if (stations.isEmpty()) return
+        val s = state.value
+        val (regional, idf) = liveLegs(s).filter { it.fromStation != null }
+            .partition { leg -> leg.line?.let { s.lines[it]?.id }?.let(RegionalLive::isRegional) == true }
+        if (regional.isEmpty() && idf.isEmpty()) return
         scope.launch {
             val (byStation, failure) = withContext(Dispatchers.IO) {
-                val areas = stations.associateWith { st -> c.stationAreas(st).mapNotNull { PrimParse.areaNumber(it) } }
-                // Au plus 20 zones d'arrêt (deux appels groupés au relais).
-                val wanted = areas.values.flatten().distinct().take(20)
-                val res = rt.arrivals(wanted)
-                areas.mapValues { (_, nums) ->
-                    val lives = nums.mapNotNull { res[it] }
-                    val visits = lives.flatMap { it.visits }.sortedBy { it.expectedS }
-                    StopLive(visits, if (visits.isEmpty()) lives.firstNotNullOfOrNull { it.error } else null)
-                } to Outage.of(res.values)
+                val (prim, reason) = primLive(c, idf.mapNotNull { it.fromStation }.distinct())
+                val trips = regionalLive(c, regional, s)
+                // Une même gare peut avoir des lignes des deux côtés.
+                val all = (prim.keys + trips.keys).associateWith { st ->
+                    val p = prim[st]
+                    val t = trips[st] ?: return@associateWith p!!
+                    t.copy(visits = (p?.visits.orEmpty() + t.visits).sortedBy { it.expectedS }, error = p?.error)
+                }
+                // Sans réseau, le dire une fois en haut, même si le trajet évite l'Île-de-France.
+                all to (reason ?: Outage.OFFLINE.takeIf { idf.isEmpty() && rt.offline && trips.values.any { it.failed.isNotEmpty() } })
             }
             state.update { it.copy(live = it.live + byStation, liveError = failure) }
+        }
+    }
+
+    /** Passages d'Île-de-France aux gares données, et la raison si rien n'a répondu. */
+    private fun primLive(c: CarboGo, stations: List<UInt>): Pair<Map<UInt, StopLive>, String?> {
+        // « tao:…:00001046 » n'est pas la zone IDFM 1046.
+        val areas = stations.associateWith { st ->
+            c.stationAreas(st).filter { !RegionalLive.isRegional(it) }.mapNotNull { PrimParse.areaNumber(it) }
+        }
+        // Au plus 20 zones d'arrêt (deux appels groupés au relais).
+        val res = rt.arrivals(areas.values.flatten().distinct().take(20))
+        return areas.mapValues { (_, nums) ->
+            val lives = nums.mapNotNull { res[it] }
+            val visits = lives.flatMap { it.visits }.sortedBy { it.expectedS }
+            StopLive(visits, if (visits.isEmpty()) lives.firstNotNullOfOrNull { it.error } else null)
+        } to Outage.of(res.values)
+    }
+
+    /** Passages hors Île-de-France, reconnus par l'identifiant de leur course. */
+    private fun regionalLive(c: CarboGo, legs: List<LegInfo>, s: PlannerState): Map<UInt, StopLive> {
+        if (legs.isEmpty()) return emptyMap()
+        val res = rt.trips(legs.mapNotNull { it.tripId })
+        val midnight = LocalDate.now(PARIS).atStartOfDay(PARIS)
+        val now = System.currentTimeMillis() / 1000
+        return legs.groupBy { it.fromStation!! }.mapValues { (station, here) ->
+            val stops = c.liveStops(station).toSet()
+            val visits = ArrayList<Visit>()
+            val without = HashSet<String>()
+            val failed = HashSet<String>()
+            for (leg in here) {
+                val lineId = leg.line?.let { s.lines[it]?.id } ?: continue
+                // Relais non configuré : même effet qu'un réseau sans temps réel.
+                val live = leg.tripId?.let { res[it] ?: TripLive(none = true) } ?: continue
+                if (live.none) without += lineId
+                if (live.error != null) failed += lineId
+                val planned = midnight.plusMinutes(leg.depart.toLong()).toEpochSecond()
+                RegionalLive.visit(leg, lineId, live, stops, planned)
+                    ?.takeIf { it.cancelled || it.expectedS >= now - 60 }?.let { visits += it }
+            }
+            StopLive(visits.distinct().sortedBy { it.expectedS }, without = without, failed = failed)
         }
     }
 
