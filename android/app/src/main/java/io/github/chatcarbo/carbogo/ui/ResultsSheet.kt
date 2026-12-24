@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
@@ -75,7 +75,7 @@ private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
     when {
         s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
         next != null -> {
-            val today = java.time.LocalDate.now(PARIS)
+            val today = java.time.LocalDate.now(LOCAL_ZONE)
             val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
             val arriveDay = if (next.arriveDayOffset == next.dayOffset) "" else " (" + dayLabel(next.arriveDayOffset, today.plusDays(next.arriveDayOffset.toLong())).lowercase() + ")"
             Hint(
@@ -111,18 +111,18 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shown = s.minutes ?: vm.nowMinutes()
-        val day = java.time.LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        val day = java.time.LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong())
         val custom = s.minutes != null || s.dayOffset > 0
         val label = dayLabel(s.dayOffset, day) + " · " + if (s.minutes == null) "Maintenant" else formatTime(shown.toUInt())
         Surface(
             onClick = {
                 // L'heure, puis le jour ; on part de l'heure du moment, calculée au toucher.
                 val start = PlannerViewModel.pickerStart(s.minutes, s.dayOffset, vm.nowMinutes())
-                val today = java.time.LocalDate.now(PARIS)
+                val today = java.time.LocalDate.now(LOCAL_ZONE)
                 val shownDay = today.plusDays(s.dayOffset.toLong())
                 TimePickerDialog(context, { _, h, m ->
                     DatePickerDialog(context, { _, y, mo, d ->
-                        val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt()
+                        val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(LOCAL_ZONE), java.time.LocalDate.of(y, mo + 1, d)).toInt()
                         vm.setWhen(offset, h * 60 + m)
                     }, shownDay.year, shownDay.monthValue - 1, shownDay.dayOfMonth).apply {
                         val zone = java.time.ZoneId.systemDefault()

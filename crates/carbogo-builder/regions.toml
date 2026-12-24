@@ -4120,3 +4120,187 @@ resource = 84068
 prefix = "u-vagabondu:"
 optional = true
 attribution = "Régie de transport Communauté de communes Spelunca-Liamone (U Vagabondu), Licence Ouverte 2.0"
+
+# Outre-mer. Les horaires sont en heure locale, et l'app calcule dans celle du territoire
+# (Territory.kt). Écartés : bateaux de Martinique (pas de mode bateau dans l'app),
+# téléphérique Papang de Saint-Denis (un rythme de passage, pas d'horaires).
+[[pack]]
+id = "fr-reu"
+name = "La Réunion"
+depends_on = ["fr-trains"]
+departments = ["974"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Citalis (Saint-Denis)"
+network = "Citalis"
+source = "regional"
+dataset = "67d9595a0a0c002ca694c072"
+resource = 82879
+prefix = "reu-82879:"
+attribution = "CINOR (Citalis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Car Jaune"
+network = "Car Jaune"
+source = "regional"
+dataset = "5f3b576ef388432cf6071cc6"
+resource = 80934
+prefix = "reu-80934:"
+coach = true
+attribution = "Région Réunion (Car Jaune), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kar'Ouest"
+network = "Kar'Ouest"
+source = "regional"
+dataset = "601a4e7aa7c110b68de1b2b1"
+resource = 81116
+prefix = "reu-81116:"
+optional = true
+attribution = "SEMTO (Kar'Ouest), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Alternéo (Saint-Pierre)"
+network = "Alternéo"
+source = "regional"
+dataset = "5cb7170d634f414f552323c7"
+resource = 80676
+prefix = "reu-80676:"
+optional = true
+attribution = "CIVIS (Alternéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "carSud (Le Tampon)"
+network = "carSud"
+source = "regional"
+dataset = "5fc4bb07daf796b0fc95272a"
+resource = 81183
+prefix = "reu-81183:"
+optional = true
+attribution = "CA du Sud (carSud), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Estival (Est)"
+network = "Estival"
+source = "regional"
+dataset = "64f045b4fab41cdd6b3edf36"
+resource = 83774
+prefix = "reu-83774:"
+bus_only = true
+optional = true
+attribution = "CIREST (Estival), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-mtq"
+name = "Martinique"
+depends_on = ["fr-trains"]
+departments = ["972"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Centre (Fort-de-France)"
+network = "Martinique Centre"
+source = "regional"
+dataset = "636a99741450998eb73032df"
+resource = 79898
+prefix = "mtq-79898:"
+attribution = "Martinique Transport (Martinique Centre), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sud"
+network = "Sudlib"
+source = "regional"
+dataset = "636a9af02a03225c607bc19e"
+resource = 79897
+prefix = "mtq-79897:"
+optional = true
+attribution = "Martinique Transport (Sudlib), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Nord"
+network = "Martinique Nord"
+source = "regional"
+dataset = "63da9677e47cfa0836c459e5"
+resource = 80606
+prefix = "mtq-80606:"
+optional = true
+attribution = "Martinique Transport (Martinique Nord), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-glp"
+name = "Guadeloupe"
+depends_on = ["fr-trains"]
+departments = ["971"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Karu'lis (Pointe-à-Pitre)"
+network = "Karu'lis"
+source = "regional"
+dataset = "5fbd322e32bda59e482719f4"
+resource = 82727
+prefix = "glp-82727:"
+optional = true
+attribution = "SMT du Petit Cul-de-Sac Marin (Karu'lis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Trans Sud (Basse-Terre)"
+network = "Trans Sud"
+source = "regional"
+dataset = "679ba2410b1e79f2fd85236d"
+resource = 83511
+prefix = "glp-83511:"
+optional = true
+attribution = "CA Grand Sud Caraïbe (Trans Sud), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kar'Îles, Nord Grande-Terre"
+network = "Kar'Îles"
+source = "regional"
+dataset = "6af223a9526fcc60cab61b71"
+resource = 84362
+prefix = "glp-84362:"
+attribution = "STEP (Kar'Îles), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kar'Îles, Côte sous le Vent"
+network = "Kar'Îles"
+source = "regional"
+dataset = "6af2283d2d6daf44e2cec679"
+resource = 84363
+prefix = "glp-84363:"
+optional = true
+attribution = "STEP (Kar'Îles), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-guf"
+name = "Guyane (Cayenne)"
+depends_on = ["fr-trains"]
+departments = ["973"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Agglobus (Cayenne)"
+network = "Agglobus"
+source = "regional"
+dataset = "615c0b5448c0d2789eb0681b"
+resource = 83781
+prefix = "guf-83781:"
+attribution = "CA du Centre Littoral (Agglobus), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-myt"
+name = "Mayotte"
+depends_on = ["fr-trains"]
+departments = ["976"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "TMCO (Centre-Ouest)"
+network = "TMCO"
+source = "regional"
+dataset = "69a55f80efa5f1d03cb1e9a0"
+resource = 83891
+prefix = "myt-83891:"
+attribution = "CC du Centre-Ouest (TMCO), Licence Ouverte 2.0"

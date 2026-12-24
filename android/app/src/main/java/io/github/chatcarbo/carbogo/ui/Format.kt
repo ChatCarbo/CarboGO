@@ -2,7 +2,7 @@ package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.ui.graphics.Color
 import io.github.chatcarbo.carbogo.MODE_TGV
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.core.LineInfo
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -108,7 +108,7 @@ private val PARIS_TERMINI = setOf(
  * Phrase pour la barre de recherche de SNCF Connect, qui comprend « Lyon Toulouse le 3 mars à 19h »
  * (sncf-connect.com/outils/moteur-de-recherche) : « De Paris à Metz le 28 décembre à 18h40 ».
  */
-fun sncfSearch(from: String?, to: String?, dayOffset: Int, depart: Int, today: LocalDate = LocalDate.now(PARIS)): String? {
+fun sncfSearch(from: String?, to: String?, dayOffset: Int, depart: Int, today: LocalDate = LocalDate.now(LOCAL_ZONE)): String? {
     if (from == null || to == null) return null
     fun place(name: String) = if (name in PARIS_TERMINI) "Paris" else name
     val day = today.plusDays(dayOffset + (depart / 1440).toLong())

@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Co2Equivalent
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.formatCo2
@@ -98,7 +98,7 @@ private fun Co2Figure(label: String, grams: Int, s: PlannerState, modifier: Modi
 fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
     val st = s.co2
     var confirmReset by remember { mutableStateOf(false) }
-    val today = LocalDate.now(PARIS)
+    val today = LocalDate.now(LOCAL_ZONE)
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
@@ -343,7 +343,7 @@ fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
 @Composable
 private fun AchievementRow(a: AchievementState) {
     val done = a.unlocked != null
-    val today = LocalDate.now(PARIS)
+    val today = LocalDate.now(LOCAL_ZONE)
     Row(
         Modifier.fillMaxWidth()
             .background(if (done) Color.White else Color(0xFFF1F3F1), RoundedCornerShape(14.dp))

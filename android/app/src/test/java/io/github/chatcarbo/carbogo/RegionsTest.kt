@@ -196,6 +196,36 @@ class RegionsTest {
         assertEquals(listOf("Normandie"), s().regions)
     }
 
+    /** Outre-mer : la région s'ajoute comme les autres, et l'app passe à l'heure locale. */
+    @Test
+    fun `de Saint-Denis à Saint-Pierre de La Réunion`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        needRegions(app)
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
+        try {
+            for ((field, city) in listOf(Field.FROM to "Saint-Denis", Field.TO to "Saint-Pierre")) {
+                vm.startSearch(field)
+                vm.edit(field, "$city gare routiere")
+                waitFor(city) { s().regionStops.any { it.region == "La Réunion" && it.city == city } }
+                vm.chooseRegionStop(s().regionStops.first { it.region == "La Réunion" && it.city == city })
+            }
+            val today = LocalDate.now(PARIS)
+            vm.setWhen((1..13).first { today.plusDays(it.toLong()).dayOfWeek == DayOfWeek.TUESDAY }, 8 * 60)
+            waitFor("itinéraires") { "La Réunion" in s().regions && s().regionAdd == null && !s().searching && s().plans.isNotEmpty() }
+            assertEquals("Indian/Reunion", LOCAL_ZONE.id)
+            assertEquals("Indian/Reunion", Prefs(app).zone)
+            assertTrue(s().plans.any { p -> p.legs.any { it.line?.let(s().lines::get)?.network == "Car Jaune" } })
+            shot("30-la-reunion")
+        } finally {
+            Territory.restore(null)
+        }
+    }
+
     /** Version publiée : la région se télécharge. Hors ligne d'abord, puis « Réessayer » avec le réseau revenu. */
     @Test
     fun `région hors ligne puis téléchargée`() {

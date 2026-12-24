@@ -53,7 +53,7 @@ notes() {
       elif any(.attribution[]; test("ODbL")) then "ODbL"
       elif all(.attribution[]; test("Licence Ouverte")) then "Licence Ouverte 2.0"
       else "licence à préciser" end;
-    "Horaires de l’app CarboGO pour toute la France métropolitaine, mis à jour chaque lundi par une routine automatique. L’app télécharge toute seule les régions utiles à vos trajets : rien à installer à la main.",
+    "Horaires de l’app CarboGO pour toute la France, mis à jour chaque lundi par une routine automatique. L’app télécharge toute seule les régions utiles à vos trajets : rien à installer à la main.",
     "",
     "Horaires d’origine : jeux de données de [transport.data.gouv.fr](https://transport.data.gouv.fr), transformés et regroupés par [carbogo-builder](https://github.com/\($repo)/tree/main/crates/carbogo-builder). L’identifiant de chaque jeu est dans [regions.toml](https://github.com/\($repo)/blob/main/crates/carbogo-builder/regions.toml). Chaque paquet est diffusé sous la licence indiquée.",
     (.packs[] | "",

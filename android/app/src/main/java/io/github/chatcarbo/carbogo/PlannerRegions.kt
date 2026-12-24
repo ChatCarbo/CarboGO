@@ -159,7 +159,7 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(regionAdd = RegionAdd(names, RegionAdd.Status.BUSY)) }
         prefs.regions += ids
         val outcome = withContext(Dispatchers.IO) {
-            if (CarboData.usable(app, ids, LocalDate.now(PARIS))) DataUpdater.Outcome.Ready
+            if (CarboData.usable(app, ids, LocalDate.now(LOCAL_ZONE))) DataUpdater.Outcome.Ready
             else updater.fetchRegions(ids, byUser || prefs.dataMobile)
         }
         val next = when (outcome) {

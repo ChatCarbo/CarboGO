@@ -2,7 +2,8 @@
 //!
 //! `departements.json` vient d'Admin Express (IGN, édition 2018, Licence Ouverte) par
 //! france-geojson, simplifié à environ 400 m : bien assez pour décider si un train
-//! dessert une région. Il contient les 96 départements de métropole.
+//! dessert une région. Il contient les 96 départements de métropole et les cinq
+//! d'outre-mer.
 
 use crate::classify::sncf_product;
 use crate::gtfs::Gtfs;

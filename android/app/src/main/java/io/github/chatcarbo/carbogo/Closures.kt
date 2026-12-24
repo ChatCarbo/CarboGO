@@ -62,7 +62,7 @@ object Closures {
     }
 
     /** Arrêts non desservis en ce moment, ligne par ligne. */
-    fun closedStops(t: Traffic, now: ZonedDateTime = ZonedDateTime.now(PARIS)): List<ClosedStop> {
+    fun closedStops(t: Traffic, now: ZonedDateTime = ZonedDateTime.now(LOCAL_ZONE)): List<ClosedStop> {
         val stamp = now.format(Traffic.STAMP)
         return t.lines.keys.sorted().flatMap { line ->
             t.active(line, now, includeInfo = true)
@@ -75,20 +75,20 @@ object Closures {
     }
 
     /** Zones d'arrêt ou quais (numéros IDFM) fermés en ce moment, toutes lignes confondues. */
-    fun closedAreas(t: Traffic, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Set<String> =
+    fun closedAreas(t: Traffic, now: ZonedDateTime = ZonedDateTime.now(LOCAL_ZONE)): Set<String> =
         closedStops(t, now).flatMap { it.areas }.toSet()
 
     /** La perturbation vise des arrêts, pas toute la ligne. */
     fun stopLevel(impact: LineImpact): Boolean = !impact.whole && (impact.stops.isNotEmpty() || impact.names.isNotEmpty())
 
     /** Gravité à afficher pour une ligne : des arrêts non desservis ne l'interrompent pas (au plus « perturbée »). */
-    fun lineSeverity(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Severity? =
+    fun lineSeverity(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(LOCAL_ZONE)): Severity? =
         t.active(lineId, now).maxOfOrNull { (d, impact) ->
             if (stopLevel(impact) && d.severity == Severity.BLOCKING) Severity.DISTURBED else d.severity
         }
 
     /** Perturbations bloquantes de toute la ligne : la seule vraie interruption. */
-    fun wholeLineBlocked(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): List<LineImpact> =
+    fun wholeLineBlocked(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(LOCAL_ZONE)): List<LineImpact> =
         t.active(lineId, now).filter { (d, impact) -> d.severity == Severity.BLOCKING && !stopLevel(impact) }.map { it.second }
 
     /** Le trajet monte ou descend à une gare fermée. */

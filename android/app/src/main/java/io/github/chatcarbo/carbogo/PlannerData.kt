@@ -38,7 +38,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val factors = c.co2Factors()
             search.co2Factors = factors
             // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
-            ledger.unlockNew(LocalDate.now(PARIS))
+            ledger.unlockNew(LocalDate.now(LOCAL_ZONE))
             state.update {
                 it.copy(
                     loading = false,
@@ -59,7 +59,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     avoidStations = prefs.avoidStations,
                     places = prefs.places,
                     trips = prefs.trips,
-                    co2 = ledger.stats(LocalDate.now(PARIS)),
+                    co2 = ledger.stats(LocalDate.now(LOCAL_ZONE)),
                     fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
                 )
             }
@@ -86,7 +86,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         dataJob = scope.launch {
             state.update { it.copy(dataBusy = true, dataNote = if (force) "Vérification…" else it.dataNote) }
             val last = state.value.dataLast
-            val expiring = last == null || !last.isAfter(LocalDate.now(PARIS).plusDays(2))
+            val expiring = last == null || !last.isAfter(LocalDate.now(LOCAL_ZONE).plusDays(2))
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
             val note = when (outcome) {

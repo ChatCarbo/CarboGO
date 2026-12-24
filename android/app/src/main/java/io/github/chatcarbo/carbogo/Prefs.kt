@@ -94,6 +94,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("data_mobile", false)
         set(v) = sp.edit().putBoolean("data_mobile", v).apply()
 
+    /** Fuseau du dernier lieu de départ ([Territory]). */
+    var zone: String?
+        get() = sp.getString("zone", null)
+        set(v) = sp.edit().putString("zone", v).apply()
+
     /** Régions ajoutées au premier besoin (identifiants de paquets), installées et mises à jour avec le reste. */
     var regions: Set<String>
         get() = sp.getStringSet("regions", null).orEmpty().toSet()

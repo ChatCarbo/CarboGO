@@ -320,6 +320,9 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         if feed.coach && matches!(r.route_type, 3 | 700..=716) {
             r.route_type = 200;
         }
+        if feed.bus_only {
+            r.route_type = 3;
+        }
     }
     g.prefix_ids(&feed.prefix);
     Ok(Loaded {

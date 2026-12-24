@@ -45,7 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.Measures
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
@@ -123,7 +123,7 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
-            onClick = { exporter.launch(io.github.chatcarbo.carbogo.Backup.fileName(java.time.LocalDate.now(io.github.chatcarbo.carbogo.PARIS))) },
+            onClick = { exporter.launch(io.github.chatcarbo.carbogo.Backup.fileName(java.time.LocalDate.now(io.github.chatcarbo.carbogo.LOCAL_ZONE))) },
             enabled = !s.loading,
         ) { Text("Exporter", color = Navy) }
         OutlinedButton(
@@ -160,7 +160,7 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         }
     }
     val checked = if (s.dataCheckedAt > 0) {
-        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.PARIS)
+        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.LOCAL_ZONE)
         "Dernière vérification : " + frenchDate(t.toLocalDate()) + " à " + t.format(java.time.format.DateTimeFormatter.ofPattern("H'h'mm"))
     } else {
         null

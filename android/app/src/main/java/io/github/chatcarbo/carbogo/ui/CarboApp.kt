@@ -267,7 +267,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
 @Composable
 private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
     val last = s.dataLast ?: return
-    val today = java.time.LocalDate.now(io.github.chatcarbo.carbogo.PARIS)
+    val today = java.time.LocalDate.now(io.github.chatcarbo.carbogo.LOCAL_ZONE)
     if (last.isAfter(today)) return
     val expired = last.isBefore(today)
     Surface(

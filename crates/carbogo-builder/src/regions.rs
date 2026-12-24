@@ -76,6 +76,9 @@ pub struct Feed {
     /// Les bus de ce flux sont des autocars interurbains.
     #[serde(default)]
     pub coach: bool,
+    /// Réseau de bus seulement : une ligne déclarée tram par erreur redevient un bus.
+    #[serde(default)]
+    pub bus_only: bool,
     /// Flux secondaire : s'il manque, le paquet est construit sans lui, avec une alerte.
     #[serde(default)]
     pub optional: bool,
@@ -213,6 +216,11 @@ mod tests {
             "fr-lyon",
             "fr-paca",
             "fr-cor",
+            "fr-reu",
+            "fr-mtq",
+            "fr-glp",
+            "fr-guf",
+            "fr-myt",
         ] {
             assert!(ids.contains(&id), "{id}");
         }

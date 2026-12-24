@@ -3,6 +3,7 @@
 //! ```sh
 //! curl -LO https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/communes.geojson
 //! curl -L https://registry.npmjs.org/@etalab/decoupage-administratif/-/decoupage-administratif-6.1.0.tgz | tar xz
+//! # Outre-mer : ajouter les « features » de regions/<nom>/communes-<nom>.geojson du même dépôt.
 //! cargo run --release -p carbogo-builder --example communes -- \
 //!   communes.geojson package/data/communes.json crates/carbogo-builder/src/communes.bin.zst
 //! ```
@@ -47,7 +48,9 @@ fn main() -> Result<()> {
     let mut communes = Vec::new();
     for f in list(read(shapes)?["features"].take()) {
         let code = f["properties"]["code"].as_str().context("code")?;
-        if !carbogo_builder::zones::departments().contains_key(&code[..2]) {
+        // Outre-mer : trois chiffres (« 974 »).
+        let department = &code[..if code.starts_with("97") { 3 } else { 2 }];
+        if !carbogo_builder::zones::departments().contains_key(department) {
             continue;
         }
         let name = match current.get(code) {

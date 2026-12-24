@@ -46,7 +46,7 @@ class DataUpdater(private val context: Context) {
 
     /** Télécharge les régions [ids], sans toucher aux autres horaires : quelques Mo. Bloquant. */
     fun fetchRegions(ids: Set<String>, allowMetered: Boolean): Outcome {
-        val ready = { CarboData.usable(context, ids, LocalDate.now(PARIS)) }
+        val ready = { CarboData.usable(context, ids, LocalDate.now(LOCAL_ZONE)) }
         if (dataUrl.isBlank()) return if (ready()) Outcome.Ready else Outcome.Failed("aucun paquet publié")
         return update(allowMetered, { if (ready()) Outcome.Ready else Outcome.Failed("région absente cette semaine") }) { it.id in ids }
     }

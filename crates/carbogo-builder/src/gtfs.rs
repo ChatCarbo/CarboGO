@@ -300,11 +300,25 @@ pub struct Gtfs {
     pub diagnostics: Diagnostics,
 }
 
+/// La métropole et ses abords, puis l'outre-mer : sud, nord, ouest, est.
+const SERVED: [(f64, f64, f64, f64); 5] = [
+    (41.0, 52.0, -6.0, 10.0),
+    // Guadeloupe et Martinique.
+    (14.3, 16.6, -61.9, -60.7),
+    (2.0, 6.0, -54.7, -51.5),
+    // La Réunion, Mayotte.
+    (-21.5, -20.8, 55.1, 55.9),
+    (-13.1, -12.5, 44.9, 45.4),
+];
+
 /// Position d'un arrêt d'un réseau régional. Certains producteurs inversent latitude et
 /// longitude (Berck), ou placent un arrêt au Sahara (Toul) : on rétablit ou on écarte.
 fn regional_coords(lat: f64, lon: f64) -> (f64, f64) {
-    // La métropole et ses abords.
-    let near = |la: f64, lo: f64| (41.0..=52.0).contains(&la) && (-6.0..=10.0).contains(&lo);
+    let near = |la: f64, lo: f64| {
+        SERVED
+            .iter()
+            .any(|&(s, n, w, e)| (s..=n).contains(&la) && (w..=e).contains(&lo))
+    };
     if near(lat, lon) {
         (lat, lon)
     } else if near(lon, lat) {

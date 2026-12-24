@@ -49,7 +49,9 @@ L'audit du 19/12/2026 a vérifié chaque flux sur transport.data.gouv.fr et mesu
 | `fr-cor` | **Corse** : cars, Bastia, Ajaccio ; sans les trains | 0,1 Mo |
 | `fr-lyon` | **Lyon et le Rhône** : TCL, à part à cause de la Licence Mobilités ; compte Grand Lyon requis (secrets GitHub) | mesuré par la CI |
 
-Écartés, avec la raison en commentaire dans `regions.toml` : trains de Corse (fichier arrêté au 9 mars 2026, vérifié chaque lundi), C'Bus à Châteaubriant (licence absente), bateaux, navettes d'été et flux périmés. La ligne Marseille – Toulon – Nice, qui n'est pas dans le flux SNCF, vient du flux ZOU !.
+**Outre-mer** : cinq paquets, `fr-reu` (0,9 Mo), `fr-mtq` (0,6), `fr-glp` (0,3), `fr-guf` (0,1) et `fr-myt` (moins de 0,1). Les horaires sont en heure locale : l'app passe à l'heure du lieu de départ (`Territory.kt`). Pas encore de carte hors ligne ni de temps réel outre-mer.
+
+Écartés, avec la raison en commentaire dans `regions.toml` : bateaux de Martinique, téléphérique Papang (un rythme, pas d'horaires), trains de Corse (fichier arrêté au 9 mars 2026, vérifié chaque lundi), C'Bus à Châteaubriant (licence absente), bateaux, navettes d'été et flux périmés. La ligne Marseille – Toulon – Nice, qui n'est pas dans le flux SNCF, vient du flux ZOU !.
 
 Tailles des paquets de région : 28 jours à partir du 24/12/2026, mesurées le 23/12/2026. La liste exacte des réseaux est dans `crates/carbogo-builder/regions.toml`.
 

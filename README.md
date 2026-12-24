@@ -26,7 +26,7 @@ Google.
 
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo,
   Vélib et Vélo'v.
-- **Toute la France métropolitaine** : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
+- **Toute la France**, avec la Guadeloupe, la Martinique, la Guyane, La Réunion et Mayotte : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
   coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
@@ -117,7 +117,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
-| V2.5 : toute la France métropolitaine, choix des cartes au premier lancement, Vélo'v | en développement |
+| V2.5 : toute la France, outre-mer compris, choix des cartes au premier lancement, Vélo'v | en développement |
 
 En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·

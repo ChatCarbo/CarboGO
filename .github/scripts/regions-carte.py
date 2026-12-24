@@ -97,8 +97,10 @@ def main(index=None):
         print(f"{name} : {len(found)} carrés, {mo} Mo {'mesurés' if measured else 'estimés'}", file=sys.stderr)
         region = {"id": ident, "nom": name, "paquets": packs, "mo": mo, "mesure": measured, "rangees": rows(found)}
         lines.append(json.dumps(region, ensure_ascii=False, separators=(",", ":")))
-    if seen != set(deps):
-        sys.exit(f"Départements sans région : {sorted(set(deps) - seen)}")
+    # Pas encore de carte hors ligne outre-mer.
+    deps = {d for d in deps if not d.startswith("97")}
+    if seen != deps:
+        sys.exit(f"Départements sans région : {sorted(deps - seen)}")
     with open(os.path.join(ROOT, "android/app/src/main/assets/regions-carte.json"), "w", encoding="utf-8") as f:
         f.write("[\n" + ",\n".join(lines) + "\n]\n")
 

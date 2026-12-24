@@ -200,7 +200,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val s = state.value
         val p = s.selectedPlan ?: return null
         fun t(m: UInt) = io.github.chatcarbo.carbogo.ui.formatTime(m)
-        val date = LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        val date = LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong())
         val head = "${endpointLabel(s.from, p.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, p.legs.lastOrNull()?.toStation)}"
         val day = if (s.dayOffset == 0) "aujourd'hui" else "le %02d/%02d".format(date.dayOfMonth, date.monthValue)
         val lines = mutableListOf("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)")
@@ -309,6 +309,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             return
         }
+        coords(from)?.let(::departFrom)
         state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
