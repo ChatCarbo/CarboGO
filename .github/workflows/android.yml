@@ -16,7 +16,7 @@ jobs:
         with: { distribution: temurin, java-version: '17', cache: gradle }
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - run: cargo install cargo-ndk --locked
       - name: NDK
@@ -40,7 +40,7 @@ jobs:
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
           # x86_64 : pour le job « carte » seulement.
           # carbogo.essai : app « CarboGO v1 », installable à côté de la version publiée.
-          ./gradlew --no-daemon -Pcarbogo.essai=v1 -Pcarbogo.abis=arm64-v8a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+          ./gradlew --no-daemon -Pcarbogo.essai=v1 -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: android/app/build/outputs/apk/debug/*arm64-v8a*.apk
+          path: android/app/build/outputs/apk/debug/*-arm*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

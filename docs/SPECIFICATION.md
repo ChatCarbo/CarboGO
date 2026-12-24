@@ -480,8 +480,8 @@ de front (4 fils au plus) et « Arriver à » n'explore plus ce qui arrive aprè
 ## Build et intégration continue
 
 Cargo compile le cœur Rust en bibliothèques `.so` (via `cargo-ndk`), Gradle génère les
-liaisons Kotlin UniFFI, embarque le paquet de données de `out/` et assemble l'APK, en
-arm64-v8a seulement (x86_64 pour les émulateurs de la CI). Outils : Rust et ses cibles Android, `cargo-ndk`,
+liaisons Kotlin UniFFI, embarque le paquet de données de `out/` et assemble un APK par
+ABI, arm64-v8a et armeabi-v7a (x86_64 pour les émulateurs de la CI). Outils : Rust et ses cibles Android, `cargo-ndk`,
 JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 [guide de développement](DEVELOPPEMENT.md#app-android).
 

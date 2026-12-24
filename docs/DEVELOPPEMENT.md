@@ -170,7 +170,7 @@ trajet au moins aussi bon sur tous les plans.
 ## App Android
 
 Outils à installer une fois : Rust, les cibles Android
-(`rustup target add aarch64-linux-android`),
+(`rustup target add aarch64-linux-android armv7-linux-androideabi`),
 `cargo install cargo-ndk`, un JDK 17 et le SDK Android avec le NDK r30
 (Android Studio > Settings > Android SDK > SDK Tools > « NDK (Side by side) »).
 
@@ -183,7 +183,7 @@ cd android && ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 ```
 
-L'app n'est distribuée qu'en `arm64-v8a`. Pour un émulateur : `rustup target add x86_64-linux-android`,
+L'app est distribuée en `arm64-v8a` et `armeabi-v7a`. Pour un émulateur : `rustup target add x86_64-linux-android`,
 puis `./gradlew assembleDebug -Pcarbogo.abis=x86_64`. Android Studio ouvre directement le dossier `android/`.
 
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet
@@ -193,8 +193,8 @@ qui s'installe à côté de la version publiée.
 ## Version signée
 
 Le workflow **Version signée** ([`version.yml`](../.github/workflows/version.yml)) construit
-l'APK pour GitHub et l'app au format Google Play (AAB), ouvre sur un émulateur le même code compilé en x86_64,
-puis attend un accord avant de signer. L'APK va dans un **brouillon** de release,
+les APK pour GitHub et l'app au format Google Play (AAB), ouvre sur un émulateur le même code compilé en x86_64,
+puis attend un accord avant de signer. Les APK vont dans un **brouillon** de release,
 l'AAB dans les fichiers de l'exécution. Rien n'est envoyé à Google ni publié sans un geste à la main.
 
 ### La clé, une seule fois
@@ -259,7 +259,7 @@ propose de les télécharger au premier lancement.
   [`docs/fdroid/io.github.chatcarbo.carbogo.yml`](fdroid/io.github.chatcarbo.carbogo.yml).
   Elle contient l'adresse du relais (`carbogo.relayUrl`), à changer là-bas aussi si le relais déménage.
 - Textes et images de la fiche : `fastlane/metadata/android/`. À chaque version, ajouter un
-  fichier de nouveautés pour l'APK (`changelogs/<versionCode × 10 + 2>.txt`), et un pour Google Play (`+ 4`).
+  fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1 ou 2>.txt`), et un pour Google Play (`+ 4`).
 - Le job `fdroid` du workflow **Version signée** construit l'app avec les versions de Rust et
   de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur.
 

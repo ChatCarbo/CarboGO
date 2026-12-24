@@ -1,7 +1,7 @@
 # Version de CarboGO, lancée à la main sur main (onglet Actions > Version signée) : APK signés
 # pour GitHub et AAB pour Google Play, à partir du même code.
 #
-#   construire : APK de release et AAB en arm64-v8a, plus leurs APK d'émulateur en x86_64, sans la clé
+#   construire : APK de release et AAB en arm64-v8a et armeabi-v7a, plus leurs APK d'émulateur en x86_64, sans la clé
 #   essayer    : l'app de GitHub et celle de Google Play (src/play), signées avec une clé jetable, sont
 #                ouvertes chacune sur un émulateur
 #   fdroid     : construit comme F-Droid (sans horaires embarqués) et essaie le premier
@@ -61,7 +61,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - run: cargo install cargo-ndk --locked
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
@@ -80,7 +80,7 @@ jobs:
           cd android
           set +e
           # x86_64 sert seulement à l'émulateur : ni la release ni l'AAB ne la contiennent.
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pcarbogo.abis=arm64-v8a,x86_64 2>&1 | tee ../build.log
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -eq 0 ]; then
             ./gradlew --no-daemon assemblePlay -Pcarbogo.play -Pcarbogo.abis=x86_64 2>&1 | tee ../build.log
@@ -91,9 +91,9 @@ jobs:
             status=${PIPESTATUS[0]}
           fi
           if [ "$status" -eq 0 ]; then
-            # Rien d'autre que arm64-v8a ne doit partir chez Google.
+            # Google exige le 64 bits à côté du 32 bits ; rien d'autre ne doit partir.
             abis=$(unzip -Z1 app/build/outputs/bundle/play/app-play.aab 'base/lib/*' | cut -d/ -f3 | sort -u | paste -sd' ')
-            [ "$abis" = arm64-v8a ] || { echo "::error title=AAB::ABI inattendues : $abis"; exit 1; }
+            [ "$abis" = "arm64-v8a armeabi-v7a" ] || { echo "::error title=AAB::ABI inattendues : $abis"; exit 1; }
           fi
           if [ "$status" -ne 0 ]; then
             msg=$( (grep -E "^e: |error:|Missing class" ../build.log | head -40; grep -A15 "What went wrong" ../build.log | head -50) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk-non-signes
-          path: android/app/build/outputs/apk/release/*arm64-v8a*-unsigned.apk
+          path: android/app/build/outputs/apk/release/*-arm*-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -233,7 +233,7 @@ jobs:
           cat > notes.md <<FIN
           Trajets en Île-de-France, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
 
-          **Téléphone** : Android 8 ou plus, 64 bits. Les téléphones 32 bits ne sont plus pris en charge : ils restent sur la 1.0.2.
+          **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\` pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits, plus lents.
 
           **Mise à jour** : ces APK ont la même signature que la 1.0.0 et la 1.0.1 et s'installent normalement par-dessus. Si Android refuse, exporter ses données (Réglages > Sauvegarde), désinstaller, installer, puis importer. Même démarche pour passer à la version de Google Play ou en revenir : elle a une autre signature.
 
