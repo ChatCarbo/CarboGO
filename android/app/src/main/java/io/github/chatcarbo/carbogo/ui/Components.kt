@@ -1,5 +1,9 @@
 package io.github.chatcarbo.carbogo.ui
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.input.pointer.pointerInput
@@ -332,5 +336,37 @@ fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean =
         }
         drawPath(tail, Ink, style = Stroke(line, cap = StrokeCap.Round))
         drawCircle(Ink, 1.2f * u, o(16.3f, 2.3f))
+    }
+}
+
+/**
+ * Lignes perturbées de l'accueil, sur une seule rangée : autant de pastilles que la largeur le
+ * permet (6 au plus), puis « +8 » pour les autres, jamais coupé (retour du 24/12).
+ */
+@Composable
+fun AlertedLines(lines: List<LineInfo>, total: Int, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current.copy(fontSize = 13.sp)
+    SubcomposeLayout(modifier) { constraints ->
+        val gap = 4.dp.roundToPx()
+        val free = Constraints(maxHeight = constraints.maxHeight)
+        val badges = subcompose("lignes") { lines.forEach { LineBadge(it) } }.map { it.measure(free) }
+        fun width(n: Int): Int =
+            badges.take(n).sumOf { it.width + gap } + if (total > n) measurer.measure("+${total - n}", style).size.width else 0
+        val shown = (badges.size downTo 1).firstOrNull { width(it) <= constraints.maxWidth } ?: minOf(1, badges.size)
+        val more = if (total > shown) {
+            subcompose("autres") { Text("+${total - shown}", fontSize = 13.sp, color = Muted, maxLines = 1, softWrap = false) }.map { it.measure(free) }
+        } else {
+            emptyList()
+        }
+        val placed = badges.take(shown) + more
+        val height = placed.maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, height) {
+            var x = 0
+            placed.forEach { p ->
+                p.placeRelative(x, (height - p.height) / 2)
+                x += p.width + gap
+            }
+        }
     }
 }

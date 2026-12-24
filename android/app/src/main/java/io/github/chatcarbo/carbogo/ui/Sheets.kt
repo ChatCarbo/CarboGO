@@ -121,7 +121,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         color = Navy,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
     // Maquette de ChatCarbo (17/12) : « Partir à | Arriver à » sur toute la largeur,
@@ -198,10 +198,34 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
-        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> Hint(
-            if (s.arriveBy) "Aucun trajet n'arrive à temps avec ces critères." else "Aucun trajet en transport en commun avec ces critères.",
-            Modifier.padding(vertical = 12.dp),
-        )
+        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> NoTrip(s, vm)
+    }
+}
+
+/** Aucun trajet : on le dit, et on propose le premier possible. */
+@Composable
+private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
+    val next = s.nextTrip
+    Hint(
+        when {
+            s.arriveBy -> "Aucun trajet n'arrive à temps"
+            next != null || s.searchingNext -> "Plus aucun trajet à cette heure"
+            else -> "Aucun trajet trouvé à cette heure, ni les jours suivants"
+        } + if (s.avoidCount > 0) " avec ces critères." else ".",
+        Modifier.padding(top = 12.dp),
+    )
+    when {
+        s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
+        next != null -> {
+            val today = java.time.LocalDate.now(PARIS)
+            val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
+            val arriveDay = if (next.arriveDayOffset == next.dayOffset) "" else " (" + dayLabel(next.arriveDayOffset, today.plusDays(next.arriveDayOffset.toLong())).lowercase() + ")"
+            Hint(
+                "Prochain trajet : $day, départ ${formatTime(next.depart.toUInt())}, arrivée ${formatTime(next.arrive.toUInt())}$arriveDay.",
+                Modifier.padding(top = 8.dp),
+            )
+            Button(onClick = { vm.showNextTrip() }, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Text("Voir ce trajet") }
+        }
     }
 }
 
@@ -375,7 +399,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
         Text("Évite :", fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
         s.avoidModes.forEach { m -> SmallChip("${modeName(m)} ✕", true) { vm.toggleMode(m) } }
         lines.forEach { l -> SmallChip("${badgeText(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
-        stations.forEach { st -> SmallChip("${vm.station(st)?.name ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
+        stations.forEach { st -> SmallChip("${vm.station(st)?.label ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
         if (s.tempAvoidLines.isNotEmpty() || s.tempAvoidStations.isNotEmpty()) {
             SmallChip("Toujours éviter", false) { vm.keepAvoids() }
         }
@@ -648,7 +672,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         if (s.navigoKnown && io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
             Box(Modifier.padding(top = 8.dp)) {
                 val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)
-                if (out != null) NavigoBadge(out.name) else NavigoCoveredBadge()
+                if (out != null) NavigoBadge(out.label) else NavigoCoveredBadge()
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
@@ -933,7 +957,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
             when (leg.kind) {
                 LegType.RIDE -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f, fill = false))
+                        Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
                         // Un appui sur la ligne : ses prochains passages (retour du 18/12, comme Citymapper).
                         line?.let { Box(Modifier.clickable { ridesOpen = !ridesOpen }) { LineBadge(it) } }
@@ -978,7 +1002,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                 }
                 LegType.WALK -> {
-                    Text(from?.name ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(from?.label ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CarboIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -990,7 +1014,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                 }
                 LegType.TRANSFER -> {
-                    Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
                 }
                 LegType.BIKE -> BikeStep(leg, index, s, to?.name)
@@ -1054,7 +1078,10 @@ private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color
     val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
     Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
         if (delay >= 2) Hint("Heures recalées sur le temps réel : + $delay min", Modifier.padding(bottom = 4.dp))
-        leg.stations.forEachIndexed { k, st ->
+        // La ville seulement au premier arrêt et quand elle change : la liste reste lisible.
+        val stops = leg.stations.map(vm::station)
+        leg.stations.indices.forEach { k ->
+            val stop = stops[k]
             val planned = leg.times[k].toInt()
             val at = planned + delay
             val passed = now >= 0 && at < now
@@ -1083,7 +1110,7 @@ private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color
                     )
                 }
                 Text(
-                    vm.station(st)?.name ?: "?",
+                    (if (k == 0 || stop?.city != stops[k - 1]?.city) stop?.label else stop?.name) ?: "?",
                     fontSize = 13.sp,
                     fontWeight = if (ends) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (passed) Muted else Ink,
@@ -1118,12 +1145,19 @@ private fun CrowdRow(leg: LegInfo, vm: PlannerViewModel) {
         }
     }
     io.github.chatcarbo.carbogo.Crowd.placement(leg)?.let { where ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(CarboIcons.Walk, null, tint = Forest, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Pour la correspondance, monte plutôt $where", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
-        }
+        Tip("Pour la correspondance, monte plutôt $where")
     }
+}
+
+/** Conseil d'une étape : cadre bleu à texte blanc, pour le distinguer des informations du trajet (retour du 24/12). */
+@Composable
+private fun Tip(text: String) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        color = Color.White,
+        modifier = Modifier.padding(vertical = 2.dp).background(Navy, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 /** Quatre points, remplis selon le niveau d'affluence (orange au-delà de « normale »). */
@@ -1148,7 +1182,7 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
         if (toName != null) {
             // Sobre, trajet mixte : le vélo personnel jusqu'à la gare, puis les transports.
             Hint("À vélo jusqu'à $toName : $details")
-            Hint("Compter 2 min pour garer et attacher le vélo.")
+            Tip("Compter 2 min pour garer et attacher le vélo.")
         } else {
             Hint("À vélo : $details")
         }
@@ -1169,7 +1203,7 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
 @Composable
 private fun ArrivalStep(plan: PlanInfo, vm: PlannerViewModel) {
     val last = plan.legs.lastOrNull()
-    val name = vm.station(last?.toStation)?.name ?: endpointName(vm.state.value.to)
+    val name = vm.station(last?.toStation)?.label ?: endpointName(vm.state.value.to)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
         Text(formatTime(plan.arrive), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.width(50.dp))
         Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).background(Orange, RoundedCornerShape(4.dp))) }
@@ -1211,7 +1245,7 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
             OptionRow(onClick = { vm.togglePickStation(p.station.idx) }, highlight = on) {
                 Checkbox(checked = on, onCheckedChange = { vm.togglePickStation(p.station.idx) })
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                    Text(p.station.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.station.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                         p.station.lines.mapNotNull { s.lines[it] }.sortedBy { it.mode }.take(10).forEach { LineBadge(it) }
                         if (!p.station.navigo) NavigoBadge()
@@ -1295,7 +1329,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                 is AvoidCandidate.Station -> OptionRow(onClick = { vm.toggleStation(cand.station.idx); vm.searchAvoid("") }) {
                     Icon(Icons.Filled.LocationOn, null, tint = Muted)
                     Spacer(Modifier.width(10.dp))
-                    Text(cand.station.name, fontSize = 14.sp, color = Ink)
+                    Text(cand.station.label, fontSize = 14.sp, color = Ink)
                 }
             }
         }
@@ -1307,7 +1341,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                         FilterChip(selected = true, onClick = { vm.toggleLine(l.idx) }, label = { Text("${badgeText(l)} ✕") })
                     }
                     s.avoidStations.forEach { idx ->
-                        FilterChip(selected = true, onClick = { vm.toggleStation(idx) }, label = { Text("${vm.station(idx)?.name ?: "?"} ✕") })
+                        FilterChip(selected = true, onClick = { vm.toggleStation(idx) }, label = { Text("${vm.station(idx)?.label ?: "?"} ✕") })
                     }
                 }
             }
@@ -1518,6 +1552,7 @@ private fun AboutTab(s: PlannerState) {
     Hint("Badge « forfait Navigo » : d'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.")
     Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
     Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
+    Hint("Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE, Licence Ouverte Etalab.")
     Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
     Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
     Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.")

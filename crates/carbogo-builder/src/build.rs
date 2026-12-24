@@ -36,6 +36,8 @@ pub struct Station {
     /// Toutes les zones d'arrêt IDFM regroupées dans cette gare (temps réel, info trafic).
     pub areas: Vec<String>,
     pub name: String,
+    /// Commune ; vide hors des départements couverts (voir `communes`).
+    pub city: String,
     pub lat: f64,
     pub lon: f64,
     pub navigo: bool,
@@ -337,6 +339,9 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
                 stop_id: st.id.clone(),
                 areas: Vec::new(),
                 name: st.name.clone(),
+                city: crate::communes::commune_of(&st.name, st.lat, st.lon)
+                    .unwrap_or_default()
+                    .to_string(),
                 lat: st.lat,
                 lon: st.lon,
                 navigo: false,

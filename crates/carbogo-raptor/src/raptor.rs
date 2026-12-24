@@ -26,13 +26,14 @@
 //! (transfers.txt et arrêts d'une même gare).
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
+use crate::reverse::Limits;
 
 pub const UNREACHED: u32 = u32::MAX;
 /// Les courses du lendemain sont prises si elles partent moins de 4 h après
 /// l'heure de départ demandée (par exemple à 0 h 15 pour une recherche à 23 h 50).
 pub const NEXT_DAY_HORIZON: u32 = 240;
 /// Décalages de jour de service essayés : veille, jour même, lendemain.
-const OFFSETS: [i8; 3] = [-1, 0, 1];
+pub(crate) const OFFSETS: [i8; 3] = [-1, 0, 1];
 /// Correspondances au plus, quelle que soit la requête.
 pub const MAX_TRANSFERS: usize = 32;
 
@@ -58,6 +59,16 @@ impl BitSet {
     }
     pub fn clear_all(&mut self) {
         self.words.iter_mut().for_each(|w| *w = 0);
+    }
+    /// Rangs des bits à 1, en ordre croissant.
+    pub fn ones(&self) -> impl Iterator<Item = usize> + '_ {
+        self.words.iter().enumerate().flat_map(|(i, &word)| {
+            std::iter::successors((word != 0).then_some(word), |w| {
+                let w = w & (w - 1);
+                (w != 0).then_some(w)
+            })
+            .map(move |w| i * 64 + w.trailing_zeros() as usize)
+        })
     }
     pub fn is_empty(&self) -> bool {
         self.words.iter().all(|&w| w == 0)
@@ -123,6 +134,30 @@ pub struct Query {
     pub depart: u32,
     /// Nombre maximal de correspondances (0 = trajet direct).
     pub max_transfers: u8,
+}
+
+/// Heure d'arrivée à respecter, pour « Arriver à ».
+#[derive(Debug, Clone, Copy)]
+pub struct Bound<'l> {
+    /// Les trajets arrivés après cette heure ne sont pas cherchés.
+    pub deadline: u32,
+    /// Heures limites à chaque arrêt pour cette arrivée (voir [`Limits`]) : même
+    /// résultat, calcul plus court.
+    pub limits: Option<&'l Limits>,
+}
+
+impl Bound<'_> {
+    pub const NONE: Bound<'static> = Bound {
+        deadline: UNREACHED - 1,
+        limits: None,
+    };
+
+    pub fn by(deadline: u32) -> Self {
+        Bound {
+            deadline,
+            limits: None,
+        }
+    }
 }
 
 /// Une étape d'un trajet. Les heures sont en minutes depuis minuit du jour de la requête.
@@ -310,13 +345,13 @@ impl<'a> Raptor<'a> {
     /// Calcule les trajets Pareto-optimaux (heure d'arrivée × correspondances).
     /// Le premier trajet est celui qui arrive le plus tôt avec le moins de véhicules.
     pub fn route(&mut self, q: &Query, avoid: &Avoid) -> Vec<Journey> {
-        self.route_by(q, avoid, UNREACHED - 1)
+        self.route_by(q, avoid, Bound::NONE)
     }
 
     /// Comme [`Raptor::route`], limité aux trajets arrivés au plus tard à
-    /// `deadline` : ce qui arrive après n'est pas exploré, le calcul est donc plus
+    /// `bound.deadline` : ce qui arrive après n'est pas exploré, le calcul est donc plus
     /// court. Les trajets rendus sont ceux de `route` qui respectent cette heure.
-    pub fn route_by(&mut self, q: &Query, avoid: &Avoid, deadline: u32) -> Vec<Journey> {
+    pub fn route_by(&mut self, q: &Query, avoid: &Avoid, bound: Bound) -> Vec<Journey> {
         let tt = self.tt;
         // Tour 0 = origine, puis 1 tour par véhicule ; borné pour que le tour tienne dans un u8.
         let rounds = (q.max_transfers as usize).min(MAX_TRANSFERS) + 2;
@@ -330,7 +365,8 @@ impl<'a> Raptor<'a> {
             }
         }
         // Heure d'arrivée à battre strictement.
-        let mut best_target = deadline.saturating_add(1);
+        let limits = bound.limits;
+        let mut best_target = bound.deadline.saturating_add(1);
         let target_arrival = |this: &Self, k: usize| -> u32 {
             q.targets
                 .iter()
@@ -347,7 +383,7 @@ impl<'a> Raptor<'a> {
                 continue;
             }
             let t = q.depart + w;
-            if t < self.ride[0][s] {
+            if t < self.ride[0][s] && limits.is_none_or(|l| l.alight_ok(s, t)) {
                 self.ride[0][s] = t;
                 self.ride_label[0][s] = RideLabel::Origin { walk: w };
                 self.best[s] = t;
@@ -356,7 +392,7 @@ impl<'a> Raptor<'a> {
                 self.marked.set(s);
             }
         }
-        self.relax_transfers(0, avoid);
+        self.relax_transfers(0, avoid, limits);
 
         let mut results: Vec<(usize, u32)> = Vec::new();
         let arr = target_arrival(self, 0);
@@ -422,6 +458,7 @@ impl<'a> Raptor<'a> {
                         }
                         if let Some((arr, i)) = best_here
                             && arr < self.best_ride[s].min(best_target)
+                            && limits.is_none_or(|l| l.alight_ok(s, arr))
                             && let Some((trip, board, board_round)) = current[i]
                         {
                             self.ride[k][s] = arr;
@@ -463,7 +500,7 @@ impl<'a> Raptor<'a> {
             }
             self.routes_touched = touched;
 
-            self.relax_transfers(k, avoid);
+            self.relax_transfers(k, avoid, limits);
             let arr = target_arrival(self, k);
             if arr < best_target {
                 best_target = arr;
@@ -482,11 +519,12 @@ impl<'a> Raptor<'a> {
     /// étant le plus rapide (en heure d'arrivée) pour son heure de départ.
     pub fn successive(&mut self, q: &Query, avoid: &Avoid, n: usize) -> Vec<Journey> {
         let first = self.route(q, avoid);
-        self.successive_from(q, avoid, n, &first, u32::MAX)
+        self.successive_from(q, avoid, n, &first, u32::MAX, Bound::NONE)
     }
 
     /// Comme [`Raptor::successive`], à partir du résultat déjà calculé `first` de
-    /// `route(q, avoid)`, et sans chercher de départ après `last_depart`.
+    /// `route(q, avoid)`, et sans chercher de départ après `last_depart`
+    /// ni d'arrivée hors de `bound`.
     pub fn successive_from(
         &mut self,
         q: &Query,
@@ -494,13 +532,17 @@ impl<'a> Raptor<'a> {
         n: usize,
         first: &[Journey],
         last_depart: u32,
+        bound: Bound,
     ) -> Vec<Journey> {
         let fastest = |js: &[Journey]| js.iter().min_by_key(|j| (j.arrive, j.transfers)).cloned();
         let mut out: Vec<Journey> = Vec::new();
         let mut q = q.clone();
         let mut next = fastest(first);
         while out.len() < n {
-            let Some(j) = next.take().or_else(|| fastest(&self.route(&q, avoid))) else {
+            let Some(j) = next
+                .take()
+                .or_else(|| fastest(&self.route_by(&q, avoid, bound)))
+            else {
                 break;
             };
             if j.depart > last_depart {
@@ -516,7 +558,7 @@ impl<'a> Raptor<'a> {
     }
 
     /// Correspondances à pied depuis les arrêts atteints par un véhicule dans ce tour.
-    fn relax_transfers(&mut self, k: usize, avoid: &Avoid) {
+    fn relax_transfers(&mut self, k: usize, avoid: &Avoid, limits: Option<&Limits>) {
         let tt = self.tt;
         let sources: Vec<usize> = (0..tt.n_stops()).filter(|&s| self.marked.get(s)).collect();
         for s in sources {
@@ -530,7 +572,10 @@ impl<'a> Raptor<'a> {
                     continue;
                 }
                 let t = t0 + tr.minutes;
-                if t < self.best[to] && t < self.walk[k][to] {
+                if t < self.best[to]
+                    && t < self.walk[k][to]
+                    && limits.is_none_or(|l| l.walk_ok(to, t))
+                {
                     self.walk[k][to] = t;
                     self.walk_label[k][to] = WalkLabel {
                         from: s as u32,

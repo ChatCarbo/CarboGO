@@ -52,6 +52,10 @@ plus mise à jour.
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
 
+La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche devant son nom
+(« Paris · Nation », règles dans `carbogo-core/src/cities.rs`). Les contours viennent de
+`communes.bin.zst`, le même fichier que dans la branche `v2`, où se trouve l'outil pour le refaire.
+
 Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
@@ -115,7 +119,7 @@ téléphone ; paquet de 7 jours, un mardi) :
 **Recherche complète de l'app** sur des trajets types, médiane de 5 essais (mesures
 antérieures à l'audit de décembre 2026, qui a changé « Arriver à » : à refaire). « Partir à »
 enchaîne jusqu'à 18 passes RAPTOR (départs suivants, trajet sans bus, alternatives qui
-évitent chacune une ligne) ; « Arriver à » refait la recherche plusieurs fois pour
+évitent chacune une ligne) ; « Arriver à » refaisait alors la recherche plusieurs fois pour
 trouver le départ le plus tardif.
 
 | Trajet | Heure | Trajets proposés | « Partir à » | « Arriver à » |
@@ -139,6 +143,28 @@ Ces temps datent d'avant l'accélération du 21/12/2026 : voir les
 [performances mesurées](SPECIFICATION.md#performances-mesurées). Le moteur est compilé en `release` par ces
 commandes ; pour mesurer celui de l'APK, remplacer `--release` par `--profile release-android`.
 
+**« Arriver à » par recherche inversée** (23/12/2026) : une passe RAPTOR qui remonte le temps depuis
+l'heure voulue (`carbogo-raptor/src/reverse.rs`) donne le départ le plus tardif et l'heure limite à
+chaque arrêt. Les recherches suivantes ignorent les arrêts atteints après cette heure. L'idée vient
+du « pong » de [nigiri](https://github.com/motis-project/nigiri) (MIT), sans reprise de code.
+
+Sur les horaires d'Île-de-France seuls (paquet du 21/12/2026), 14 recherches de `mesure_trajets` :
+médiane de 668 ms avant, 93 ms après.
+
+Sur la V2, profil `release-android`, huit paquets fusionnés, un mardi, ordinateur à 4 cœurs (Xeon 2,3 GHz) ;
+62 recherches, médiane de 3 essais chacune :
+
+| | Avant | Après |
+|---|---|---|
+| « Arriver à », médiane | 350 ms | 96 ms |
+| « Arriver à », pire cas | 1 101 ms | 193 ms |
+| « Partir à », médiane (inchangé) | 96 ms | 101 ms |
+
+Comparaison des trajets sur 222 recherches : départ le plus tardif et nombre minimal de
+correspondances toujours identiques, durée la plus courte jamais plus longue ; 954 trajets
+proposés contre 882. Sept trajets secondaires sur 882 ne sont plus proposés tels quels, sans
+trajet au moins aussi bon sur tous les plans.
+
 ## App Android
 
 Outils à installer une fois : Rust, les cibles Android
@@ -159,7 +185,8 @@ Pour aller plus vite en développement, mettre `carbogo.abis=arm64-v8a` dans
 `android/gradle.properties`. Android Studio ouvre directement le dossier `android/`.
 
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet
-Actions, artefact `apk`).
+Actions, artefact `apk`). `-Pcarbogo.essai=v1` en fait une app à part, « CarboGO v1 »,
+qui s'installe à côté de la version publiée.
 
 ## Version signée
 
