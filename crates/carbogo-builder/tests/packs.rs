@@ -308,7 +308,8 @@ fn trains_et_cars() {
     assert!(!stops.is_empty());
     for l in stops.lines() {
         let f: Vec<&str> = l.split('\t').collect();
-        assert_eq!(f.len(), 6, "{l}");
+        assert_eq!(f.len(), 7, "{l}");
+        assert!(!f[5].is_empty(), "commune absente : {l}");
         let at = (f[1].parse().unwrap(), f[2].parse().unwrap());
         assert!(!carbogo_builder::zones::in_ile_de_france(at.0, at.1), "{l}");
     }

@@ -54,6 +54,10 @@ pub struct StationInfo {
     /// false = hors forfait Navigo
     pub navigo: bool,
     pub lines: Vec<u32>,
+    /// Commune ; vide si elle est inconnue.
+    pub city: String,
+    /// Nom à afficher là où on choisit ou reconnaît un arrêt : « Paris · Nation ».
+    pub label: String,
 }
 
 #[derive(uniffi::Record)]
@@ -400,6 +404,8 @@ pub struct RegionStopInfo {
     pub pack: String,
     pub area: String,
     pub name: String,
+    /// « Rouen · Théâtre des Arts ».
+    pub label: String,
     pub network: String,
     pub lat: f64,
     pub lon: f64,
@@ -437,6 +443,7 @@ impl StopIndex {
             .map(|s| RegionStopInfo {
                 pack: s.pack,
                 area: s.area,
+                label: carbogo_core::cities::label(&s.name, &s.city),
                 name: s.name,
                 network: s.network,
                 lat: s.lat,
@@ -459,6 +466,8 @@ fn station_info(s: &carbogo_core::Station) -> StationInfo {
         lon: s.lon,
         navigo: s.navigo,
         lines: s.lines.clone(),
+        city: s.city.clone(),
+        label: carbogo_core::cities::label(&s.name, &s.city),
     }
 }
 

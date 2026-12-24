@@ -291,6 +291,7 @@ private fun AboutTab(s: PlannerState) {
     Hint("Badge « forfait Navigo » : d'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.")
     Hint("Fond de carte : OpenFreeMap, © contributeurs OpenStreetMap")
     Hint("Carte hors ligne : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.")
+    Hint("Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE, Licence Ouverte Etalab.")
     Hint("Recherche d'adresses : Géoplateforme de l'IGN (Base Adresse Nationale). Seul le texte saisi est envoyé.")
     Hint("Chemins à pied : service d'itinéraire de la Géoplateforme de l'IGN. Seuls les points de début et de fin de chaque marche sont envoyés ; les 200 derniers chemins restent en cache sur le téléphone.")
     Hint("Aucune statistique, aucun compte : favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.")

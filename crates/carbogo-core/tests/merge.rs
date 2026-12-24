@@ -360,8 +360,13 @@ fn quais_pour_le_temps_reel() {
 fn la_gare_avant_l_arret_de_bus_du_meme_nom() {
     let (_d, _, e) = merged();
     let hits = e.network.search("chartres", 5).unwrap();
-    assert_eq!(hits.len(), 2);
-    assert_eq!((hits[0].lat, hits[1].lat), (48.4477, 48.78));
+    // Puis les arrêts de la ville de Chartres, et enfin l'arrêt francilien du même nom.
+    assert_eq!(hits.len(), 3);
+    assert_eq!((hits[0].lat, hits[2].lat), (48.4477, 48.78));
+    assert_eq!(
+        (hits[1].name.as_str(), hits[1].city.as_str()),
+        ("Gare routière", "Chartres")
+    );
 }
 
 #[test]

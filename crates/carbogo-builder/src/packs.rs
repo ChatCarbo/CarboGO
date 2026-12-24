@@ -475,7 +475,8 @@ fn write_stops(network: &Path, to: &Path) -> Result<()> {
         "SELECT stop_id, lat, lon, COUNT(line_idx), name,
                 (SELECT network FROM station_lines l JOIN lines USING (line_idx)
                  WHERE l.station_idx = s.station_idx
-                 GROUP BY network ORDER BY COUNT(*) DESC, network LIMIT 1)
+                 GROUP BY network ORDER BY COUNT(*) DESC, network LIMIT 1),
+                city
          FROM stations s JOIN station_lines USING (station_idx)
          GROUP BY s.station_idx ORDER BY stop_id",
     )?;
@@ -488,11 +489,11 @@ fn write_stops(network: &Path, to: &Path) -> Result<()> {
             continue;
         }
         let lines: u32 = r.get(3)?;
-        let network: String = r.get(5)?;
+        let (network, city): (String, String) = (r.get(5)?, r.get(6)?);
         let line = |s: String| s.split_whitespace().collect::<Vec<_>>().join(" ");
         let (network, name) = (line(network), line(name));
         ensure!(!id.contains(['\t', '\n', '\r']), "zone d'arrêt {id:?}");
-        text += &format!("{id}\t{lat:.5}\t{lon:.5}\t{lines}\t{network}\t{name}\n");
+        text += &format!("{id}\t{lat:.5}\t{lon:.5}\t{lines}\t{network}\t{city}\t{name}\n");
     }
     Ok(std::fs::write(to, text)?)
 }

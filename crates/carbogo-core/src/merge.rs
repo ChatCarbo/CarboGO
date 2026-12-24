@@ -13,7 +13,7 @@
 
 use crate::{
     Error, Result, distance_m,
-    network::{has_table, words},
+    network::{has_column, has_table, words},
 };
 use carbogo_raptor::format::{MAX_DAYS, StopRoute, Transfer};
 use carbogo_raptor::{Mode, Timetable, TimetableData};
@@ -701,6 +701,10 @@ fn write_network(
              PRIMARY KEY (station_idx, stop_id)
          ) WITHOUT ROWID;",
     )?;
+    // Ville absente d'un socle plus ancien.
+    if !has_column(&db, "stations", "city")? {
+        db.execute_batch("ALTER TABLE stations ADD COLUMN city TEXT NOT NULL DEFAULT ''")?;
+    }
     let tx = db.transaction()?;
     for l in idle_lines {
         // Un TER entièrement repris par un autre paquet ne dessert plus aucune gare.
@@ -767,7 +771,11 @@ fn write_network(
         )?;
         copy(
             "stations",
-            "station_idx, stop_id, name, lat, lon, navigo",
+            if has_column(src, "stations", "city")? {
+                "station_idx, stop_id, name, lat, lon, navigo, city"
+            } else {
+                "station_idx, stop_id, name, lat, lon, navigo"
+            },
             &|v| {
                 station(&mut v[0]);
                 // Une gare commune garde le nom et le forfait du socle.
