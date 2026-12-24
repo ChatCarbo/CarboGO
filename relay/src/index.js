@@ -3,6 +3,7 @@
 // - GET /arrivals?stops=71264,42587 : prochains passages de 1 à 10 zones
 //   d'arrêt IDFM, cache partagé de 30 s par zone (un seul appel PRIM par zone
 //   et par 30 s, quel que soit le nombre d'utilisateurs).
+// - GET /trips?t=…&t=… : temps réel de courses hors Île-de-France (V2.1), voir trips.js.
 // - Tâche planifiée toutes les 2 min : info trafic globale IDFM recopiée telle
 //   quelle dans le bucket R2 privé (traffic.json). Le Worker ne la lit pas : les
 //   jours de grève elle pèse plusieurs Mo et son analyse dépasserait les 10 ms de
@@ -22,9 +23,10 @@
 // n'est jamais dans le dépôt. Aucune donnée personnelle n'est gardée.
 
 import { PRIM, areaNumber, parisStamp, reduceStopMonitoring } from "./prim.js";
+import { MAX_TRIPS, tripUpdates, wantedTrips } from "./trips.js";
 
 /** À changer à chaque modification du relais : /health dit si le déploiement est à jour. */
-const VERSION = "2026-12-21";
+const VERSION = "2026-12-24";
 
 const MAX_STOPS = 10;
 const CACHE_S = 30;
@@ -175,6 +177,13 @@ export default {
       const ip = request.headers.get("cf-connecting-ip") ?? "?";
       if (limited(ip)) return json({ error: "trop de requêtes" }, 429, { "retry-after": "60" });
       return traffic(request, env);
+    }
+    if (url.pathname === "/trips") {
+      const ip = request.headers.get("cf-connecting-ip") ?? "?";
+      if (limited(ip)) return json({ error: "trop de requêtes" }, 429, { "retry-after": "30" });
+      const ids = wantedTrips(url.searchParams);
+      if (!ids) return json({ error: `1 à ${MAX_TRIPS} courses` }, 400);
+      return json(await tripUpdates(ids));
     }
     if (url.pathname !== "/arrivals") return json({ error: "introuvable" }, 404);
     if (!env.PRIM_KEY) return json({ error: "clé PRIM absente du relais" }, 503);
