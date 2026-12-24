@@ -108,7 +108,16 @@ fun MapPane(
             addOnSpriteErrorListener { a, b -> Log.i("CarboDiag", "sprite erreur $a $b") }
             addOnStyleImageMissingListener { Log.i("CarboDiag", "image absente $it") }
             addOnDidBecomeIdleListener { Log.i("CarboDiag", "carte au repos") }
-            addOnDidFinishRenderingMapListener { Log.i("CarboDiag", "rendu complet $it") }
+            var fois = 0
+            addOnDidFinishRenderingMapListener { full ->
+                Log.i("CarboDiag", "rendu complet $full")
+                if (full && fois++ < 4) postDelayed({
+                    getMapAsync { m ->
+                        if (Log.isLoggable("CarboRepeint", Log.DEBUG)) m.triggerRepaint()
+                        if (Log.isLoggable("CarboBouge", Log.DEBUG)) m.moveCamera(CameraUpdateFactory.zoomTo(m.cameraPosition.zoom + 0.0005))
+                    }
+                }, 1_000)
+            }
         }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
