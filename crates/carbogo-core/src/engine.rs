@@ -3,7 +3,7 @@
 
 use crate::network::Network;
 use crate::{Error, Result, walk_minutes};
-use carbogo_raptor::{Avoid, Leg, Mode, Query, Raptor, Timetable};
+use carbogo_raptor::{Avoid, Bound, Leg, Limits, Mode, Query, Raptor, ReverseTransfers, Timetable};
 use memmap2::Mmap;
 use std::fs::File;
 use std::path::Path;
@@ -99,12 +99,6 @@ impl PlanOptions {
             return bad("nombre de départs");
         }
         Ok(())
-    }
-}
-
-impl PlanOptions {
-    fn with_minutes(self, minutes: u32) -> Self {
-        PlanOptions { minutes, ..self }
     }
 }
 
@@ -270,6 +264,15 @@ pub struct Engine {
     mmap: Mmap,
     /// Arrêts du paquet horaires de chaque gare.
     station_stops: Vec<Vec<u32>>,
+    /// Correspondances inversées, construites au premier « Arriver à ».
+    reverse_transfers: std::sync::OnceLock<ReverseTransfers>,
+}
+
+/// Départ le plus tardif trouvé par [`Engine::latest_journeys`].
+struct Latest {
+    depart: u32,
+    journeys: Vec<carbogo_raptor::Journey>,
+    limits: Option<Limits>,
 }
 
 impl Engine {
@@ -320,6 +323,7 @@ impl Engine {
             network,
             mmap,
             station_stops,
+            reverse_transfers: Default::default(),
         })
     }
 
@@ -435,6 +439,17 @@ impl Engine {
     /// Tri : trajets sans bus d'abord, puis avec bus ; chacun par heure
     /// d'arrivée, puis correspondances, puis marche.
     pub fn suggest(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
+        self.suggest_by(from, to, opts, Bound::NONE)
+    }
+
+    /// Comme [`Engine::suggest`], limité aux trajets qui respectent `bound`.
+    fn suggest_by(
+        &self,
+        from: Place,
+        to: Place,
+        opts: &PlanOptions,
+        bound: Bound,
+    ) -> Result<Vec<JourneyPlan>> {
         const WINDOW: u32 = 20;
         const MAX_DISTINCT: usize = 10;
         const SLOWER_MAX: u32 = 30;
@@ -505,10 +520,10 @@ impl Engine {
         }
         let mut found: Vec<carbogo_raptor::Journey> =
             run_passes(&tt, &passes, |raptor, &(q, avoid, following)| {
-                let mut journeys = raptor.route(q, avoid);
+                let mut journeys = raptor.route_by(q, avoid, bound);
                 if following {
                     let last = opts.minutes + WINDOW;
-                    let next = raptor.successive_from(q, avoid, 6, &journeys, last);
+                    let next = raptor.successive_from(q, avoid, 6, &journeys, last, bound);
                     journeys.extend(next);
                 }
                 journeys
@@ -519,21 +534,30 @@ impl Engine {
         // 3. Alternatives : interdire la ligne principale de chaque trajet. Les lignes
         // principales des trajets suivants, déjà connues, sont calculées d'avance de
         // front ; elles sont prises dans le même ordre que l'une après l'autre.
+        // Pour « Arriver à », les trajets arrivés trop tard ne sont pas là pour donner
+        // d'autres lignes à interdire : la deuxième ligne de chaque trajet l'est aussi.
+        let ranks = if bound.limits.is_some() { 2 } else { 1 };
         let mut ahead: std::collections::HashMap<u32, Vec<carbogo_raptor::Journey>> =
             Default::default();
         let mut banned: Vec<u32> = Vec::new();
-        let mut i = 0;
-        while i < found.len()
-            && distinct(&found, &lines_of) < MAX_DISTINCT
-            && banned.len() < MAX_DISTINCT
-        {
-            if let Some(main) = main_line(&tt, &found[i])
+        let (mut i, mut rank) = (0, 0);
+        while distinct(&found, &lines_of) < MAX_DISTINCT && banned.len() < MAX_DISTINCT {
+            if i == found.len() {
+                (i, rank) = (0, rank + 1);
+                if rank == ranks || found.is_empty() {
+                    break;
+                }
+            }
+            if let Some(main) = main_line(&tt, &found[i], rank)
                 && !banned.contains(&main)
             {
                 if !ahead.contains_key(&main) {
                     let batch = workers().min(MAX_DISTINCT - banned.len());
                     let mut lines = vec![main];
-                    for m in found[i + 1..].iter().filter_map(|j| main_line(&tt, j)) {
+                    for m in found[i + 1..]
+                        .iter()
+                        .filter_map(|j| main_line(&tt, j, rank))
+                    {
                         if lines.len() >= batch {
                             break;
                         }
@@ -542,7 +566,7 @@ impl Engine {
                         }
                     }
                     let journeys = run_passes(&tt, &lines, |raptor, &line| {
-                        raptor.route(&query, &avoid_with(&[line], &[]))
+                        raptor.route_by(&query, &avoid_with(&[line], &[]), bound)
                     });
                     ahead.extend(lines.into_iter().zip(journeys));
                 }
@@ -766,11 +790,9 @@ impl Engine {
             .collect())
     }
 
-    /// Départ le plus tardif qui arrive au plus tard à `deadline` (C02), par
-    /// dichotomie sur l'heure de départ : l'arrivée au plus tôt est croissante avec
-    /// l'heure de départ (on peut toujours attendre), donc la recherche est exacte
-    /// pour les options données (correspondances, évitements, marche). `None` s'il
-    /// n'existe aucun trajet partant après `earliest` et arrivé à temps.
+    /// Départ le plus tardif qui arrive au plus tard à `deadline` (C02), pour les
+    /// options données (correspondances, évitements, marche). `None` s'il n'existe
+    /// aucun trajet partant après `earliest` et arrivé à temps.
     pub fn latest_departure(
         &self,
         from: &Place,
@@ -779,6 +801,23 @@ impl Engine {
         earliest: u32,
         deadline: u32,
     ) -> Result<Option<u32>> {
+        let found = self.latest_journeys(from, to, opts, earliest, deadline, 0)?;
+        Ok(found.map(|l| l.depart))
+    }
+
+    /// Comme [`Engine::latest_departure`], avec les trajets de ce départ. Une
+    /// recherche inversée depuis l'heure voulue donne l'heure de départ, puis une
+    /// recherche normale à cette heure donne les trajets. Les heures limites
+    /// rendues valent pour les recherches parties jusqu'à `keep` minutes plus tôt.
+    fn latest_journeys(
+        &self,
+        from: &Place,
+        to: &Place,
+        opts: &PlanOptions,
+        earliest: u32,
+        deadline: u32,
+        keep: u32,
+    ) -> Result<Option<Latest>> {
         let tt = self.timetable();
         let day = self.check_request(from, to, opts)?;
         let modes: Vec<Mode> = opts
@@ -797,43 +836,69 @@ impl Engine {
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(None);
         }
-        let mut raptor = Raptor::new(&tt);
-        // Existe-t-il un trajet qui part à `t` ou après et arrive à temps ?
-        let mut in_time = |t: u32, q: &mut Query| -> bool {
-            q.depart = t;
-            !raptor.route_by(q, &avoid, deadline).is_empty()
+        let transfers = self
+            .reverse_transfers
+            .get_or_init(|| ReverseTransfers::new(&tt));
+        let Some((depart, limits)) =
+            carbogo_raptor::latest_departure(&tt, transfers, &query, &avoid, deadline, keep)
+        else {
+            return Ok(None);
         };
-        // Recherche exponentielle en remontant depuis l'heure voulue (fenêtres de
-        // 15, 30, 60… min) : le plus souvent quelques passes suffisent. Puis
-        // dichotomie entre le dernier départ qui convient et le premier qui ne
-        // convient pas.
+        let mut raptor = Raptor::new(&tt);
+        query.depart = depart;
+        let bound = Bound {
+            deadline,
+            limits: Some(&limits),
+        };
+        let journeys = raptor.route_by(&query, &avoid, bound);
+        if !journeys.is_empty() {
+            return Ok(Some(Latest {
+                depart,
+                journeys,
+                limits: Some(limits),
+            }));
+        }
+        // Rare : le trajet trouvé prend une course du lendemain partie trop
+        // longtemps après `depart` pour la recherche normale (NEXT_DAY_HORIZON).
+        // Le départ est alors cherché plus tôt, par essais successifs : fenêtres de
+        // 15, 30, 60… min, puis dichotomie.
+        let mut at = |t: u32| {
+            query.depart = t;
+            raptor.route_by(&query, &avoid, Bound::by(deadline))
+        };
         let mut window = 15u32;
-        let mut too_late = deadline.saturating_add(1);
-        let mut lo = loop {
-            let t = deadline.saturating_sub(window).max(earliest);
-            if in_time(t, &mut query) {
-                break t;
+        let mut hi = depart;
+        let (mut lo, mut journeys) = loop {
+            let t = depart.saturating_sub(window).max(earliest);
+            let journeys = at(t);
+            if !journeys.is_empty() {
+                break (t, journeys);
             }
             if t == earliest {
                 return Ok(None);
             }
-            too_late = t;
+            hi = t;
             window = window.saturating_mul(2);
         };
-        let mut hi = too_late - 1;
-        while lo < hi {
-            let mid = lo + (hi - lo).div_ceil(2);
-            if in_time(mid, &mut query) {
-                lo = mid;
+        // `lo` convient, `hi` ne convient pas.
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            let found = at(mid);
+            if found.is_empty() {
+                hi = mid;
             } else {
-                hi = mid - 1;
+                (lo, journeys) = (mid, found);
             }
         }
-        Ok(Some(lo))
+        Ok(Some(Latest {
+            depart: lo,
+            journeys,
+            limits: None,
+        }))
     }
 
     /// « Arriver à » : `opts.minutes` est l'heure d'arrivée voulue. Le départ le
-    /// plus tardif possible est trouvé exactement (`latest_departure`, depuis
+    /// plus tardif possible est trouvé exactement (`latest_journeys`, depuis
     /// minuit du jour demandé) ; on y ajoute les propositions « Suggérés » des
     /// 40 minutes qui précèdent, pour la diversité. Ne restent que les trajets
     /// arrivés à temps ; pour une même signature commerciale, le départ le plus
@@ -859,7 +924,7 @@ impl Engine {
             no_bus.avoid_modes.push(Mode::Bus as u32);
         }
         // Les deux recherches sont indépendantes : elles sont menées de front.
-        let latest_of = |o: &PlanOptions| self.latest_departure(&from, &to, o, 0, deadline);
+        let latest_of = |o: &PlanOptions| self.latest_journeys(&from, &to, o, 0, deadline, SPAN);
         let (latest, latest_no_bus) = std::thread::scope(|s| {
             let without = s.spawn(|| latest_of(&no_bus));
             (latest_of(opts), without.join().expect("recherche sans bus"))
@@ -867,34 +932,26 @@ impl Engine {
         let Some(latest) = latest? else {
             return Ok(Vec::new());
         };
-        let latest_no_bus = latest_no_bus?;
+        let day = self.check_day(opts.epoch_day)?;
+        let tt = self.timetable();
         let mut found: Vec<JourneyPlan> = Vec::new();
-        found.extend(self.plan(
-            from.clone(),
-            to.clone(),
-            &PlanOptions {
-                departures: 0,
-                ..at(latest)
-            },
-        )?);
-        if let Some(t) = latest_no_bus {
+        for journeys in [Some(latest.journeys), latest_no_bus?.map(|l| l.journeys)] {
             found.extend(
-                self.plan(
-                    from.clone(),
-                    to.clone(),
-                    &PlanOptions {
-                        departures: 0,
-                        ..no_bus.clone()
-                    }
-                    .with_minutes(t),
-                )?,
+                prune(journeys.unwrap_or_default())
+                    .iter()
+                    .map(|j| self.describe(&tt, day, j, &from, &to)),
             );
         }
+        let bound = Bound {
+            deadline,
+            limits: latest.limits.as_ref(),
+        };
         for back in [0, SPAN / 2] {
-            found.extend(self.suggest(
+            found.extend(self.suggest_by(
                 from.clone(),
                 to.clone(),
-                &at(latest.saturating_sub(back + SPAN / 2)),
+                &at(latest.depart.saturating_sub(back + SPAN / 2)),
+                bound,
             )?);
         }
         found.retain(|p| p.arrive <= deadline);
@@ -1369,9 +1426,11 @@ fn distinct(
         .len()
 }
 
-/// Ligne sur laquelle le trajet passe le plus de temps.
-fn main_line(tt: &Timetable, j: &carbogo_raptor::Journey) -> Option<u32> {
-    j.rides()
+/// Ligne sur laquelle le trajet passe le plus de temps (`rank` 0), puis les
+/// suivantes par durée décroissante. À durée égale, la dernière prise d'abord.
+fn main_line(tt: &Timetable, j: &carbogo_raptor::Journey, rank: usize) -> Option<u32> {
+    let mut rides: Vec<(u32, u32)> = j
+        .rides()
         .filter_map(|l| match l {
             Leg::Ride {
                 route,
@@ -1381,8 +1440,10 @@ fn main_line(tt: &Timetable, j: &carbogo_raptor::Journey) -> Option<u32> {
             } => Some((arrive - depart, tt.route_line[*route as usize])),
             _ => None,
         })
-        .max_by_key(|&(d, _)| d)
-        .map(|(_, line)| line)
+        .collect();
+    rides.reverse();
+    rides.sort_by_key(|&(d, _)| std::cmp::Reverse(d));
+    rides.get(rank).map(|&(_, line)| line)
 }
 
 /// Minutes de marche d'un trajet (début, correspondances, fin).
