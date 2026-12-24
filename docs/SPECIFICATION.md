@@ -132,6 +132,9 @@ Puis :
 « Arriver à » cherche le départ le plus tardif qui arrive à l'heure (`suggest_arrive_by`),
 par une recherche inversée depuis l'heure voulue, sans remonter à la veille de la date demandée.
 
+Sans aucun trajet à l'heure demandée (le soir, par exemple), l'app cherche dans les trois jours
+suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
+
 ### Conventions de calcul (audit de décembre 2026)
 
 - Heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le haut,
@@ -287,7 +290,8 @@ thermique, calculé hors ligne.
 |---|---|
 | Voiture thermique (référence) | 142 |
 | Bus | 122 (valeur « bus thermique », prudente) |
-| RER, Transilien, TER | 9,78 |
+| RER, Transilien | 9,78 |
+| TER | 27,69 |
 | Métro | 4,44 |
 | Tramway, tram-train, câble | 4,28 |
 | Vélib électrique | 11 |

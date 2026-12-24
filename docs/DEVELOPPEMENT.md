@@ -144,7 +144,10 @@ l'heure voulue (`carbogo-raptor/src/reverse.rs`) donne le départ le plus tardif
 chaque arrêt. Les recherches suivantes ignorent les arrêts atteints après cette heure. L'idée vient
 du « pong » de [nigiri](https://github.com/motis-project/nigiri) (MIT), sans reprise de code.
 
-Profil `release-android`, huit paquets fusionnés, un mardi, ordinateur à 4 cœurs (Xeon 2,3 GHz) ;
+Sur les horaires d'Île-de-France seuls (paquet du 21/12/2026), 14 recherches de `mesure_trajets` :
+médiane de 668 ms avant, 93 ms après.
+
+Sur la V2, profil `release-android`, huit paquets fusionnés, un mardi, ordinateur à 4 cœurs (Xeon 2,3 GHz) ;
 62 recherches, médiane de 3 essais chacune :
 
 | | Avant | Après |
@@ -178,7 +181,8 @@ Pour aller plus vite en développement, mettre `carbogo.abis=arm64-v8a` dans
 `android/gradle.properties`. Android Studio ouvre directement le dossier `android/`.
 
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet
-Actions, artefact `apk`).
+Actions, artefact `apk`). `-Pcarbogo.essai=v1` en fait une app à part, « CarboGO v1 »,
+qui s'installe à côté de la version publiée.
 
 ## Version signée
 

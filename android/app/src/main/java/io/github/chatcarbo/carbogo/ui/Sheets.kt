@@ -198,10 +198,34 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
-        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> Hint(
-            if (s.arriveBy) "Aucun trajet n'arrive à temps avec ces critères." else "Aucun trajet en transport en commun avec ces critères.",
-            Modifier.padding(vertical = 12.dp),
-        )
+        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> NoTrip(s, vm)
+    }
+}
+
+/** Aucun trajet : on le dit, et on propose le premier possible. */
+@Composable
+private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
+    val next = s.nextTrip
+    Hint(
+        when {
+            s.arriveBy -> "Aucun trajet n'arrive à temps"
+            next != null || s.searchingNext -> "Plus aucun trajet à cette heure"
+            else -> "Aucun trajet trouvé à cette heure, ni les jours suivants"
+        } + if (s.avoidCount > 0) " avec ces critères." else ".",
+        Modifier.padding(top = 12.dp),
+    )
+    when {
+        s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
+        next != null -> {
+            val today = java.time.LocalDate.now(PARIS)
+            val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
+            val arriveDay = if (next.arriveDayOffset == next.dayOffset) "" else " (" + dayLabel(next.arriveDayOffset, today.plusDays(next.arriveDayOffset.toLong())).lowercase() + ")"
+            Hint(
+                "Prochain trajet : $day, départ ${formatTime(next.depart.toUInt())}, arrivée ${formatTime(next.arrive.toUInt())}$arriveDay.",
+                Modifier.padding(top = 8.dp),
+            )
+            Button(onClick = { vm.showNextTrip() }, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Text("Voir ce trajet") }
+        }
     }
 }
 
@@ -1118,12 +1142,19 @@ private fun CrowdRow(leg: LegInfo, vm: PlannerViewModel) {
         }
     }
     io.github.chatcarbo.carbogo.Crowd.placement(leg)?.let { where ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(CarboIcons.Walk, null, tint = Forest, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Pour la correspondance, monte plutôt $where", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
-        }
+        Tip("Pour la correspondance, monte plutôt $where")
     }
+}
+
+/** Conseil d'une étape : cadre bleu à texte blanc, pour le distinguer des informations du trajet (retour du 24/12). */
+@Composable
+private fun Tip(text: String) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        color = Color.White,
+        modifier = Modifier.padding(vertical = 2.dp).background(Navy, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 /** Quatre points, remplis selon le niveau d'affluence (orange au-delà de « normale »). */
@@ -1148,7 +1179,7 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
         if (toName != null) {
             // Sobre, trajet mixte : le vélo personnel jusqu'à la gare, puis les transports.
             Hint("À vélo jusqu'à $toName : $details")
-            Hint("Compter 2 min pour garer et attacher le vélo.")
+            Tip("Compter 2 min pour garer et attacher le vélo.")
         } else {
             Hint("À vélo : $details")
         }

@@ -14,8 +14,9 @@ class MainActivity : ComponentActivity() {
     private val vm: PlannerViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Écran de démarrage (logo) affiché jusqu'à l'ouverture des données.
-        installSplashScreen().setKeepOnScreenCondition { vm.state.value.loading }
+        // Le logo du système laisse la place dès la première image, sans attendre les horaires : tant
+        // qu'il reste, la fenêtre ne se dessine pas, et Android propose de fermer l'app au bout de 5 s.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {

@@ -444,6 +444,38 @@ fn recherche_de_gares_tolerante() {
     assert!(e.network.search("zzz", 5).unwrap().is_empty());
 }
 
+/// « Commerce » donnait un arrêt de bus de banlieue avant la station de métro, parce
+/// qu'il avait plus de lignes (24/12).
+#[test]
+fn la_gare_avant_l_arret_de_bus_du_meme_nom() {
+    let (d, e) = engine();
+    let (metro, bus) = (station(&e, "Nation"), station(&e, "Vélizy 2"));
+    drop(e);
+    let network = d.path().join("network.sqlite");
+    let db = rusqlite::Connection::open(&network).unwrap();
+    db.execute(
+        "UPDATE stations SET name = 'Nation' WHERE station_idx = ?1",
+        [bus],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT OR IGNORE INTO station_lines SELECT ?1, line_idx FROM lines WHERE mode = 4",
+        [bus],
+    )
+    .unwrap();
+    db.execute(
+        "DELETE FROM station_lines WHERE station_idx = ?1
+         AND line_idx NOT IN (SELECT line_idx FROM lines WHERE mode = 0)",
+        [metro],
+    )
+    .unwrap();
+    drop(db);
+    let e = Engine::open(&network, &d.path().join("timetable.bin")).unwrap();
+    let hits = e.network.search("nation", 5).unwrap();
+    assert!(hits[1].lines.len() > hits[0].lines.len(), "{hits:?}");
+    assert_eq!((hits[0].idx, hits[1].idx), (metro, bus));
+}
+
 #[test]
 fn zones_d_arret_pour_le_temps_reel() {
     let (_d, e) = engine();

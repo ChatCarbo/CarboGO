@@ -37,7 +37,8 @@ jobs:
           cd android
           set +e
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+          # carbogo.essai : app « CarboGO v1 », installable à côté de la version publiée.
+          ./gradlew --no-daemon -Pcarbogo.essai=v1 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.

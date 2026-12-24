@@ -79,7 +79,7 @@ CREATE TABLE crowd (                  -- affluence estimée en gare (validations
 ) WITHOUT ROWID;
 
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
-    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, bike, ebike
+    key TEXT PRIMARY KEY,             -- car, metro, rail, ter, tram, bus, bike, ebike
     g_per_km REAL NOT NULL
 );
 "#;
@@ -91,6 +91,7 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("car", 142.0),
     ("metro", 4.44),
     ("rail", 9.78),
+    ("ter", 27.69),
     ("tram", 4.28),
     ("bus", 122.0),
     ("bike", 0.17),
