@@ -62,38 +62,25 @@ class RegionsTest {
     }
 
     @Test
-    fun `ajouter puis retirer le Centre-Val de Loire`() {
+    fun `de Chartres au métro, sans rien régler`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val packs = CarboData.available(app)
-        val centre = packs.firstOrNull { it.id == "fr-cvl" }
-        assumeTrue("paquets régionaux absents de out/", centre != null && packs.any { it.required })
+        assumeTrue("paquets régionaux absents de out/", packs.any { it.id == "fr-ges" } && packs.any { it.required })
 
         val vm = PlannerViewModel(app)
         val s = { vm.state.value }
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
         }
-        // Vérification des horaires au lancement comprise : les cases sont inactives pendant ce temps.
+        // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
-        assertEquals(listOf("fr-idfm"), s().regions.filter { it.on }.map { it.id })
+        assertEquals(packs.map { it.id }.toSet(), CarboData.installed(app)!!.packs.map { it.id }.toSet())
+        assertFalse(CarboData.hasUpdate(app))
         val find = { name: String ->
             vm.edit(Field.TO, name)
             waitFor("recherche $name") { s().suggestions.isNotEmpty() }
             s().suggestions.first()
         }
-        vm.addPlace("Maison", find("Gare de Lyon").idx)
-        vm.clearAll()
-
-        // Ajout, depuis l'écran des réglages.
-        vm.open(Screen.PREFS)
-        rule.waitForIdle()
-        shot("1-avant")
-        rule.onNodeWithText(centre!!.name).performScrollTo().performClick()
-        waitFor("ajout") { s().dataNote == "Région ajoutée" && !s().dataBusy }
-        assertEquals(setOf("fr-idfm", "fr-trains", "fr-cvl"), s().regions.filter { it.on }.map { it.id }.toSet())
-        assertTrue("trains nécessaires aux cars", s().regions.first { it.id == "fr-trains" }.locked)
-        assertEquals("Gare de Lyon", vm.station(s().places.single().station)?.name)
-        shot("2-apres")
 
         // Un jour de semaine ordinaire, de Chartres au métro.
         val today = LocalDate.now(PARIS)
@@ -114,19 +101,10 @@ class RegionsTest {
         vm.select(direct)
         waitFor("détail") { s().screen == Screen.DETAIL }
         shot("4-detail")
-
-        // Retrait : retour à l'Île-de-France seule, favori compris.
-        vm.clearAll()
-        vm.setRegion("fr-cvl", false)
-        waitFor("retrait") { s().dataNote == "Région retirée" && !s().dataBusy }
-        assertEquals(listOf("fr-idfm"), CarboData.installed(app)!!.packs.map { it.id })
-        assertTrue(s().lines.values.all { it.network.isEmpty() })
-        assertEquals("Gare de Lyon", vm.station(s().places.single().station)?.name)
-        assertFalse(CarboData.hasUpdate(app))
     }
 
     @Test
-    fun `toutes les régions ensemble`() {
+    fun `les cinq régions et les TGV d'office`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val packs = CarboData.available(app)
         assumeTrue("paquets régionaux absents de out/", packs.any { it.id == "fr-ges" } && packs.any { it.required })
@@ -136,25 +114,17 @@ class RegionsTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
         }
-        // Vérification des horaires au lancement comprise : les cases sont inactives pendant ce temps.
+        // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
-        val wanted = packs.filter { !it.required }.map { it.id }.filter { it != "fr-trains" }
-        wanted.forEach { id ->
-            waitFor("ajout de $id") {
-                // Sans effet tant que l'ajout précédent n'est pas tout à fait terminé.
-                if (!s().dataBusy && !s().regions.first { it.id == id }.on) vm.setRegion(id, true)
-                !s().dataBusy && s().regions.first { it.id == id }.on
-            }
-        }
-        assertEquals(packs.map { it.id }.toSet(), s().regions.filter { it.on }.map { it.id }.toSet())
         val networks = s().lines.values.map { it.network }.toSet()
         listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo").forEach {
             assertTrue("réseau absent : $it", it in networks)
         }
         vm.open(Screen.PREFS)
         rule.waitForIdle()
-        rule.onNodeWithText(packs.last().name).performScrollTo()
-        shot("5-toutes")
+        shot("5-reglages")
+        rule.onNodeWithText("Régions").assertDoesNotExist()
+        rule.onNodeWithText("Proposer les TGV et OUIGO").assertDoesNotExist()
 
         // Le soir, plus aucun train ne mène d'Épernon à Metz : l'app le dit et propose le lendemain.
         val find = { name: String ->
@@ -189,20 +159,16 @@ class RegionsTest {
         waitFor("trajets du jour") { !s().searching && s().plans.isNotEmpty() }
         assertFalse(s().arriveBy)
 
-        // TGV et OUIGO : écartés par défaut, proposés d'un geste, avec la réservation.
+        // TGV et OUIGO : proposés d'office, avec la réservation, sans cacher les autres trains.
         val withTgv = { s().plans.indexOfFirst { p -> p.legs.any { it.line?.let(s().lines::get)?.mode == MODE_TGV } } }
-        vm.setWhen(monday, 16 * 60 + 30)
-        waitFor("trajets sans TGV") { !s().searching && !s().searchingNext }
-        assertEquals(-1, withTgv())
-        assertTrue(s().tgvLeftOut)
-        vm.setWhen(monday, 21 * 60 + 35)
-        waitFor("plus de trajet") { !s().searching && !s().searchingNext }
-        shot("7-offre-tgv")
-        rule.onNodeWithText("Chercher aussi en TGV et OUIGO").performScrollTo().performClick()
-        waitFor("recherche avec TGV") { s().tgv && !s().searching && !s().searchingNext }
-        vm.setWhen(monday, 16 * 60 + 30)
-        waitFor("trajets en TGV") { !s().searching && withTgv() >= 0 }
-        shot("8-trajets-tgv")
+        val est = find("Gare de l'Est")
+        vm.startSearch(Field.FROM)
+        vm.choose(est)
+        vm.choose(metz)
+        vm.setWhen(monday, 8 * 60)
+        waitFor("trajets avec et sans TGV") { !s().searching && withTgv() >= 0 && s().plans.any { !s().needsBooking(it) } }
+        rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Sans réservation"))
+        shot("7-sans-reservation")
         vm.select(withTgv())
         waitFor("détail du TGV") { s().screen == Screen.DETAIL }
         rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Réserver sur SNCF Connect"))

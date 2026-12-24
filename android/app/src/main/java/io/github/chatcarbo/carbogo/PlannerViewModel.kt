@@ -184,14 +184,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setDataMobile(on: Boolean) = data.setDataMobile(on)
     fun setOfflineMap(on: Boolean) = map.setOfflineMap(on)
     fun postponeOfflineMap() = map.postponeChoice()
-    fun setRegion(id: String, on: Boolean) = data.setRegion(id, on)
-    fun setTgv(on: Boolean) = data.setTgv(on)
-
-    /** Refait la recherche affichée avec les TGV et OUIGO, et garde ce choix. */
-    fun searchWithTgv() {
-        data.setTgv(true)
-        search.plan()
-    }
 
     // ---------------------------------------------------------------- CO₂, succès, sauvegarde
 

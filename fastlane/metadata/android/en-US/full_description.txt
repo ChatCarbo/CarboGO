@@ -1,8 +1,8 @@
 CarboGO plans trips in the Paris region (Île-de-France) and the five regions around it, directly on your phone. No ads, no account, no tracking, no Google services. The app is in French.
 
 * Every mode: metro, RER, suburban trains, trams, cable car, buses, walking, cycling and Vélib bike sharing.
-* Five optional regions: Centre-Val de Loire, Hauts-de-France, Normandy, Burgundy-Franche-Comté and Grand Est, with their trains, city buses and coaches.
-* TGV and OUIGO trains across France, on request.
+* Five neighbouring regions: Centre-Val de Loire, Hauts-de-France, Normandy, Burgundy-Franche-Comté and Grand Est, with their trains, city buses and coaches.
+* TGV and OUIGO trains across France.
 * Three tabs: fastest, most comfortable (fewer changes or less walking) and greenest.
 * CO₂ saved compared with driving, with summaries and achievements.
 * Step-by-step guidance, with a "get off at the next stop" alert.
@@ -11,7 +11,7 @@ CarboGO plans trips in the Paris region (Île-de-France) and the five regions ar
 * Estimated crowding and advice on where to board the train.
 * Offline map kept automatically around you and your trips.
 
-On first launch the app offers to download the Île-de-France timetables (about 12 MB). Regions can be added in the settings. Trip planning then works offline, and timetables are updated every week.
+On first launch the app offers to download the timetables (about 30 MB). Trip planning then works offline, and timetables are updated every week.
 
 The online map, address search, walking routes, Vélib and real time need an Internet connection.
 

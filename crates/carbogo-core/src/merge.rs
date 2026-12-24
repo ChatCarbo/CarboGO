@@ -286,6 +286,7 @@ fn write_merged(files: &[PackFiles], out_net: &Path, out_tt: &Path) -> Result<Me
 
     // 1. Gares : numéro fusionné de chaque gare de chaque paquet.
     let rail_points = Grid::new(base_rail_points(&base));
+    let rail_quays = base_rail_quays(&base);
     let mut station_maps: Vec<Vec<u32>> = Vec::new();
     let n_base = base.stations.len() as u32;
     let mut next = n_base;
@@ -293,7 +294,7 @@ fn write_merged(files: &[PackFiles], out_net: &Path, out_tt: &Path) -> Result<Me
         let mut map = Vec::with_capacity(pack.stations.len());
         for s in &pack.stations {
             let same = if s.rail {
-                same_station(&base, &rail_points, s)
+                same_station(&base, &rail_points, &rail_quays, s)
             } else {
                 None
             };
@@ -385,7 +386,23 @@ fn base_rail_points(base: &Pack) -> impl Iterator<Item = (u32, (f64, f64))> + '_
     centers.chain(quays)
 }
 
-fn same_station(base: &Pack, grid: &Grid, s: &Station) -> Option<u32> {
+/// Quais ferrés du socle, par gare.
+fn base_rail_quays(base: &Pack) -> HashMap<u32, Vec<(f64, f64)>> {
+    let mut by_station: HashMap<u32, Vec<(f64, f64)>> = HashMap::new();
+    for ((s, l), p) in &base.quays {
+        if is_rail(base.line_mode[*l as usize]) {
+            by_station.entry(*s).or_default().push(*p);
+        }
+    }
+    by_station
+}
+
+fn same_station(
+    base: &Pack,
+    grid: &Grid,
+    quays: &HashMap<u32, Vec<(f64, f64)>>,
+    s: &Station,
+) -> Option<u32> {
     let here = (s.lat, s.lon);
     let wanted = name_words(&s.name);
     let mut seen = HashSet::new();
@@ -393,11 +410,11 @@ fn same_station(base: &Pack, grid: &Grid, s: &Station) -> Option<u32> {
         .filter(|i| seen.insert(*i))
         .filter_map(|i| {
             let b = &base.stations[i as usize];
-            let d = base
-                .quays
-                .iter()
-                .filter(|((q, l), _)| *q == i && is_rail(base.line_mode[*l as usize]))
-                .map(|(_, p)| distance_m(here, *p))
+            let d = quays
+                .get(&i)
+                .into_iter()
+                .flatten()
+                .map(|p| distance_m(here, *p))
                 .fold(distance_m(here, (b.lat, b.lon)), f64::min);
             let named = !name_words(&b.name).is_disjoint(&wanted);
             (d <= SAME_STATION_M && named).then_some((i, d))

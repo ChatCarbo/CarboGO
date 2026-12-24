@@ -128,36 +128,6 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
     s.backupNote?.let { Hint(it) }
 }
 
-/** Réglages : régions ajoutées à l'Île-de-France. */
-@Composable
-private fun RegionPrefs(s: PlannerState, vm: PlannerViewModel) {
-    Text("Régions", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    Hint("Ajoutez les trains et les cars autour de l'Île-de-France. Tout reste calculé sur le téléphone, sans réseau.")
-    s.regions.forEach { r ->
-        val enabled = !r.locked && !s.dataBusy && !s.following
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled) { vm.setRegion(r.id, !r.on) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(checked = r.on, onCheckedChange = null, enabled = enabled, colors = CheckboxDefaults.colors(checkedColor = Forest), modifier = Modifier.padding(horizontal = 10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(r.name, fontSize = 14.sp, color = Ink)
-                val size = if (r.size < 10_000_000) "%.1f".format(java.util.Locale.FRANCE, maxOf(r.size / 1e6, 0.1)) else "${(r.size + 500_000) / 1_000_000}"
-                Hint("$size Mo · jusqu'au ${frenchDate(r.lastDay)}")
-            }
-        }
-    }
-    if (s.dataBusy) androidx.compose.material3.LinearProgressIndicator(color = Forest, modifier = Modifier.fillMaxWidth())
-    if (s.following) Hint("Le choix des régions attend la fin du trajet en cours.")
-    if (s.lines.values.any { it.mode == io.github.chatcarbo.carbogo.MODE_TGV }) {
-        SwitchRow("Proposer les TGV et OUIGO", s.tgv, vm::setTgv)
-        Hint("Dans toute la France, sur réservation : CarboGO ne connaît ni les prix ni les places restantes.")
-    }
-    if (s.regions.any { it.on && !it.locked }) {
-        Hint("Retirer une région retire aussi ses gares de vos favoris. Hors Île-de-France, les horaires sont théoriques : ni temps réel ni info trafic.")
-    }
-}
-
 @Composable
 private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Horaires", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -167,7 +137,7 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         "Horaires : dates inconnues"
     }
     Text(range, fontSize = 14.sp, color = Ink)
-    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 10 Mo).")
+    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 30 Mo). Île-de-France, cinq régions voisines, TGV et OUIGO de toute la France sont toujours compris.")
     SwitchRow("Télécharger aussi sur réseau mobile", s.dataMobile, vm::setDataMobile)
     if (!s.dataMobile) Hint("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -216,10 +186,6 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
 private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
         Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
-    }
-    if (s.regions.size > 1) {
-        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-        RegionPrefs(s, vm)
     }
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
     RealtimePrefs(s, vm)

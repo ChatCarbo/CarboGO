@@ -12,7 +12,7 @@
 
 ### Principes directeurs
 * **Un seul dépôt, une seule application** : pas de forks par région. Le cœur Rust (`carbogo-raptor`, `carbogo-builder`) et l'application Android restent uniques.
-* **Paquets à la demande** : l'Île-de-France reste le socle par défaut. Les trains du Bassin et les cars des 5 régions limitrophes sont des paquets optionnels téléchargeables depuis les paramètres de l'app.
+* **Toutes les régions d'office** (décision du 24/12/2026) : l'Île-de-France, les trains du Bassin et les cars des 5 régions limitrophes sont toujours installés, sans réglage. Ils restent des paquets séparés, pour les licences et pour isoler les pannes.
 * **Un train n'existe qu'une fois** : tous les trains (TER, Intercités) viennent d'un seul flux, le GTFS national SNCF. Les paquets régionaux ne contiennent que les cars et les bus.
 * **Source unique Open Data** : tous les flux sont pris dans l'archive de `transport.data.gouv.fr` (fichier déjà validé, versions précédentes conservées).
 * **Isolation des pannes en CI** : si le GTFS d'une région est temporairement cassé ou mal formé lors du build hebdomadaire, il ne doit pas bloquer la publication des autres paquets.
@@ -156,7 +156,7 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 * **Pas encore repris** : info trafic des régions (alertes GTFS-RT), réseaux en SIRI seulement (Strasbourg, Besançon, Dunkerque, Montbéliard, Chartres).
 
 ### 5.3. Application Android (`android/`)
-* **Paramètres > Régions hors ligne** : liste avec cases à cocher et boutons *Télécharger*, *Mettre à jour* et *Supprimer*, avec le poids en Mo et la date du jeu de données. Cocher une région propose aussi `fr-trains`.
+* **Régions** : aucun réglage, tout est installé. La liste à cocher des premiers essais a été retirée le 24/12/2026.
 * **Badge tarifaire** : adapter la logique du badge « Hors forfait Navigo » pour afficher le nom du réseau régional concerné (*Rémi*, *Nomad*, *Mobigo*, *Fluo*, *TER*).
 * **Calcul CO₂** : ajouter les facteurs ADEME manquants dans `network.sqlite`, notamment *Autocar interurbain thermique* et *TER* distinct du Transilien.
 * **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Depuis le 24/12/2026, plus de carte à choisir : l'app garde seule les morceaux autour de la position, des trajets et des favoris (release `carte-auto-v1`, voir la spécification, « Carte »).
@@ -170,6 +170,6 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 3. **`carbogo-builder`** (✅ écrit le 23/12/2026 pour `fr-idfm`, `fr-trains` et `fr-cvl` ; publication prête dans `paquets.yml`, active seulement une fois la V2 dans `main`) : `regions.toml`, téléchargement depuis l'archive transport.data.gouv.fr, classification TER / Intercités / Autocar, paquets `network-<id>.sqlite` et `timetable-<id>.bin`, job CI unique avec repli et alerte.
 4. **Jonctions et dédoublonnage** (✅ écrit le 23/12/2026) : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
 5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
-6. **Interface Android** (✅ première version le 23/12/2026) : régions à cocher dans les réglages, nom du réseau et réservation sur chaque étape, facteurs CO₂. Carte hors ligne automatique autour de la position et des trajets. La version signée embarque `fr-idfm` et `fr-trains`, celle de F-Droid rien ; les autres régions se téléchargent (`version.yml`, adapté le 24/12/2026).
+6. **Interface Android** (✅ première version le 23/12/2026) : nom du réseau et réservation sur chaque étape, facteurs CO₂. Carte hors ligne automatique autour de la position et des trajets. Depuis le 24/12/2026 : plus de choix, toutes les régions sont toujours installées. L'APK les embarque toutes, la version F-Droid les télécharge au premier lancement.
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` dans le premier APK de test, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges` (✅ paquets écrits le 23/12/2026, en test interne).
 8. **V2.1** (✅ écrite le 24/12/2026, en test) : temps réel GTFS-RT via le relais.

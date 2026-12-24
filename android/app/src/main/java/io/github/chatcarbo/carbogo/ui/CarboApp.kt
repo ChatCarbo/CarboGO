@@ -157,8 +157,8 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         s.noData -> Splash {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(
-                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires d'Île-de-France " +
-                    "(environ 12 Mo). Ils seront ensuite mis à jour chaque semaine.",
+                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires d'Île-de-France et " +
+                    "des cinq régions voisines (environ 30 Mo). Ils seront ensuite mis à jour chaque semaine.",
                 fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(16.dp))
@@ -268,7 +268,7 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
                 when {
                     s.dataBusy -> "Téléchargement des nouveaux horaires…"
                     s.dataNote != null && s.dataNote.startsWith("Vérification impossible") -> s.dataNote + ". Touchez pour réessayer."
-                    else -> "Touchez pour télécharger les horaires de la semaine (environ 10 Mo)."
+                    else -> "Touchez pour télécharger les horaires de la semaine (environ 30 Mo)."
                 },
                 fontSize = 13.sp, color = Muted,
             )

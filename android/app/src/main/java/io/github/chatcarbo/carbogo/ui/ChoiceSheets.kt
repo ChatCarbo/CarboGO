@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.AvoidCandidate
 import io.github.chatcarbo.carbogo.Field
-import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.walkMinutes
@@ -110,8 +109,6 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MODE_NAMES.forEachIndexed { i, name ->
                     val mode = i.toUInt()
-                    // Déjà écartés tant qu'ils ne sont pas demandés dans les réglages.
-                    if (mode == MODE_TGV && !s.tgv) return@forEachIndexed
                     FilterChip(selected = mode in s.avoidModes, onClick = { vm.toggleMode(mode) }, label = { Text(name) })
                 }
             }

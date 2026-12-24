@@ -106,11 +106,8 @@ data class PlannerState(
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
     val dataMobile: Boolean = false,
-    /** Régions proposées et choisies ; vide si le paquet ne concerne que l'Île-de-France. */
-    val regions: List<Region> = emptyList(),
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
-    val tgv: Boolean = false,
     /** Carte gardée sur le téléphone autour de la position et des trajets ; null si rien n'est encore installé. */
     val offlineView: OfflineView? = null,
     val offlineOn: Boolean = false,
@@ -238,8 +235,9 @@ data class PlannerState(
     /** Trajets de contournement ajoutés à la liste : index du trajet -> « Évite RER B (interrompu) ». */
     val detours: Map<Int, String> = emptyMap(),
 ) {
-    /** Les horaires installés contiennent des TGV, que les recherches écartent. */
-    val tgvLeftOut: Boolean get() = !tgv && lines.values.any { it.mode == MODE_TGV }
+    /** Ce trajet prend-il un train ou un car à réservation obligatoire ? */
+    fun needsBooking(plan: PlanInfo): Boolean = plan.legs.any { l -> l.line?.let { lines[it]?.reservation } == true }
+
     val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
     /** -1 = trajet à pied de la tuile. */
     val selectedPlan: PlanInfo? get() = when (selected) {
