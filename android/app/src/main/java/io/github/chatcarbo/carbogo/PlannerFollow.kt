@@ -577,7 +577,10 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         scope.launch {
             try {
                 val minutes = nowMinutes()
-                val plans = withContext(Dispatchers.Default) { c.suggest(search.request(from, to, minutes, s)) }
+                // En route, pas de TGV sans billet : seulement les lignes à réservation déjà prévues.
+                val req = search.request(from, to, minutes, s)
+                val booked = s.selectedPlan?.legs?.mapNotNull { it.line }.orEmpty().toSet()
+                val plans = withContext(Dispatchers.Default) { c.suggest(search.withoutBooking(req, s, booked)).ifEmpty { c.suggest(req) } }
                 if (plans.isEmpty()) return@launch
                 val best = sortPlans(plans, SortMode.RAPIDE, at = minutes, blocked = search::isBlocked).first().index
                 state.update {

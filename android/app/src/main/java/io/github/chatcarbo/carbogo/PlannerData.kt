@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Horaires de la semaine, régions et cartes hors ligne : chargement, téléchargement, installation. */
+/** Horaires de la semaine et cartes hors ligne : chargement, téléchargement, installation. */
 internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val dataUpdater = DataUpdater(app)
     private var dataJob: Job? = null
@@ -44,7 +44,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 return
             }
             val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-            val (manifest, regions) = withContext(Dispatchers.IO) { CarboData.installed(app) to CarboData.regions(app) }
+            val manifest = withContext(Dispatchers.IO) { CarboData.installed(app) }
             val factors = c.co2Factors()
             search.co2Factors = factors
             // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
@@ -59,9 +59,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     crowdPeriod = c.crowdPeriod(),
                     dataStart = manifest?.base?.firstDay,
                     dataLast = manifest?.base?.lastDay,
-                    regions = regions,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
-                    tgv = prefs.tgv,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,
@@ -106,8 +104,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     "Nouveaux horaires disponibles (${outcome.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
                 is DataUpdater.Outcome.Failed -> "Vérification impossible : ${outcome.reason}"
             }
-            val regions = withContext(Dispatchers.IO) { CarboData.regions(app) }
-            state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt, regions = regions) }
+            state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
             if (outcome is DataUpdater.Outcome.Ready) onDataReady()
         }
     }
@@ -121,8 +118,11 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         dataJob = scope.launch {
             state.update { it.copy(dataBusy = true, dataNote = null) }
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true) }
-            if (outcome is DataUpdater.Outcome.Ready) {
-                prefs.dataCheckedAt = System.currentTimeMillis()
+            val ready = outcome is DataUpdater.Outcome.Ready
+            // L'Île-de-France vient en premier : si une région a manqué, l'app sert déjà, et le
+            // reste se télécharge au lancement suivant (la vérification n'est pas notée faite).
+            if (ready || withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) {
+                if (ready) prefs.dataCheckedAt = System.currentTimeMillis()
                 load(null)
                 state.update { it.copy(dataBusy = false, dataNote = if (core == null) "Horaires illisibles : réessayez" else null) }
             } else {
@@ -139,9 +139,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (idle) applyDataUpdate() else state.update { it.copy(dataPending = true) }
     }
 
-    fun applyDataUpdate() = applyDataUpdate("Nouveaux horaires installés")
-
-    private fun applyDataUpdate(done: String) {
+    fun applyDataUpdate() {
         val previous = core ?: return
         scope.launch {
             live.stop()
@@ -166,43 +164,12 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     fromStations = emptySet(), toStations = emptySet(),
                     tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                     plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
-                    dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else done,
+                    dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else "Nouveaux horaires installés",
                     dataBusy = false,
                 )
             }
             state.value.location?.let { position.refreshNearby(it) }
         }
-    }
-
-    /**
-     * Ajoute ou retire une région : télécharge son paquet s'il n'est pas dans l'app
-     * (l'appui vaut accord sur réseau mobile), puis refait le réseau du téléphone.
-     */
-    fun setRegion(id: String, on: Boolean) {
-        val s = state.value
-        if (s.dataBusy || s.following || dataJob?.isActive == true || core == null) return
-        prefs.regions = if (on) prefs.regions + id else prefs.regions - id
-        dataJob = scope.launch {
-            state.update { it.copy(dataBusy = true, dataNote = if (on) "Ajout de la région…" else "Retrait de la région…") }
-            val failed = withContext(Dispatchers.IO) {
-                val download = on && CarboData.mustDownload(CarboData.wantedIds(app), CarboData.available(app), LocalDate.now(PARIS))
-                if (download) dataUpdater.check(allowMetered = true) as? DataUpdater.Outcome.Failed else null
-            }
-            if (failed != null) {
-                prefs.regions = if (on) prefs.regions - id else prefs.regions + id
-                val regions = withContext(Dispatchers.IO) { CarboData.regions(app) }
-                state.update { it.copy(dataBusy = false, regions = regions, dataNote = "Téléchargement impossible : ${failed.reason}") }
-                return@launch
-            }
-            applyDataUpdate(if (on) "Région ajoutée" else "Région retirée")
-        }
-    }
-
-    fun setTgv(on: Boolean) {
-        prefs.tgv = on
-        // Les demander lève aussi un « À éviter : TGV » laissé d'une autre fois.
-        if (on) prefs.avoidModes = prefs.avoidModes - MODE_TGV
-        state.update { it.copy(tgv = on, avoidModes = prefs.avoidModes) }
     }
 
     /** Active la carte hors ligne d'une zone (téléchargement immédiat) ou la supprime du téléphone. */

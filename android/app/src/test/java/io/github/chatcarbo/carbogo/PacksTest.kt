@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 /** Manifeste des paquets régionaux (V2) et choix des régions. */
 class PacksTest {
@@ -23,12 +22,18 @@ class PacksTest {
     private val all = manifest(pack("fr-trains"), pack("fr-cvl", needs = "\"fr-trains\""), pack("fr-idfm", required = true))!!
 
     @Test
-    fun `le socle d'abord, une region amene ses dependances`() {
-        assertEquals(listOf("fr-idfm"), CarboData.wantedIds(all.packs, emptySet()))
-        assertEquals(listOf("fr-idfm", "fr-trains"), CarboData.wantedIds(all.packs, setOf("fr-trains")))
-        assertEquals(listOf("fr-idfm", "fr-trains", "fr-cvl"), CarboData.wantedIds(all.packs, setOf("fr-cvl")))
-        // Région disparue du manifeste : ignorée.
-        assertEquals(listOf("fr-idfm"), CarboData.wantedIds(all.packs, setOf("fr-xx")))
+    fun `toutes les regions, le socle d'abord`() {
+        assertEquals(listOf("fr-idfm", "fr-trains", "fr-cvl"), CarboData.wanted(all.packs).map { it.id })
+        assertEquals(emptyList<PackInfo>(), CarboData.wanted(all.packs.filter { !it.required }))
+    }
+
+    @Test
+    fun `une region qui n'est plus publiee finit par disparaitre`() {
+        val base = manifest(pack("fr-idfm", required = true, from = "2027-01-24"))!!.packs[0]
+        val regions = all.packs.filter { !it.required }
+        assertEquals(3, CarboData.wanted(regions + base).size)
+        val later = manifest(pack("fr-idfm", required = true, from = "2027-01-25"))!!.packs[0]
+        assertEquals(listOf("fr-idfm"), CarboData.wanted(regions + later).map { it.id })
     }
 
     @Test
@@ -45,17 +50,6 @@ class PacksTest {
         assertTrue(newer.newerThan(all.base))
         assertFalse(all.base!!.newerThan(all.base))
         assertTrue(newer.newerThan(null))
-    }
-
-    @Test
-    fun `une region absente ou perimee se telecharge avant d'etre ajoutee`() {
-        val ids = listOf("fr-idfm", "fr-trains", "fr-cvl")
-        val last = LocalDate.parse("2027-01-24")
-        assertFalse(CarboData.mustDownload(ids, all.packs, last))
-        assertTrue(CarboData.mustDownload(ids, all.packs, last.plusDays(1)))
-        assertTrue(CarboData.mustDownload(ids, all.packs.filter { it.id != "fr-cvl" }, last))
-        // L'Île-de-France périmée n'empêche pas de choisir ses régions.
-        assertFalse(CarboData.mustDownload(listOf("fr-idfm"), all.packs, last.plusDays(1)))
     }
 
     @Test
