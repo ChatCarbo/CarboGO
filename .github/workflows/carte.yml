@@ -24,6 +24,7 @@ on:
       - ".github/scripts/decouper-carte.py"
       - ".github/scripts/ReunirZooms.java"
       - ".github/scripts/publier-carte.sh"
+      - ".github/scripts/regions-carte.json"
 
 concurrency:
   # Une pull request vérifie sans publier : elle ne prend pas la place d'une publication en attente.
@@ -43,10 +44,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          # Une publication, chaque mois ou à la demande, prend les scripts de la V2, qui font toute la France : ceux
-          # d'ici ne font que six régions et remplaceraient sa carte. Le format est le même.
-          ref: ${{ github.event_name != 'pull_request' && matrix.id == 'auto' && 'v2' || '' }}
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '25' }
       - name: Outils OpenStreetMap

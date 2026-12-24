@@ -2,7 +2,7 @@
 # Construit une carte hors ligne dans le dossier $1. $2 = la carte :
 # - « idf » (par défaut) : l'Île-de-France et les gares desservies au-delà, en une
 #   archive carte-idf.zip décrite par carte.json. C'est la carte des versions 1.0.0 à 1.0.2.
-# - « auto » : l'Île-de-France et les cinq régions voisines, découpées en morceaux que
+# - « auto » : toute la France métropolitaine, découpée en morceaux que
 #   l'app prend toute seule autour de la position et des trajets (decouper-carte.py).
 # Tuiles vectorielles au schéma OpenMapTiles (Planetiler, extraits OpenStreetMap de
 # Geofabrik), style « Liberty » d'OpenFreeMap (celui de la carte en ligne), polices et
@@ -10,11 +10,10 @@
 set -euo pipefail
 out=${1:-carte}
 id=${2:-idf}
-# Extraits de Geofabrik (anciennes régions, plus petites).
+# Extraits de Geofabrik : anciennes régions, plus petites, ou le pays entier.
 case "$id" in
   idf) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
-  auto) regions="ile-de-france centre picardie nord-pas-de-calais haute-normandie basse-normandie
-    bourgogne franche-comte champagne-ardenne lorraine alsace" ;;
+  auto) regions="france" ;;
   *) echo "::error::carte inconnue : $id"; exit 1 ;;
 esac
 work=$(mktemp -d)
@@ -26,17 +25,26 @@ curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/planetiler.ja
 # secours, avec les mêmes noms à « _ » près.
 files=()
 for r in $regions; do
+  if [ "$r" = france ]; then
+    curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/zone.osm.pbf" \
+      https://download.geofabrik.de/europe/france-latest.osm.pbf \
+      || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/zone.osm.pbf" \
+        https://download.openstreetmap.fr/extracts/europe/france-latest.osm.pbf
+    break
+  fi
   curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/$r.osm.pbf" \
     "https://download.geofabrik.de/europe/france/$r-latest.osm.pbf" \
     || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$work/$r.osm.pbf" \
       "https://download.openstreetmap.fr/extracts/europe/france/${r//-/_}-latest.osm.pbf"
   files+=("$work/$r.osm.pbf")
 done
-osmium merge --overwrite -o "$work/reunion.osm.pbf" "${files[@]}"
-# Extraits de jours différents : un même point peut y être en deux versions, ce que
-# Planetiler refuse. On garde la plus récente.
-osmium time-filter --overwrite -o "$work/zone.osm.pbf" "$work/reunion.osm.pbf"
-rm -f "${files[@]}" "$work/reunion.osm.pbf"
+if [ ${#files[@]} -gt 0 ]; then
+  osmium merge --overwrite -o "$work/reunion.osm.pbf" "${files[@]}"
+  # Extraits de jours différents : un même point peut y être en deux versions, ce que
+  # Planetiler refuse. On garde la plus récente.
+  osmium time-filter --overwrite -o "$work/zone.osm.pbf" "$work/reunion.osm.pbf"
+  rm -f "${files[@]}" "$work/reunion.osm.pbf"
+fi
 
 if [ "$id" != auto ]; then
   # Emprise : toutes les gares du paquet horaires publié (gares hors Île-de-France
@@ -56,7 +64,7 @@ fi
 # d'autres langues, numéros de maison, sommets).
 options=() nodes=ram
 if [ "$id" != idf ]; then
-  options=(--exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak)
+  options=(--exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak --bounds=-5.3,41.2,9.8,51.3)
   nodes=mmap
 fi
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=zone.osm.pbf --download \
