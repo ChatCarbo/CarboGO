@@ -72,7 +72,7 @@ Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de t
 | Couche | Choix |
 |---|---|
 | Interface | Kotlin + Jetpack Compose (Material 3), une seule activité |
-| Carte | MapLibre Native Android ; fond OpenFreeMap (style Liberty) en ligne, ou carte hors ligne en option |
+| Carte | MapLibre Native Android ; fond OpenFreeMap (style Liberty) en ligne, ou carte gardée sur le téléphone autour de l'utilisateur |
 | Cœur | Rust : RAPTOR, recherche de gares, réseau SQLite, CO₂, affluence |
 | Pont | UniFFI (liaisons Kotlin générées, via JNA) |
 | Temps réel, guidage, Vélib, export | Kotlin, côté app |
@@ -410,18 +410,24 @@ précédent n'est pas publié.
 ## Carte
 
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
-- **Hors ligne** (option, Réglages → Cartes hors ligne) : la routine **Carte** (premier
-  lundi du mois) construit avec Planetiler, à partir des extraits OpenStreetMap Geofabrik
-  de l'Île-de-France et des régions voisines, des tuiles PMTiles au schéma OpenMapTiles,
-  avec le style Liberty, ses polices et ses pictogrammes en fichiers locaux (release
-  `carte-v1`). L'app annonce la taille, télécharge, vérifie l'empreinte, puis vérifie la
-  mise à jour chaque semaine (Wi-Fi sauf réseau mobile autorisé). Elle couvre toutes les
-  gares desservies, plus environ 5 km. Désactiver l'option supprime la carte.
-- **Régions voisines** : une carte de plus par région, au choix (release
-  `cartes-regions-v1`), prise entière dans les extraits Geofabrik : Centre, Picardie,
-  Haute et Basse-Normandie, Bourgogne, Champagne-Ardenne. L'app réunit les cartes
-  installées en un seul style : chaque couche est répétée pour chaque région, juste à sa
-  suite. Hors des régions choisies, le fond reste vide (aucune tuile demandée en ligne).
+- **Hors ligne** (V2, active par défaut, Réglages → Carte hors ligne) : rien à choisir.
+  L'app garde la carte autour de la position (3 km), des favoris et du trajet ouvert
+  (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
+  manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
+  la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
+- **Construction** : la routine **Carte** (premier lundi du mois) produit avec Planetiler,
+  depuis les extraits OpenStreetMap de Geofabrik (Île-de-France et cinq régions voisines
+  entières), des tuiles au format MLT et au schéma OpenMapTiles. `decouper-carte.py` les
+  range en morceaux compressés en Zstandard : une vue d'ensemble (zooms 0 à 8), des carrés
+  d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zooms 13 et 14). Release
+  `carte-auto-v1` ; la construction échoue si une des villes de contrôle manque.
+- **Sur le téléphone** : chaque morceau, demandé par plage d'octets, est vérifié (SHA-256),
+  décompressé une fois, et ses tuiles sont rangées en gzip dans une base MBTiles que
+  MapLibre lit directement : la compression forte ne ralentit pas l'affichage.
+- **Choix du fond** : la carte du téléphone dès qu'elle couvre l'écran ; sinon la carte en
+  ligne ; sans réseau, la carte du téléphone agrandie là où les rues manquent.
+- Les cartes par région des premières V2 et la carte de la V1 sont effacées du téléphone
+  une fois la nouvelle installée. La release `carte-v1` reste en ligne pour la V1.
 - Tracés, gares et trajet sont dessinés par l'app depuis `network.sqlite`.
 
 ## Relais temps réel
@@ -487,7 +493,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `version.yml` | AAB signé pour Google Play et brouillon de release, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
-| `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` et `cartes-regions-v1`) |
+| `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v1` pour la V2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
 La release signée (clé hors du dépôt) et la publication F-Droid sont à l'étape 10 ; le

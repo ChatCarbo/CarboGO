@@ -7,7 +7,7 @@ CarboGO calcule vos trajets dans toute l'Île-de-France, directement sur le tél
 * Temps réel : prochains passages, perturbations et contournements.
 * Lignes, modes et gares à éviter.
 * Affluence estimée et conseil de placement dans la rame.
-* Carte hors ligne en option.
+* Carte hors ligne gardée toute seule autour de vous et de vos trajets.
 
 Au premier lancement, l'app propose de télécharger les horaires (environ 12 Mo). La recherche fonctionne ensuite sans réseau, et les horaires sont mis à jour chaque semaine.
 
