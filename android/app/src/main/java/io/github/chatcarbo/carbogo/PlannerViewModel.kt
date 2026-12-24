@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx = PlannerContext(app, viewModelScope)
     private val data = ctx.data
+    private val map = ctx.map
     private val position = ctx.position
     private val search = ctx.search
     private val choices = ctx.choices
@@ -31,6 +32,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch { data.start() }
+        viewModelScope.launch { map.start() }
         // « Arrêter » dans la notification de guidage.
         viewModelScope.launch {
             var seen = GuideNotes.stopRequests.value
@@ -48,12 +50,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         live.setForeground(on)
         if (on) {
             data.checkData(force = false)
-            data.checkOfflineMaps(force = false)
+            map.check()
         }
     }
 
     override fun onCleared() {
         follow.stopFollowing()
+        map.stop()
         super.onCleared()
     }
 
@@ -173,15 +176,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshTraffic(force: Boolean = false) = live.refreshTraffic(force)
     fun setPersonalKey(key: String?) = live.setPersonalKey(key)
 
-    // ---------------------------------------------------------------- horaires, régions, cartes hors ligne
+    // ---------------------------------------------------------------- horaires, régions, carte hors ligne
 
     fun applyDataUpdate() = data.applyDataUpdate()
     fun checkData(force: Boolean) = data.checkData(force)
-    fun checkOfflineMaps(force: Boolean) = data.checkOfflineMaps(force)
     fun downloadFirstData() = data.downloadFirstData()
-    fun loadOfflineMapSizes() = data.loadOfflineMapSizes()
     fun setDataMobile(on: Boolean) = data.setDataMobile(on)
-    fun setOfflineMap(zone: OfflineZone, on: Boolean) = data.setOfflineMap(zone, on)
+    fun setOfflineMap(on: Boolean) = map.setOfflineMap(on)
+    fun postponeOfflineMap() = map.postponeChoice()
 
     // ---------------------------------------------------------------- CO₂, succès, sauvegarde
 

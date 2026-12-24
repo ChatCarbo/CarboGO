@@ -108,6 +108,8 @@ class CapturesTest {
 
     /** Historique d'exemple pour les écrans CO₂ et Succès (aucune donnée réelle). */
     private fun seedLedger(app: Application) {
+        // Choix déjà fait : la fenêtre du premier lancement ne couvre pas les captures.
+        Prefs(app).offlineMap = false
         val ledger = Co2Ledger(app)
         val today = LocalDate.now(PARIS)
         val rnd = java.util.Random(7)
