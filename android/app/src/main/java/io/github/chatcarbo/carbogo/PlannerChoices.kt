@@ -33,6 +33,8 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun currentTrip(): FavTrip? {
         val s = state.value
         val to = (s.to as? Endpoint.At)?.station?.idx ?: return null
+        // Un favori ne garde que des gares : une adresse de départ y deviendrait « Ma position ».
+        if (s.from is Endpoint.Place) return null
         return FavTrip((s.from as? Endpoint.At)?.station?.idx, to)
     }
 

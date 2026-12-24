@@ -484,12 +484,15 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             arrived(plan)
             return
         }
+        val off = distanceToPath(p, points)
+        if (off < 300) onRoute = true
         // Dans un train, un métro ou un bus, le tracé relie les gares en ligne
         // droite : la voie s'en écarte facilement. Jamais d'écart ni de recalcul.
         if (inVehicle()) {
             offWalkFixes = 0
             offRouteFixes = 0
-            onRoute = true
+            // Rouler compte comme être en route ; l'heure prévue du train seule, non.
+            if (System.currentTimeMillis() - fastAt < 3 * 60_000) onRoute = true
             if (state.value.offRoute) state.update { it.copy(offRoute = false) }
             return
         }
@@ -499,7 +502,9 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val l = plan.legs.getOrNull(i)
             l != null && (l.kind == LegType.WALK || l.kind == LegType.BIKE) && l.path.size >= 2
         }
-        if (nearest != null && !state.value.rerouting) {
+        // Trajet consulté de loin (autre départ que « Ma position ») : rien à recalculer d'ici avant de l'avoir rejoint.
+        val joined = onRoute || s.from == Endpoint.Here
+        if (nearest != null && joined && !state.value.rerouting) {
             val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
             offWalkFixes = when (walkOffVerdict(walkOff, accuracy)) {
                 WalkOff.OFF -> offWalkFixes + 1
@@ -514,8 +519,6 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
         }
         if (!judge) return
-        val off = distanceToPath(p, points)
-        if (off < 300) onRoute = true
         offRouteFixes = if (onRoute && off > 250) offRouteFixes + 1 else 0
         if (off < 150 && state.value.offRoute) state.update { it.copy(offRoute = false) }
         // Écart confirmé (3 positions) : on propose de recalculer, sans rien imposer.
