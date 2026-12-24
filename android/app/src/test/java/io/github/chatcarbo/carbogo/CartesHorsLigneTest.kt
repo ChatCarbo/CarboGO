@@ -90,7 +90,8 @@ class CartesHorsLigneTest {
         }
         val zip = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { z ->
-                z.putNextEntry(ZipEntry("style.json"))
+                // Date fixe : republié à l'identique, même empreinte.
+                z.putNextEntry(ZipEntry("style.json").apply { time = 1_000_000_000_000 })
                 z.write(
                     """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":14}},
                     "glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf","layers":[{"id":"fond"},{"id":"rues","source":"osm"}]}""".toByteArray(),
