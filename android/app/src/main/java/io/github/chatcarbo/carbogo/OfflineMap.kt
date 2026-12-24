@@ -78,7 +78,7 @@ class OfflineMap(
 
     private class State(val file: String, val assets: String, val version: String, val checkedAt: Long, val cells: Map<MapCell, Held>) {
         fun toJson(): String = JSONObject()
-            .put("file", file).put("assets", assets).put("version", version).put("checked_at", checkedAt)
+            .put("format", FORMAT).put("file", file).put("assets", assets).put("version", version).put("checked_at", checkedAt)
             .put("cells", JSONArray(cells.map { (c, h) -> JSONArray(listOf(c.zoom, c.x, c.y, h.sha256, h.bytes, h.seen)) }))
             .toString()
 
@@ -96,7 +96,9 @@ class OfflineMap(
     }
 
     private fun state(): State? = try {
-        State.parse(stateFile.readText()).takeIf { File(dir, it.file).exists() && File(dir, "${it.assets}/style.json").exists() }
+        // Carte d'un autre format : à reprendre en entier, les deux ne se mélangent pas.
+        val text = stateFile.readText().takeIf { JSONObject(it).optInt("format", 1) == FORMAT }
+        text?.let(State::parse)?.takeIf { File(dir, it.file).exists() && File(dir, "${it.assets}/style.json").exists() }
     } catch (e: Exception) {
         null
     }
@@ -433,7 +435,7 @@ class OfflineMap(
 
     companion object {
         /** Format de carte lu par cette version de l'app (format de carte-auto.json). */
-        const val FORMAT = 1
+        const val FORMAT = 2
 
         private const val INDEX = "index.bin"
     }

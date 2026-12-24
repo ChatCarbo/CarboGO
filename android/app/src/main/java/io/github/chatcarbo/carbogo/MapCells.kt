@@ -8,7 +8,7 @@ import kotlin.math.tan
 /**
  * Un morceau de la carte publiée (.github/scripts/decouper-carte.py), désigné par sa
  * tuile de repère : [BASE] (vue d'ensemble), un carré d'environ 50 km ([zoom] = [AREA],
- * tuiles des zooms 9 à 12) ou un carré d'environ 6 km ([STREETS], zooms 13 et 14).
+ * tuiles des zooms 9 à 12) ou un carré d'environ 6 km ([STREETS], zoom 13).
  */
 data class MapCell(val zoom: Int, val x: Int, val y: Int) {
     companion object {

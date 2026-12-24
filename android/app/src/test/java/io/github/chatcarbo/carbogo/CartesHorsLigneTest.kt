@@ -73,7 +73,7 @@ class CartesHorsLigneTest {
 
     /** Met une carte en ligne, comme decouper-carte.py : une tuile de texte par morceau. */
     private fun publier(version: String, texts: Map<MapCell, String>) {
-        val dir = "/carte-auto-v1"
+        val dir = "/carte-auto-v2"
         val bin = ByteArrayOutputStream()
         val index = ByteArrayOutputStream()
         for ((c, text) in texts) {
@@ -93,7 +93,7 @@ class CartesHorsLigneTest {
                 // Date fixe : republié à l'identique, même empreinte.
                 z.putNextEntry(ZipEntry("style.json").apply { time = 1_000_000_000_000 })
                 z.write(
-                    """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":14}},
+                    """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":13}},
                     "glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf","layers":[{"id":"fond"},{"id":"rues","source":"osm"}]}""".toByteArray(),
                 )
             }
@@ -101,7 +101,7 @@ class CartesHorsLigneTest {
         files["$dir/carte-auto.$version.bin"] = bin.toByteArray()
         files["$dir/index.$version"] = zstd(index.toByteArray())
         files["$dir/habillage.zip"] = zip
-        files["$dir/carte-auto.json"] = """{"format":1,"version":"$version","name":"carte-auto.$version.bin","size":${bin.size()},
+        files["$dir/carte-auto.json"] = """{"format":2,"version":"$version","name":"carte-auto.$version.bin","size":${bin.size()},
             "index":{"name":"index.$version","size":${index.size()},"sha256":"${hex(sha(index.toByteArray()))}"},
             "assets":{"name":"habillage.zip","size":${zip.size},"sha256":"${hex(sha(zip))}"}}""".toByteArray()
     }
@@ -152,6 +152,13 @@ class CartesHorsLigneTest {
         assertEquals(OfflineMap.Outcome.UpToDate, carte.update(allowMetered = true))
         assertEquals(listOf("carte-auto.json"), asked)
 
+        // Carte du format précédent : pas affichée, reprise en entier.
+        val etat = File(dossier, "etat.json")
+        etat.writeText(JSONObject(etat.readText()).put("format", 1).toString())
+        assertNull(carte.style())
+        assertTrue(carte.update(allowMetered = true) is OfflineMap.Outcome.Installed)
+        assertEquals(listOf("base", "environs", "rues", "rues-est"), tuiles())
+
         // Redemandée entre-temps : gardée.
         carte.remove { true }
         assertEquals("20261224", carte.version())
@@ -197,7 +204,7 @@ class CartesHorsLigneTest {
         assertTrue(carte.update(allowMetered = true, keep = { false }) is OfflineMap.Outcome.Failed)
         assertNull(carte.style())
         // Fichier abîmé.
-        files["/carte-auto-v1/carte-auto.20261224.bin"]!!.let { it[it.size - 1] = 0 }
+        files["/carte-auto-v2/carte-auto.20261224.bin"]!!.let { it[it.size - 1] = 0 }
         assertEquals(OfflineMap.Outcome.Failed("fichier abîmé"), carte.update(allowMetered = true))
         assertNull(carte.style())
     }
