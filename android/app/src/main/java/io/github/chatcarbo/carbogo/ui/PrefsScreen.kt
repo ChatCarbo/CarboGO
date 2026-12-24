@@ -60,6 +60,7 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
             "La carte autour de votre position, de vos favoris et des trajets que vous ouvrez se télécharge toute seule, " +
                 (if (s.dataMobile) "en Wi-Fi ou en réseau mobile." else "en Wi-Fi.") + " Ailleurs, elle s'affiche avec du réseau.",
         )
+        Hint(MAP_NOTICE)
     } else {
         Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
     }

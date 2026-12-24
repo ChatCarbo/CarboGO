@@ -170,6 +170,17 @@ class CartesHorsLigneTest {
     }
 
     @Test
+    fun rien_avant_le_choix() {
+        val prefs = Prefs(app)
+        assertFalse(prefs.offlineMap || prefs.offlineMapChosen)
+        // L'ancien réglage de la carte de l'Île-de-France ne vaut pas accord.
+        app.getSharedPreferences("carbogo", 0).edit().putBoolean("offline_map", true).commit()
+        assertFalse(prefs.offlineMap || prefs.offlineMapChosen)
+        prefs.offlineMap = false
+        assertTrue(prefs.offlineMapChosen)
+    }
+
+    @Test
     fun morceaux_a_garder() {
         val here = MapNeed(here = paris).cells()
         assertEquals(MapCell.BASE, here.first())

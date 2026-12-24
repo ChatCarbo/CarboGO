@@ -39,6 +39,12 @@ etat() { "$adb" shell "run-as $pkg cat files/carte-auto/etat.json" 2> /dev/null;
 
 sleep 20 # le temps que le Wi-Fi de l'émulateur réponde
 photo reims-1-premiere-ouverture 4.0335 49.2575
+# Rien ne se télécharge avant le choix présenté au premier lancement.
+if etat | grep -q '"cells"'; then echo "::error title=Choix ignoré::carte téléchargée avant la réponse"; exit 1; fi
+"$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null
+bouton=$("$adb" shell cat /sdcard/ecran.xml | grep -o 'text="Continuer"[^>]*' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')
+read -r x1 y1 x2 y2 <<< "$bouton"
+"$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 for i in $(seq 40); do etat | grep -q '"cells"' && break; sleep 3; done
 etat | grep -q '"cells"' || { echo "::error title=Carte absente::rien n'a été téléchargé en 2 minutes"; exit 1; }
 etat | jq -r '"::notice title=Carte installée::\(.cells | length) morceaux, \([.cells[][4]] | add / 1000000 | floor) Mo de tuiles, version \(.version)"'

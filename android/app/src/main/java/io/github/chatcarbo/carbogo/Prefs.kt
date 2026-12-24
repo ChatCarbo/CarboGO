@@ -86,10 +86,13 @@ class Prefs(context: Context) {
         get() = sp.getLong("data_checked_at", 0L)
         set(v) = sp.edit().putLong("data_checked_at", v).apply()
 
-    /** Garder sur le téléphone la carte autour de la position et des trajets. */
+    /** Garder sur le téléphone la carte autour de la position et des trajets : jamais avant d'avoir choisi. */
     var offlineMap: Boolean
-        get() = sp.getBoolean("offline_auto", true)
+        get() = sp.getBoolean("offline_auto", false)
         set(v) = sp.edit().putBoolean("offline_auto", v).apply()
+
+    /** Le choix ci-dessus a été présenté et fait. */
+    val offlineMapChosen: Boolean get() = sp.contains("offline_auto")
 
     /** Télécharger les nouveaux horaires aussi sur réseau mobile (sinon Wi-Fi seulement). */
     var dataMobile: Boolean

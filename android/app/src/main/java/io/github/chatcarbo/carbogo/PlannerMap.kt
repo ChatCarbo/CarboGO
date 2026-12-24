@@ -29,8 +29,10 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     @OptIn(FlowPreview::class)
     suspend fun start() {
-        state.update { it.copy(offlineOn = prefs.offlineMap) }
-        if (prefs.offlineMap) show() else withContext(Dispatchers.IO) { store.remove() }
+        state.update { it.copy(offlineOn = prefs.offlineMap, offlineAsk = !prefs.offlineMapChosen) }
+        if (prefs.offlineMap) show()
+        // Refusée : rien ne reste. Pas encore choisie : on ne touche à rien.
+        if (!prefs.offlineMap && prefs.offlineMapChosen) withContext(Dispatchers.IO) { store.remove() }
         watchNetwork()
         combine(state, tick) { s, n -> watched(s) to n }
             .distinctUntilChanged()
@@ -43,15 +45,18 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Refait le point (retour au premier plan, Wi-Fi retrouvé). */
     fun check() = tick.update { it + 1 }
 
+    /** Fenêtre fermée sans choisir : rien n'est téléchargé, la question reviendra au prochain lancement. */
+    fun postponeChoice() = state.update { it.copy(offlineAsk = false) }
+
     fun setOfflineMap(on: Boolean) {
         prefs.offlineMap = on
-        state.update { it.copy(offlineOn = on, offlineNote = null) }
+        state.update { it.copy(offlineOn = on, offlineAsk = false, offlineNote = null) }
         // Un téléchargement en cours voit le réglage changer et s'arrête ; la suppression attend sa fin.
         if (!on) scope.launch {
             lock.withLock {
                 if (prefs.offlineMap) return@withLock
                 withContext(Dispatchers.IO) { store.remove() }
-                state.update { it.copy(offlineView = null, offlineVersion = null, offlineBytes = 0, offlineNote = "Carte supprimée du téléphone") }
+                state.update { it.copy(offlineView = null, offlineVersion = null, offlineBytes = 0, offlineNote = if (it.offlineView == null) null else "Carte supprimée du téléphone") }
             }
         }
     }
