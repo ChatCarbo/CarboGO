@@ -9,3 +9,4 @@
 *.jks
 /gtfs-cache
 /android/.kotlin/
+/android/app/src/main/assets/cartes

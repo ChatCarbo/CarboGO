@@ -12,6 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - name: Carte allégée d'essai (Champagne-Ardenne), embarquée dans l'APK
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+          bash .github/scripts/construire-carte.sh "android/app/src/main/assets/cartes" cha
+      - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -57,3 +63,18 @@ jobs:
         with:
           name: apk
           path: android/app/build/outputs/apk/**/*.apk
+
+  # Les deux cartes sur un vrai Android, sans réseau : mêmes lieux, captures comparées.
+  comparer:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: apk }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick
+      - run: bash .github/scripts/comparer-cartes.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-cartes, path: captures }

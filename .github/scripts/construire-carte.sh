@@ -21,6 +21,8 @@ case "$id" in
   nor) regions="haute-normandie basse-normandie" ;;
   bfc) regions="bourgogne" ;;
   ges) regions="champagne-ardenne" ;;
+  # Essai de carte allégée : même territoire que « ges », en tuiles MLT.
+  cha) regions="champagne-ardenne" ;;
   *) echo "::error::carte inconnue : $id"; exit 1 ;;
 esac
 work=$(mktemp -d)
@@ -58,8 +60,15 @@ if [ "$id" = idf ]; then
   mv "$work/decoupe.osm.pbf" "$work/zone.osm.pbf"
 fi
 
+# Carte allégée : format MLT, sans les données que le style n'affiche jamais (identifiants,
+# noms en d'autres langues, numéros de maison, sommets), polices compressées dans l'archive.
+options=() niveau=-0
+if [ "$id" = cha ]; then
+  options=(--tile-format=mlt --exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak)
+  niveau=-9
+fi
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=zone.osm.pbf --download \
-  --output="pack/$id.pmtiles" --maxzoom=14 --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
+  --output="pack/$id.pmtiles" --maxzoom=14 "${options[@]}" --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
@@ -103,7 +112,7 @@ manifest=carte.json
 [ "$id" = idf ] || manifest="carte-$id.json"
 version=$(date -u +%Y%m%d)
 name="carte-$id.$version.zip"
-(cd "$work/pack" && zip -q -r -0 "$OLDPWD/$out/$name" .)
+(cd "$work/pack" && zip -q -r "$niveau" "$OLDPWD/$out/$name" .)
 size=$(stat -c %s "$out/$name")
 sum=$(sha256sum "$out/$name" | cut -d' ' -f1)
 tiles=$(stat -c %s "$work/pack/$id.pmtiles")

@@ -31,13 +31,16 @@ data class MapManifest(
 }
 
 /** Zones proposées en carte hors ligne : [id] = identifiant dans construire-carte.sh. */
-enum class OfflineZone(val id: String, val label: String, val covers: String) {
+enum class OfflineZone(val id: String, val label: String, val covers: String, val embedded: Boolean = false) {
     IDF("idf", "Île-de-France", "Et les gares desservies au-delà : Épernon, Creil, Château-Thierry…"),
     CVL("cvl", "Centre-Val de Loire", "Toute la région"),
     HDF("hdf", "Hauts-de-France", "Oise, Aisne et Somme"),
     NOR("nor", "Normandie", "Toute la région"),
     BFC("bfc", "Bourgogne-Franche-Comté", "Yonne, Nièvre, Côte-d'Or et Saône-et-Loire"),
     GES("ges", "Grand Est", "Marne, Aube, Ardennes et Haute-Marne"),
+
+    /** Essai : même territoire en tuiles MLT, embarqué dans l'APK (assets/cartes), rien à télécharger. */
+    CHA("cha", "ESSAI : Champagne-Ardenne allégée", "Format compact MLT. À comparer avec « Grand Est », une carte à la fois", embedded = true),
 }
 
 /** État d'une zone dans les réglages. */
@@ -96,9 +99,13 @@ class OfflineMap(
         return MapManifest.parse(File(d, "carte.json").takeIf { it.exists() }?.readText())
     }
 
+    private fun manifestText(): String =
+        if (zone.embedded) context.assets.open("cartes/carte-${zone.id}.json").use { it.readBytes().toString(Charsets.UTF_8) }
+        else fetch(manifestUrl).toString(Charsets.UTF_8)
+
     /** Taille de la carte publiée (pour l'afficher avant de télécharger), ou null hors ligne. */
     fun remote(): MapManifest? = try {
-        MapManifest.parse(fetch(manifestUrl).toString(Charsets.UTF_8))?.takeIf { it.format == FORMAT }
+        MapManifest.parse(manifestText())?.takeIf { it.format == FORMAT }
     } catch (e: Exception) {
         null
     }
@@ -113,14 +120,14 @@ class OfflineMap(
     fun update(allowMetered: Boolean, wanted: () -> Boolean = { true }, progress: (Int) -> Unit = {}): Outcome {
         if (dataUrl.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
         val remote = try {
-            MapManifest.parse(fetch(manifestUrl).toString(Charsets.UTF_8)) ?: return Outcome.Failed("carte illisible")
+            MapManifest.parse(manifestText()) ?: return Outcome.Failed("carte illisible")
         } catch (e: Exception) {
             return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucune carte publiée" else "hors ligne")
         }
         if (remote.format != FORMAT) return Outcome.Failed("carte d'un autre format : mettez l'app à jour")
         val current = installed()
         if (current != null && current.version >= remote.version) return Outcome.UpToDate
-        if (!allowMetered && metered()) return Outcome.WaitingWifi(remote)
+        if (!allowMetered && !zone.embedded && metered()) return Outcome.WaitingWifi(remote)
         // Archive et carte décompressée coexistent un moment.
         if (context.filesDir.usableSpace < 2 * remote.size) return Outcome.Failed("pas assez de place (il faut ${2 * remote.size / 1_000_000} Mo libres)")
         return try {
@@ -145,9 +152,9 @@ class OfflineMap(
         st.mkdirs()
         val zip = File(st, "carte.zip")
         val digest = MessageDigest.getInstance("SHA-256")
-        val conn = open("$base/${m.name}")
+        val conn = if (zone.embedded) null else open("$base/${m.name}")
         try {
-            conn.inputStream.use { input ->
+            (conn?.inputStream ?: context.assets.open("cartes/${m.name}")).use { input ->
                 zip.outputStream().use { out ->
                     val buf = ByteArray(256 * 1024)
                     var done = 0L
@@ -168,7 +175,7 @@ class OfflineMap(
                 }
             }
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
         if (digest.digest().joinToString("") { "%02x".format(it) } != m.sha256) throw IOException("empreinte de ${m.name}")
         val pack = File(st, "pack")
