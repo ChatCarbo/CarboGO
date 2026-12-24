@@ -22,6 +22,7 @@ on:
       - ".github/workflows/carte.yml"
       - ".github/scripts/construire-carte.sh"
       - ".github/scripts/decouper-carte.py"
+      - ".github/scripts/ReunirZooms.java"
       - ".github/scripts/publier-carte.sh"
 
 concurrency:
@@ -47,7 +48,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool sqlite3 zstd
       - name: Découpage de la carte automatique
         if: matrix.id == 'auto'
-        run: pip install pmtiles==3.8.2 zstandard==0.26.0
+        run: pip install zstandard==0.26.0
       - name: Construire la carte
         env:
           GH_TOKEN: ${{ github.token }}

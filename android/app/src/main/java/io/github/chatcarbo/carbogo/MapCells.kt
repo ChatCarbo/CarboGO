@@ -13,7 +13,7 @@ import kotlin.math.tan
 /**
  * Un morceau de la carte hors ligne (.github/scripts/decouper-carte.py), désigné par sa
  * tuile de repère : [BASE] (vue d'ensemble), un carré d'environ 50 km ([zoom] = [AREA],
- * tuiles des zooms 9 à 12) ou un carré d'environ 6 km ([STREETS], zooms 13 et 14).
+ * tuiles des zooms 9 à 12) ou un carré d'environ 6 km ([STREETS], zoom 13).
  */
 data class MapCell(val zoom: Int, val x: Int, val y: Int) {
     companion object {
@@ -119,12 +119,15 @@ data class MapNeed(
     }
 }
 
-/** La carte présente sur le téléphone : son style et les morceaux qu'elle contient. */
-class OfflineView(private val template: String, private val cells: Set<MapCell>) {
+/**
+ * La carte présente sur le téléphone : son style, les morceaux qu'elle contient et le zoom
+ * de ses tuiles les plus détaillées ([top]).
+ */
+class OfflineView(private val template: String, private val cells: Set<MapCell>, private val top: Int = STREET_ZOOM) {
     /** Style MapLibre. Au-delà de [maxZoom], les tuiles sont agrandies au lieu de manquer. */
-    fun style(maxZoom: Int): String = template.replace("\"{ZOOM}\"", maxZoom.toString())
+    fun style(maxZoom: Int): String = template.replace("\"{ZOOM}\"", min(maxZoom, top).toString())
 
-    /** Zoom des dernières tuiles présentes au point [p]. */
+    /** Zoom jusqu'où la carte est complète au point [p]. */
     fun depth(p: GeoPoint): Int = when {
         MapCell.at(p, MapCell.AREA) !in cells -> BASE_ZOOM
         MapCell.at(p, MapCell.STREETS) !in cells -> AREA_ZOOM
@@ -144,6 +147,11 @@ class OfflineView(private val template: String, private val cells: Set<MapCell>)
     companion object {
         const val BASE_ZOOM = 8
         const val AREA_ZOOM = 12
+
+        /** Tuiles des rues : elles contiennent tout, MapLibre les agrandit au-delà. */
+        const val STREET_ZOOM = 13
+
+        /** Toutes les rues sont là. */
         const val FULL_ZOOM = 14
     }
 }

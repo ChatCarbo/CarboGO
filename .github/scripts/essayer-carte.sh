@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Essai de la carte automatique sur un émulateur : la carte se télécharge autour de la
-# position, puis s'affiche sans réseau. essayer-carte.sh <apk x86_64> <dossier de sortie>
+# position (ici, depuis l'APK d'essai), puis s'affiche sans réseau. essayer-carte.sh <apk x86_64> <dossier de sortie>
 set -euo pipefail
 apk=$1 out=$2
 # L'APK d'essai peut avoir son propre identifiant.
@@ -42,7 +42,7 @@ photo() { # nom lon lat : ouvre l'app à cet endroit et garde l'écran et le jou
 etat() { "$adb" shell "run-as $pkg cat files/carte-auto/etat.json" 2> /dev/null; }
 
 sleep 20 # le temps que le Wi-Fi de l'émulateur réponde
-photo reims-1-premiere-ouverture 4.0335 49.2575
+photo epernon-1-premiere-ouverture 1.6739 48.6106
 # Rien ne se télécharge avant le choix présenté au premier lancement.
 if etat | grep -q '"cells"'; then echo "::error title=Choix ignoré::carte téléchargée avant la réponse"; exit 1; fi
 "$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null
@@ -53,20 +53,17 @@ for i in $(seq 40); do etat | grep -q '"cells"' && break; sleep 3; done
 etat | grep -q '"cells"' || { echo "::error title=Carte absente::rien n'a été téléchargé en 2 minutes"; exit 1; }
 etat | jq -r '"::notice title=Carte installée::\(.cells | length) morceaux, \([.cells[][4]] | add / 1000000 | floor) Mo de tuiles, version \(.version)"'
 "$adb" shell "run-as $pkg du -sk files/carte-auto" || true
-photo reims-2-avec-reseau 4.0335 49.2575
+photo epernon-2-avec-reseau 1.6739 48.6106
 "$adb" shell cmd connectivity airplane-mode enable
-photo reims-3-sans-reseau 4.0335 49.2575
-photo metz-4-sans-reseau-ni-carte 6.1757 49.1193
-"$adb" shell cmd connectivity airplane-mode disable
-sleep 20
-photo paris-5-retour-du-reseau 2.3522 48.8566
-sleep 60
+photo epernon-3-sans-reseau 1.6739 48.6106
+# La carte de Paris vient de l'APK : elle s'installe sans réseau.
+photo paris-4-installation 2.3522 48.8566
+sleep 30
 etat | jq -r '"::notice title=Carte après Paris::\(.cells | length) morceaux, \([.cells[][4]] | add / 1000000 | floor) Mo de tuiles"'
-"$adb" shell cmd connectivity airplane-mode enable
-photo paris-6-sans-reseau 2.3522 48.8566
-sleep 45 # tuiles de Paris : 1 Mo pièce, lentes sans carte graphique
-"$adb" exec-out screencap -p | convert - -crop +0+130 +repage "$out/paris-7-plus-tard-c.png"
+photo paris-5-sans-reseau 2.3522 48.8566
+sleep 45 # tuiles de Paris : lentes sans carte graphique
+"$adb" exec-out screencap -p | convert - -crop +0+130 +repage "$out/paris-6-plus-tard-c.png"
 # Planche lisible dans le journal du job (les artefacts demandent un compte GitHub).
-montage "$out"/*-c.png -tile 7x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
+montage "$out"/*-c.png -tile 6x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
 base64 -w 3000 "$out/planche.jpg" | sed 's/^/PLANCHE /'
 exit "$rate"

@@ -5,7 +5,23 @@ on:
   pull_request:
 
 jobs:
+  # Carte réduite (zooms 13 et 14 réunis), pas publiée : mise dans l'APK d'essai.
+  carte-essai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '25' }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool sqlite3 zstd
+      - run: pip install zstandard==0.26.0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/construire-carte.sh carte essai
+      - uses: actions/upload-artifact@v4
+        with: { name: carte-essai, path: carte, compression-level: 0, retention-days: 7 }
+
   apk:
+    needs: carte-essai
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: 30.0.16248370
@@ -33,6 +49,8 @@ jobs:
           # Seulement cette section : le rapport des autres régions suit.
           sed -n '/## Affluence estimée/,/^---$/p' out/rapport.md > affluence.txt
           while IFS= read -r l; do if [ -n "$l" ]; then echo "::notice title=Affluence::$l"; fi; done < affluence.txt
+      - uses: actions/download-artifact@v4
+        with: { name: carte-essai, path: carte }
       - name: Build
         env:
           # Adresse publique du relais (relay/README.md) ; vide = horaires théoriques.
@@ -41,12 +59,12 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e
-          # carbogo.essai : app « CarboGO v2 », installable à côté de la V1.
+          # carbogo.essai : app « CarboGO carte », installable à côté de la V1 et de « CarboGO v2 ».
           # x86_64 : pour l'émulateur du job « carte » seulement.
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
           ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts \
             -Pcarbogo.robolectricRepo=https://maven-central.storage-download.googleapis.com/maven2 \
-            -Pcarbogo.essai=v2 -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+            -Pcarbogo.essai=carte -Pcarbogo.carte=carte -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.

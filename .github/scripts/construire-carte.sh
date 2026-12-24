@@ -4,6 +4,7 @@
 #   archive carte-idf.zip décrite par carte.json. C'est la carte de la V1.
 # - « auto » : l'Île-de-France et les cinq régions voisines, découpées en morceaux que
 #   l'app (V2) prend toute seule autour de la position et des trajets (decouper-carte.py).
+# - « essai » : la même, limitée au territoire de la carte de la V1, pour un APK d'essai.
 # Tuiles vectorielles au schéma OpenMapTiles (Planetiler, extraits OpenStreetMap de
 # Geofabrik), style « Liberty » d'OpenFreeMap (celui de la carte en ligne), polices et
 # pictogrammes en fichiers locaux ({CARTE} = dossier sur le téléphone).
@@ -12,7 +13,7 @@ out=${1:-carte}
 id=${2:-idf}
 # Extraits de Geofabrik (anciennes régions, plus petites).
 case "$id" in
-  idf) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
+  idf | essai) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
   auto) regions="ile-de-france centre picardie nord-pas-de-calais haute-normandie basse-normandie
     bourgogne franche-comte champagne-ardenne lorraine alsace" ;;
   *) echo "::error::carte inconnue : $id"; exit 1 ;;
@@ -38,7 +39,7 @@ osmium merge --overwrite -o "$work/reunion.osm.pbf" "${files[@]}"
 osmium time-filter --overwrite -o "$work/zone.osm.pbf" "$work/reunion.osm.pbf"
 rm -f "${files[@]}" "$work/reunion.osm.pbf"
 
-if [ "$id" = idf ]; then
+if [ "$id" != auto ]; then
   # Emprise : toutes les gares du paquet horaires publié (gares hors Île-de-France
   # comprises : Épernon, Creil, Château-Thierry…), plus une marge d'environ 5 km.
   gh release download donnees-v1 -p manifest.json -O "$work/donnees.json"
@@ -52,15 +53,23 @@ if [ "$id" = idf ]; then
   mv "$work/decoupe.osm.pbf" "$work/zone.osm.pbf"
 fi
 
-# Carte automatique : format compact MLT, sans les données que le style n'affiche jamais
-# (identifiants, noms en d'autres langues, numéros de maison, sommets).
+# Carte automatique : sans les données que le style n'affiche jamais (identifiants, noms en
+# d'autres langues, numéros de maison, sommets).
 options=() nodes=ram
-if [ "$id" = auto ]; then
-  options=(--tile-format=mlt --exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak)
+if [ "$id" != idf ]; then
+  options=(--exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak)
   nodes=mmap
 fi
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=zone.osm.pbf --download \
   --output="pack/$id.pmtiles" --maxzoom=14 "${options[@]}" --force --nodemap-type=sparsearray --nodemap-storage=$nodes 2>&1 | tail -20)
+if [ "$id" != idf ]; then
+  # Zooms 13 et 14 réunis, au format compact MLT. -sourcepath : le jar contient aussi des
+  # sources, que javac voudrait recompiler.
+  mkdir "$work/classes" "$work/vide"
+  javac -nowarn -proc:none -sourcepath "$work/vide" -cp "$work/planetiler.jar" -d "$work/classes" "$(dirname "$0")/ReunirZooms.java"
+  java -Xmx6g -cp "$work/classes:$work/planetiler.jar" com.onthegomap.planetiler.archive.ReunirZooms \
+    "$work/pack/$id.pmtiles" "$work/pack/auto.tuiles"
+fi
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
@@ -101,9 +110,11 @@ jq -r '[.. | objects | ."text-font"? // empty | .. | strings | select(test("^[A-
 done
 
 version=$(date -u +%Y%m%d)
-if [ "$id" = auto ]; then
+if [ "$id" != idf ]; then
   rm -f "$work/zone.osm.pbf"
-  python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version"
+  towns=()
+  [ "$id" = essai ] && towns=(Paris Chartres)
+  python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version" "${towns[@]}"
   exit
 fi
 

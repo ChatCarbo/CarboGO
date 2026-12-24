@@ -7,11 +7,13 @@ import io.github.chatcarbo.carbogo.core.decompressZstdChecked
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
+import java.nio.channels.Channels
 import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipInputStream
@@ -63,6 +65,9 @@ class OfflineMap(
         data class Failed(val reason: String) : Outcome
     }
 
+    /** APK d'essai qui contient sa carte (-Pcarbogo.carte) : rien n'est téléchargé. */
+    val embedded = context.assets.list(EMBEDDED).orEmpty().contains(MANIFEST)
+
     private val base = dataUrl.trimEnd('/') + "/carte-auto-v$FORMAT"
     private val dir = File(context.filesDir, "carte-auto")
     private val stateFile = File(dir, "etat.json")
@@ -70,7 +75,7 @@ class OfflineMap(
 
     private class State(val file: String, val assets: String, val version: String, val checkedAt: Long, val cells: Map<MapCell, Held>) {
         fun toJson(): String = JSONObject()
-            .put("file", file).put("assets", assets).put("version", version).put("checked_at", checkedAt)
+            .put("format", FORMAT).put("file", file).put("assets", assets).put("version", version).put("checked_at", checkedAt)
             .put("cells", JSONArray(cells.map { (c, h) -> JSONArray(listOf(c.zoom, c.x, c.y, h.sha256, h.bytes, h.seen)) }))
             .toString()
 
@@ -88,7 +93,9 @@ class OfflineMap(
     }
 
     private fun state(): State? = try {
-        State.parse(stateFile.readText()).takeIf { File(dir, it.file).exists() && File(dir, "${it.assets}/style.json").exists() }
+        // Carte d'un autre format : à reprendre en entier, les deux ne se mélangent pas.
+        val text = stateFile.readText().takeIf { JSONObject(it).optInt("format", 1) == FORMAT }
+        text?.let(State::parse)?.takeIf { File(dir, it.file).exists() && File(dir, "${it.assets}/style.json").exists() }
     } catch (e: Exception) {
         null
     }
@@ -111,10 +118,11 @@ class OfflineMap(
             // format de tuiles vu en premier (MVT ou MLT) : un nom à part, sinon la carte
             // reste vide en passant de l'un à l'autre.
             val sources = style.getJSONObject("sources")
+            val top = sources.keys().asSequence().maxOf { sources.getJSONObject(it).optInt("maxzoom", OfflineView.STREET_ZOOM) }
             style.put("sources", JSONObject().also { own -> sources.keys().forEach { own.put(OWN + it, sources.getJSONObject(it).put("maxzoom", "{ZOOM}")) } })
             val layers = style.getJSONArray("layers")
             for (i in 0 until layers.length()) layers.getJSONObject(i).let { l -> if (l.has("source")) l.put("source", OWN + l.getString("source")) }
-            OfflineView(style.toString(), s.cells.keys)
+            OfflineView(style.toString(), s.cells.keys, top)
         } catch (e: Exception) {
             null
         }
@@ -132,7 +140,7 @@ class OfflineMap(
      * si la carte n'est plus demandée. [progress] : de 0 à 100.
      */
     fun sync(wanted: List<MapCell>, allowMetered: Boolean, keep: () -> Boolean = { true }, progress: (Int) -> Unit = {}): Outcome {
-        if (dataUrl.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
+        if (dataUrl.isBlank() && !embedded) return Outcome.Failed("adresse de téléchargement absente")
         val now = System.currentTimeMillis()
         val old = state()
         val stale = old == null || now - old.checkedAt !in 0 until CHECK_MS
@@ -144,7 +152,7 @@ class OfflineMap(
                 return Outcome.UpToDate
             }
         }
-        if (!allowMetered && metered()) return Outcome.WaitingWifi
+        if (!embedded && !allowMetered && metered()) return Outcome.WaitingWifi
         return try {
             work.deleteRecursively()
             work.mkdirs()
@@ -172,7 +180,7 @@ class OfflineMap(
     fun removeLegacy() = listOf("carte", "carte-maj", "carte-ancienne", "cartes").forEach { File(context.filesDir, it).deleteRecursively() }
 
     private fun fetchMissing(old: State?, wanted: List<MapCell>, now: Long, keep: () -> Boolean, progress: (Int) -> Unit): Outcome {
-        val manifest = MapManifest.parse(fetch("carte-auto.json").toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
+        val manifest = MapManifest.parse(fetch(MANIFEST).toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
         if (manifest.format != FORMAT) throw BadFile("carte d'un autre format : mettez l'app à jour")
         val assets = installAssets(manifest.assets)
         val index = fetchIndex(manifest.index)
@@ -414,6 +422,7 @@ class OfflineMap(
     }
 
     private fun fetch(name: String): ByteArray {
+        if (embedded) return context.assets.open("$EMBEDDED/$name").use { it.readBytes() }
         val conn = open(URL("$base/$name"))
         try {
             return conn.inputStream.use { it.readBytes() }
@@ -423,6 +432,13 @@ class OfflineMap(
     }
 
     private fun fetchRange(name: String, offset: Long, length: Int): ByteArray {
+        // Rangé sans compression dans l'APK (noCompress) : lu directement à sa place.
+        if (embedded) return context.assets.openFd("$EMBEDDED/$name").use { fd ->
+            fd.createInputStream().use { s ->
+                s.channel.position(fd.startOffset + offset)
+                ByteArray(length).also { DataInputStream(s.channel.let(Channels::newInputStream)).readFully(it) }
+            }
+        }
         val range = "bytes=$offset-${offset + length - 1}"
         val known = direct?.takeIf { it.first == name }?.second
         val conn = try {
@@ -447,11 +463,13 @@ class OfflineMap(
 
     companion object {
         /** Format de carte lu par cette version de l'app (format de carte-auto.json). */
-        const val FORMAT = 1
+        const val FORMAT = 2
 
         /** Place accordée aux tuiles ; ce qui sert en ce moment reste, même au-delà. */
         const val LIMIT = 150_000_000L
 
+        private const val MANIFEST = "carte-auto.json"
+        private const val EMBEDDED = "carte-essai"
         private const val INDEX = "index.bin"
 
         /** Devant le nom des sources de la carte du téléphone. */
