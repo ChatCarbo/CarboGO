@@ -195,9 +195,10 @@ mod tests {
         ] {
             assert_eq!(commune_of(stop, lat, lon), Some(city), "{stop}");
         }
-        // Kehl et Lyon : hors des départements couverts.
+        assert_eq!(commune_of("Part-Dieu", 45.7606, 4.8594), Some("Lyon"));
+        assert_eq!(commune_of("Vieux-Port", 43.2955, 5.3750), Some("Marseille"));
+        // Kehl, en Allemagne.
         assert_eq!(commune_of("Kehl", 48.5767, 7.8063), None);
-        assert_eq!(commune_of("Part-Dieu", 45.7606, 4.8594), None);
     }
 
     #[test]

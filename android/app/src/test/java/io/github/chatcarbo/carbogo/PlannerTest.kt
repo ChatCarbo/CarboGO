@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Application
 import android.location.Location
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -29,6 +31,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -51,7 +58,8 @@ class PlannerTest {
 
     @Before
     fun ouvrir() {
-        assumeTrue("paquets absents de out/", CarboData.available(app).any { it.required })
+        assumeTrue("paquets absents de out/", CarboData.available(app).any { it.id == CarboData.BASE })
+        Prefs(app).regions = setOf(CarboData.IDFM)
         vm = PlannerViewModel(app)
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
@@ -234,6 +242,37 @@ class PlannerTest {
     }
 
     @Test
+    fun `GPS seul, position trouvée après plus de 30 s, ou introuvable`() {
+        gps()
+        lm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        lm.setProviderEnabled("fused", false)
+        vm.onLocationPermission(true)
+        assertEquals(true to LocationIssue.GPS_ONLY, s.locating to s.locationIssue)
+        // Un GPS sans aide du réseau met souvent plus de 30 s.
+        ShadowLooper.idleMainLooper(90, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(s.locating)
+        fix(far)
+        assertEquals(far.lat, s.location!!.lat, 1e-6)
+        assertEquals(false to null, s.locating to s.locationIssue)
+    }
+
+    @Test
+    fun `position introuvable ou localisation coupée, le dire`() {
+        gps()
+        lm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        lm.setProviderEnabled("fused", false)
+        vm.onLocationPermission(true)
+        ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(false to LocationIssue.NOT_FOUND, s.locating to s.locationIssue)
+        rule.onNodeWithText("Position introuvable", substring = true).assertExists()
+
+        lm.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        vm.onLocationPermission(true)
+        assertEquals(LocationIssue.OFF, s.locationIssue)
+        rule.onNodeWithText("Ouvrir les réglages").assertExists()
+    }
+
+    @Test
     fun `une position qui arrive ne remplace pas le départ en cours de saisie`() {
         gps()
         vm.startSearch(Field.FROM)
@@ -304,5 +343,57 @@ class PlannerTest {
         assertNull(vm.currentTrip())
         vm.chooseHere(Field.FROM)
         assertNull(vm.currentTrip()!!.from)
+    }
+
+    @Test
+    fun `favori depuis ma position sans localisation, la recherche dit pourquoi`() {
+        vm.edit(Field.TO, "Nation")
+        waitFor("Nation") { s.suggestions.isNotEmpty() }
+        val nation = s.suggestions.first()
+        vm.open(Screen.HOME)
+        vm.openTrip(FavTrip(null, nation.idx))
+        rule.waitForIdle()
+        assertEquals(Screen.SEARCH, s.screen)
+        rule.onNodeWithText("Position inconnue : activez la localisation ou choisissez une gare.").assertExists()
+        rule.onNodeWithText("Activer la localisation").assertExists()
+        vm.onLocationPermission(true)
+        assertNull("message périmé", s.error)
+    }
+
+    @Test
+    fun `chemin à pied redemandé quand le réseau revient`() {
+        val realOpen = WalkRouter.open
+        var online = false
+        WalkRouter.open = { url -> if (online) Reply(url) else throw IOException("hors ligne") }
+        try {
+            vm.startSearch(Field.FROM)
+            vm.chooseAddress(address)
+            choose(Field.TO, "La Défense")
+            vm.plan()
+            waitFor("tuiles") { s.tiles != null && !s.searching }
+            vm.selectWalk()
+            repeat(20) { ShadowLooper.idleMainLooper(); Thread.sleep(20) }
+            assertTrue("hors ligne : ligne droite", s.streetPaths.isEmpty())
+
+            online = true
+            val cm = app.getSystemService(ConnectivityManager::class.java)
+            val caps = ShadowNetworkCapabilities.newInstance()
+            shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            shadowOf(cm).networkCallbacks.forEach { it.onCapabilitiesChanged(cm.activeNetwork!!, caps) }
+            waitFor("chemin dans les rues") { s.streetPaths.isNotEmpty() }
+        } finally {
+            WalkRouter.open = realOpen
+        }
+    }
+
+    /** Réponse minimale du service d'itinéraire. */
+    private class Reply(url: String) : HttpURLConnection(URL(url)) {
+        override fun connect() = Unit
+        override fun disconnect() = Unit
+        override fun usingProxy() = false
+        override fun getResponseCode() = 200
+        override fun getInputStream() = ByteArrayInputStream(
+            """{"geometry":{"type":"LineString","coordinates":[[2.4010,48.8440],[2.35,48.86],[2.2380,48.8919]]},"distance":14000,"duration":11000}""".toByteArray(),
+        )
     }
 }

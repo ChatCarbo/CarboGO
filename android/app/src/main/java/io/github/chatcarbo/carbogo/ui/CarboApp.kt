@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +78,7 @@ import io.github.chatcarbo.carbogo.FavPlace
 import io.github.chatcarbo.carbogo.FavTrip
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.FieldStatus
+import io.github.chatcarbo.carbogo.LocationIssue
 import io.github.chatcarbo.carbogo.canSearch
 import io.github.chatcarbo.carbogo.fieldStatus
 import io.github.chatcarbo.carbogo.PlannerState
@@ -142,7 +144,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     }
     // Carte hors ligne : ce que GitHub en voit est dit avant le premier téléchargement.
     if (s.offlineAsk && !s.loading && !s.noData && s.screen == Screen.HOME && !explainLocation) {
-        OfflineMapDialog(onDismiss = vm::postponeOfflineMap, onChoose = vm::setOfflineMap)
+        MapChoiceDialog(s.mapRegions, onDismiss = vm::postponeOfflineMap, onChoose = vm::chooseMaps)
     }
     LaunchedEffect(Unit) {
         // Aucune demande au lancement : on utilise la position seulement si elle a déjà été accordée.
@@ -153,12 +155,27 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     BackHandler(enabled = s.screen != Screen.HOME) { vm.back() }
 
     when {
-        s.loading -> Splash { CircularProgressIndicator(color = Forest) }
+        s.loading -> Splash {
+            CircularProgressIndicator(color = Forest)
+            // Une ouverture ordinaire est finie avant : le message ne concerne que la préparation.
+            var slow by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2_000)
+                slow = true
+            }
+            if (slow) {
+                Text(
+                    "Préparation des horaires…\nCela peut prendre quelques secondes au premier démarrage.",
+                    fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+                )
+            }
+        }
         s.noData -> Splash {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(
-                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires d'Île-de-France et " +
-                    "des cinq régions voisines (environ 16 Mo). Ils seront ensuite mis à jour chaque semaine.",
+                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires des trains " +
+                    "(environ 1 Mo). Ceux de votre région (11 Mo en Île-de-France, 2 à 4 Mo ailleurs) s'ajouteront " +
+                    "dès qu'un trajet ou votre position y mène. Tout est ensuite mis à jour chaque semaine.",
                 fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(16.dp))
@@ -215,7 +232,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                     HomeOverlay(s, vm, askLocation, Modifier.align(Alignment.TopCenter))
                     Sheet(null) { HomeSheet(s, vm, askLocation) }
                 }
-                Screen.SEARCH -> SearchScreen(s, vm)
+                Screen.SEARCH -> SearchScreen(s, vm, askLocation)
                 Screen.RESULTS -> {
                     MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
                     Sheet(fraction, onResize = vm::setResultsExpanded) { ResultsSheet(s, vm) }
@@ -250,7 +267,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
 @Composable
 private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
     val last = s.dataLast ?: return
-    val today = java.time.LocalDate.now(io.github.chatcarbo.carbogo.PARIS)
+    val today = java.time.LocalDate.now(io.github.chatcarbo.carbogo.LOCAL_ZONE)
     if (last.isAfter(today)) return
     val expired = last.isBefore(today)
     Surface(
@@ -501,7 +518,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
                     Button(onClick = askLocation) { Text("Activer la localisation") }
                 }
             }
-            s.location == null -> item { Hint("Recherche de votre position…", Modifier.padding(vertical = 12.dp)) }
+            s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
             s.nearby.isEmpty() -> item { Hint("Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp)) }
             else -> items(s.nearby) { n ->
                 val line = s.lines[n.line]
@@ -526,6 +543,29 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
     }
 }
 
+/** Position pas encore connue : ce qui se passe, et quoi faire. */
+@Composable
+private fun NoLocation(issue: LocationIssue?, retry: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Hint(
+            when (issue) {
+                LocationIssue.OFF -> "La localisation est coupée dans les réglages du téléphone."
+                LocationIssue.GPS_ONLY -> "Recherche de votre position par GPS seul. Près d'une fenêtre ou dehors, cela peut prendre une à trois minutes."
+                LocationIssue.NOT_FOUND -> "Position introuvable. Réessayez dehors ou près d'une fenêtre."
+                null -> "Recherche de votre position…"
+            },
+        )
+        when (issue) {
+            LocationIssue.OFF -> TextButton(onClick = {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            }) { Text("Ouvrir les réglages", color = Forest) }
+            LocationIssue.NOT_FOUND -> TextButton(onClick = retry) { Text("Réessayer", color = Forest) }
+            else -> {}
+        }
+    }
+}
+
 @Composable
 private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
     val from = t.from?.let { vm.station(it)?.label } ?: PlannerViewModel.HERE_LABEL
@@ -544,7 +584,7 @@ private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
 // ------------------------------------------------------------------ recherche
 
 @Composable
-private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
+private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit) {
     var favDialog by remember { mutableStateOf<StationInfo?>(null) }
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
@@ -571,6 +611,9 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
+            if (s.error != null && !s.hasLocationPermission && (s.from == Endpoint.Here || s.to == Endpoint.Here)) {
+                TextButton(onClick = askLocation) { Text("Activer la localisation", color = Forest, fontWeight = FontWeight.SemiBold) }
+            }
             if (canSearch(fieldStatus(s.fromText, s.from?.let(::endpointName)), fieldStatus(s.toText, s.to?.let(::endpointName)))) {
                 Button(
                     onClick = vm::plan,
@@ -628,27 +671,15 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 if (s.suggestions.isEmpty()) {
                     items(s.places) { p -> PlaceRow(p, vm) }
                 }
+                if (s.regionStopsFirst) {
+                    regionStops(s, vm)
+                    if (s.suggestions.isNotEmpty()) item { Hint("Autres arrêts", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+                }
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->
-                    SuggestionRow(st, s.lines, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
+                    SuggestionRow(st, s.lines, s.navigoKnown, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
                     HorizontalDivider(color = Mist)
                 }
-                if (s.regionStops.isNotEmpty()) {
-                    item { Hint("Dans les régions voisines (horaires ajoutés si vous choisissez)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
-                    items(s.regionStops, key = { it.area }) { r ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.LocationOn, null, tint = Muted)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(r.label, fontWeight = FontWeight.SemiBold, color = Ink)
-                                Hint("Réseau ${r.network} · ${r.region}")
-                            }
-                        }
-                        HorizontalDivider(color = Mist)
-                    }
-                }
+                if (!s.regionStopsFirst) regionStops(s, vm)
                 if (s.addresses.isNotEmpty()) {
                     item { Hint("Adresses", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     items(s.addresses) { a ->
@@ -714,6 +745,26 @@ private fun EndpointField(label: String, text: String, chosenName: String?, focu
     }
 }
 
+/** Arrêts des régions pas encore installées, qui s'ajoutent quand on les choisit. */
+private fun LazyListScope.regionStops(s: PlannerState, vm: PlannerViewModel) {
+    if (s.regionStops.isEmpty()) return
+    item { Hint("Dans d'autres régions (horaires ajoutés si vous choisissez)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+    items(s.regionStops, key = { it.area }) { r ->
+        Row(
+            Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.LocationOn, null, tint = Muted)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(r.label, fontWeight = FontWeight.SemiBold, color = Ink)
+                Hint(if (r.network.isBlank()) r.region else "Réseau ${r.network} · ${r.region}")
+            }
+        }
+        HorizontalDivider(color = Mist)
+    }
+}
+
 @Composable
 private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
     Row(
@@ -732,7 +783,7 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
 }
 
 @Composable
-fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean, onStar: (() -> Unit)?, onClick: () -> Unit) {
+fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, starred: Boolean, onStar: (() -> Unit)?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.LocationOn, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
@@ -742,7 +793,7 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean,
                 badgeLines(st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }).take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
                 if (bus > 0) Hint("+ $bus bus")
-                if (!st.navigo) NavigoBadge()
+                if (navigo && !st.navigo) NavigoBadge()
             }
         }
         if (onStar != null) {
@@ -775,26 +826,9 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
     )
 }
 
-/** Premier lancement : la carte hors ligne, ce qu'elle révèle, et l'interrupteur juste à côté. */
-@Composable
-internal fun OfflineMapDialog(onDismiss: () -> Unit, onChoose: (Boolean) -> Unit) {
-    var on by remember { mutableStateOf(true) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Carte hors ligne") },
-        text = {
-            Column {
-                Text("La carte se télécharge autour de vous, de vos favoris et de vos trajets, pour s'afficher sans réseau.")
-                Spacer(Modifier.height(8.dp))
-                Text(MAP_NOTICE)
-                Spacer(Modifier.height(8.dp))
-                SwitchRow("Garder la carte autour de moi", on) { on = it }
-                Hint("Modifiable à tout moment dans Réglages, Carte hors ligne.")
-            }
-        },
-        confirmButton = { TextButton(onClick = { onChoose(on) }) { Text("Continuer") } },
-    )
-}
+/** Mesuré le 24/12 : de 11 Mo à Épernon à 33 Mo pour un trajet Meaux-Rambouillet, style et polices compris. */
+internal const val MAP_SIZE =
+    "En général 10 à 25 Mo à télécharger. La carte prend plus de place sur le téléphone, car elle y est décompressée."
 
 /** Ce que voit l'hébergeur de la carte (docs/CONFIDENTIALITE.md). */
 internal const val MAP_NOTICE =

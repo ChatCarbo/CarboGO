@@ -343,6 +343,12 @@ fn decompress(
 
 /// Décompresse un paquet `.zst` vers `dst`, de façon atomique, avec le plafond
 /// local `MAX_DECOMPRESSED` (voir `decompress_zstd_checked`).
+/// La saisie désigne-t-elle cet arrêt, par le début de son nom ou par sa ville ?
+#[uniffi::export]
+pub fn names_stop(query: String, name: String, city: String) -> bool {
+    carbogo_core::names_stop(&query, &name, &city)
+}
+
 #[uniffi::export]
 pub fn decompress_zstd(src: String, dst: String) -> Result<(), CarboError> {
     decompress(&src, &dst, MAX_DECOMPRESSED, None)
@@ -404,6 +410,7 @@ pub struct RegionStopInfo {
     pub pack: String,
     pub area: String,
     pub name: String,
+    pub city: String,
     /// « Rouen · Théâtre des Arts ».
     pub label: String,
     pub network: String,
@@ -445,6 +452,7 @@ impl StopIndex {
                 area: s.area,
                 label: carbogo_core::cities::label(&s.name, &s.city),
                 name: s.name,
+                city: s.city,
                 network: s.network,
                 lat: s.lat,
                 lon: s.lon,

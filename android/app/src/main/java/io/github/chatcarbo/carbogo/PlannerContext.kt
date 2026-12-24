@@ -11,7 +11,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /** Minute de la journée, à Paris. */
-fun minuteOfDay(): Int = LocalTime.now(PARIS).let { it.hour * 60 + it.minute }
+fun minuteOfDay(): Int = LocalTime.now(LOCAL_ZONE).let { it.hour * 60 + it.minute }
 
 /**
  * Ce que partagent les parties de [PlannerViewModel] : l'état affiché, les réglages, le moteur
@@ -53,6 +53,11 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
     val live = LivePart(this)
     val records = RecordsPart(this)
 
+    /** L'app passe à l'heure du lieu de départ. */
+    fun departFrom(p: GeoPoint) {
+        if (Territory.follow(p)) prefs.zone = Territory.zone.id
+    }
+
     fun station(idx: UInt?): StationInfo? {
         idx ?: return null
         return stationCache[idx] ?: core?.station(idx)?.also { stationCache[idx] = it }
@@ -80,6 +85,8 @@ internal abstract class PlannerPart(private val ctx: PlannerContext) {
 
     protected fun station(idx: UInt?): StationInfo? = ctx.station(idx)
 
+    protected fun departFrom(p: GeoPoint) = ctx.departFrom(p)
+
     protected fun open(screen: Screen) = state.update { it.copy(screen = screen) }
 
     protected fun endpointLabel(e: Endpoint?, station: UInt?): String = when (e) {
@@ -88,7 +95,7 @@ internal abstract class PlannerPart(private val ctx: PlannerContext) {
         else -> station(station)?.label ?: HERE_LABEL
     }
 
-    protected fun today(): UInt = LocalDate.now(PARIS).toEpochDay().toUInt()
+    protected fun today(): UInt = LocalDate.now(LOCAL_ZONE).toEpochDay().toUInt()
 
     protected fun nowMinutes(): Int = minuteOfDay()
 }

@@ -300,11 +300,25 @@ pub struct Gtfs {
     pub diagnostics: Diagnostics,
 }
 
+/// La métropole et ses abords, puis l'outre-mer : sud, nord, ouest, est.
+const SERVED: [(f64, f64, f64, f64); 5] = [
+    (41.0, 52.0, -6.0, 10.0),
+    // Guadeloupe et Martinique.
+    (14.3, 16.6, -61.9, -60.7),
+    (2.0, 6.0, -54.7, -51.5),
+    // La Réunion, Mayotte.
+    (-21.5, -20.8, 55.1, 55.9),
+    (-13.1, -12.5, 44.9, 45.4),
+];
+
 /// Position d'un arrêt d'un réseau régional. Certains producteurs inversent latitude et
 /// longitude (Berck), ou placent un arrêt au Sahara (Toul) : on rétablit ou on écarte.
 fn regional_coords(lat: f64, lon: f64) -> (f64, f64) {
-    // La métropole et ses abords.
-    let near = |la: f64, lo: f64| (41.0..=52.0).contains(&la) && (-6.0..=10.0).contains(&lo);
+    let near = |la: f64, lo: f64| {
+        SERVED
+            .iter()
+            .any(|&(s, n, w, e)| (s..=n).contains(&la) && (w..=e).contains(&lo))
+    };
     if near(lat, lon) {
         (lat, lon)
     } else if near(lon, lat) {
@@ -394,13 +408,7 @@ impl Gtfs {
                 if rid.is_empty() {
                     bail!("route_id vide");
                 }
-                if route_ids
-                    .insert(rid.to_string(), g.routes.len() as u32)
-                    .is_some()
-                {
-                    bail!("route_id en double : {rid}");
-                }
-                g.routes.push(Route {
+                let route = Route {
                     id: r.s(id).to_string(),
                     agency_id: r.os(ag).to_string(),
                     short_name: r.os(sn).to_string(),
@@ -411,7 +419,23 @@ impl Gtfs {
                     sort_order: r.os(so).parse().ok(),
                     source,
                     ..Default::default()
-                });
+                };
+                if let Some(&first) = route_ids.get(rid) {
+                    // Un réseau de région peut décrire deux fois la même ligne (Vitobus, à
+                    // Vitré) : on garde le numéro que lisent les voyageurs, pas l'identifiant.
+                    let first: &mut Route = &mut g.routes[first as usize];
+                    let same = (&first.agency_id, first.route_type)
+                        == (&route.agency_id, route.route_type);
+                    if source != SourceKind::Regional || !same {
+                        bail!("route_id en double : {rid}");
+                    }
+                    if first.short_name == rid {
+                        *first = route;
+                    }
+                    return Ok(());
+                }
+                route_ids.insert(rid.to_string(), g.routes.len() as u32);
+                g.routes.push(route);
                 Ok(())
             })?;
         }

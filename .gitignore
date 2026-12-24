@@ -9,3 +9,4 @@
 *.jks
 /gtfs-cache
 /android/.kotlin/
+/crates/carbogo-builder/tcl/

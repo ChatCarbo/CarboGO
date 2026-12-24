@@ -38,17 +38,18 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val factors = c.co2Factors()
             search.co2Factors = factors
             // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
-            ledger.unlockNew(LocalDate.now(PARIS))
+            ledger.unlockNew(LocalDate.now(LOCAL_ZONE))
             state.update {
                 it.copy(
                     loading = false,
                     noData = false,
                     lines = lines,
                     dataVersion = version,
-                    navigoKnown = c.navigoKnown(),
+                    // Sans l'Île-de-France, le forfait Navigo ne concerne aucun trajet.
+                    navigoKnown = c.navigoKnown() && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
                     crowdPeriod = c.crowdPeriod(),
-                    dataStart = manifest?.base?.firstDay,
-                    dataLast = manifest?.base?.lastDay,
+                    dataStart = manifest?.calendar?.firstDay,
+                    dataLast = manifest?.calendar?.lastDay,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
@@ -58,7 +59,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     avoidStations = prefs.avoidStations,
                     places = prefs.places,
                     trips = prefs.trips,
-                    co2 = ledger.stats(LocalDate.now(PARIS)),
+                    co2 = ledger.stats(LocalDate.now(LOCAL_ZONE)),
                     fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
                 )
             }
@@ -79,13 +80,13 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (dataJob?.isActive == true || core == null) return
         val now = System.currentTimeMillis()
         if (!force && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
-            if (CarboData.hasUpdate(app)) onDataReady()
+            scope.launch { if (withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) onDataReady() }
             return
         }
         dataJob = scope.launch {
             state.update { it.copy(dataBusy = true, dataNote = if (force) "Vérification…" else it.dataNote) }
             val last = state.value.dataLast
-            val expiring = last == null || !last.isAfter(LocalDate.now(PARIS).plusDays(2))
+            val expiring = last == null || !last.isAfter(LocalDate.now(LOCAL_ZONE).plusDays(2))
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
             val note = when (outcome) {
@@ -110,7 +111,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             state.update { it.copy(dataBusy = true, dataNote = null) }
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true) }
             val ready = outcome is DataUpdater.Outcome.Ready
-            // L'Île-de-France vient en premier : si une région a manqué, l'app sert déjà, et le
+            // Les trains viennent en premier : si une région a manqué, l'app sert déjà, et le
             // reste se télécharge au lancement suivant (la vérification n'est pas notée faite).
             if (ready || withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) {
                 if (ready) prefs.dataCheckedAt = System.currentTimeMillis()

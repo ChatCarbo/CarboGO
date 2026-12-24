@@ -132,6 +132,9 @@ Puis :
 « Arriver à » cherche le départ le plus tardif qui arrive à l'heure (`suggest_arrive_by`),
 par une recherche inversée depuis l'heure voulue, sans remonter à la veille de la date demandée.
 
+Sans aucun trajet à l'heure demandée (le soir, par exemple), l'app cherche dans les trois jours
+suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
+
 ### Conventions de calcul (audit de décembre 2026)
 
 - Heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le haut,
@@ -204,7 +207,7 @@ Vélib.
 | Vélib | marche jusqu'à une station de départ, vélo à 12 km/h, marche depuis la station d'arrivée |
 | Mixte | vélo ou marche jusqu'à une gare, puis transports ; au plus **30 min** de vélo et de marche en tout (correspondances à pied entre deux gares comprises, pas les changements de quai) ; 2 min comptées pour garer le vélo ; au plus 4 propositions, une par suite de lignes et par mode d'accès |
 
-**Vélib** : au plus 8 stations à moins de 800 m de chaque bout ; au départ une station
+**Vélib** (et Vélo'v à Lyon, V2.5, seulement si les deux bouts du trajet sont dans la ville) : au plus 8 stations à moins de 800 m de chaque bout ; au départ une station
 qui loue et a au moins un vélo (mécanique ou électrique), à l'arrivée une station qui
 accepte les retours et a au moins une place. Conventions annoncées comme telles : 1 min
 pour prendre le vélo, 1 min pour le rendre, 3 min de plus si la station n'a qu'un vélo
@@ -287,7 +290,8 @@ thermique, calculé hors ligne.
 |---|---|
 | Voiture thermique (référence) | 142 |
 | Bus | 122 (valeur « bus thermique », prudente) |
-| RER, Transilien, TER | 9,78 |
+| RER, Transilien | 9,78 |
+| TER | 27,69 |
 | Métro | 4,44 |
 | Tramway, tram-train, câble | 4,28 |
 | Vélib électrique | 11 |
@@ -417,12 +421,19 @@ précédent n'est pas publié.
   (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
   manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
   la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
+- **Régions entières** (V2.5) : au premier lancement ou dans les réglages, on peut aussi
+  cocher des régions. Leur carte se télécharge en Wi-Fi seulement, hors du plafond de 150 Mo,
+  et reprend où elle en était après une coupure ; leurs horaires s'ajoutent en même temps.
+  Retirer une région rend la place de sa carte et laisse ses horaires. Les carrés de chaque
+  région sont dans `assets/regions-carte.json`, écrit par `.github/scripts/regions-carte.py`.
 - **Construction** : la routine **Carte** (le 1er du mois) produit avec Planetiler,
-  depuis les extraits OpenStreetMap de Geofabrik (Île-de-France et cinq régions voisines
-  entières), des tuiles au format MLT et au schéma OpenMapTiles. `decouper-carte.py` les
+  depuis les extraits OpenStreetMap de Geofabrik (France métropolitaine), des tuiles au format MLT et au schéma OpenMapTiles. `decouper-carte.py` les
   range en morceaux compressés en Zstandard : une vue d'ensemble (zooms 0 à 8), des carrés
-  d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zooms 13 et 14). Release
-  `carte-auto-v1` ; la construction échoue si une des villes de contrôle manque.
+  d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zoom 13). `ReunirZooms.java` met dans le
+  zoom 13 tout le contenu du zoom 14, que MapLibre agrandit, et réunit les bâtiments en blocs
+  à plat, sans hauteur ; les rues gardent leur tracé. Release `carte-auto-v2`, en plusieurs
+  fichiers car GitHub les limite à 2 Gio : le premier garde les six régions que lit la V2 ;
+  la construction échoue si une des villes de contrôle manque.
 - **Sur le téléphone** : chaque morceau, demandé par plage d'octets, est vérifié (SHA-256),
   décompressé une fois, et ses tuiles sont rangées en gzip dans une base MBTiles que
   MapLibre lit directement : la compression forte ne ralentit pas l'affichage.
@@ -484,7 +495,7 @@ de front (4 fils au plus) et « Arriver à » n'explore plus ce qui arrive aprè
 
 Cargo compile le cœur Rust en bibliothèques `.so` (via `cargo-ndk`), Gradle génère les
 liaisons Kotlin UniFFI, embarque le paquet de données de `out/` et assemble un APK par
-ABI (arm64-v8a, armeabi-v7a, x86_64). Outils : Rust et ses cibles Android, `cargo-ndk`,
+ABI, arm64-v8a et armeabi-v7a (x86_64 ne sert qu'aux émulateurs de la CI). Outils : Rust et ses cibles Android, `cargo-ndk`,
 JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 [guide de développement](DEVELOPPEMENT.md#app-android).
 
@@ -496,7 +507,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires de la V1 chaque lundi (release `donnees-v2`) |
 | `paquets.yml` | paquets régionaux de la V2 : vérifiés sur les pull requests, publiés chaque lundi depuis `main` (release `donnees-v3`) |
-| `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v1` pour la V2) |
+| `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v2` pour la V2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
 La release signée (clé hors du dépôt) et la publication F-Droid sont à l'étape 10 ; le
@@ -539,5 +550,6 @@ conditions réelles, puis la diffusion.
 - ADEME : Base Empreinte et équivalents, via Impact CO₂ (Licence Ouverte).
 - Géoplateforme IGN : géocodage et itinéraire piéton.
 - Vélib Métropole : flux GBFS public (ODbL).
+- Vélo'v, Métropole de Lyon et JCDecaux : flux GBFS public (Licence Ouverte 2.0).
 - OpenStreetMap (ODbL), OpenMapTiles (CC-BY 4.0), OpenFreeMap (style Liberty).
 - GIEC AR6 / GHG Protocol (août 2024) : PRG100 du méthane.

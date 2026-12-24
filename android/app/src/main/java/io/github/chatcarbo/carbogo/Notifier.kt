@@ -87,15 +87,15 @@ object Notifier {
             am.cancel(pi)
             return
         }
-        val at = LocalDateTime.of(LocalDate.now(PARIS), LocalTime.of(prefs.eveningHour, 0))
-        if (!at.isAfter(LocalDateTime.now(PARIS))) return
+        val at = LocalDateTime.of(LocalDate.now(LOCAL_ZONE), LocalTime.of(prefs.eveningHour, 0))
+        if (!at.isAfter(LocalDateTime.now(LOCAL_ZONE))) return
         // Alarme inexacte : quelques minutes de retard ne gênent pas, et aucune permission n'est requise.
-        am.set(AlarmManager.RTC, at.atZone(PARIS).toInstant().toEpochMilli(), pi)
+        am.set(AlarmManager.RTC, at.atZone(LOCAL_ZONE).toInstant().toEpochMilli(), pi)
     }
 
     /** Texte du bilan du soir, en kg ou en litres de prout selon le réglage. */
     fun eveningText(context: Context): String? {
-        val day = Co2Ledger(context).day(LocalDate.now(PARIS))
+        val day = Co2Ledger(context).day(LocalDate.now(LOCAL_ZONE))
         if (day.trips.isEmpty()) return null
         return if (Prefs(context).cowUnit) {
             "Aujourd'hui : ${formatPets(day.savedG)} évités. En voiture, la vache en aurait lâché ${formatLitres(day.carG)}."

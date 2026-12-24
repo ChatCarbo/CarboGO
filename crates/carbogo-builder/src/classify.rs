@@ -29,11 +29,12 @@ pub fn sncf_product(stop_id: &str) -> Option<&str> {
 
 /// Mode d'un produit SNCF, ou `None` s'il n'entre pas dans les paquets : trains à
 /// réservation autres que les TGV (ICE, Lyria, trains de nuit, et « Train », nom des
-/// OUIGO classiques), cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
+/// OUIGO classiques) et cars à réservation.
 /// Un produit inconnu est écarté, et le rapport le liste.
 pub fn sncf_mode(product: &str) -> Option<Mode> {
     match product {
-        "Train TER" | "Navette" => Some(Mode::Ter),
+        // Nantes - Châteaubriant, Mulhouse - Thann et Sarreguemines - Sarrebruck.
+        "Train TER" | "Navette" | "TramTrain" => Some(Mode::Ter),
         "INTERCITES" => Some(Mode::Intercites),
         "Car TER" => Some(Mode::Autocar),
         // L'app ne les propose que si le voyageur le demande.
@@ -53,7 +54,11 @@ pub enum SchoolHint {
 }
 
 pub fn school_hint(short_name: &str, long_name: &str) -> Option<SchoolHint> {
-    const PLACES: [&str; 5] = ["college", "lycee", "ecole", "ecoles", "cfa"];
+    const PLACES: [&str; 7] = [
+        "college", "colleges", "lycee", "lycees", "ecole", "ecoles", "cfa",
+    ];
+    // Regroupements d'écoles de village, et abréviations de « scolaire ».
+    const CIRCUITS: [&str; 5] = ["renfort", "renforts", "rpi", "sirp", "sco"];
     // « Groupe scolaire », « cité scolaire », « pôle d'échanges scolaires » : des lieux.
     const PLACE_PREFIXES: [&str; 5] = ["groupe", "groupes", "cite", "echange", "echanges"];
     let mut hint = None;
@@ -65,7 +70,7 @@ pub fn school_hint(short_name: &str, long_name: &str) -> Option<SchoolHint> {
                 "scolaire" | "scolaires" if !PLACE_PREFIXES.contains(&before) => {
                     return Some(SchoolHint::Circuit);
                 }
-                "renfort" | "renforts" => return Some(SchoolHint::Circuit),
+                w if CIRCUITS.contains(&w) => return Some(SchoolHint::Circuit),
                 "scolaire" | "scolaires" => hint = Some(SchoolHint::Place),
                 w if PLACES.contains(&w) => hint = Some(SchoolHint::Place),
                 _ => {}
@@ -290,6 +295,8 @@ mod tests {
         assert_eq!(hint("Dreux - Chartres"), None);
         assert_eq!(hint("Navette Coralys - MONTARGIS Office du Tourisme"), None);
         assert_eq!(school_hint("A scolaire", ""), Some(SchoolHint::Circuit));
+        assert_eq!(hint("RPI Arandon-Passins"), Some(SchoolHint::Circuit));
+        assert_eq!(hint("Guérande - Collèges"), Some(SchoolHint::Place));
     }
 
     #[test]

@@ -87,7 +87,7 @@ class WalkRouter(cacheDir: File) {
             if (wait > 0) Thread.sleep(wait)
             lastCall = System.currentTimeMillis()
             val conn = try {
-                URL(url).openConnection() as HttpURLConnection
+                open(url)
             } catch (e: Exception) {
                 return Result.Failed
             }
@@ -195,6 +195,9 @@ class WalkRouter(cacheDir: File) {
     }
 
     companion object {
+        /** Remplacé dans les tests, qui n'ont pas de réseau. */
+        internal var open: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection }
+
         private const val ENDPOINT = "https://data.geopf.fr/navigation/itineraire"
         const val MAX_CACHED = 200
 

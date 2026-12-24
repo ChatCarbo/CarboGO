@@ -12,7 +12,8 @@
 
 ### Principes directeurs
 * **Un seul dépôt, une seule application** : pas de forks par région. Le cœur Rust (`carbogo-raptor`, `carbogo-builder`) et l'application Android restent uniques.
-* **Toutes les régions d'office** (décision du 24/12/2026) : l'Île-de-France, les trains du Bassin et les cars des 5 régions limitrophes sont toujours installés, sans réglage. Ils restent des paquets séparés, pour les licences et pour isoler les pannes.
+* **Île-de-France facultative** (V2.5, décision du 24/12/2026) : seuls les trains sont toujours installés. L'Île-de-France devient une région comme les autres, ajoutée au premier besoin ; une fois là, elle reste en tête de la fusion (ses noms, ses numéros et le forfait Navigo font foi). Un téléphone qui passe de la V1 ou de la V2 à la V2.5 la garde. Ce point remplace le suivant.
+* **Toutes les régions d'office** (V2, décision du 24/12/2026) : l'Île-de-France, les trains du Bassin et les cars des 5 régions limitrophes sont toujours installés, sans réglage. Ils restent des paquets séparés, pour les licences et pour isoler les pannes.
 * **Un train n'existe qu'une fois** : tous les trains (TER, Intercités) viennent d'un seul flux, le GTFS national SNCF. Les paquets régionaux ne contiennent que les cars et les bus.
 * **Source unique Open Data** : tous les flux sont pris dans l'archive de `transport.data.gouv.fr` (fichier déjà validé, versions précédentes conservées).
 * **Isolation des pannes en CI** : si le GTFS d'une région est temporairement cassé ou mal formé lors du build hebdomadaire, il ne doit pas bloquer la publication des autres paquets.
@@ -34,6 +35,24 @@ L'audit du 19/12/2026 a vérifié chaque flux sur transport.data.gouv.fr et mesu
 | `fr-bfc` | **Bourgogne-Franche-Comté** : cars Mobigo et tous les réseaux urbains | Mobigo régional + un flux par réseau | 1,6 Mo |
 | `fr-ges` | **Grand Est** : cars Fluo et tous les réseaux urbains | Fluo régional + un flux par réseau | 3,8 Mo |
 
+**V2.5, toute la France métropolitaine** (24/12/2026). `fr-trains` couvre tout le pays, trams-trains de Nantes et de Mulhouse compris. Huit paquets s'ajoutent, sept régions et Lyon, mesurés sur 28 jours :
+
+| ID paquet | Contenu | Taille mesurée |
+| :--- | :--- | :--- |
+| `fr-trains` | **Trains de toute la France** : TER, Intercités, TGV, trams-trains | 1,2 Mo |
+| `fr-pdl` | **Pays de la Loire** : cars Aléop et 16 réseaux urbains, dont Naolib (Nantes) | 2,3 Mo |
+| `fr-bre` | **Bretagne** : cars BreizhGo et 24 réseaux urbains, dont STAR (Rennes) | 2,4 Mo |
+| `fr-naq` | **Nouvelle-Aquitaine** : cars de la Région et une quarantaine de réseaux, dont TBM (Bordeaux) | 3,8 Mo |
+| `fr-occ` | **Occitanie** : cars liO et une trentaine de réseaux, dont Tisséo (Toulouse) et TaM (Montpellier) | 3,8 Mo |
+| `fr-ara` | **Auvergne-Rhône-Alpes** : Cars Région et une soixantaine de réseaux, dont TAG (Grenoble), sans Lyon | 4,6 Mo |
+| `fr-paca` | **Provence-Alpes-Côte d'Azur** : ZOU ! et une trentaine de réseaux, dont Marseille et Nice | 4,9 Mo |
+| `fr-cor` | **Corse** : cars, Bastia, Ajaccio ; sans les trains | 0,1 Mo |
+| `fr-lyon` | **Lyon et le Rhône** : TCL, à part à cause de la Licence Mobilités ; compte Grand Lyon requis (secrets GitHub) | 1,5 Mo (14 jours) |
+
+**Outre-mer** : cinq paquets, `fr-reu` (0,9 Mo), `fr-mtq` (0,6), `fr-glp` (0,3), `fr-guf` (0,1) et `fr-myt` (moins de 0,1). Les horaires sont en heure locale : l'app passe à l'heure du lieu de départ (`Territory.kt`). Pas encore de carte hors ligne ni de temps réel outre-mer.
+
+Écartés, avec la raison en commentaire dans `regions.toml` : bateaux de Martinique, téléphérique Papang (un rythme, pas d'horaires), trains de Corse (fichier arrêté au 9 mars 2026, vérifié chaque lundi), C'Bus à Châteaubriant (licence absente), bateaux, navettes d'été et flux périmés. La ligne Marseille – Toulon – Nice, qui n'est pas dans le flux SNCF, vient du flux ZOU !.
+
 Tailles des paquets de région : 28 jours à partir du 24/12/2026, mesurées le 23/12/2026. La liste exacte des réseaux est dans `crates/carbogo-builder/regions.toml`.
 
 Règles de choix des flux :
@@ -44,7 +63,7 @@ Règles de choix des flux :
 
 Flux écartés :
 * **Flux TER régionaux** (Hauts-de-France, agrégats Normandie et Grand Est) : ils doublent le GTFS national SNCF.
-* **TGV** : réservation obligatoire, ils sont exclus de `fr-trains`. De même les OUIGO (classiques compris), ICE, Lyria, Intercités de nuit, cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
+* **TGV** : réservation obligatoire, ils sont exclus de `fr-trains`. De même les OUIGO (classiques compris), ICE, Lyria, Intercités de nuit, cars à réservation. Les trams-trains de Nantes et d'Alsace-Moselle, écartés en V2, sont gardés depuis la V2.5.
 * Les Intercités de jour sont gardés, mais Paris – Clermont et Paris – Limoges – Toulouse sont à réservation obligatoire ([SNCF Connect](https://www.sncf-connect.com/intercites)) : leurs lignes portent `reservation = 1`, que l'app devra afficher.
 
 Points à surveiller (23/12/2026) :
@@ -159,7 +178,7 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 * **Régions** : aucun réglage, tout est installé. La liste à cocher des premiers essais a été retirée le 24/12/2026.
 * **Badge tarifaire** : adapter la logique du badge « Hors forfait Navigo » pour afficher le nom du réseau régional concerné (*Rémi*, *Nomad*, *Mobigo*, *Fluo*, *TER*).
 * **Calcul CO₂** : ajouter les facteurs ADEME manquants dans `network.sqlite`, notamment *Autocar interurbain thermique* et *TER* distinct du Transilien.
-* **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Depuis le 24/12/2026, plus de carte à choisir : l'app garde seule les morceaux autour de la position, des trajets et des favoris (release `carte-auto-v1`, voir la spécification, « Carte »).
+* **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Depuis le 24/12/2026, plus de carte à choisir : l'app garde seule les morceaux autour de la position, des trajets et des favoris (release `carte-auto-v2`, voir la spécification, « Carte »).
 
 ---
 
@@ -170,6 +189,6 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 3. **`carbogo-builder`** (✅ écrit le 23/12/2026 pour `fr-idfm`, `fr-trains` et `fr-cvl` ; publication prête dans `paquets.yml`, active seulement une fois la V2 dans `main`) : `regions.toml`, téléchargement depuis l'archive transport.data.gouv.fr, classification TER / Intercités / Autocar, paquets `network-<id>.sqlite` et `timetable-<id>.bin`, job CI unique avec repli et alerte.
 4. **Jonctions et dédoublonnage** (✅ écrit le 23/12/2026) : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
 5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
-6. **Interface Android** (✅ première version le 23/12/2026) : nom du réseau et réservation sur chaque étape, facteurs CO₂. Carte hors ligne automatique autour de la position et des trajets. Depuis le 24/12/2026 : aucun réglage. L'Île-de-France et les trains sont toujours installés ; une région s'ajoute seule dès qu'un trajet, un favori ou la position mène à moins de 2 km d'un de ses arrêts, et reste ensuite. La liste des arrêts de chaque région (`files.stops` du manifeste, environ 0,8 Mo en tout) est toujours sur le téléphone : elle dit quelle région installer et complète la recherche. L'APK publié embarque l'Île-de-France, les trains et ces listes ; la version F-Droid les télécharge au premier lancement ; l'APK d'essai embarque tout.
+6. **Interface Android** (✅ première version le 23/12/2026) : nom du réseau et réservation sur chaque étape, facteurs CO₂. Carte hors ligne automatique autour de la position et des trajets. Depuis le 24/12/2026 : aucun réglage. L'Île-de-France et les trains sont toujours installés ; une région s'ajoute seule dès qu'un trajet, un favori ou la position mène à moins de 2 km d'un de ses arrêts, et reste ensuite. La liste des arrêts de chaque région (`files.stops` du manifeste, environ 0,8 Mo en tout) est toujours sur le téléphone : elle dit quelle région installer et complète la recherche. Depuis la V2.5, l'Île-de-France s'ajoute de la même façon (sa liste est dans le champ `stops` du paquet, que la V2 ignore). L'APK publié embarque l'Île-de-France, les trains et ces listes ; la version F-Droid les télécharge au premier lancement ; l'APK d'essai embarque tout.
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` dans le premier APK de test, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges` (✅ paquets écrits le 23/12/2026, en test interne).
 8. **V2.1** (✅ écrite le 24/12/2026, en test) : temps réel GTFS-RT via le relais.

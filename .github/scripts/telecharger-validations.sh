@@ -19,7 +19,7 @@ defaut() {
   iconv -f UTF-8 -t UTF-8 "$1" > /dev/null 2>&1 || { echo "texte coupé ou illisible"; return; }
   local lues annoncees
   lues=$(wc -l < "$1")
-  annoncees=$(curl -fsSL --retry 3 "$base/$2/records?limit=1" | jq -r '.total_count // empty' 2> /dev/null)
+  annoncees=$(curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1 --speed-time 300 "$base/$2/records?limit=1" | jq -r '.total_count // empty' 2> /dev/null)
   if [[ "$annoncees" =~ ^[0-9]+$ ]]; then
     # 1 % de marge : le jeu peut être mis à jour entre les deux appels.
     [ "$lues" -ge $((annoncees * 99 / 100)) ] || echo "$lues lignes sur $annoncees"
@@ -35,7 +35,7 @@ for t in 1er 2eme 3eme 4eme; do
              "validations-reseau-ferre-profils-horaires-par-jour-type-$t-trimestre"; do
     f="$dir/$jeu.csv"
     for ((n = 1; n <= essais; n++)); do
-      if curl -fsSL --retry 3 -o "$f" "$base/$jeu/exports/csv?delimiter=%3B"; then
+      if curl -fsSL --retry 3 --connect-timeout 30 --speed-limit 1 --speed-time 300 -o "$f" "$base/$jeu/exports/csv?delimiter=%3B"; then
         pb=$(defaut "$f" "$jeu")
       else
         pb="téléchargement impossible"

@@ -68,7 +68,7 @@ data class Traffic(
     /** Perturbations en cours sur une ligne, les plus graves d'abord (info seule exclue). */
     fun active(
         lineId: String,
-        now: ZonedDateTime = ZonedDateTime.now(PARIS),
+        now: ZonedDateTime = ZonedDateTime.now(LOCAL_ZONE),
         includeInfo: Boolean = false,
     ): List<Pair<Disruption, LineImpact>> {
         val stamp = now.format(STAMP)
@@ -190,7 +190,7 @@ object PrimParse {
 
     fun bulkDisruptions(
         json: JSONObject,
-        now: ZonedDateTime = ZonedDateTime.now(PARIS),
+        now: ZonedDateTime = ZonedDateTime.now(LOCAL_ZONE),
         updatedMs: Long = System.currentTimeMillis(),
     ): Traffic {
         val stamp = now.format(Traffic.STAMP)

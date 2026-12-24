@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Disruption
 import io.github.chatcarbo.carbogo.LiveMatch
 import io.github.chatcarbo.carbogo.Outage
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.RegionalLive
@@ -81,7 +81,7 @@ data class LegLive(val match: Visit?, val next: List<Visit>)
 
 private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
 
-fun clock(epochS: Long): String = Instant.ofEpochSecond(epochS).atZone(PARIS).format(HM)
+fun clock(epochS: Long): String = Instant.ofEpochSecond(epochS).atZone(LOCAL_ZONE).format(HM)
 
 /** [terminus] : nom du terminus de l'étape, pour écarter un train de sens inverse (C39). */
 fun legLive(leg: LegInfo, s: PlannerState, terminus: String?): LegLive? {
@@ -90,7 +90,7 @@ fun legLive(leg: LegInfo, s: PlannerState, terminus: String?): LegLive? {
     val lineId = leg.line?.let { s.lines[it]?.id } ?: return null
     val visits = s.live[station]?.visits?.filter { it.line == lineId } ?: return null
     if (visits.isEmpty()) return null
-    val planned = LocalDate.now(PARIS).atStartOfDay(PARIS).plusMinutes(leg.depart.toLong()).toEpochSecond()
+    val planned = LocalDate.now(LOCAL_ZONE).atStartOfDay(LOCAL_ZONE).plusMinutes(leg.depart.toLong()).toEpochSecond()
     val match = LiveMatch.match(visits, lineId, planned, terminus, leg.tripId)
     val now = System.currentTimeMillis() / 1000
     return LegLive(match, visits.filter { !it.cancelled && it.expectedS >= now - 30 }.take(3))

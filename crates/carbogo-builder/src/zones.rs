@@ -2,7 +2,8 @@
 //!
 //! `departements.json` vient d'Admin Express (IGN, édition 2018, Licence Ouverte) par
 //! france-geojson, simplifié à environ 400 m : bien assez pour décider si un train
-//! dessert une région. Il ne contient que les départements du Grand Bassin Parisien.
+//! dessert une région. Il contient les 96 départements de métropole et les cinq
+//! d'outre-mer.
 
 use crate::classify::sncf_product;
 use crate::gtfs::Gtfs;
@@ -86,12 +87,15 @@ mod tests {
     #[test]
     fn villes() {
         for (code, lat, lon) in [
-            ("28", 48.4477, 1.4811), // Chartres
-            ("75", 48.8412, 2.3206), // Montparnasse
-            ("45", 47.9078, 1.9044), // Orléans
-            ("89", 48.1953, 3.2690), // Sens
-            ("60", 49.4263, 2.0881), // Beauvais
-            ("67", 48.5850, 7.7345), // Strasbourg
+            ("28", 48.4477, 1.4811),  // Chartres
+            ("75", 48.8412, 2.3206),  // Montparnasse
+            ("45", 47.9078, 1.9044),  // Orléans
+            ("89", 48.1953, 3.2690),  // Sens
+            ("60", 49.4263, 2.0881),  // Beauvais
+            ("67", 48.5850, 7.7345),  // Strasbourg
+            ("69", 45.7606, 4.8594),  // Lyon
+            ("44", 47.2173, -1.5420), // Nantes
+            ("2A", 41.9192, 8.7386),  // Ajaccio
         ] {
             let found: Vec<&String> = departments()
                 .iter()
@@ -102,8 +106,8 @@ mod tests {
         }
         assert!(in_ile_de_france(48.6430, 1.8280)); // Rambouillet
         assert!(!in_ile_de_france(48.4477, 1.4811));
-        // Lyon et Nantes sont hors du Bassin.
-        for (lat, lon) in [(45.7606, 4.8594), (47.2173, -1.5420)] {
+        // Kehl et Genève sont hors de France.
+        for (lat, lon) in [(48.5767, 7.8150), (46.2044, 6.1432)] {
             assert!(!departments().values().any(|d| d.contains(lat, lon)));
         }
     }

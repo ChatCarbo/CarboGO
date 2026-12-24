@@ -39,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
@@ -75,7 +75,7 @@ private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
     when {
         s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
         next != null -> {
-            val today = java.time.LocalDate.now(PARIS)
+            val today = java.time.LocalDate.now(LOCAL_ZONE)
             val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
             val arriveDay = if (next.arriveDayOffset == next.dayOffset) "" else " (" + dayLabel(next.arriveDayOffset, today.plusDays(next.arriveDayOffset.toLong())).lowercase() + ")"
             Hint(
@@ -111,18 +111,18 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val shown = s.minutes ?: vm.nowMinutes()
-        val day = java.time.LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        val day = java.time.LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong())
         val custom = s.minutes != null || s.dayOffset > 0
         val label = dayLabel(s.dayOffset, day) + " · " + if (s.minutes == null) "Maintenant" else formatTime(shown.toUInt())
         Surface(
             onClick = {
                 // L'heure, puis le jour ; on part de l'heure du moment, calculée au toucher.
                 val start = PlannerViewModel.pickerStart(s.minutes, s.dayOffset, vm.nowMinutes())
-                val today = java.time.LocalDate.now(PARIS)
+                val today = java.time.LocalDate.now(LOCAL_ZONE)
                 val shownDay = today.plusDays(s.dayOffset.toLong())
                 TimePickerDialog(context, { _, h, m ->
                     DatePickerDialog(context, { _, y, mo, d ->
-                        val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(PARIS), java.time.LocalDate.of(y, mo + 1, d)).toInt()
+                        val offset = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(LOCAL_ZONE), java.time.LocalDate.of(y, mo + 1, d)).toInt()
                         vm.setWhen(offset, h * 60 + m)
                     }, shownDay.year, shownDay.monthValue - 1, shownDay.dayOfMonth).apply {
                         val zone = java.time.ZoneId.systemDefault()
@@ -164,7 +164,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
             SortMode.RAPIDE -> "Le temps de trajet le plus court, parmi les départs des $RAPID_WINDOW_MIN prochaines minutes. La feuille signale le trajet qui émet le moins de CO₂." +
                 if (tabs.confort.isEmpty() && s.plans.size > 1) " Aucun trajet plus confortable que le plus rapide." else ""
             SortMode.CONFORT -> "Moins de correspondances ou de marche que le plus rapide."
-            SortMode.ECOLO -> "À pied, à vélo, en Vélib, ou à vélo ou à pied jusqu'aux transports ($SOBER_MAX_MIN min au plus)."
+            SortMode.ECOLO -> "À pied, à vélo, en Vélib ou Vélo'v, ou à vélo ou à pied jusqu'aux transports ($SOBER_MAX_MIN min au plus)."
         },
         Modifier.padding(bottom = 8.dp),
     )
@@ -221,13 +221,14 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     t.walk?.takeIf { duration(it) <= SOFT_MAX_MIN }?.let { SoftTrip("À pied", it, t.walkSavedG, null, vm::selectWalk) },
                     t.bike?.takeIf { duration(it) <= SOFT_MAX_MIN }?.let { SoftTrip("À vélo", it, t.bikeSavedG, null, vm::selectBike) },
                     t.velib?.takeIf { duration(it.plan) <= SOFT_MAX_MIN }?.let { v ->
-                        SoftTrip("En Vélib", v.plan, v.plan.savedCo2G.toInt(), velibNote(v), vm::selectVelib)
+                        SoftTrip("En ${v.service.label}", v.plan, v.plan.savedCo2G.toInt(), velibNote(v), vm::selectVelib)
                     },
                 ).sortedBy { duration(it.plan) }
                 items(soft, key = { "ecolo-" + it.label }) { SoberCard(it, s) }
-                if (t.velib == null) {
+                val service = t.bikeShare
+                if (t.velib == null && service != null) {
                     item(key = "ecolo-velib") {
-                        Hint(if (t.velibChecked) "Vélib : pas de station proche." else "Vélib : recherche des stations…")
+                        Hint(service.label + if (t.velibChecked) " : pas de station proche." else " : recherche des stations…")
                     }
                 }
             }

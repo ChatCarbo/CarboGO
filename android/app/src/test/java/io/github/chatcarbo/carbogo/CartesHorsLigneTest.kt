@@ -71,7 +71,7 @@ class CartesHorsLigneTest {
 
     /** Met une carte en ligne, comme decouper-carte.py : une tuile de texte par morceau. */
     private fun publier(version: String, texts: Map<MapCell, String>) {
-        val dir = "/carte-auto-v1"
+        val dir = "/carte-auto-v2"
         val bin = ByteArrayOutputStream()
         val index = ByteArrayOutputStream()
         for ((c, text) in texts) {
@@ -88,9 +88,10 @@ class CartesHorsLigneTest {
         }
         val zip = ByteArrayOutputStream().also { out ->
             ZipOutputStream(out).use { z ->
-                z.putNextEntry(ZipEntry("style.json"))
+                // Date fixe : republié à l'identique, même empreinte.
+                z.putNextEntry(ZipEntry("style.json").apply { time = 1_000_000_000_000 })
                 z.write(
-                    """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":14}},
+                    """{"version":8,"sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":13}},
                     "glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf","layers":[{"id":"fond"},{"id":"rues","source":"osm"}]}""".toByteArray(),
                 )
             }
@@ -98,7 +99,7 @@ class CartesHorsLigneTest {
         files["$dir/carte-auto.$version.bin"] = bin.toByteArray()
         files["$dir/index.$version"] = zstd(index.toByteArray())
         files["$dir/habillage.zip"] = zip
-        files["$dir/carte-auto.json"] = """{"format":1,"version":"$version","name":"carte-auto.$version.bin","size":${bin.size()},
+        files["$dir/carte-auto.json"] = """{"format":2,"version":"$version","name":"carte-auto.$version.bin","size":${bin.size()},
             "index":{"name":"index.$version","size":${index.size()},"sha256":"${hex(sha(index.toByteArray()))}"},
             "assets":{"name":"habillage.zip","size":${zip.size},"sha256":"${hex(sha(zip))}"}}""".toByteArray()
     }
@@ -143,6 +144,17 @@ class CartesHorsLigneTest {
         assertEquals(12, style.getInt("maxzoom"))
         assertEquals("mbtiles://${bases().last().absolutePath}?file={x}/{y}/{z}.mlt", style.getJSONArray("tiles").getString(0))
 
+        // Pas de tuiles de zoom 14 : celles du zoom 13 sont agrandies.
+        val complet = JSONObject(carte.view()!!.style(OfflineView.FULL_ZOOM)).getJSONObject("sources").getJSONObject("telephone-osm")
+        assertEquals(13, complet.getInt("maxzoom"))
+
+        // Carte du format précédent : reprise en entier.
+        val etat = File(dossier, "etat.json")
+        etat.writeText(JSONObject(etat.readText()).put("format", 1).toString())
+        assertNull(carte.view())
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(listOf(MapCell.BASE, streets), allowMetered = true))
+        assertEquals(listOf("base", "rues"), tuiles())
+
         carte.remove()
         assertNull(carte.view())
     }
@@ -168,7 +180,7 @@ class CartesHorsLigneTest {
         assertTrue(carte.sync(tout.keys.toList(), allowMetered = true, keep = { false }) is OfflineMap.Outcome.Failed)
         assertNull(carte.view())
         // Fichier abîmé.
-        files["/carte-auto-v1/carte-auto.20261224.bin"]!!.let { it[it.size - 1] = 0 }
+        files["/carte-auto-v2/carte-auto.20261224.bin"]!!.let { it[it.size - 1] = 0 }
         assertTrue(carte.sync(tout.keys.toList(), allowMetered = true) is OfflineMap.Outcome.Failed)
     }
 
@@ -228,5 +240,59 @@ class CartesHorsLigneTest {
         assertSame(vue, pick(ici, vue, paris, online = true, follow = true, d = 0.2).view)
         // Carte supprimée : retour en ligne.
         assertEquals(MapGround.ONLINE, pick(ici, null, paris, online = false))
+    }
+
+    private fun region(id: String, vararg streets: MapCell) = MapRegion(id, id, setOf("fr-$id"), 1, true, streets.toSet())
+
+    @Test
+    fun regions_entieres() {
+        val regions = MapRegion.load(app)
+        assertEquals(13, regions.size)
+        assertEquals(regions.map { it.name.replace("Î", "I") }.sorted(), regions.map { it.name.replace("Î", "I") })
+        val par = regions.associateBy { it.id }
+        val lieux = mapOf(
+            "idf" to paris, "ges" to reims, "ara" to GeoPoint(45.7605, 4.8596), "paca" to GeoPoint(43.3027, 5.3806),
+            "cor" to GeoPoint(41.9264, 8.7369), "bre" to GeoPoint(48.3879, -4.4806), "pdl" to GeoPoint(47.2173, -1.5421),
+            "naq" to GeoPoint(44.8259, -0.5563), "occ" to GeoPoint(43.6112, 1.4539),
+        )
+        for ((id, p) in lieux) {
+            assertTrue(id, MapCell.at(p, MapCell.STREETS) in par.getValue(id).cells && MapCell.at(p, MapCell.AREA) in par.getValue(id).cells)
+            assertEquals(id, listOf(id), regions.filter { MapCell.at(p, MapCell.STREETS) in it.cells }.map { it.id })
+        }
+    }
+
+    @Test
+    fun region_gardee_puis_retiree() {
+        publier("20261224", tout)
+        val est = region("est", east)
+        val voulu = MapNeed(regions = listOf(est)).cells()
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(voulu + streets, allowMetered = true, pinned = est.cells))
+        assertEquals(listOf("base", "environs", "rues", "rues-est"), tuiles())
+        assertTrue(carte.cover(listOf(est)).getValue("est").complete)
+        // Pas dans la carte publiée : dit comme tel, sans nouvel essai sans fin.
+        val loin = region("loin", MapCell(MapCell.STREETS, 1, 1))
+        assertFalse(carte.cover(listOf(loin)).getValue("loin").available)
+        assertEquals(OfflineMap.Outcome.UpToDate, carte.sync(voulu + loin.cells, allowMetered = true))
+
+        // Région retirée : sa base est refaite sans elle, et rien d'autre ne reste sur le téléphone.
+        carte.prune(setOf(area, streets))
+        assertEquals(listOf("base", "environs", "rues"), tuiles())
+        assertEquals(1, bases().size)
+        assertEquals(0.5, carte.cover(listOf(est)).getValue("est").held, 0.01)
+    }
+
+    /** Toute la France dépasse 2 Gio : la suite de la carte est dans un deuxième fichier, avec son index. */
+    @Test
+    fun carte_en_plusieurs_fichiers() {
+        publier("20261225", mapOf(east to "rues-est"))
+        val suite = JSONObject(files["/carte-auto-v2/carte-auto.json"]!!.decodeToString())
+        publier("20261224", tout - east)
+        val o = JSONObject(files["/carte-auto-v2/carte-auto.json"]!!.decodeToString())
+        o.put("suite", org.json.JSONArray().put(JSONObject().put("name", suite.getString("name")).put("index", suite.getJSONObject("index"))))
+        files["/carte-auto-v2/carte-auto.json"] = o.toString().toByteArray()
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(tout.keys.toList(), allowMetered = true))
+        assertEquals(listOf("base", "environs", "rues", "rues-est"), tuiles())
+        assertEquals(2, asked.count { it.contains("bytes=") })
+        assertEquals(OfflineMap.Outcome.UpToDate, carte.sync(tout.keys.toList(), allowMetered = true))
     }
 }

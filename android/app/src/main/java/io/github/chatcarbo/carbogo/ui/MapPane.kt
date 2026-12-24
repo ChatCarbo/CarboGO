@@ -121,6 +121,8 @@ fun MapPane(
         Log.i("CarboGO", "fond de carte : ${if (next.view != null) "téléphone, zoom ${next.maxZoom}" else "en ligne"}")
         val style = next.view?.style(next.maxZoom)
         m.setStyle(if (style != null) Style.Builder().fromJson(style) else Style.Builder().fromUri(STYLE_URL)) {
+            // Carte à plat, en ligne comme sur le téléphone.
+            if (it.removeLayer("building-3d")) it.getLayer("building")?.setMaxZoom(24f)
             addOverlays(context, it)
             drawn++
         }

@@ -2,10 +2,10 @@
 
 # CarboGO
 
-**Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé.**
+**Vos trajets dans toute la France, CO₂ économisé.**
 
-Application Android gratuite pour se déplacer en Île-de-France, en Centre-Val de Loire, dans les
-Hauts-de-France, en Normandie, en Bourgogne-Franche-Comté et dans le Grand Est. Les itinéraires
+Application Android gratuite pour se déplacer dans les treize régions de France métropolitaine :
+trains, métros, trams, cars et bus de plus de 350 réseaux. Les itinéraires
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni services
 Google.
 
@@ -14,22 +14,23 @@ Google.
   <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
 </p>
 <p align="center">
-  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="160">
-  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="160">
-  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="160">
-  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="160">
-  <img src="docs/captures/07-succes.png" alt="Succès" width="160">
+  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="130">
+  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="130">
+  <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="130">
+  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="130">
+  <img src="docs/captures/07-succes.png" alt="Succès" width="130">
+  <img src="docs/captures/08-panne.png" alt="Temps réel indisponible : un message, et les horaires prévus" width="130">
 </p>
 
 ## Fonctions
 
-- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
-  Vélib.
-- **Cinq régions voisines** : les trains sont toujours là ; les bus et les cars d'une région s'ajoutent tout seuls dès qu'un trajet, un favori ou la position y mène.
+- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo,
+  Vélib et Vélo'v.
+- **Toute la France**, avec la Guadeloupe, la Martinique, la Guyane, La Réunion et Mayotte : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
   coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
-  pied, à vélo, en Vélib ou combinés aux transports).
+  pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
   prout.
 - **Guidage** « Y aller » : consignes, alerte « Descends à la prochaine » et recalcul depuis
@@ -42,11 +43,24 @@ Google.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte gardée toute seule autour de vous, de
   vos favoris et de vos trajets.
 
+## Téléphone
+
+| | Minimum | Conseillé |
+|---|---|---|
+| Processeur | 32 bits (`armeabi-v7a`), plus lent | 64 bits récent (`arm64-v8a`) |
+| Android | 10 | 14 ou plus |
+| Mémoire | 3 Go | 6 Go ou plus |
+| Espace libre | 500 Mo | 1 Go, avec la carte hors ligne |
+
+<sub>D'après nos essais de décembre 2026 sur un OnePlus One de 2014 (32 bits), un Zenfone de 2018, un
+Meizu Note 21 et un Nothing Phone. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
+essayées. L'espace libre est une estimation, cinq régions et mises à jour comprises.</sub>
+
 ## Comparatif
 
 | | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
 |---|---|---|---|---|
-| Zone | Île-de-France, trains, bus et cars des 5 régions voisines, TGV et OUIGO de toute la France | Île-de-France | France et Europe | monde |
+| Zone | France métropolitaine : trains, TGV et OUIGO, bus et cars de plus de 350 réseaux (Corse sans ses trains) | Île-de-France | France et Europe | monde |
 | Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
 | Temps réel | Île-de-France, trains et plus de 70 réseaux des régions | ✅ | ✅ | ✅ |
 | CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |
@@ -84,7 +98,9 @@ région entière.
 | Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://github.com/maplibre/maplibre-tile-spec) (MapLibre Tile) |
 | Compression du téléchargement | gzip, tuile par tuile | Zstandard (niveau 19), par morceau de carte |
 | Lecture sur le téléphone | gzip | gzip : MapLibre lit les tuiles directement |
-| Tuiles de la Champagne-Ardenne | 86 Mo | 59 Mo (31 % de moins) |
+| Zooms des rues | 13 et 14, enregistrés deux fois | 13 seulement, agrandi au-delà |
+| Bâtiments | un par un, en 3D | réunis en blocs, à plat |
+| Tuiles de la Champagne-Ardenne | 86 Mo | 33 Mo (62 % de moins) |
 
 <sub>Chaque morceau est décompressé une seule fois, à son arrivée : la compression forte ne ralentit pas
 l'affichage. Même territoire, mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en
@@ -103,6 +119,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
+| V2.5 : toute la France, outre-mer compris, choix des cartes au premier lancement, Vélo'v | en développement |
 
 En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
@@ -118,7 +135,9 @@ Trains : SNCF (ODbL). Bus et cars des régions, horaires et temps réel : source
 [regions.toml](crates/carbogo-builder/regions.toml) ; les paquets tirés de sources ODbL
 restent sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
-Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
+Vélib : Vélib Métropole (ODbL). Vélo'v : Métropole de Lyon et JCDecaux (Licence Ouverte 2.0). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.
+
+<p align="right"><sub><a href="https://liberapay.com/ChatCarbo/donate">Faire un don</a></sub></p>

@@ -5,21 +5,58 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
 import io.github.chatcarbo.carbogo.core.CarboException
 import io.github.chatcarbo.carbogo.ui.LOCATION_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Pourquoi la position manque, à dire sur l'accueil. */
+enum class LocationIssue {
+    /** Localisation coupée dans les réglages d'Android. */
+    OFF,
+
+    /** Pas de localisation par le réseau : le GPS seul met jusqu'à quelques minutes. */
+    GPS_ONLY,
+
+    NOT_FOUND,
+}
+
+/** Recherche d'une position : assez pour un premier calage du GPS sans aide du réseau. */
+private const val SEARCH_MS = 3 * 60_000L
+
+/** Après une première réponse, le temps d'en avoir une plus précise. */
+private const val REFINE_MS = 20_000L
+
+/** Assez précis pour ne plus chercher. */
+private const val GOOD_M = 20f
+
+/**
+ * Écoute des positions. Avant Android 11, les autres méthodes n'ont pas de corps par défaut :
+ * une simple lambda planterait quand Android les appelle (GPS coupé ou perdu).
+ */
+internal class FixListener(private val onFix: (Location) -> Unit) : LocationListener {
+    override fun onLocationChanged(location: Location) = onFix(location)
+
+    override fun onProviderEnabled(provider: String) = Unit
+
+    override fun onProviderDisabled(provider: String) = Unit
+
+    @Deprecated("Appelée par Android 9 et moins")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+}
+
 /** Position du téléphone et départs autour. */
 internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun onLocationPermission(granted: Boolean) {
-        state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1) }
+        state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1, error = if (granted) null else it.error) }
         if (granted) refreshLocation()
     }
 
@@ -33,37 +70,66 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
         return granted
     }
 
+    /** Recherche en cours, et ce qui l'arrêtera. */
+    private var listener: LocationListener? = null
+    private var timeout: Job? = null
+
     @SuppressLint("MissingPermission")
     fun refreshLocation() {
         if (!state.value.hasLocationPermission) return
         val lm = app.getSystemService(LocationManager::class.java) ?: return
+        stopSearch()
         val enabled = lm.allProviders.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
         // 1. Tout de suite : la dernière position connue (tous fournisseurs, y compris passif).
         enabled.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
             ?.let { if (state.value.location == null || System.currentTimeMillis() - it.time < 10 * 60_000) onLocation(it) }
         // 2. Puis une position fraîche : on interroge en parallèle réseau et GPS, la première réponse gagne,
-        //    les suivantes affinent si elles sont plus précises.
+        //    les suivantes affinent si elles sont plus précises. Android abandonne une demande unique au
+        //    bout de 30 s, trop court pour le GPS d'un téléphone sans localisation par le réseau
+        //    (OnePlus One sans services Google, 24/12) : on écoute donc jusqu'à la réponse.
         val active = enabled.filter { it == LocationManager.NETWORK_PROVIDER || it == LocationManager.GPS_PROVIDER || it == "fused" }
-        if (active.isEmpty()) return
-        state.update { it.copy(locating = true) }
+        if (active.isEmpty()) {
+            state.update { it.copy(locating = false, locationIssue = LocationIssue.OFF) }
+            return
+        }
+        val gpsOnly = active == listOf(LocationManager.GPS_PROVIDER)
+        state.update { it.copy(locating = true, locationIssue = if (gpsOnly) LocationIssue.GPS_ONLY else null) }
         var best: Location? = null
-        val accept = { loc: Location? ->
-            state.update { it.copy(locating = false) }
-            if (loc != null && (best == null || loc.accuracy <= best!!.accuracy)) {
+        val l = FixListener { loc ->
+            if (best.let { it == null || loc.accuracy <= it.accuracy }) {
+                // Encore quelques secondes pour affiner, puis le GPS se repose.
+                if (best == null) stopAfter(REFINE_MS)
                 best = loc
+                state.update { it.copy(locating = false, locationIssue = null) }
                 onLocation(loc)
             }
+            if (loc.hasAccuracy() && loc.accuracy <= GOOD_M) stopSearch()
         }
-        val executor = ContextCompat.getMainExecutor(app)
-        for (provider in active) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching { lm.getCurrentLocation(provider, null, executor) { accept(it) } }
-            } else {
-                @Suppress("DEPRECATION")
-                runCatching { lm.requestSingleUpdate(provider, LocationListener { accept(it) }, Looper.getMainLooper()) }
-            }
+        listener = l
+        stopAfter(SEARCH_MS)
+        active.forEach { runCatching { lm.requestLocationUpdates(it, 1_000L, 0f, l, Looper.getMainLooper()) } }
+    }
+
+    private fun stopAfter(ms: Long) {
+        timeout?.cancel()
+        timeout = scope.launch {
+            delay(ms)
+            stopSearch()
+            state.update { it.copy(locationIssue = LocationIssue.NOT_FOUND.takeIf { _ -> it.location == null }) }
         }
+    }
+
+    private fun stopSearch() {
+        timeout?.cancel()
+        listener?.let { app.getSystemService(LocationManager::class.java)?.removeUpdates(it) }
+        listener = null
+        state.update { it.copy(locating = false) }
+    }
+
+    /** Rien en arrière-plan ; au retour (des réglages d'Android, par exemple), la recherche reprend si besoin. */
+    fun setForeground(on: Boolean) {
+        if (!on) stopSearch() else if (state.value.location == null) refreshLocation()
     }
 
     private fun onLocation(loc: Location) {
@@ -77,6 +143,7 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 fromText = if (untouched) HERE_LABEL else it.fromText,
             )
         }
+        if (state.value.from.let { it == null || it == Endpoint.Here }) departFrom(p)
         refreshNearby(p)
         regions.onPosition(p)
     }

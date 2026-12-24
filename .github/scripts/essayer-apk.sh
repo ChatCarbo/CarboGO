@@ -25,8 +25,17 @@ timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 "$adb" install "$apk"
 "$adb" logcat -c
-"$adb" shell am start -W -n "$pkg/.MainActivity"
-sleep 40
+"$adb" shell am start -n "$pkg/.MainActivity"
+# Pendant que les horaires se préparent, l'app doit répondre : une touche sans effet, et Android
+# signale une app bloquée au bout de 5 s.
+for _ in $(seq 10); do sleep 1; "$adb" shell input keyevent KEYCODE_SHIFT_LEFT; done
+sleep 30
+"$adb" logcat -d > "$out/demarrage.txt"
+echo "::notice title=Première image::$(grep -o "Displayed $pkg.*" "$out/demarrage.txt" | head -1)"
+if grep -q "ANR in $pkg" "$out/demarrage.txt"; then
+  echo "::error title=App bloquée au démarrage::$(grep -A4 "ANR in $pkg" "$out/demarrage.txt" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+  exit 1
+fi
 # Appuie sur un bouton, trouvé par son texte ; échoue s'il n'est pas à l'écran.
 appuyer() {
   local zone x1 y1 x2 y2
@@ -79,9 +88,9 @@ releve() {
 }
 noter() { echo "::notice title=Mémoire sur émulateur de 2 Go (ordre de grandeur)::$(paste -sd'|' "$out/memoire.txt" | sed 's/|/%0A/g')"; }
 ouvrir() { "$adb" shell am force-stop "$pkg"; "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null; sleep 20; }
-[ "$(paquets)" = "fr-idfm fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
+[ "$(paquets)" = "fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
 ouvrir
-releve "Île-de-France et trains"
+releve "Trains seuls"
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_FINE_LOCATION
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_COARSE_LOCATION
 # Descripteur 3 : adb viderait l'entrée standard.
@@ -109,6 +118,7 @@ while read -r id lat lon <&3; do
       ;;
   esac
 done 3<<'FIN'
+fr-idfm 48.8443 2.3737
 fr-cvl 48.4477 1.4811
 fr-nor 49.4431 1.0993
 fr-hdf 50.6366 3.0635

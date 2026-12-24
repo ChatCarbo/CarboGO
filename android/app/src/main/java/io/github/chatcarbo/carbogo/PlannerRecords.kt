@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 /** CO₂ économisé, succès, bilan du soir et sauvegarde. */
 internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun openCo2() {
-        val today = LocalDate.now(PARIS)
+        val today = LocalDate.now(LOCAL_ZONE)
         state.update { it.copy(screen = Screen.CO2, co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
@@ -17,18 +17,18 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     fun resetCo2() {
         ledger.clear()
-        val today = LocalDate.now(PARIS)
+        val today = LocalDate.now(LOCAL_ZONE)
         state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
     /** Écran « Compteur de prout » : bilan du jour. */
     fun openPets() {
-        val today = LocalDate.now(PARIS)
+        val today = LocalDate.now(LOCAL_ZONE)
         state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
     fun openAchievements() {
-        val today = LocalDate.now(PARIS)
+        val today = LocalDate.now(LOCAL_ZONE)
         ledger.unlockNew(today)
         state.update { it.copy(screen = Screen.ACHIEVEMENTS, achievements = ledger.achievements(today)) }
     }
@@ -63,7 +63,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun importData(uri: android.net.Uri) {
         if (core == null) return
         scope.launch {
-            val today = LocalDate.now(PARIS)
+            val today = LocalDate.now(LOCAL_ZONE)
             val note = withContext(Dispatchers.IO) {
                 try {
                     val bytes = app.contentResolver.openInputStream(uri)?.use { input ->
@@ -132,6 +132,6 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun setEveningHour(hour: Int) {
         prefs.eveningHour = hour
         state.update { it.copy(eveningHour = hour) }
-        if (ledger.day(LocalDate.now(PARIS)).trips.isNotEmpty()) Notifier.scheduleEvening(app)
+        if (ledger.day(LocalDate.now(LOCAL_ZONE)).trips.isNotEmpty()) Notifier.scheduleEvening(app)
     }
 }

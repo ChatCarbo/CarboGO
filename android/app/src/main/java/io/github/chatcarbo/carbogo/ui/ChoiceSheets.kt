@@ -62,7 +62,7 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
                     Text(p.station.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                         badgeLines(p.station.lines.mapNotNull { s.lines[it] }.sortedBy { it.mode }).take(10).forEach { LineBadge(it) }
-                        if (!p.station.navigo) NavigoBadge()
+                        if (s.navigoKnown && !p.station.navigo) NavigoBadge()
                     }
                 }
                 Spacer(Modifier.width(8.dp))

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -45,8 +46,8 @@ class RegionsTest {
 
     private val out: File? = System.getProperty("carbogo.captures")?.let(::File)
 
-    private fun waitFor(what: String, cond: () -> Boolean) {
-        val end = System.currentTimeMillis() + 120_000
+    private fun waitFor(what: String, timeoutMs: Long = 120_000, cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
         while (!cond()) {
             if (System.currentTimeMillis() > end) throw AssertionError("délai dépassé : $what")
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
@@ -81,15 +82,10 @@ class RegionsTest {
         }
         // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
-        // Au départ, l'Île-de-France et les trains seulement.
+        // Au départ, les trains seulement.
         val installed = { CarboData.installed(app)!!.packs.map { it.id }.toSet() }
-        assertEquals(setOf("fr-idfm", "fr-trains"), installed())
+        assertEquals(setOf("fr-trains"), installed())
         assertFalse(CarboData.hasUpdate(app))
-        val find = { name: String ->
-            vm.edit(Field.TO, name)
-            waitFor("recherche $name") { s().suggestions.isNotEmpty() }
-            s().suggestions.first()
-        }
 
         // Un jour de semaine ordinaire, de Chartres au métro.
         val today = LocalDate.now(PARIS)
@@ -100,11 +96,19 @@ class RegionsTest {
         val chartres = s().suggestions.first()
         assertEquals("Chartres", chartres.name)
         vm.choose(chartres)
-        vm.choose(find("Nation"))
+        vm.edit(Field.TO, "Nation")
+        waitFor("arrêts d'Île-de-France") { s().regionStops.any { it.name == "Nation" } }
+        // La station avant les « Route Nationale » des cars TER, et pas de forfait Navigo sans l'Île-de-France.
+        assertTrue(s().regionStopsFirst)
+        assertFalse(s().navigoKnown)
+        shot("2-ile-de-france")
+        vm.chooseRegionStop(s().regionStops.first { it.name == "Nation" && it.region == "Île-de-France" })
         vm.setWhen(offset, 8 * 60)
-        waitFor("itinéraires") { s().regions.isNotEmpty() && s().regionAdd == null && !s().searching && s().plans.isNotEmpty() }
-        // Chartres a fait venir le Centre-Val de Loire, et lui seul ; la recherche est restée.
-        assertEquals(listOf("Centre-Val de Loire"), s().regions)
+        waitFor("itinéraires") { s().regions.size == 2 && s().regionAdd == null && !s().searching && s().plans.isNotEmpty() }
+        // Chartres et Nation ont fait venir leurs deux régions, et elles seules ; la recherche est restée.
+        assertEquals(listOf("Centre-Val de Loire", "Île-de-France"), s().regions)
+        assertEquals("Nation", (s().to as Endpoint.At).station.name)
+        assertTrue(s().navigoKnown)
         assertEquals(setOf("fr-idfm", "fr-trains", "fr-cvl"), installed())
         assertEquals("Chartres", (s().from as Endpoint.At).station.name)
         assertEquals(offset, s().dayOffset)
@@ -121,6 +125,7 @@ class RegionsTest {
     fun `un arrêt et un favori d'une région pas encore là`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         needRegions(app)
+        Prefs(app).regions = setOf(CarboData.IDFM)
         val vm = PlannerViewModel(app)
         val s = { vm.state.value }
         rule.setContent {
@@ -159,6 +164,68 @@ class RegionsTest {
         assertTrue("Normandie" in s().regions)
     }
 
+    /** Premier lancement : cocher une région garde sa carte et ajoute ses horaires. */
+    @Test
+    fun `une région choisie au premier lancement`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        needRegions(app)
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
+        waitFor("choix proposé") { rule.onAllNodes(hasText("Vos cartes hors ligne")).fetchSemanticsNodes().isNotEmpty() }
+        out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-20-choix.png").path) }
+        rule.onNodeWithText("Normandie").performScrollTo().performClick()
+        rule.onNodeWithText("1 région entière", substring = true).assertExists()
+        out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-21-choix-region.png").path) }
+        rule.onNodeWithText("Télécharger et continuer").performClick()
+        waitFor("horaires de Normandie") { s().regions == listOf("Normandie") }
+        assertFalse(s().offlineAsk)
+        assertTrue(s().offlineOn)
+        assertEquals(setOf("nor"), Prefs(app).mapRegions)
+        vm.open(Screen.PREFS)
+        rule.waitForIdle()
+        rule.onNodeWithText("Garder une région entière…").performScrollTo().performClick()
+        shot("22-reglages-cartes")
+        rule.onNodeWithContentDescription("Retirer Normandie").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(emptySet<String>(), Prefs(app).mapRegions)
+        // Ses horaires restent.
+        assertEquals(listOf("Normandie"), s().regions)
+    }
+
+    /** Outre-mer : la région s'ajoute comme les autres, et l'app passe à l'heure locale. */
+    @Test
+    fun `de Saint-Denis à Saint-Pierre de La Réunion`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        needRegions(app)
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
+        try {
+            for ((field, city) in listOf(Field.FROM to "Saint-Denis", Field.TO to "Saint-Pierre")) {
+                vm.startSearch(field)
+                vm.edit(field, "$city gare routiere")
+                waitFor(city) { s().regionStops.any { it.region == "La Réunion" && it.city == city } }
+                vm.chooseRegionStop(s().regionStops.first { it.region == "La Réunion" && it.city == city })
+            }
+            val today = LocalDate.now(PARIS)
+            vm.setWhen((1..13).first { today.plusDays(it.toLong()).dayOfWeek == DayOfWeek.TUESDAY }, 8 * 60)
+            waitFor("itinéraires") { "La Réunion" in s().regions && s().regionAdd == null && !s().searching && s().plans.isNotEmpty() }
+            assertEquals("Indian/Reunion", LOCAL_ZONE.id)
+            assertEquals("Indian/Reunion", Prefs(app).zone)
+            assertTrue(s().plans.any { p -> p.legs.any { it.line?.let(s().lines::get)?.network == "Car Jaune" } })
+            shot("30-la-reunion")
+        } finally {
+            Territory.restore(null)
+        }
+    }
+
     /** Version publiée : la région se télécharge. Hors ligne d'abord, puis « Réessayer » avec le réseau revenu. */
     @Test
     fun `région hors ligne puis téléchargée`() {
@@ -176,6 +243,7 @@ class RegionsTest {
             x.sendResponseHeaders(200, bytes.size.toLong())
             x.responseBody.use { it.write(bytes) }
         }
+        Prefs(app).regions = setOf(CarboData.IDFM)
         val before = DataUpdater.dataUrl
         // Port fermé : personne ne répond, comme sans réseau.
         DataUpdater.dataUrl = "http://127.0.0.1:1"
@@ -204,7 +272,7 @@ class RegionsTest {
             server.start()
             DataUpdater.dataUrl = "http://127.0.0.1:${server.address.port}"
             rule.onNodeWithText("Réessayer").performClick()
-            waitFor("région téléchargée") { s().regions == listOf("Centre-Val de Loire") && s().regionAdd == null }
+            waitFor("région téléchargée") { s().regions == listOf("Centre-Val de Loire", "Île-de-France") && s().regionAdd == null }
             waitFor("trajets recalculés") { !s().searching && s().plans.isNotEmpty() }
             assertEquals(Screen.RESULTS, s().screen)
             assertEquals("Chartres", (s().from as Endpoint.At).station.name)
@@ -230,9 +298,10 @@ class RegionsTest {
         // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
         vm.addAllRegions()
-        waitFor("toutes les régions") { s().regions.size == 5 && s().regionAdd == null }
+        // Toute la France à fusionner : plus d'une minute sur un ordinateur lent.
+        waitFor("toutes les régions", timeoutMs = 400_000) { s().regions.size >= 13 && s().regionAdd == null }
         val networks = s().lines.values.map { it.network }.toSet()
-        listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo").forEach {
+        listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo", "Aléop", "BreizhGo", "TBM", "Tisséo", "TAG", "ZOU !").forEach {
             assertTrue("réseau absent : $it", it in networks)
         }
         vm.open(Screen.PREFS)

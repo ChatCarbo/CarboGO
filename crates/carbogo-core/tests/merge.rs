@@ -291,6 +291,24 @@ fn trajet_du_car_au_metro() {
     assert_eq!(e.network.lines()[car as usize].network, "Rémi");
 }
 
+/// Sans l'Île-de-France, les trains servent de socle : le car mène au train, et la gare
+/// parisienne garde son nom SNCF.
+#[test]
+fn sans_l_ile_de_france() {
+    let d = tempfile::tempdir().unwrap();
+    feeds(d.path());
+    build(d.path(), "a", monday(), &["fr-trains", "fr-cvl"]);
+    let (net, tt) = (d.path().join("network.sqlite"), d.path().join("tt.bin"));
+    let packs = ["trains", "cvl"].map(|p| files(d.path().join("a"), p));
+    let stats = merge(&packs, &net, &tt).unwrap();
+    assert_eq!((stats.shared_stations, stats.duplicate_runs), (0, 0));
+    let e = Engine::open(&net, &tt).unwrap();
+    let p = &plans(&e, "Voves", "Montparnasse", monday(), 7 * 60)[0];
+    assert_eq!(rides(&e, p), ["1", "P13"]);
+    assert_eq!(p.arrive, 9 * 60);
+    assert!(e.network.search("nation", 5).unwrap().is_empty());
+}
+
 #[test]
 fn un_seul_train_par_numero_et_par_jour() {
     let (d, stats, e) = merged();
@@ -388,4 +406,43 @@ fn echec_sans_degat() {
         })
         .count();
     assert_eq!(left, 0);
+}
+
+/// Les arrêts franciliens ne sont cités que par le paquet d'Île-de-France, et lui ne cite
+/// qu'eux ; sa liste est à part dans le manifeste, que l'app V2 lit encore.
+#[test]
+fn listes_d_arrets() {
+    let d = tempfile::tempdir().unwrap();
+    feeds(d.path());
+    let toml = REGIONS.replace("name = \"Trains\"", "name = \"Trains\"\nalways = true");
+    std::fs::write(d.path().join("regions.toml"), toml).unwrap();
+    build(d.path(), "a", monday(), &[]);
+    let out = d.path().join("a");
+    let names = |p: &str| -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_to_string(out.join(format!("stops-{p}.tsv")))
+            .unwrap()
+            .lines()
+            .map(|l| l.rsplit('\t').next().unwrap().to_string())
+            .collect();
+        v.sort();
+        v
+    };
+    assert_eq!(
+        names("idfm"),
+        ["Chartres", "Gare Montparnasse", "Nation", "Rambouillet"]
+    );
+    assert_eq!(names("cvl"), ["Gare routière", "Voves"]);
+    let m: carbogo_builder::packs::Manifest =
+        serde_json::from_slice(&std::fs::read(out.join("manifest.json")).unwrap()).unwrap();
+    let kept: Vec<_> = (m.packs.iter())
+        .map(|p| (p.id.as_str(), p.files.stops.is_some(), p.stops.is_some()))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("fr-idfm", false, true),
+            ("fr-trains", false, false),
+            ("fr-cvl", true, false)
+        ]
+    );
 }

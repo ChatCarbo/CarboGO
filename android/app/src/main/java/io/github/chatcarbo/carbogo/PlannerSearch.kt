@@ -16,6 +16,7 @@ import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.PlanRequest
 import io.github.chatcarbo.carbogo.core.StationInfo
+import io.github.chatcarbo.carbogo.core.namesStop
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ private const val FREE_MAX = 3
 
 /** Recherche d'un trajet : départ, arrivée, heure, calcul, et les modes sans transport (marche, vélo, Vélib). */
 internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
-    private val velib = VelibClient(app)
+    private val bikeClients = BikeShare.entries.associateWith { VelibClient(app, it) }
     var co2Factors: Co2FactorsInfo? = null
     private var searchJob: Job? = null
     private var planJob: Job? = null
@@ -46,6 +47,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
             it.copy(
                 screen = Screen.SEARCH,
+                error = null,
                 from = from,
                 fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText,
                 editing = field,
@@ -88,11 +90,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val others = if (text.trim().length < 3) emptyList() else withContext(Dispatchers.Default) {
                 regions.search(text).filter { r -> hits.none { distanceM(GeoPoint(it.lat, it.lon), GeoPoint(r.lat, r.lon)) < 150 } }
             }
-            state.update { it.copy(suggestions = hits, regionStops = others, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
+            // « Nation » désigne la station de Paris avant les « Route Nationale » du réseau installé.
+            val othersFirst = others.any { namesStop(text, it.name, it.city) } && hits.none { namesStop(text, it.name, it.city) }
+            state.update { it.copy(suggestions = hits, regionStops = others, regionStopsFirst = othersFirst, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
             // Adresses : seulement après une courte pause de frappe, pour limiter les requêtes.
             if (text.trim().length >= 4) {
                 kotlinx.coroutines.delay(400)
-                val found = withContext(Dispatchers.IO) { Geocoder.search(text) }
+                val found = withContext(Dispatchers.IO) { Geocoder.search(text, regions.aroundParis) }
                 state.update { it.copy(addresses = found) }
             }
         }
@@ -102,7 +106,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /** Arrêt d'une région pas encore installée : un simple lieu, qui devient une gare une fois la région ajoutée. */
     fun chooseRegionStop(s: RegionStop) {
-        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.label, s.network, s.lat, s.lon, s.area)))
+        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.label, s.network.ifBlank { s.region }, s.lat, s.lon, s.area)))
         regions.onTrip(listOf(GeoPoint(s.lat, s.lon)))
     }
 
@@ -196,7 +200,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val s = state.value
         val p = s.selectedPlan ?: return null
         fun t(m: UInt) = io.github.chatcarbo.carbogo.ui.formatTime(m)
-        val date = LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
+        val date = LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong())
         val head = "${endpointLabel(s.from, p.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, p.legs.lastOrNull()?.toStation)}"
         val day = if (s.dayOffset == 0) "aujourd'hui" else "le %02d/%02d".format(date.dayOfMonth, date.monthValue)
         val lines = mutableListOf("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)")
@@ -294,10 +298,18 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
             if (s.from == Endpoint.Here || s.to == Endpoint.Here) {
-                state.update { it.copy(error = "Position inconnue : activez la localisation ou choisissez une gare.") }
+                // Un favori touché depuis l'accueil : la recherche s'ouvre pour montrer pourquoi, et choisir une gare.
+                state.update {
+                    it.copy(
+                        error = if (s.hasLocationPermission) "Position pas encore trouvée : attendez un peu ou choisissez une gare." else "Position inconnue : activez la localisation ou choisissez une gare.",
+                        screen = if (it.screen == Screen.HOME) Screen.SEARCH else it.screen,
+                        editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(),
+                    )
+                }
             }
             return
         }
+        coords(from)?.let(::departFrom)
         state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
@@ -437,7 +449,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private var velibJob: Job? = null
 
     /**
-     * Tuile Vélib : liste des stations (cache d'un jour) et disponibilités en
+     * Tuile Vélib (Vélo'v à Lyon, [BikeShare]) : liste des stations (cache d'un jour) et disponibilités en
      * direct (au plus toutes les 60 s), lues sur le flux GBFS public.
      */
     fun refreshVelib() {
@@ -449,13 +461,20 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val minutes = s.minutes ?: nowMinutes()
         val arriveBy = s.arriveBy
         velibJob?.cancel()
+        val service = BikeShare.between(a, b)
+        if (service == null) {
+            state.update { st -> st.copy(tiles = st.tiles?.copy(velib = null, bikeShare = null)) }
+            return
+        }
+        val client = bikeClients.getValue(service)
+        state.update { st -> st.copy(tiles = st.tiles?.copy(bikeShare = service)) }
         velibJob = scope.launch {
-            val (stations, status) = withContext(Dispatchers.IO) { velib.stations().let { it to if (it.isEmpty()) emptyMap() else velib.status() } }
+            val (stations, status) = withContext(Dispatchers.IO) { client.stations().let { it to if (it.isEmpty()) emptyMap() else client.status() } }
             val car = carG(distanceM(a, b))
             val trip = BikePlanner.velib(
                 a, b, minutes, arriveBy, stations, status,
                 co2Factors?.bike ?: 0.17, co2Factors?.ebike ?: 11.0, car, ::savedG,
-                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx,
+                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx, service,
             )
             state.update { st ->
                 val t = st.tiles ?: return@update st

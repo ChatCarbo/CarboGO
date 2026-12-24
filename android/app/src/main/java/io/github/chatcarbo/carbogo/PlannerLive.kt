@@ -185,7 +185,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     private fun regionalLive(c: CarboGo, legs: List<LegInfo>, s: PlannerState): Map<UInt, StopLive> {
         if (legs.isEmpty()) return emptyMap()
         val res = rt.trips(legs.mapNotNull { it.tripId })
-        val midnight = LocalDate.now(PARIS).atStartOfDay(PARIS)
+        val midnight = LocalDate.now(LOCAL_ZONE).atStartOfDay(LOCAL_ZONE)
         val now = System.currentTimeMillis() / 1000
         return legs.groupBy { it.fromStation!! }.mapValues { (station, here) ->
             val stops = c.liveStops(station).toSet()

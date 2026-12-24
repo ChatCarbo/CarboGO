@@ -83,8 +83,11 @@ La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche 
 `communes.bin.zst` ; pour ajouter un département, le mettre dans `departements.json` puis refaire
 ce fichier avec [`examples/communes.rs`](../crates/carbogo-builder/examples/communes.rs).
 
-L'app embarque tous les paquets (sauf la version F-Droid, qui les télécharge au premier lancement)
-et les fusionne toujours sur le téléphone, sans choix de région (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
+L'app part des seuls trains (`fr-trains`) et fusionne sur le téléphone les régions dont on a besoin,
+Île-de-France comprise (`carbogo-core/src/merge.rs`). L'Île-de-France, si elle est là, vient toujours en
+premier. Le manifeste publié sert aussi aux téléphones restés en V2 : `fr-idfm` y garde
+`required: true`, et sa liste d'arrêts est dans `stops`, pas dans `files.stops`. Pour faire la même
+fusion sur l'ordinateur :
 
 ```sh
 cargo run --release -p carbogo-core --example fusion -- fusion \
@@ -95,8 +98,8 @@ cargo run --release -p carbogo-core --example trajet -- fusion/network.sqlite fu
 Le workflow **Carte** (le 1er du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
-pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour la V1. La V2 utilise `construire-carte.sh <dossier> auto` : six régions
-découpées en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v1`.
+pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour la V1. La V2 utilise `construire-carte.sh <dossier> auto` : la France métropolitaine
+découpée en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v2`.
 
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
@@ -121,7 +124,7 @@ un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 rapides pour 0, 1, 2… correspondances, avec des lignes, modes et gares à éviter,
 et les courses de la veille qui circulent après minuit.
 
-Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
+Conventions (audit de décembre 2026, voir [`AUDIT_GLOBAL_RESULTATS.md`](audits/AUDIT_GLOBAL_RESULTATS.md)) :
 
 - heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le
   haut, départs vers le bas, pour ne jamais proposer une correspondance impossible ;
@@ -205,7 +208,7 @@ trajet au moins aussi bon sur tous les plans.
 ## App Android
 
 Outils à installer une fois : Rust, les cibles Android
-(`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`),
+(`rustup target add aarch64-linux-android armv7-linux-androideabi`),
 `cargo install cargo-ndk`, un JDK 17 et le SDK Android avec le NDK r30
 (Android Studio > Settings > Android SDK > SDK Tools > « NDK (Side by side) »).
 
@@ -221,8 +224,9 @@ adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 `-Pcarbogo.essai=v2` donne une app d'essai à part, « CarboGO v2 », qui s'installe à côté de
 la version publiée sans toucher à ses données.
 
-Pour aller plus vite en développement, mettre `carbogo.abis=arm64-v8a` dans
-`android/gradle.properties`. Android Studio ouvre directement le dossier `android/`.
+arm64-v8a et armeabi-v7a sont compilés et distribués ; `-Pcarbogo.abis=arm64-v8a` seul va plus
+vite en développement. Pour un émulateur sur PC : cible Rust
+`x86_64-linux-android` et `-Pcarbogo.abis=x86_64`. Android Studio ouvre directement le dossier `android/`.
 
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet
 Actions, artefact `apk`).
