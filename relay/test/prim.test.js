@@ -197,3 +197,21 @@ test("référence de course", () => {
   assert.equal(journeyRef({ DatedVehicleJourneyRef: [{ value: "RATP:VJ:9" }] }), "RATP:VJ:9");
   assert.equal("j" in reduceStopMonitoring(json(visit({})), nowS)[0], false);
 });
+
+test("heure de Paris : même résultat que la base des fuseaux horaires, de 2026 à 2037", () => {
+  const f = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  const expected = (d) => {
+    const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+    return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}${p.second}`;
+  };
+  // Toutes les heures, et la seconde qui précède : les changements d'heure tombent à une heure ronde.
+  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2038, 0, 1); t += 3_600_000) {
+    for (const d of [new Date(t - 1000), new Date(t)]) {
+      const got = parisStamp(d);
+      if (got !== expected(d)) assert.equal(got, expected(d), d.toISOString());
+    }
+  }
+});
