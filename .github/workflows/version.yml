@@ -69,7 +69,13 @@ jobs:
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
       - name: Paquets (Île-de-France, trains et arrêts des régions embarqués)
+        env:
+          GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}
+          GRANDLYON_PASSWORD: ${{ secrets.GRANDLYON_PASSWORD }}
         run: |
+          mkdir -p crates/carbogo-builder/tcl
+          bash .github/scripts/telecharger-tcl.sh crates/carbogo-builder/tcl/gtfs.zip ||
+            echo "::warning::Horaires TCL non téléchargés"
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
@@ -254,7 +260,7 @@ jobs:
           VERSION: ${{ needs.construire.outputs.version }}
         run: |
           cat > notes.md <<FIN
-          Trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
+          Trajets dans toute la France métropolitaine, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
 
           **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\`, pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits, où l'app est plus lente.
 

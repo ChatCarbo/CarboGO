@@ -35,6 +35,22 @@ L'audit du 19/12/2026 a vérifié chaque flux sur transport.data.gouv.fr et mesu
 | `fr-bfc` | **Bourgogne-Franche-Comté** : cars Mobigo et tous les réseaux urbains | Mobigo régional + un flux par réseau | 1,6 Mo |
 | `fr-ges` | **Grand Est** : cars Fluo et tous les réseaux urbains | Fluo régional + un flux par réseau | 3,8 Mo |
 
+**V2.5, toute la France métropolitaine** (24/12/2026). `fr-trains` couvre tout le pays, trams-trains de Nantes et de Mulhouse compris. Huit paquets s'ajoutent, sept régions et Lyon, mesurés sur 28 jours :
+
+| ID paquet | Contenu | Taille mesurée |
+| :--- | :--- | :--- |
+| `fr-trains` | **Trains de toute la France** : TER, Intercités, TGV, trams-trains | 1,2 Mo |
+| `fr-pdl` | **Pays de la Loire** : cars Aléop et 16 réseaux urbains, dont Naolib (Nantes) | 2,3 Mo |
+| `fr-bre` | **Bretagne** : cars BreizhGo et 24 réseaux urbains, dont STAR (Rennes) | 2,4 Mo |
+| `fr-naq` | **Nouvelle-Aquitaine** : cars de la Région et une quarantaine de réseaux, dont TBM (Bordeaux) | 3,8 Mo |
+| `fr-occ` | **Occitanie** : cars liO et une trentaine de réseaux, dont Tisséo (Toulouse) et TaM (Montpellier) | 3,8 Mo |
+| `fr-ara` | **Auvergne-Rhône-Alpes** : Cars Région et une soixantaine de réseaux, dont TAG (Grenoble), sans Lyon | 4,6 Mo |
+| `fr-paca` | **Provence-Alpes-Côte d'Azur** : ZOU ! et une trentaine de réseaux, dont Marseille et Nice | 4,9 Mo |
+| `fr-cor` | **Corse** : cars, Bastia, Ajaccio ; sans les trains | 0,1 Mo |
+| `fr-lyon` | **Lyon et le Rhône** : TCL, à part à cause de la Licence Mobilités ; compte Grand Lyon requis (secrets GitHub) | mesuré par la CI |
+
+Écartés, avec la raison en commentaire dans `regions.toml` : trains de Corse (fichier arrêté au 9 mars 2026, vérifié chaque lundi), C'Bus à Châteaubriant (licence absente), bateaux, navettes d'été et flux périmés. La ligne Marseille – Toulon – Nice, qui n'est pas dans le flux SNCF, vient du flux ZOU !.
+
 Tailles des paquets de région : 28 jours à partir du 24/12/2026, mesurées le 23/12/2026. La liste exacte des réseaux est dans `crates/carbogo-builder/regions.toml`.
 
 Règles de choix des flux :
@@ -45,7 +61,7 @@ Règles de choix des flux :
 
 Flux écartés :
 * **Flux TER régionaux** (Hauts-de-France, agrégats Normandie et Grand Est) : ils doublent le GTFS national SNCF.
-* **TGV** : réservation obligatoire, ils sont exclus de `fr-trains`. De même les OUIGO (classiques compris), ICE, Lyria, Intercités de nuit, cars à réservation et trams-trains d'Alsace-Moselle et de Nantes.
+* **TGV** : réservation obligatoire, ils sont exclus de `fr-trains`. De même les OUIGO (classiques compris), ICE, Lyria, Intercités de nuit, cars à réservation. Les trams-trains de Nantes et d'Alsace-Moselle, écartés en V2, sont gardés depuis la V2.5.
 * Les Intercités de jour sont gardés, mais Paris – Clermont et Paris – Limoges – Toulouse sont à réservation obligatoire ([SNCF Connect](https://www.sncf-connect.com/intercites)) : leurs lignes portent `reservation = 1`, que l'app devra afficher.
 
 Points à surveiller (23/12/2026) :

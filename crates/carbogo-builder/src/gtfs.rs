@@ -394,13 +394,7 @@ impl Gtfs {
                 if rid.is_empty() {
                     bail!("route_id vide");
                 }
-                if route_ids
-                    .insert(rid.to_string(), g.routes.len() as u32)
-                    .is_some()
-                {
-                    bail!("route_id en double : {rid}");
-                }
-                g.routes.push(Route {
+                let route = Route {
                     id: r.s(id).to_string(),
                     agency_id: r.os(ag).to_string(),
                     short_name: r.os(sn).to_string(),
@@ -411,7 +405,23 @@ impl Gtfs {
                     sort_order: r.os(so).parse().ok(),
                     source,
                     ..Default::default()
-                });
+                };
+                if let Some(&first) = route_ids.get(rid) {
+                    // Un réseau de région peut décrire deux fois la même ligne (Vitobus, à
+                    // Vitré) : on garde le numéro que lisent les voyageurs, pas l'identifiant.
+                    let first: &mut Route = &mut g.routes[first as usize];
+                    let same = (&first.agency_id, first.route_type)
+                        == (&route.agency_id, route.route_type);
+                    if source != SourceKind::Regional || !same {
+                        bail!("route_id en double : {rid}");
+                    }
+                    if first.short_name == rid {
+                        *first = route;
+                    }
+                    return Ok(());
+                }
+                route_ids.insert(rid.to_string(), g.routes.len() as u32);
+                g.routes.push(route);
                 Ok(())
             })?;
         }

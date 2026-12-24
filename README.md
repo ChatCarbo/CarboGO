@@ -2,10 +2,10 @@
 
 # CarboGO
 
-**Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé.**
+**Vos trajets dans toute la France, CO₂ économisé.**
 
-Application Android gratuite pour se déplacer en Île-de-France, en Centre-Val de Loire, dans les
-Hauts-de-France, en Normandie, en Bourgogne-Franche-Comté et dans le Grand Est. Les itinéraires
+Application Android gratuite pour se déplacer dans les treize régions de France métropolitaine :
+trains, métros, trams, cars et bus de plus de 350 réseaux. Les itinéraires
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni services
 Google.
 
@@ -26,7 +26,7 @@ Google.
 
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
   Vélib.
-- **Île-de-France et cinq régions voisines** : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
+- **Toute la France métropolitaine** : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
   coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
@@ -60,7 +60,7 @@ essayées. L'espace libre est une estimation, cinq régions et mises à jour com
 
 | | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
 |---|---|---|---|---|
-| Zone | Île-de-France, trains, bus et cars des 5 régions voisines, TGV et OUIGO de toute la France | Île-de-France | France et Europe | monde |
+| Zone | France métropolitaine : trains, TGV et OUIGO, bus et cars de plus de 350 réseaux (Corse sans ses trains) | Île-de-France | France et Europe | monde |
 | Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
 | Temps réel | Île-de-France, trains et plus de 70 réseaux des régions | ✅ | ✅ | ✅ |
 | CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |

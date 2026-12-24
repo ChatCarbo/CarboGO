@@ -81,7 +81,8 @@ pub fn list(dataset: &str, resource: u64, cache: &Path) -> Result<Vec<Version>> 
 pub fn fetch(v: &Version, cache: &Path) -> Result<PathBuf> {
     let name = v.url.rsplit('/').next().unwrap_or_default();
     ensure!(
-        name.ends_with(".zip")
+        // Certains producteurs nomment leur zip « .gtfs ».
+        (name.ends_with(".zip") || name.ends_with(".gtfs"))
             && name
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-'),

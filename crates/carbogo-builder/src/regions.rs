@@ -205,6 +205,14 @@ mod tests {
             "fr-nor",
             "fr-bfc",
             "fr-ges",
+            "fr-pdl",
+            "fr-bre",
+            "fr-naq",
+            "fr-occ",
+            "fr-ara",
+            "fr-lyon",
+            "fr-paca",
+            "fr-cor",
         ] {
             assert!(ids.contains(&id), "{id}");
         }

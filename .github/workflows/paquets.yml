@@ -17,6 +17,7 @@ on:
       - 'crates/carbogo-raptor/src/format.rs'
       - '.github/workflows/paquets.yml'
       - '.github/scripts/publier-paquets.sh'
+      - '.github/scripts/telecharger-tcl.sh'
   workflow_dispatch:
     inputs:
       days:
@@ -44,6 +45,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Télécharger les validations (affluence)
         run: bash .github/scripts/telecharger-validations.sh validations
+      - name: Télécharger les horaires de Lyon (TCL)
+        # Compte gratuit exigé par le Grand Lyon. Sans lui, ou s'il est refusé, fr-lyon manque
+        # ou garde sa version publiée ; les autres paquets se font quand même.
+        env:
+          GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}
+          GRANDLYON_PASSWORD: ${{ secrets.GRANDLYON_PASSWORD }}
+        run: |
+          mkdir -p crates/carbogo-builder/tcl
+          bash .github/scripts/telecharger-tcl.sh crates/carbogo-builder/tcl/gtfs.zip ||
+            echo "::warning::Horaires TCL non téléchargés"
       - name: Manifeste déjà publié
         # Un paquet qui échoue y est repris tant qu'il est valable.
         env:

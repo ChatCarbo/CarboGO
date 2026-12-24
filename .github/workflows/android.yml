@@ -21,7 +21,13 @@ jobs:
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
       - name: Paquets de données (Île-de-France et régions)
+        env:
+          GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}
+          GRANDLYON_PASSWORD: ${{ secrets.GRANDLYON_PASSWORD }}
         run: |
+          mkdir -p crates/carbogo-builder/tcl
+          bash .github/scripts/telecharger-tcl.sh crates/carbogo-builder/tcl/gtfs.zip ||
+            echo "::warning::Horaires TCL non téléchargés"
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
