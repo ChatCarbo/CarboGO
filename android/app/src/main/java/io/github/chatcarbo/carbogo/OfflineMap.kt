@@ -556,7 +556,16 @@ class OfflineMap(
         }
     }
 
-    private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+    /** Sans String.format, trop lent : l'index a plus de 21 000 empreintes pour toute la France. */
+    private fun hex(b: ByteArray): String {
+        val out = CharArray(b.size * 2)
+        for (i in b.indices) {
+            val v = b[i].toInt() and 0xff
+            out[2 * i] = DIGITS[v ushr 4]
+            out[2 * i + 1] = DIGITS[v and 15]
+        }
+        return String(out)
+    }
 
     companion object {
         /** Format de carte lu par cette version de l'app (format de carte-auto.json). */
@@ -568,6 +577,7 @@ class OfflineMap(
         /** Téléchargé entre deux états notés : ce qu'une coupure peut faire perdre. */
         private const val STEP = 32_000_000L
 
+        private const val DIGITS = "0123456789abcdef"
         private const val INDEX = "index.bin"
 
         /** Devant le nom des sources de la carte du téléphone. */
