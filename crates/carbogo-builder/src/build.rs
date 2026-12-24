@@ -40,6 +40,9 @@ pub struct Station {
     pub stop_id: String,
     /// Toutes les zones d'arrêt IDFM regroupées dans cette gare (temps réel, info trafic).
     pub areas: Vec<String>,
+    /// Quais et poteaux rattachés à ces zones, hors Île-de-France : le temps réel des
+    /// régions les cite à la place de la zone (V2.1).
+    pub stop_points: Vec<String>,
     pub name: String,
     pub lat: f64,
     pub lon: f64,
@@ -398,6 +401,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             stations.push(Station {
                 stop_id: st.id.clone(),
                 areas: Vec::new(),
+                stop_points: Vec::new(),
                 name: st.name.clone(),
                 lat: st.lat,
                 lon: st.lon,
@@ -413,7 +417,13 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
     }
     for s in 0..g.stops.len() as u32 {
         if used_stop[s as usize] {
-            stop_station[s as usize] = area_station[&parent_of(s)];
+            let station = area_station[&parent_of(s)];
+            stop_station[s as usize] = station;
+            let id = &g.stops[s as usize].id;
+            // PRIM répond par zone d'arrêt : ses 40 000 quais seraient inutiles.
+            if parent_of(s) != s && !id.starts_with("IDFM:") {
+                stations[station as usize].stop_points.push(id.clone());
+            }
         }
     }
 

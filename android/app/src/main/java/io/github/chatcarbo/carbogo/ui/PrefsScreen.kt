@@ -288,7 +288,7 @@ private fun AboutTab(s: PlannerState) {
         IDFM_TIMETABLES,
         s.dataVersion?.let { " · version $it" } ?: "",
     )
-    s.attribution.drop(1).takeIf { it.isNotEmpty() }?.let { Hint("Horaires des régions, via transport.data.gouv.fr : ${it.joinToString(" ; ")}.") }
+    s.attribution.drop(1).takeIf { it.isNotEmpty() }?.let { Hint("Horaires et temps réel des régions, via transport.data.gouv.fr : ${it.joinToString(" ; ")}.") }
     Hint(
         "Affluence estimée : validations sur le réseau ferré publiées par Île-de-France Mobilités (licences ODbL et ouverte Etalab)" +
             (s.crowdPeriod?.let { p -> " · comptages du ${p.replace("/", " au ")}" } ?: "") +

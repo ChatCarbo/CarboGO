@@ -149,8 +149,11 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 * **Île-de-France (`fr-idfm`)** : conserve le relais Cloudflare existant vers **PRIM / SIRI Lite**.
 * **Trains (`fr-trains`)** : GTFS-RT national SNCF (trip updates, alertes). Le flux couvre toute la France et se met à jour toutes les 2 minutes : il passe par le **relais**, qui le filtre au Bassin avant de l'envoyer au téléphone.
 * **Cars régionaux** : GTFS-RT disponible pour Rémi, l'agrégat normand et plusieurs réseaux de l'Oise (Corolis, AXO, TIC). Rien pour Mobigo et Fluo sur ces départements.
-* Adaptateur **GTFS-RT** via `prost` en Rust ou un parseur léger.
-* En V2.0, tous les nouveaux paquets fonctionnent en **horaires théoriques 100 % hors ligne**. Le GTFS-RT est activé en V2.1.
+* **Réseaux urbains** (relevé du 24/12/2026) : 72 réseaux des cinq régions répondent avec des identifiants de course identiques à ceux des horaires. Liste, et réseaux écartés avec leur raison, dans `relay/src/flux.js`. Licences : celles des horaires (Licence Ouverte 2.0 ou ODbL), les flux étant sur les mêmes fiches.
+* **Lecture** : parseur GTFS-RT léger dans le relais (`relay/src/gtfsrt.js`), qui ne décode que les courses demandées pour tenir dans les 10 ms de l'offre gratuite de Cloudflare.
+* **Rapprochement** : par `trip_id` exact ; par numéro de train et jour pour la SNCF, dont les identifiants changent à chaque version des horaires.
+* En V2.0, tous les nouveaux paquets fonctionnent en **horaires théoriques 100 % hors ligne**. Le GTFS-RT est activé en V2.1. Sans temps réel, l'app le dit et garde l'horaire prévu.
+* **Pas encore repris** : info trafic des régions (alertes GTFS-RT), réseaux en SIRI seulement (Strasbourg, Besançon, Dunkerque, Montbéliard, Chartres).
 
 ### 5.3. Application Android (`android/`)
 * **Paramètres > Régions hors ligne** : liste avec cases à cocher et boutons *Télécharger*, *Mettre à jour* et *Supprimer*, avec le poids en Mo et la date du jeu de données. Cocher une région propose aussi `fr-trains`.
@@ -169,4 +172,4 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
 6. **Interface Android** (✅ première version le 23/12/2026) : régions à cocher dans les réglages, nom du réseau et réservation sur chaque étape, facteurs CO₂. Cartes hors ligne par région à cocher dans les réglages. Reste : version signée et F-Droid avec les nouveaux paquets (`version.yml` et la recette construisent encore ceux de la V1).
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` dans le premier APK de test, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges` (✅ paquets écrits le 23/12/2026, en test interne).
-8. **V2.1** : temps réel GTFS-RT via le relais.
+8. **V2.1** (✅ écrite le 24/12/2026, en test) : temps réel GTFS-RT via le relais.

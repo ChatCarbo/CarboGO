@@ -111,7 +111,7 @@ fn is_foreign(id: &str) -> bool {
 
 /// La table existe-t-elle ? Les paquets plus anciens n'ont pas toutes les tables :
 /// une table absente est normale, mais une table présente et illisible est une erreur.
-fn has_table(db: &Connection, name: &str) -> Result<bool> {
+pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool> {
     Ok(db.query_row(
         "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = ?1",
         [name],
@@ -370,6 +370,21 @@ impl Network {
             .get(idx as usize)
             .map(Vec::as_slice)
             .unwrap_or(&[])
+    }
+
+    /// Tous les identifiants d'arrêt d'une gare que le temps réel des régions peut citer :
+    /// ses zones, et ses quais si le paquet les garde (V2.1).
+    pub fn live_stops(&self, idx: u32) -> Vec<String> {
+        let mut out = self.station_areas(idx).to_vec();
+        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        // Un paquet plus ancien n'a pas la table : les zones suffisent alors aux réseaux sans quais.
+        if let Ok(mut st) =
+            db.prepare_cached("SELECT stop_id FROM stop_points WHERE station_idx = ?1")
+            && let Ok(rows) = st.query_map([idx], |r| r.get::<_, String>(0))
+        {
+            out.extend(rows.flatten());
+        }
+        out
     }
 
     /// Gare qui regroupe une zone d'arrêt IDFM. Accepte « IDFM:71264 »,
