@@ -78,6 +78,7 @@ jobs:
         if: always()
         run: |
           # Le résumé de GitHub est limité à 1 Mo : le rapport entier est dans l'artefact.
+          grep '^- `fr-' out/rapport.md || true
           [ -f out/rapport.md ] && head -c 900000 out/rapport.md >> "$GITHUB_STEP_SUMMARY"
           if [ -f out/alertes.txt ]; then
             while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt

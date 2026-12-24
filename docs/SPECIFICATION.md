@@ -429,9 +429,11 @@ précédent n'est pas publié.
 - **Construction** : la routine **Carte** (le 1er du mois) produit avec Planetiler,
   depuis les extraits OpenStreetMap de Geofabrik (France métropolitaine), des tuiles au format MLT et au schéma OpenMapTiles. `decouper-carte.py` les
   range en morceaux compressés en Zstandard : une vue d'ensemble (zooms 0 à 8), des carrés
-  d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zooms 13 et 14). Release
-  `carte-auto-v1`, en plusieurs fichiers car GitHub les limite à 2 Gio : le premier garde les
-  six régions que lit la V2 ; la construction échoue si une des villes de contrôle manque.
+  d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zoom 13). `ReunirZooms.java` met dans le
+  zoom 13 tout le contenu du zoom 14, que MapLibre agrandit, et réunit les bâtiments en blocs
+  à plat, sans hauteur ; les rues gardent leur tracé. Release `carte-auto-v2`, en plusieurs
+  fichiers car GitHub les limite à 2 Gio : le premier garde les six régions que lit la V2 ;
+  la construction échoue si une des villes de contrôle manque.
 - **Sur le téléphone** : chaque morceau, demandé par plage d'octets, est vérifié (SHA-256),
   décompressé une fois, et ses tuiles sont rangées en gzip dans une base MBTiles que
   MapLibre lit directement : la compression forte ne ralentit pas l'affichage.
@@ -505,7 +507,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires de la V1 chaque lundi (release `donnees-v2`) |
 | `paquets.yml` | paquets régionaux de la V2 : vérifiés sur les pull requests, publiés chaque lundi depuis `main` (release `donnees-v3`) |
-| `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v1` pour la V2) |
+| `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v2` pour la V2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
 La release signée (clé hors du dépôt) et la publication F-Droid sont à l'étape 10 ; le

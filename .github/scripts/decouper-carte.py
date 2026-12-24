@@ -2,12 +2,12 @@
 """Découpe la carte en morceaux que l'app prend un par un (OfflineMap.kt).
 
 Usage : decouper-carte.py <pack> <sortie> <version>
-<pack> contient auto.pmtiles (tuiles MLT), style.json, fonts/ et sprites/.
+<pack> contient auto.tuiles (tuiles MLT, ReunirZooms.java), style.json, fonts/ et sprites/.
 
 Trois tailles de morceaux, chacun désigné par sa tuile de repère :
 - 0/0/0 : la vue d'ensemble, zooms 0 à 8, toujours sur le téléphone ;
 - 9/x/y : zooms 9 à 12 d'un carré d'environ 50 km, le long des trajets ;
-- 12/x/y : zooms 13 et 14 (toutes les rues) d'un carré d'environ 6 km.
+- 12/x/y : zoom 13 (toutes les rues, que l'app agrandit au-delà) d'un carré d'environ 6 km.
 
 Un morceau est une suite de tuiles « zoom (1 octet), x, y, taille (4 octets), données »,
 compressée d'un bloc en zstd : l'app le décompresse une fois, à l'arrivée. Tous les
@@ -15,7 +15,6 @@ morceaux se suivent dans carte-auto.<version>.bin, lu par plages d'octets ; l'in
 donne leur place, leurs tailles et leur empreinte (SHA-256 du contenu décompressé).
 Au-delà des régions de la V2, d'autres fichiers suivent, chacun avec son index (« suite »).
 """
-import gzip
 import hashlib
 import json
 import math
@@ -27,13 +26,12 @@ from datetime import datetime, timezone
 from multiprocessing import Pool
 
 import zstandard
-from pmtiles.reader import MmapSource, all_tiles
-from pmtiles.tile import deserialize_header
 
-FORMAT = 1
-# Chemin de l'archive de tuiles, connu aussi des processus qui compressent.
+FORMAT = 2
+# Chemin de la suite de tuiles, connu aussi des processus qui compressent.
 ARCHIVE = []
 ENTRY = struct.Struct(">BHHQII32s")
+HEAD = struct.Struct(">4i")
 TILE = struct.Struct(">BIII")
 # Villes réparties sur la carte (latitude, longitude) : chacune doit avoir ses rues.
 TOWNS = {
@@ -62,24 +60,22 @@ def cell(z, x, y):
     return (level, y >> (z - level), x >> (z - level))
 
 
-def tile14(lat, lon):
+def tile13(lat, lon):
     y = (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2
-    return int((lon + 180) / 360 * 2**14), int(y * 2**14)
+    return int((lon + 180) / 360 * 2**13), int(y * 2**13)
 
 
 def places(path):
-    """Tuiles et leur place dans l'archive, sans les lire : la France entière ne tient pas en mémoire."""
+    """Tuiles et leur place dans le fichier, sans les lire : la France entière ne tient pas en mémoire."""
     with open(path, "rb") as f:
-        source = MmapSource(f)
-        header = deserialize_header(source(0, 127))
-        # Les répertoires peuvent être avant ou après les tuiles.
-        first = header["tile_data_offset"]
-        tiles = range(first, first + header["tile_data_length"])
-        yield from all_tiles(lambda at, n: (at, n) if at in tiles else source(at, n))
+        while head := f.read(HEAD.size):
+            z, x, y, size = HEAD.unpack(head)
+            yield (z, x, y), (f.tell(), size)
+            f.seek(size, os.SEEK_CUR)
 
 
 def use(path):
-    """Archive lue par chaque processus de découpe : une fonction, car une méthode de liste agirait sur une copie."""
+    """Fichier lu par chaque processus de découpe : une fonction, car une méthode de liste agirait sur une copie."""
     ARCHIVE.append(path)
 
 
@@ -90,7 +86,6 @@ def squeeze(item):
         for (z, x, y), (at, n) in sorted(tiles):
             f.seek(at)
             d = f.read(n)
-            d = gzip.decompress(d) if d[:2] == b"\x1f\x8b" else d
             raw += TILE.pack(z, x, y, len(d)) + d
     return key, zstandard.ZstdCompressor(level=19).compress(bytes(raw)), len(raw), hashlib.sha256(raw).digest()
 
@@ -105,22 +100,55 @@ def regions():
     return out
 
 
+# Les rues de zoom 14 sont dans les tuiles de zoom 13 : ce qui n'apparaissait qu'au zoom 14
+# attend toujours ce zoom, sinon la carte serait illisible au zoom 13.
+LATE = {"poi_transit", "highway-name-major", "water_name_point_label", "water_name_line_label"}
+LATE_WORDS = ("transit_rail", "path_pedestrian")
+LATE_PLACES = ["neighbourhood", "quarter", "isolated_dwelling"]
+
+
+def restyle(style):
+    layers = []
+    for layer in style["layers"]:
+        # Carte à plat : les bâtiments n'ont plus de hauteur (ReunirZooms.java).
+        if layer["id"] == "building-3d":
+            continue
+        if layer["id"] in LATE or any(w in layer["id"] for w in LATE_WORDS):
+            if layer["id"] == "highway-name-major":
+                # Les voies rapides gardent leur nom.
+                trunk = ["==", ["get", "class"], "trunk"]
+                layers.append({**layer, "id": layer["id"] + "-rapides", "minzoom": 13, "maxzoom": 14, "filter": trunk})
+            if layer.get("minzoom", 0) < 13:
+                layers.append({**layer, "id": layer["id"] + "-loin", "maxzoom": 13})
+            layer["minzoom"] = max(14, layer.get("minzoom", 0))
+        elif layer["id"] == "label_other":
+            late = ["match", ["get", "class"], LATE_PLACES, True, False]
+            layers.append({**layer, "id": "label_other-quartiers", "minzoom": 14, "filter": ["all", layer["filter"], late]})
+            layer["filter"] = ["all", layer["filter"], ["!", late]]
+        elif layer["id"] == "building":
+            layer.pop("maxzoom", None)
+            layer.setdefault("paint", {}).pop("fill-outline-color", None)
+        layers.append(layer)
+    style["layers"] = layers
+
+
 def write(path, data):
     with open(path, "wb") as f:
         f.write(data)
 
 
 def main(pack, out, version):
-    ARCHIVE.append(os.path.join(pack, "auto.pmtiles"))
+    ARCHIVE.append(os.path.join(pack, "auto.tuiles"))
     cells = {}
     sizes = {}
     for (z, x, y), place in places(ARCHIVE[0]):
         cells.setdefault(cell(z, x, y), []).append(((z, x, y), place))
-        if z == 14:
+        if z == 13:
             sizes[x, y] = place[1]
     for town, where in TOWNS.items():
-        if sizes.get(tile14(*where), 0) < 5_000:
-            sys.exit(f"::error title=Carte incomplète::{town} : {sizes.get(tile14(*where), 0)} octets.")
+        size = sizes.get(tile13(*where), 0)
+        if size < 10_000:
+            sys.exit(f"::error title=Carte incomplète::{town} : {size} octets.")
     del sizes
 
     # Le premier fichier garde ce que lit une app V2 ; la suite est le reste de la France.
@@ -163,11 +191,12 @@ def main(pack, out, version):
     style = json.load(open(os.path.join(pack, "style.json")))
     for source in style["sources"].values():
         source.pop("url", None)
-        source.update(tiles=["{TUILES}"], encoding="mlt", minzoom=0, maxzoom=14)
+        source.update(tiles=["{TUILES}"], encoding="mlt", minzoom=0, maxzoom=13)
+    restyle(style)
     write(os.path.join(pack, "style.json"), json.dumps(style, ensure_ascii=False).encode())
     names = sorted(
         os.path.relpath(os.path.join(d, n), pack)
-        for d, _, files in os.walk(pack) for n in files if not n.endswith(".pmtiles")
+        for d, _, files in os.walk(pack) for n in files if not n.endswith((".pmtiles", ".tuiles"))
     )
     tmp = os.path.join(out, "habillage.zip")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

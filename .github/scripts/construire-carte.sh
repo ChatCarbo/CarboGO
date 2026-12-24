@@ -46,7 +46,7 @@ if [ ${#files[@]} -gt 0 ]; then
   rm -f "${files[@]}" "$work/reunion.osm.pbf"
 fi
 
-if [ "$id" = idf ]; then
+if [ "$id" != auto ]; then
   # Emprise : toutes les gares du paquet horaires publié (gares hors Île-de-France
   # comprises : Épernon, Creil, Château-Thierry…), plus une marge d'environ 5 km.
   gh release download donnees-v1 -p manifest.json -O "$work/donnees.json"
@@ -60,16 +60,23 @@ if [ "$id" = idf ]; then
   mv "$work/decoupe.osm.pbf" "$work/zone.osm.pbf"
 fi
 
-# Carte automatique : format compact MLT, sans les données que le style n'affiche jamais
-# (identifiants, noms en d'autres langues, numéros de maison, sommets).
+# Carte automatique : sans les données que le style n'affiche jamais (identifiants, noms en
+# d'autres langues, numéros de maison, sommets).
 options=() nodes=ram
-if [ "$id" = auto ]; then
-  options=(--tile-format=mlt --exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak
-    --bounds=-5.3,41.2,9.8,51.3)
+if [ "$id" != idf ]; then
+  options=(--exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak --bounds=-5.3,41.2,9.8,51.3)
   nodes=mmap
 fi
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=zone.osm.pbf --download \
   --output="pack/$id.pmtiles" --maxzoom=14 "${options[@]}" --force --nodemap-type=sparsearray --nodemap-storage=$nodes 2>&1 | tail -20)
+if [ "$id" != idf ]; then
+  # Zooms 13 et 14 réunis, au format compact MLT. -sourcepath : le jar contient aussi des
+  # sources, que javac voudrait recompiler.
+  mkdir "$work/classes" "$work/vide"
+  javac -nowarn -proc:none -sourcepath "$work/vide" -cp "$work/planetiler.jar" -d "$work/classes" "$(dirname "$0")/ReunirZooms.java"
+  java -Xmx6g -cp "$work/classes:$work/planetiler.jar" com.onthegomap.planetiler.archive.ReunirZooms \
+    "$work/pack/$id.pmtiles" "$work/pack/auto.tuiles"
+fi
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
@@ -110,7 +117,7 @@ jq -r '[.. | objects | ."text-font"? // empty | .. | strings | select(test("^[A-
 done
 
 version=$(date -u +%Y%m%d)
-if [ "$id" = auto ]; then
+if [ "$id" != idf ]; then
   rm -f "$work/zone.osm.pbf"
   python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version"
   exit
