@@ -158,7 +158,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(
                 "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires d'Île-de-France et " +
-                    "des cinq régions voisines (environ 30 Mo). Ils seront ensuite mis à jour chaque semaine.",
+                    "des cinq régions voisines (environ 16 Mo). Ils seront ensuite mis à jour chaque semaine.",
                 fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(16.dp))
@@ -268,7 +268,7 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
                 when {
                     s.dataBusy -> "Téléchargement des nouveaux horaires…"
                     s.dataNote != null && s.dataNote.startsWith("Vérification impossible") -> s.dataNote + ". Touchez pour réessayer."
-                    else -> "Touchez pour télécharger les horaires de la semaine (environ 30 Mo)."
+                    else -> "Touchez pour télécharger les horaires de la semaine (environ 16 Mo)."
                 },
                 fontSize = 13.sp, color = Muted,
             )
@@ -482,6 +482,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             if (s.realtime) TrafficSummary(s, vm)
             Spacer(Modifier.height(10.dp))
             DataWarning(s, vm)
+            RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(bottom = 10.dp))
         }
         if (s.trips.isNotEmpty()) {
             item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }
@@ -633,6 +634,23 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->
                     SuggestionRow(st, s.lines, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
                     HorizontalDivider(color = Mist)
+                }
+                if (s.regionStops.isNotEmpty()) {
+                    item { Hint("Dans les régions voisines (horaires ajoutés si vous choisissez)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+                    items(s.regionStops, key = { it.area }) { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.LocationOn, null, tint = Muted)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(r.label, fontWeight = FontWeight.SemiBold, color = Ink)
+                                Hint("Réseau ${r.network} · ${r.region}")
+                            }
+                        }
+                        HorizontalDivider(color = Mist)
+                    }
                 }
                 if (s.addresses.isNotEmpty()) {
                     item { Hint("Adresses", Modifier.padding(top = 12.dp, bottom = 4.dp)) }

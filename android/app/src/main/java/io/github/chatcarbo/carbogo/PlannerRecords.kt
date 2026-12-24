@@ -61,7 +61,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /** Fusionne la sauvegarde choisie avec les données du téléphone. */
     fun importData(uri: android.net.Uri) {
-        val c = core ?: return
+        if (core == null) return
         scope.launch {
             val today = LocalDate.now(PARIS)
             val note = withContext(Dispatchers.IO) {
@@ -77,7 +77,15 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                         }
                         buf.toByteArray()
                     } ?: throw java.io.IOException("fichier inaccessible")
-                    Backup.import(c, prefs, ledger, String(bytes), today).text()
+                    val text = String(bytes)
+                    // Les favoris d'une région ne se retrouvent qu'une fois ses horaires installés.
+                    val regionsReady = withContext(Dispatchers.Main) {
+                        state.update { it.copy(backupNote = "Import en cours…") }
+                        regions.addForAreas(Backup.areas(text))
+                    }
+                    val c = core ?: throw IllegalStateException("horaires absents")
+                    Backup.import(c, prefs, ledger, text, today).text() +
+                        if (regionsReady) "" else " Une région n'a pas pu être ajoutée : connectez-vous à Internet et recommencez l'import."
                 } catch (e: Exception) {
                     "Import impossible : ${e.message ?: e}"
                 }

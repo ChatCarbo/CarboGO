@@ -391,6 +391,68 @@ pub fn decompress_zstd_checked(
     decompress(&src, &dst, expected_size, Some((expected_size, &sha256)))
 }
 
+/// Fichier d'arrêts d'une région (`stops-*.tsv` du builder), décompressé.
+#[derive(uniffi::Record)]
+pub struct StopFile {
+    pub pack: String,
+    pub path: String,
+}
+
+/// Arrêt d'une région pas encore installée.
+#[derive(uniffi::Record)]
+pub struct RegionStopInfo {
+    pub pack: String,
+    pub area: String,
+    pub name: String,
+    /// « Rouen · Théâtre des Arts ».
+    pub label: String,
+    pub network: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+/// Arrêts des régions, pour savoir laquelle installer.
+#[derive(uniffi::Object)]
+pub struct StopIndex {
+    index: carbogo_core::StopIndex,
+}
+
+#[uniffi::export]
+impl StopIndex {
+    #[uniffi::constructor]
+    pub fn open(files: Vec<StopFile>) -> Result<Arc<Self>, CarboError> {
+        let files: Vec<_> = files.into_iter().map(|f| (f.pack, f.path)).collect();
+        let index = carbogo_core::StopIndex::open(&files)?;
+        Ok(Arc::new(StopIndex { index }))
+    }
+
+    /// Régions qui ont un arrêt à moins de `radius_m` d'un point.
+    pub fn near(&self, lat: f64, lon: f64, radius_m: f64) -> Vec<String> {
+        self.index.near(lat, lon, radius_m)
+    }
+
+    /// Régions qui possèdent une de ces zones d'arrêt.
+    pub fn packs_of(&self, areas: Vec<String>) -> Vec<String> {
+        self.index.packs_of(&areas)
+    }
+
+    /// Recherche par nom hors des paquets de `skip`.
+    pub fn search(&self, query: String, skip: Vec<String>, limit: u32) -> Vec<RegionStopInfo> {
+        let hits = self.index.search(&query, &skip, limit as usize);
+        hits.into_iter()
+            .map(|s| RegionStopInfo {
+                pack: s.pack,
+                area: s.area,
+                label: carbogo_core::cities::label(&s.name, &s.city),
+                name: s.name,
+                network: s.network,
+                lat: s.lat,
+                lon: s.lon,
+            })
+            .collect()
+    }
+}
+
 #[derive(uniffi::Object)]
 pub struct CarboGo {
     engine: Engine,

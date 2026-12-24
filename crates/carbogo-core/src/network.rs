@@ -73,6 +73,56 @@ const FILLER: [&str; 12] = [
     "paris", "gare", "station", "de", "du", "des", "la", "le", "les", "l", "d", "sncf",
 ];
 
+/// Texte cherché, découpé une fois pour toutes les gares.
+pub(crate) struct Query {
+    words: Vec<String>,
+    pub joined: String,
+}
+
+impl Query {
+    pub fn new(text: &str) -> Self {
+        let words = words(text);
+        let joined = words.join(" ");
+        Query { words, joined }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+
+    /// Mots de liaison absents d'un nom, ou `None` si le nom ne correspond pas : les mots
+    /// significatifs (tous, s'il n'y a que des mots de liaison) doivent y commencer un mot.
+    pub fn missing_filler<'a>(&self, name: impl Iterator<Item = &'a str> + Clone) -> Option<usize> {
+        let filler = |w: &String| FILLER.contains(&w.as_str());
+        let only_filler = self.words.iter().all(filler);
+        let mut missing = 0;
+        for w in &self.words {
+            if name.clone().any(|n| n.starts_with(w.as_str())) {
+                continue;
+            }
+            if only_filler || !filler(w) {
+                return None;
+            }
+            missing += 1;
+        }
+        Some(missing)
+    }
+
+    /// Mots qui ne commencent aucun mot du nom.
+    pub fn absent<'a>(&self, name: impl Iterator<Item = &'a str> + Clone) -> usize {
+        let found = |w: &&String| name.clone().any(|n| n.starts_with(w.as_str()));
+        self.words.iter().filter(|w| !found(w)).count()
+    }
+
+    /// La saisie commence-t-elle par cette ville, seule ou suivie d'un arrêt ? Les mots de
+    /// liaison du début ne comptent pas (« gare de lille »).
+    pub fn starts_with_city(&self, city: &[String]) -> bool {
+        let filler = |w: &String| w != "paris" && FILLER.contains(&w.as_str());
+        let start = self.words.iter().position(|w| !filler(w)).unwrap_or(0);
+        !city.is_empty() && (self.words.starts_with(city) || self.words[start..].starts_with(city))
+    }
+}
+
 /// Découpe un nom en mots sans accents, en minuscules ; « st » devient « saint ».
 pub fn words(s: &str) -> Vec<String> {
     let folded: String = s
@@ -454,36 +504,19 @@ impl Network {
     /// la saisie, puis arrêt de bus du nom exact ; ensuite le nom avant la ville, les gares
     /// du forfait Navigo, le nom qui commence par la saisie et les gares les plus desservies.
     pub fn search(&self, query: &str, limit: u32) -> Result<Vec<Station>> {
-        let q = words(query);
+        let q = Query::new(query);
         if q.is_empty() {
             return Ok(Vec::new());
         }
-        let wanted: Vec<&String> = q.iter().filter(|w| !FILLER.contains(&w.as_str())).collect();
-        let joined = q.join(" ");
-        // Villes par lesquelles commence la saisie : la ville seule, ou suivie d'un arrêt.
-        let start = q
-            .iter()
-            .position(|w| w == "paris" || !FILLER.contains(&w.as_str()))
-            .unwrap_or(0);
-        let named: Vec<bool> = self
-            .cities
-            .iter()
-            .map(|c| !c.is_empty() && (q.starts_with(c) || q[start..].starts_with(c)))
-            .collect();
+        let named: Vec<bool> = self.cities.iter().map(|c| q.starts_with_city(c)).collect();
         let mut hits: Vec<(u32, SearchRank)> = Vec::new();
         for (i, name) in self.search_names.iter().enumerate() {
             let c = self.station_city[i] as usize;
-            let city = &self.cities[c];
-            let in_name = |w: &str| name.iter().any(|n| n.starts_with(w));
-            let has = |w: &str| in_name(w) || city.iter().any(|n| n.starts_with(w));
-            // Mots significatifs : tous obligatoires ; mots de liaison : bonus s'ils y sont.
-            if !wanted.iter().all(|w| has(w)) {
+            let name_words = name.iter().map(String::as_str);
+            let city = self.cities[c].iter().map(String::as_str);
+            let Some(missing_filler) = q.missing_filler(name_words.clone().chain(city)) else {
                 continue;
-            }
-            if wanted.is_empty() && !q.iter().all(|w| has(w)) {
-                continue;
-            }
-            let missing_filler = q.iter().filter(|w| !has(w)).count();
+            };
             let st = &self.stations[i];
             let flat = name.join(" ");
             // À nom égal, une gare ferrée passe avant un arrêt de bus : « Chartres » est la
@@ -495,7 +528,7 @@ impl Network {
             hits.push((
                 i as u32,
                 (
-                    match (flat == joined, rail, named[c]) {
+                    match (flat == q.joined, rail, named[c]) {
                         (true, true, _) => 0,
                         (_, true, true) | (true, false, true) => 1,
                         (_, false, true) => 2,
@@ -504,13 +537,9 @@ impl Network {
                     },
                     missing_filler,
                     // Ville déjà reconnue : ses arrêts se valent, au plus desservi.
-                    if named[c] {
-                        0
-                    } else {
-                        q.iter().filter(|w| !in_name(w)).count()
-                    },
+                    if named[c] { 0 } else { q.absent(name_words) },
                     !st.navigo,
-                    !flat.starts_with(&joined),
+                    !flat.starts_with(&q.joined),
                     std::cmp::Reverse(st.lines.len()),
                 ),
             ));

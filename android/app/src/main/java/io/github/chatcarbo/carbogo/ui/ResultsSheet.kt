@@ -43,6 +43,7 @@ import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
+import io.github.chatcarbo.carbogo.RegionAdd
 import io.github.chatcarbo.carbogo.ResultTabs
 import io.github.chatcarbo.carbogo.SOBER_MAX_MIN
 import io.github.chatcarbo.carbogo.SOFT_MAX_MIN
@@ -167,12 +168,15 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
         },
         Modifier.padding(bottom = 8.dp),
     )
+    RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(bottom = 8.dp))
     AvoidRecall(s, vm)
     LiveOutage(s)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
-        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO -> NoTrip(s, vm)
+        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO &&
+            // Pas de « Aucun trajet » tant que les horaires de la région arrivent.
+            s.regionAdd?.status != RegionAdd.Status.BUSY -> NoTrip(s, vm)
     }
 }
 

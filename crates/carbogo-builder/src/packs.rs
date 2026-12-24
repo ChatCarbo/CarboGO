@@ -72,6 +72,10 @@ pub struct PackEntry {
 pub struct PackFiles {
     pub network: FileInfo,
     pub timetable: FileInfo,
+    /// Liste des arrêts d'une région installée au besoin ; absente d'un paquet que l'app
+    /// installe toujours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stops: Option<FileInfo>,
 }
 
 /// Bilan d'un passage.
@@ -462,6 +466,38 @@ fn build_pack(
     Ok((entry, text))
 }
 
+/// Arrêts d'une région, tels que les lit `carbogo_core::StopIndex` : une ligne par gare.
+/// Ceux d'Île-de-France sont laissés de côté : son paquet y suffit, et un trajet francilien
+/// ne doit pas faire installer la région voisine dont un car y a son terminus.
+fn write_stops(network: &Path, to: &Path) -> Result<()> {
+    let db = rusqlite::Connection::open(network)?;
+    let mut q = db.prepare(
+        "SELECT stop_id, lat, lon, COUNT(line_idx), name,
+                (SELECT network FROM station_lines l JOIN lines USING (line_idx)
+                 WHERE l.station_idx = s.station_idx
+                 GROUP BY network ORDER BY COUNT(*) DESC, network LIMIT 1),
+                city
+         FROM stations s JOIN station_lines USING (station_idx)
+         GROUP BY s.station_idx ORDER BY stop_id",
+    )?;
+    let mut rows = q.query([])?;
+    let mut text = String::new();
+    while let Some(r) = rows.next()? {
+        let (id, name): (String, String) = (r.get(0)?, r.get(4)?);
+        let (lat, lon): (f64, f64) = (r.get(1)?, r.get(2)?);
+        if zones::in_ile_de_france(lat, lon) {
+            continue;
+        }
+        let lines: u32 = r.get(3)?;
+        let (network, city): (String, String) = (r.get(5)?, r.get(6)?);
+        let line = |s: String| s.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (network, name) = (line(network), line(name));
+        ensure!(!id.contains(['\t', '\n', '\r']), "zone d'arrêt {id:?}");
+        text += &format!("{id}\t{lat:.5}\t{lon:.5}\t{lines}\t{network}\t{city}\t{name}\n");
+    }
+    Ok(std::fs::write(to, text)?)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn finish_pack(
     pack: &Pack,
@@ -501,7 +537,15 @@ fn finish_pack(
             o.size_bytes
         );
     }
-    for f in [&mut network, &mut timetable] {
+    let mut stops = match pack.on_demand() {
+        false => None,
+        true => {
+            let to = tmp.join(format!("stops-{suffix}.tsv"));
+            write_stops(&tmp.join(&names[0]), &to)?;
+            Some(crate::compress(&to, opts.zstd_level)?)
+        }
+    };
+    for f in [&mut network, &mut timetable].into_iter().chain(&mut stops) {
         // Le nom publié porte la version et l'empreinte : un téléphone qui a lu le
         // manifeste précédent trouve encore ses fichiers, jamais d'autres à leur place.
         let published = format!("{}.{version}-{}.zst", f.name, &f.compressed_sha256[..8]);
@@ -519,7 +563,11 @@ fn finish_pack(
         dataset_id: format!("{dataset_id:016x}"),
         valid_from: opts.start,
         valid_until,
-        files: PackFiles { network, timetable },
+        files: PackFiles {
+            network,
+            timetable,
+            stops,
+        },
         size_bytes,
         attribution: attribution.to_vec(),
     })

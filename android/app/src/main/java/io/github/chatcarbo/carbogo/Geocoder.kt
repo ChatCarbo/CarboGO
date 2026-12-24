@@ -6,7 +6,14 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Adresse trouvée par le service de géocodage. */
-data class Address(val label: String, val context: String, val lat: Double, val lon: Double)
+data class Address(
+    val label: String,
+    val context: String,
+    val lat: Double,
+    val lon: Double,
+    /** Zone d'arrêt, pour une gare d'une région en cours d'ajout : elle redevient une gare après. */
+    val area: String? = null,
+)
 
 /**
  * Recherche d'adresses avec le service de géocodage de la Géoplateforme

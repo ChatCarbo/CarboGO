@@ -69,6 +69,7 @@ const REGIONS: &str = r#"
 [[pack]]
 id = "fr-trains"
 name = "Trains"
+always = true
 departments = ["28", "75"]
 national = ["OUIGO"]
 [[pack.feed]]
@@ -294,10 +295,23 @@ fn trains_et_cars() {
         .packs
         .iter()
         .flat_map(|p| [&p.files.network, &p.files.timetable])
+        .chain(&cvl.files.stops)
     {
         let z = std::fs::read(out.join(&f.compressed_name)).unwrap();
         assert_eq!(z.len() as u64, f.compressed_size);
         assert_eq!(zstd::decode_all(&z[..]).unwrap().len() as u64, f.size);
+    }
+
+    // Arrêts de la région, sans ceux d'Île-de-France ; aucune liste pour les trains.
+    assert!(m.packs[0].files.stops.is_none());
+    let stops = std::fs::read_to_string(out.join("stops-cvl.tsv")).unwrap();
+    assert!(!stops.is_empty());
+    for l in stops.lines() {
+        let f: Vec<&str> = l.split('\t').collect();
+        assert_eq!(f.len(), 7, "{l}");
+        assert!(!f[5].is_empty(), "commune absente : {l}");
+        let at = (f[1].parse().unwrap(), f[2].parse().unwrap());
+        assert!(!carbogo_builder::zones::in_ile_de_france(at.0, at.1), "{l}");
     }
 }
 

@@ -31,6 +31,15 @@ impl Department {
     }
 }
 
+const ILE_DE_FRANCE: [&str; 8] = ["75", "77", "78", "91", "92", "93", "94", "95"];
+
+/// Le point est-il en Île-de-France ?
+pub fn in_ile_de_france(lat: f64, lon: f64) -> bool {
+    ILE_DE_FRANCE
+        .iter()
+        .any(|d| DEPARTMENTS[*d].contains(lat, lon))
+}
+
 /// Règle pair-impair : combien de côtés croise la demi-droite partant vers l'est ?
 fn in_ring(ring: &[(f64, f64)], lat: f64, lon: f64) -> bool {
     let mut inside = false;
@@ -91,6 +100,8 @@ mod tests {
                 .collect();
             assert_eq!(found, [code]);
         }
+        assert!(in_ile_de_france(48.6430, 1.8280)); // Rambouillet
+        assert!(!in_ile_de_france(48.4477, 1.4811));
         // Lyon et Nantes sont hors du Bassin.
         for (lat, lon) in [(45.7606, 4.8594), (47.2173, -1.5420)] {
             assert!(!departments().values().any(|d| d.contains(lat, lon)));

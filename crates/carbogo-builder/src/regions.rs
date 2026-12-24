@@ -22,6 +22,10 @@ pub struct Pack {
     /// Paquet socle : sans lui, rien n'est publié.
     #[serde(default)]
     pub required: bool,
+    /// Toujours sur le téléphone, comme le socle. Les autres paquets sont des régions,
+    /// installées au premier besoin grâce à leur liste d'arrêts.
+    #[serde(default)]
+    pub always: bool,
     #[serde(default)]
     pub depends_on: Vec<String>,
     /// Ne garder que les courses qui ont au moins deux arrêts dans ces départements.
@@ -89,6 +93,11 @@ pub struct Feed {
 }
 
 impl Pack {
+    /// Région que l'app n'installe qu'au premier besoin.
+    pub fn on_demand(&self) -> bool {
+        !self.required && !self.always
+    }
+
     /// Suffixe des fichiers : « fr-cvl » donne « network-cvl.sqlite ».
     pub fn suffix(&self) -> &str {
         self.id.strip_prefix("fr-").unwrap_or(&self.id)

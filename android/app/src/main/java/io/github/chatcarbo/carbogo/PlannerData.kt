@@ -25,9 +25,9 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
      * Ouvre le paquet horaires (le plus récent : installé, embarqué ou téléchargé).
      * [previous] : moteur en service, lors de l'installation des horaires de la semaine.
      */
-    suspend fun load(previous: CarboGo?) {
+    suspend fun load(previous: CarboGo?, prepared: CarboData.Prepared? = null) {
         try {
-            val c = withContext(Dispatchers.IO) { CarboData.open(app, previous) }
+            val c = withContext(Dispatchers.IO) { CarboData.open(app, previous, prepared) }
             core = c
             if (c == null) {
                 state.update { it.copy(loading = false, noData = true) }
@@ -64,6 +64,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             state.value.location?.let { position.refreshNearby(it) }
             live.onDataLoaded()
+            regions.onDataLoaded(manifest?.packs.orEmpty())
         } catch (e: Exception) {
             state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
         }
@@ -130,35 +131,82 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     fun applyDataUpdate() {
+        scope.launch { installNow() }
+    }
+
+    /** Un changement de réseau à la fois : horaires de la semaine et région peuvent arriver ensemble. */
+    private val installLock = Mutex()
+
+    /**
+     * Installe les paquets prêts et passe au nouveau réseau : départ, arrivée et choix du
+     * voyageur sont gardés, et la recherche affichée est relancée.
+     */
+    suspend fun installNow() = installLock.withLock {
+        // La partie longue d'abord, moteur en service ; puis on attend un écran qui s'y prête.
+        val prepared = withContext(Dispatchers.IO) { runCatching { CarboData.prepare(app) }.getOrNull() }
+        if (prepared != null) {
+            regions.awaitIdle()
+            swap(prepared)
+        }
+        // L'ancien réseau est resté en place si le nouveau n'a pas pu être installé.
+        val kept = withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }
+        state.update {
+            it.copy(
+                dataPending = false,
+                dataBusy = false,
+                dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else "Nouveaux horaires installés",
+            )
+        }
+    }
+
+    private suspend fun swap(prepared: CarboData.Prepared) {
         val previous = core ?: return
-        scope.launch {
-            live.stop()
-            // Départ et arrivée gardés à travers le changement de numéros des gares.
-            val areas = { e: Endpoint? -> (e as? Endpoint.At)?.let { previous.stationAreas(it.station.idx) } }
-            val fromAreas = areas(state.value.from)
-            val toAreas = areas(state.value.to)
-            load(previous)
-            val c = core ?: return@launch
-            // L'ancien réseau est resté en place si le nouveau n'a pas pu être installé.
-            val kept = withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }
-            val remap = { e: Endpoint?, a: List<String>? ->
-                if (a == null) e else c.stationsForAreas(a).firstOrNull()?.let { station(it) }?.let { Endpoint.At(it) }
+        live.stop()
+        // Tout ce que l'écran désigne par un numéro de gare ou de ligne passe par un identifiant durable.
+        val before = state.value
+        val stations = { ids: Set<UInt> -> ids.map { previous.stationAreas(it) } }
+        val areas = { e: Endpoint? ->
+            when (e) {
+                is Endpoint.At -> previous.stationAreas(e.station.idx)
+                // Gare choisie avant que sa région ne soit là.
+                is Endpoint.Place -> e.address.area?.let(::listOf)
+                else -> null
             }
-            state.update {
-                val from = remap(it.from, fromAreas)
-                val to = remap(it.to, toAreas)
-                it.copy(
-                    from = from, to = to,
-                    fromText = if (from == null) "" else it.fromText,
-                    toText = if (to == null) "" else it.toText,
-                    fromStations = emptySet(), toStations = emptySet(),
-                    tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
-                    plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
-                    dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else "Nouveaux horaires installés",
-                    dataBusy = false,
-                )
-            }
-            state.value.location?.let { position.refreshNearby(it) }
+        }
+        val from = areas(before.from)
+        val to = areas(before.to)
+        val fromStations = stations(before.fromStations)
+        val toStations = stations(before.toStations)
+        val avoidStations = stations(before.tempAvoidStations)
+        val avoidLines = before.tempAvoidLines.mapNotNull { before.lines[it]?.id }
+        load(previous, prepared)
+        val c = core ?: return
+        val find = { a: List<String> -> c.stationsForAreas(a).firstOrNull() }
+        val remap = { e: Endpoint?, a: List<String>? ->
+            val found = a?.let(find)?.let { station(it) }?.let { Endpoint.At(it) }
+            // Une gare disparue s'efface ; un lieu reste un lieu.
+            found ?: e.takeIf { a == null || e is Endpoint.Place }
+        }
+        state.update {
+            // Départ ou arrivée changés pendant l'installation : c'est le dernier choix qui compte.
+            val newFrom = if (it.from == before.from) remap(it.from, from) else it.from as? Endpoint.Place ?: Endpoint.Here.takeIf { _ -> it.from == Endpoint.Here }
+            val newTo = if (it.to == before.to) remap(it.to, to) else it.to as? Endpoint.Place ?: Endpoint.Here.takeIf { _ -> it.to == Endpoint.Here }
+            it.copy(
+                from = newFrom, to = newTo,
+                fromText = if (newFrom == null && it.from != null) "" else it.fromText,
+                toText = if (newTo == null && it.to != null) "" else it.toText,
+                fromStations = fromStations.mapNotNull(find).toSet(), toStations = toStations.mapNotNull(find).toSet(),
+                tempAvoidLines = it.lines.values.filter { l -> l.id in avoidLines }.map { l -> l.idx }.toSet(),
+                tempAvoidStations = avoidStations.mapNotNull(find).toSet(),
+                plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
+                avoidQuery = "", avoidCandidates = emptyList(),
+            )
+        }
+        when (state.value.screen) {
+            // Un trajet ouvert pendant la seconde du changement : retour à la liste, recalculée.
+            Screen.RESULTS, Screen.DETAIL -> search.plan()
+            Screen.SEARCH -> search.refreshSuggestions()
+            else -> {}
         }
     }
 
