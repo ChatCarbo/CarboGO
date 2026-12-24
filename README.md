@@ -55,13 +55,15 @@ essayées. L'espace libre est une estimation ; il comprend la place nécessaire 
 ## Carte plus légère
 
 À partir de la version qui suivra la 1.0.2, la carte hors ligne de l'Île-de-France passe de 276 à
-198 Mo à télécharger (28 % de moins), pour le même territoire.
+105 Mo à télécharger (62 % de moins), pour le même territoire.
 
 | | Avant | Maintenant |
 |---|---|---|
 | Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://github.com/maplibre/maplibre-tile-spec) (MapLibre Tile) |
 | Compression du téléchargement | gzip, tuile par tuile | Zstandard (niveau 19), par morceau de carte |
 | Lecture sur le téléphone | gzip | gzip : MapLibre lit les tuiles directement |
+| Zooms des rues | 13 et 14, enregistrés deux fois | 13 seulement, agrandi au-delà |
+| Bâtiments | un par un, en 3D | réunis en blocs, à plat |
 
 <sub>Chaque morceau est décompressé une seule fois, à son arrivée : la compression forte ne ralentit pas
 l'affichage. Mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en langues étrangères,

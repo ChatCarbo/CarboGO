@@ -123,6 +123,8 @@ fun MapPane(
             m.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(10.5).build()
             val builder = if (styleJson != null) Style.Builder().fromJson(styleJson) else Style.Builder().fromUri(STYLE_URL)
             m.setStyle(builder) { style ->
+                // Carte à plat, en ligne comme sur le téléphone.
+                if (style.removeLayer("building-3d")) style.getLayer("building")?.setMaxZoom(24f)
                 style.addSource(GeoJsonSource(SOURCE))
                 style.addSource(GeoJsonSource(ME))
                 style.addSource(GeoJsonSource(SHAPES))

@@ -1353,7 +1353,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    SwitchRow("Télécharger la carte de l'Île-de-France (environ 200 Mo à télécharger, 280 Mo sur le téléphone)", s.offlineMap, vm::setOfflineMap)
+    SwitchRow("Télécharger la carte de l'Île-de-France (environ 105 Mo à télécharger, 135 Mo sur le téléphone)", s.offlineMap, vm::setOfflineMap)
     Hint(
         "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
             "Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +
