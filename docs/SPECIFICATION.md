@@ -430,6 +430,8 @@ la gardent (voir [`relay/README.md`](../relay/README.md)).
   entre 1 h et 5 h) par une tâche planifiée, qui n'écrit rien si elle n'a pas changé ;
   c'est l'app qui la réduit. Cache de 60 s et ETag.
 - `GET /health` : version, clé présente, état de la dernière copie.
+- `GET /trips?t=…` : temps réel des régions, pour la V2 seulement. Le relais est commun aux
+  deux versions ; son code de référence est ici, dans `main`, d'où il est déployé.
 - Limite de 30 requêtes par minute et par IP, en mémoire ; aucun journal d'IP. Au-delà
   du quota gratuit de Cloudflare, l'app affiche les horaires théoriques.
 
