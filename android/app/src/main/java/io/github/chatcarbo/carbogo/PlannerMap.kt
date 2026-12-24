@@ -102,7 +102,7 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     private suspend fun sync(need: MapNeed) = lock.withLock {
         // Sans réseau, rien à dire ni à faire : le retour du réseau relance le point.
-        if (!prefs.offlineMap || !state.value.online && !store.embedded) return@withLock
+        if (!prefs.offlineMap || !state.value.online) return@withLock
         val outcome = withContext(Dispatchers.IO) {
             store.sync(need.cells(), prefs.dataMobile, { prefs.offlineMap }) { pct -> state.update { it.copy(offlineProgress = pct) } }
         }

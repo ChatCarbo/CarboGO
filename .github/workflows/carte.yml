@@ -1,5 +1,5 @@
 # Cartes hors ligne, construites le 1er de chaque mois à partir d'OpenStreetMap :
-# « idf » pour la V1 (release « carte-v1 »), « auto » pour la V2 (« carte-auto-v1 »),
+# « idf » pour la V1 (release « carte-v1 »), « auto » pour la V2 (« carte-auto-v2 »),
 # dont l'app prend seulement les morceaux autour de l'utilisateur et de ses trajets.
 name: Carte
 on:

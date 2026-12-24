@@ -7,13 +7,11 @@ import io.github.chatcarbo.carbogo.core.decompressZstdChecked
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
-import java.nio.channels.Channels
 import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipInputStream
@@ -56,8 +54,6 @@ private data class Held(val sha256: String, val bytes: Long, val seen: Long)
 class OfflineMap(
     private val context: Context,
     private val dataUrl: String = BuildConfig.DATA_URL,
-    /** APK d'essai qui contient sa carte (-Pcarbogo.carte) : rien n'est téléchargé. */
-    val embedded: Boolean = context.assets.list(EMBEDDED).orEmpty().contains(MANIFEST),
 ) {
     sealed interface Outcome {
         /** Rien à télécharger. */
@@ -139,7 +135,7 @@ class OfflineMap(
      * si la carte n'est plus demandée. [progress] : de 0 à 100.
      */
     fun sync(wanted: List<MapCell>, allowMetered: Boolean, keep: () -> Boolean = { true }, progress: (Int) -> Unit = {}): Outcome {
-        if (dataUrl.isBlank() && !embedded) return Outcome.Failed("adresse de téléchargement absente")
+        if (dataUrl.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
         val now = System.currentTimeMillis()
         val old = state()
         val stale = old == null || now - old.checkedAt !in 0 until CHECK_MS
@@ -151,7 +147,7 @@ class OfflineMap(
                 return Outcome.UpToDate
             }
         }
-        if (!embedded && !allowMetered && metered()) return Outcome.WaitingWifi
+        if (!allowMetered && metered()) return Outcome.WaitingWifi
         return try {
             work.deleteRecursively()
             work.mkdirs()
@@ -179,7 +175,7 @@ class OfflineMap(
     fun removeLegacy() = listOf("carte", "carte-maj", "carte-ancienne", "cartes").forEach { File(context.filesDir, it).deleteRecursively() }
 
     private fun fetchMissing(old: State?, wanted: List<MapCell>, now: Long, keep: () -> Boolean, progress: (Int) -> Unit): Outcome {
-        val manifest = MapManifest.parse(fetch(MANIFEST).toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
+        val manifest = MapManifest.parse(fetch("carte-auto.json").toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
         if (manifest.format != FORMAT) throw BadFile("carte d'un autre format : mettez l'app à jour")
         val assets = installAssets(manifest.assets)
         val index = fetchIndex(manifest.index)
@@ -421,7 +417,6 @@ class OfflineMap(
     }
 
     private fun fetch(name: String): ByteArray {
-        if (embedded) return context.assets.open("$EMBEDDED/$name").use { it.readBytes() }
         val conn = open(URL("$base/$name"))
         try {
             return conn.inputStream.use { it.readBytes() }
@@ -431,13 +426,6 @@ class OfflineMap(
     }
 
     private fun fetchRange(name: String, offset: Long, length: Int): ByteArray {
-        // Rangé sans compression dans l'APK (noCompress) : lu directement à sa place.
-        if (embedded) return context.assets.openFd("$EMBEDDED/$name").use { fd ->
-            fd.createInputStream().use { s ->
-                s.channel.position(fd.startOffset + offset)
-                ByteArray(length).also { DataInputStream(s.channel.let(Channels::newInputStream)).readFully(it) }
-            }
-        }
         val range = "bytes=$offset-${offset + length - 1}"
         val known = direct?.takeIf { it.first == name }?.second
         val conn = try {
@@ -467,8 +455,6 @@ class OfflineMap(
         /** Place accordée aux tuiles ; ce qui sert en ce moment reste, même au-delà. */
         const val LIMIT = 150_000_000L
 
-        private const val MANIFEST = "carte-auto.json"
-        private const val EMBEDDED = "carte-essai"
         private const val INDEX = "index.bin"
 
         /** Devant le nom des sources de la carte du téléphone. */

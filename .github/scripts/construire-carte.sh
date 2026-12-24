@@ -4,7 +4,6 @@
 #   archive carte-idf.zip décrite par carte.json. C'est la carte de la V1.
 # - « auto » : l'Île-de-France et les cinq régions voisines, découpées en morceaux que
 #   l'app (V2) prend toute seule autour de la position et des trajets (decouper-carte.py).
-# - « essai » : la même, limitée au territoire de la carte de la V1, pour un APK d'essai.
 # Tuiles vectorielles au schéma OpenMapTiles (Planetiler, extraits OpenStreetMap de
 # Geofabrik), style « Liberty » d'OpenFreeMap (celui de la carte en ligne), polices et
 # pictogrammes en fichiers locaux ({CARTE} = dossier sur le téléphone).
@@ -13,7 +12,7 @@ out=${1:-carte}
 id=${2:-idf}
 # Extraits de Geofabrik (anciennes régions, plus petites).
 case "$id" in
-  idf | essai) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
+  idf) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
   auto) regions="ile-de-france centre picardie nord-pas-de-calais haute-normandie basse-normandie
     bourgogne franche-comte champagne-ardenne lorraine alsace" ;;
   *) echo "::error::carte inconnue : $id"; exit 1 ;;
@@ -112,9 +111,7 @@ done
 version=$(date -u +%Y%m%d)
 if [ "$id" != idf ]; then
   rm -f "$work/zone.osm.pbf"
-  towns=()
-  [ "$id" = essai ] && towns=(Paris Chartres)
-  python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version" "${towns[@]}"
+  python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version"
   exit
 fi
 

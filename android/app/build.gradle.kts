@@ -102,7 +102,7 @@ android {
 
     androidResources {
         // Les paquets sont déjà compressés en zstd.
-        noCompress += listOf("zst", "bin")
+        noCompress += "zst"
     }
 
     testOptions {
@@ -200,11 +200,8 @@ val copyData = tasks.register<Sync>("copyData") {
     }
     from(dataDir) {
         include(names + "manifest.json")
-        into("data")
     }
-    // APK d'essai d'une carte pas encore publiée : -Pcarbogo.carte=<sortie de construire-carte.sh>.
-    findProperty("carbogo.carte")?.let { from(File(repoRoot, it as String)) { into("carte-essai") } }
-    into(dataAssetsDir)
+    into(dataAssetsDir.map { it.dir("data") })
     doFirst {
         if (!File(dataDir, "manifest.json").exists()) {
             logger.warn("CarboGo : aucun paquet de données dans ${dataDir.path} ; l'app proposera de les télécharger au premier lancement.")

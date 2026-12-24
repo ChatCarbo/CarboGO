@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Découpe la carte en morceaux que l'app prend un par un (OfflineMap.kt).
 
-Usage : decouper-carte.py <pack> <sortie> <version> [ville…]
+Usage : decouper-carte.py <pack> <sortie> <version>
 <pack> contient auto.tuiles (tuiles MLT, ReunirZooms.java), style.json, fonts/ et sprites/.
-Les villes sont celles qui doivent s'y trouver : toutes par défaut.
 
 Trois tailles de morceaux, chacun désigné par sa tuile de repère :
 - 0/0/0 : la vue d'ensemble, zooms 0 à 8, toujours sur le téléphone ;
@@ -96,15 +95,14 @@ def write(path, data):
         f.write(data)
 
 
-def main(pack, out, version, *towns):
+def main(pack, out, version):
     cells = {}
     sizes = {}
     for (z, x, y), data in read(os.path.join(pack, "auto.tuiles")):
         cells.setdefault(cell(z, x, y), []).append(((z, x, y), data))
         if z == 13:
             sizes[x, y] = len(data)
-    for town in towns or TOWNS:
-        x, y = TOWNS[town]
+    for town, (x, y) in TOWNS.items():
         size = sizes.get((x >> 1, y >> 1), 0)
         if size < 20_000:
             sys.exit(f"::error title=Carte incomplète::{town} : {size} octets.")
@@ -166,4 +164,4 @@ def main(pack, out, version, *towns):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    main(*sys.argv[1:4])
