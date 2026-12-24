@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo.ui
 
 import android.annotation.SuppressLint
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -117,6 +118,7 @@ fun MapPane(
         val next = MapGround.pick(ground.takeUnless { fresh }, local, box, m.cameraPosition.zoom, connected, following)
         if (next == ground) return
         ground = next
+        Log.i("CarboGO", "fond de carte : ${if (next.view != null) "téléphone, zoom ${next.maxZoom}" else "en ligne"}")
         val style = next.view?.style(next.maxZoom)
         m.setStyle(if (style != null) Style.Builder().fromJson(style) else Style.Builder().fromUri(STYLE_URL)) {
             addOverlays(context, it)

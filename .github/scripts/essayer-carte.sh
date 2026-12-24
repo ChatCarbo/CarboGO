@@ -34,6 +34,7 @@ photo() { # nom lon lat : ouvre l'app à cet endroit et garde l'écran et le jou
   "$adb" logcat -d > "$out/$1.txt"
   convert "$out/$1.png" -crop +0+130 +repage "$out/$1-c.png"
   echo "::notice title=$1::$(grep -E 'Mbgl|MapLibre' "$out/$1.txt" | grep -cE ' [EW] ' || true) alerte(s) MapLibre, $(grep -c 'FATAL EXCEPTION' "$out/$1.txt" || true) plantage(s), $(identify -format '%k' "$out/$1-c.png") couleurs"
+  grep -o 'fond de carte : .*' "$out/$1.txt" || true
   if grep -qE 'parse failed|FATAL EXCEPTION' "$out/$1.txt"; then echo "::error title=$1::carte illisible ou plantage"; rate=1; fi
   grep -E 'Mbgl|MapLibre|FATAL EXCEPTION|AndroidRuntime' "$out/$1.txt" | grep -E ' [EW] ' | cut -c1-300 | sort | uniq -c | sort -rn | head -8 || true
 }
@@ -62,7 +63,9 @@ sleep 60
 etat | jq -r '"::notice title=Carte après Paris::\(.cells | length) morceaux, \([.cells[][4]] | add / 1000000 | floor) Mo de tuiles"'
 "$adb" shell cmd connectivity airplane-mode enable
 photo paris-6-sans-reseau 2.3522 48.8566
+sleep 45 # tuiles de Paris : 1 Mo pièce, lentes sans carte graphique
+"$adb" exec-out screencap -p | convert - -crop +0+130 +repage "$out/paris-7-plus-tard-c.png"
 # Planche lisible dans le journal du job (les artefacts demandent un compte GitHub).
-montage "$out"/*-c.png -tile 6x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
+montage "$out"/*-c.png -tile 7x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
 base64 -w 3000 "$out/planche.jpg" | sed 's/^/PLANCHE /'
 exit "$rate"
