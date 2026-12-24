@@ -45,6 +45,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Télécharger les validations (affluence)
         run: bash .github/scripts/telecharger-validations.sh validations
+      - name: Derniers horaires TCL reçus, si le Grand Lyon ne répond pas
+        uses: actions/cache@v4
+        with:
+          path: crates/carbogo-builder/tcl/gtfs.zip
+          key: tcl-${{ github.run_id }}-${{ github.job }}
+          restore-keys: tcl-
       - name: Télécharger les horaires de Lyon (TCL)
         # Compte gratuit exigé par le Grand Lyon. Sans lui, ou s'il est refusé, fr-lyon manque
         # ou garde sa version publiée ; les autres paquets se font quand même.

@@ -68,6 +68,12 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: Derniers horaires TCL reçus, si le Grand Lyon ne répond pas
+        uses: actions/cache@v4
+        with:
+          path: crates/carbogo-builder/tcl/gtfs.zip
+          key: tcl-${{ github.run_id }}-${{ github.job }}
+          restore-keys: tcl-
       - name: Paquets (Île-de-France, trains et arrêts des régions embarqués)
         env:
           GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}

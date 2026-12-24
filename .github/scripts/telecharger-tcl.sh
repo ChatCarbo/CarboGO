@@ -16,7 +16,7 @@ fi
 quote() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 # Pas de redirection suivie : l'identifiant ne part que vers ce serveur.
 code=$(printf 'user = "%s:%s"\n' "$(quote "$GRANDLYON_USERNAME")" "$(quote "$GRANDLYON_PASSWORD")" |
-  curl -sS --proto '=https' --retry 3 --max-time 300 --config - -o "$out.part" -w '%{http_code}' "$url") || {
+  curl -sS --proto '=https' --connect-timeout 20 --retry 6 --max-time 300 --config - -o "$out.part" -w '%{http_code}' "$url") || {
   echo "TCL : serveur injoignable" >&2
   rm -f "$out.part"
   exit 1

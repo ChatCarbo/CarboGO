@@ -3693,6 +3693,7 @@ attribution = "Zenbus (Navettes saisonnières Valmobus), ODbL"
 # Lyon a son propre paquet : son flux est sous Licence Mobilités, comme celui d'Île-de-France.
 # Le Grand Lyon demande un compte : la CI le télécharge avant la construction
 # (.github/scripts/telecharger-tcl.sh). Sans ce fichier, les autres paquets se font sans lui.
+# « JD » : les 590 lignes scolaires Junior Direct, de type 713 (« autobus scolaire et public »).
 [[pack]]
 id = "fr-lyon"
 name = "Lyon et le Rhône (TCL)"
@@ -3705,6 +3706,7 @@ network = "TCL"
 source = "regional"
 file = "tcl/gtfs.zip"
 prefix = "tcl:"
+school = ["JD???"]
 attribution = "SYTRAL Mobilités (TCL), Licence Mobilités"
 
 # Marseille : le flux de la Métropole réunit tous ses réseaux. Ses trains et ses lignes LER sont
