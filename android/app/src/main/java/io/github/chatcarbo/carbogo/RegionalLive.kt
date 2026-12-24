@@ -85,6 +85,6 @@ object RegionalLive {
             }
         }
         // Une boucle passe deux fois au même arrêt : le passage le plus proche de l'heure prévue.
-        return found.minByOrNull { abs(it.expectedS - plannedS) }
+        return found.minByOrNull { abs(it.expectedS - it.aimedS!!) }
     }
 }
