@@ -65,7 +65,17 @@ etat | jq -r '"::notice title=Carte après Paris::\(.cells | length) morceaux, \
 photo paris-6-sans-reseau 2.3522 48.8566
 sleep 45 # tuiles de Paris : 1 Mo pièce, lentes sans carte graphique
 "$adb" exec-out screencap -p | convert - -crop +0+130 +repage "$out/paris-7-plus-tard-c.png"
+# DIAGNOSTIC PROVISOIRE
+lscpu | grep -E 'Model name|^CPU\(s\)'
+grep CarboDiag "$out/paris-6-sans-reseau.txt" | cut -c1-200 | head -250 | sed 's/^/P6 /'
+grep CarboDiag "$out/paris-5-retour-du-reseau.txt" | cut -c1-200 | head -250 | sed 's/^/P5 /'
+"$adb" logcat -c
+"$adb" shell input swipe 500 700 500 600 400
+sleep 15
+"$adb" exec-out screencap -p | convert - -crop +0+130 +repage "$out/paris-8-glisse-c.png"
+"$adb" logcat -d | grep -E 'CarboDiag|Mbgl' | cut -c1-200 | head -100 | sed 's/^/P8 /'
+"$adb" shell top -H -b -n 1 -m 12 | sed 's/^/TOP /'
 # Planche lisible dans le journal du job (les artefacts demandent un compte GitHub).
-montage "$out"/*-c.png -tile 7x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
+montage "$out"/*-c.png -tile 8x1 -geometry 300x+4+0 -quality 55 "$out/planche.jpg"
 base64 -w 3000 "$out/planche.jpg" | sed 's/^/PLANCHE /'
 exit "$rate"

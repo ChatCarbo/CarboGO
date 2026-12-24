@@ -98,7 +98,18 @@ fun MapPane(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
         MapLibre.getInstance(context)
-        MapView(context).apply { onCreate(null) }
+        MapView(context).apply {
+            onCreate(null)
+            // DIAGNOSTIC PROVISOIRE
+            addOnTileActionListener { op, x, y, z, _, _, src -> if (z >= 10) Log.i("CarboDiag", "tuile $op $z/$x/$y $src") }
+            addOnGlyphsRequestedListener { f, a, b -> Log.i("CarboDiag", "glyphes demandés ${f.joinToString()} $a-$b") }
+            addOnGlyphsLoadedListener { f, a, b -> Log.i("CarboDiag", "glyphes reçus ${f.joinToString()} $a-$b") }
+            addOnGlyphsErrorListener { f, a, b -> Log.i("CarboDiag", "glyphes erreur ${f.joinToString()} $a-$b") }
+            addOnSpriteErrorListener { a, b -> Log.i("CarboDiag", "sprite erreur $a $b") }
+            addOnStyleImageMissingListener { Log.i("CarboDiag", "image absente $it") }
+            addOnDidBecomeIdleListener { Log.i("CarboDiag", "carte au repos") }
+            addOnDidFinishRenderingMapListener { Log.i("CarboDiag", "rendu complet $it") }
+        }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     /** Pendant le suivi, l'utilisateur a déplacé la carte : plus de recentrage jusqu'à « Recentrer ». */
