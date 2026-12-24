@@ -1,10 +1,11 @@
-# Cartes hors ligne, construites le premier lundi de chaque mois à partir d'OpenStreetMap :
+# Cartes hors ligne, construites le 1er de chaque mois à partir d'OpenStreetMap :
 # « idf » pour les versions 1.0.0 à 1.0.2 (release « carte-v1 »), « auto » ensuite (« carte-auto-v1 »),
 # dont l'app prend seulement les morceaux autour de l'utilisateur et de ses trajets.
 name: Carte
 on:
   schedule:
-    - cron: '0 4 1-7 * 1'   # premier lundi du mois, 4 h UTC
+    # Un jour du mois ET un jour de semaine se cumuleraient (« ou ») : tous les lundis en plus des 1er à 7.
+    - cron: '0 4 1 * *'   # le 1er du mois, 4 h UTC
   workflow_dispatch:
     inputs:
       cartes:

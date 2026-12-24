@@ -56,7 +56,7 @@ La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche 
 (« Paris · Nation », règles dans `carbogo-core/src/cities.rs`). Les contours viennent de
 `communes.bin.zst`, le même fichier que dans la branche `v2`, où se trouve l'outil pour le refaire.
 
-Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
+Le workflow **Carte** (le 1er du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
 pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour les versions 1.0.0 à 1.0.2.
