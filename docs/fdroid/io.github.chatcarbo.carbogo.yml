@@ -1,6 +1,6 @@
 # Brouillon de la fiche F-Droid, à proposer dans fdroiddata (metadata/io.github.chatcarbo.carbogo.yml).
 # Les paquets régionaux de la V2 ne changent rien ici : cette version n'embarque aucun horaire.
-# À la sortie de la V2, remplacer « Builds » par celui du nouveau tag (arm64-v8a seulement).
+# À la sortie de la V2, remplacer les deux « Builds » par ceux du nouveau tag (armeabi-v7a et arm64-v8a).
 AntiFeatures:
   NonFreeNet:
     en-US: Real-time data and disruptions come from Île-de-France Mobilités, whose
@@ -20,6 +20,24 @@ RepoType: git
 Repo: https://github.com/ChatCarbo/CarboGO.git
 
 Builds:
+  - versionName: 1.0.1
+    versionCode: 21
+    commit: v1.0.1
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential rustup
+    gradle:
+      - yes
+    prebuild:
+      - rustup default 1.100.1
+      - rustup target add armv7-linux-androideabi
+      - cargo install cargo-ndk@4.1.2 --locked
+    ndk: 30.0.16248370
+    gradleprops:
+      - carbogo.abis=armeabi-v7a
+      - carbogo.relayUrl=https://carbogo-relais.gerome-j-c.workers.dev
+
   - versionName: 1.0.1
     versionCode: 22
     commit: v1.0.1
@@ -41,6 +59,7 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 VercodeOperation:
+  - 10 * %c + 1
   - 10 * %c + 2
 UpdateCheckData: android/app/build.gradle.kts|versionCode = (\d+)|.|versionName =
   "(.+)"

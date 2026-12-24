@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Application
 import android.location.Location
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -29,6 +31,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -335,5 +342,57 @@ class PlannerTest {
         assertNull(vm.currentTrip())
         vm.chooseHere(Field.FROM)
         assertNull(vm.currentTrip()!!.from)
+    }
+
+    @Test
+    fun `favori depuis ma position sans localisation, la recherche dit pourquoi`() {
+        vm.edit(Field.TO, "Nation")
+        waitFor("Nation") { s.suggestions.isNotEmpty() }
+        val nation = s.suggestions.first()
+        vm.open(Screen.HOME)
+        vm.openTrip(FavTrip(null, nation.idx))
+        rule.waitForIdle()
+        assertEquals(Screen.SEARCH, s.screen)
+        rule.onNodeWithText("Position inconnue : activez la localisation ou choisissez une gare.").assertExists()
+        rule.onNodeWithText("Activer la localisation").assertExists()
+        vm.onLocationPermission(true)
+        assertNull("message périmé", s.error)
+    }
+
+    @Test
+    fun `chemin à pied redemandé quand le réseau revient`() {
+        val realOpen = WalkRouter.open
+        var online = false
+        WalkRouter.open = { url -> if (online) Reply(url) else throw IOException("hors ligne") }
+        try {
+            vm.startSearch(Field.FROM)
+            vm.chooseAddress(address)
+            choose(Field.TO, "La Défense")
+            vm.plan()
+            waitFor("tuiles") { s.tiles != null && !s.searching }
+            vm.selectWalk()
+            repeat(20) { ShadowLooper.idleMainLooper(); Thread.sleep(20) }
+            assertTrue("hors ligne : ligne droite", s.streetPaths.isEmpty())
+
+            online = true
+            val cm = app.getSystemService(ConnectivityManager::class.java)
+            val caps = ShadowNetworkCapabilities.newInstance()
+            shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            shadowOf(cm).networkCallbacks.forEach { it.onCapabilitiesChanged(cm.activeNetwork!!, caps) }
+            waitFor("chemin dans les rues") { s.streetPaths.isNotEmpty() }
+        } finally {
+            WalkRouter.open = realOpen
+        }
+    }
+
+    /** Réponse minimale du service d'itinéraire. */
+    private class Reply(url: String) : HttpURLConnection(URL(url)) {
+        override fun connect() = Unit
+        override fun disconnect() = Unit
+        override fun usingProxy() = false
+        override fun getResponseCode() = 200
+        override fun getInputStream() = ByteArrayInputStream(
+            """{"geometry":{"type":"LineString","coordinates":[[2.4010,48.8440],[2.35,48.86],[2.2380,48.8919]]},"distance":14000,"duration":11000}""".toByteArray(),
+        )
     }
 }

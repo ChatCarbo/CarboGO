@@ -132,10 +132,13 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
             private var last: Pair<Boolean, Boolean>? = null
 
             override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) {
+                val back = last?.first != true
                 val now = c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) to c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                 if (now == last) return
                 last = now
                 state.update { it.copy(online = now.first) }
+                // Réseau retrouvé, trajet ouvert : les marches restées en ligne droite sont redemandées.
+                if (back && now.first) scope.launch { if (state.value.screen == Screen.DETAIL) follow.loadStreetPaths() }
                 check()
             }
 

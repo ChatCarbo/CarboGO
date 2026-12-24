@@ -46,6 +46,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
             it.copy(
                 screen = Screen.SEARCH,
+                error = null,
                 from = from,
                 fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText,
                 editing = field,
@@ -294,7 +295,14 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
             if (s.from == Endpoint.Here || s.to == Endpoint.Here) {
-                state.update { it.copy(error = if (s.hasLocationPermission) "Position pas encore trouvée : attendez un peu ou choisissez une gare." else "Position inconnue : activez la localisation ou choisissez une gare.") }
+                // Un favori touché depuis l'accueil : la recherche s'ouvre pour montrer pourquoi, et choisir une gare.
+                state.update {
+                    it.copy(
+                        error = if (s.hasLocationPermission) "Position pas encore trouvée : attendez un peu ou choisissez une gare." else "Position inconnue : activez la localisation ou choisissez une gare.",
+                        screen = if (it.screen == Screen.HOME) Screen.SEARCH else it.screen,
+                        editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(),
+                    )
+                }
             }
             return
         }

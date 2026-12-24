@@ -56,7 +56,7 @@ internal class FixListener(private val onFix: (Location) -> Unit) : LocationList
 /** Position du téléphone et départs autour. */
 internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun onLocationPermission(granted: Boolean) {
-        state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1) }
+        state.update { it.copy(hasLocationPermission = granted, recenter = it.recenter + 1, error = if (granted) null else it.error) }
         if (granted) refreshLocation()
     }
 
