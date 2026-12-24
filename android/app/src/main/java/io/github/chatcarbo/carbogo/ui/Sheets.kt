@@ -1352,10 +1352,8 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
 /** Réglages : horaires de la semaine (paquet publié chaque lundi, téléchargé par l'app). */
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadOfflineMapSize() }
     Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    val size = s.offlineSize?.let { " (environ ${it / 1_000_000} Mo)" } ?: ""
-    SwitchRow("Télécharger la carte de l'Île-de-France$size", s.offlineMap, vm::setOfflineMap)
+    SwitchRow("Télécharger la carte de l'Île-de-France (environ 200 Mo)", s.offlineMap, vm::setOfflineMap)
     Hint(
         "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
             "Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). " +

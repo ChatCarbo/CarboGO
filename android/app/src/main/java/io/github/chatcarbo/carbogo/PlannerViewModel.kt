@@ -218,8 +218,6 @@ data class PlannerState(
     val offlineNote: String? = null,
     /** Résultat du dernier export ou import des données. */
     val backupNote: String? = null,
-    /** Taille de la carte publiée, en octets (connue après la première vérification). */
-    val offlineSize: Long? = null,
     val lines: Map<UInt, LineInfo> = emptyMap(),
     val screen: Screen = Screen.HOME,
     // Position
@@ -409,7 +407,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     offlineMap = prefs.offlineMap,
                     offlineStyle = style,
-                    offlineVersion = if (style != null) offlineMap.installed()?.version else null,
+                    offlineVersion = if (style != null) offlineMap.version() else null,
                 )
             }
             load(null)
@@ -577,18 +575,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             mapJob?.cancel()
             viewModelScope.launch {
-                withContext(Dispatchers.IO) { offlineMap.remove() }
-                _state.update { it.copy(offlineMap = false, offlineStyle = null, offlineVersion = null, offlineBusy = false, offlineProgress = null, offlineNote = "Carte hors ligne supprimée du téléphone") }
+                withContext(Dispatchers.IO) { offlineMap.remove { prefs.offlineMap } }
+                if (!prefs.offlineMap) _state.update { it.copy(offlineMap = false, offlineStyle = null, offlineVersion = null, offlineBusy = false, offlineProgress = null, offlineNote = "Carte hors ligne supprimée du téléphone") }
             }
-        }
-    }
-
-    /** Taille de la carte publiée, pour l'annoncer avant le téléchargement. */
-    fun loadOfflineMapSize() {
-        if (_state.value.offlineSize != null) return
-        viewModelScope.launch {
-            val size = withContext(Dispatchers.IO) { offlineMap.remote()?.size }
-            _state.update { it.copy(offlineSize = size) }
         }
     }
 
@@ -602,16 +591,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         mapJob = viewModelScope.launch {
             _state.update { it.copy(offlineBusy = true, offlineNote = if (force) "Téléchargement de la carte…" else it.offlineNote) }
             val outcome = withContext(Dispatchers.IO) {
-                offlineMap.update(force || prefs.dataMobile) { pct -> _state.update { it.copy(offlineProgress = pct) } }
+                offlineMap.update(force || prefs.dataMobile, { prefs.offlineMap }) { pct -> _state.update { it.copy(offlineProgress = pct) } }
             }
             if (outcome !is OfflineMap.Outcome.Failed) prefs.offlineMapCheckedAt = System.currentTimeMillis()
             // Option désactivée pendant le téléchargement : on ne garde rien.
-            if (!prefs.offlineMap) withContext(Dispatchers.IO) { offlineMap.remove() }
+            if (!prefs.offlineMap) withContext(Dispatchers.IO) { offlineMap.remove { prefs.offlineMap } }
             val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
             val note = when (outcome) {
                 OfflineMap.Outcome.UpToDate -> "Carte hors ligne à jour"
-                is OfflineMap.Outcome.Installed -> "Carte hors ligne installée (${outcome.manifest.size / 1_000_000} Mo)"
-                is OfflineMap.Outcome.WaitingWifi -> "Nouvelle carte disponible (${outcome.manifest.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
+                is OfflineMap.Outcome.Installed -> "Carte hors ligne installée (${outcome.bytes / 1_000_000} Mo)"
+                OfflineMap.Outcome.WaitingWifi -> "Nouvelle carte disponible : téléchargement au prochain Wi-Fi"
                 is OfflineMap.Outcome.Failed -> "Carte hors ligne : ${outcome.reason}"
             }
             _state.update {
@@ -620,7 +609,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     offlineProgress = null,
                     offlineNote = note,
                     offlineStyle = style,
-                    offlineVersion = if (style != null) offlineMap.installed()?.version else null,
+                    offlineVersion = if (style != null) offlineMap.version() else null,
                 )
             }
         }
