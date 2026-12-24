@@ -55,7 +55,7 @@ essayées. L'espace libre est une estimation ; il comprend la place nécessaire 
 ## Carte plus légère
 
 À partir de la version qui suivra la 1.0.2, la carte hors ligne de l'Île-de-France passe de 276 à
-198 Mo à télécharger (28 % de moins), pour le même territoire.
+105 Mo à télécharger (62 % de moins), pour le même territoire.
 
 | | Avant | Maintenant |
 |---|---|---|

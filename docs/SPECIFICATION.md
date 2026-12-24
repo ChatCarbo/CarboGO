@@ -420,7 +420,7 @@ précédent n'est pas publié.
   format MLT, avec le style Liberty, ses polices et ses pictogrammes. Elle les découpe en
   morceaux compressés en Zstandard (niveau 19) sur la release `carte-auto-v2`, commune avec la
   V2. `ReunirZooms.java` y met dans le zoom 13 tout le contenu du zoom 14, que MapLibre agrandit,
-  et réunit les bâtiments en blocs à plat, sans hauteur ; les rues gardent leur tracé. L'app télécharge tous les morceaux de la zone (198 Mo le 24/12/2026, contre 276 Mo avant),
+  et réunit les bâtiments en blocs à plat, sans hauteur ; les rues gardent leur tracé. L'app télécharge tous les morceaux de la zone (105 Mo le 24/12/2026, contre 276 Mo avant),
   vérifie chaque empreinte, décompresse une fois et range les tuiles en gzip dans une base
   MBTiles que MapLibre lit directement. Un téléchargement interrompu reprend où il en était.
   La mise à jour, vérifiée chaque semaine (Wi-Fi sauf réseau mobile autorisé), ne reprend que ce
