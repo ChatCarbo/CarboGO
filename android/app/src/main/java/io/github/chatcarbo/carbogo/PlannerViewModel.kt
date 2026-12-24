@@ -9,7 +9,6 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -30,6 +29,7 @@ import io.github.chatcarbo.carbogo.ui.hexColor
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -224,6 +224,7 @@ data class PlannerState(
     val hasLocationPermission: Boolean = false,
     val location: GeoPoint? = null,
     val locating: Boolean = false,
+    val locationIssue: LocationIssue? = null,
     /** Incrémenté à chaque appui sur « Me localiser » : la carte se recentre tout de suite. */
     val recenter: Int = 0,
     val nearby: List<NearbyDeparture> = emptyList(),
@@ -689,37 +690,61 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         return granted
     }
 
+    /** Recherche en cours, et ce qui l'arrêtera. */
+    private var locatingListener: LocationListener? = null
+    private var locatingTimeout: Job? = null
+
     @SuppressLint("MissingPermission")
     fun refreshLocation() {
         if (!_state.value.hasLocationPermission) return
         val lm = getApplication<Application>().getSystemService(LocationManager::class.java) ?: return
+        stopLocating()
         val enabled = lm.allProviders.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
         // 1. Tout de suite : la dernière position connue (tous fournisseurs, y compris passif).
         enabled.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
             ?.let { if (_state.value.location == null || System.currentTimeMillis() - it.time < 10 * 60_000) onLocation(it) }
         // 2. Puis une position fraîche : on interroge en parallèle réseau et GPS, la première réponse gagne,
-        //    les suivantes affinent si elles sont plus précises.
+        //    les suivantes affinent si elles sont plus précises. Android abandonne une demande unique au
+        //    bout de 30 s, trop court pour le GPS d'un téléphone sans localisation par le réseau
+        //    (OnePlus One sans services Google, 24/12) : on écoute donc jusqu'à la réponse.
         val active = enabled.filter { it == LocationManager.NETWORK_PROVIDER || it == LocationManager.GPS_PROVIDER || it == "fused" }
-        if (active.isEmpty()) return
-        _state.update { it.copy(locating = true) }
+        if (active.isEmpty()) {
+            _state.update { it.copy(locating = false, locationIssue = LocationIssue.OFF) }
+            return
+        }
+        val gpsOnly = active == listOf(LocationManager.GPS_PROVIDER)
+        _state.update { it.copy(locating = true, locationIssue = if (gpsOnly) LocationIssue.GPS_ONLY else null) }
         var best: Location? = null
-        val accept = { loc: Location? ->
-            _state.update { it.copy(locating = false) }
-            if (loc != null && (best == null || loc.accuracy <= best!!.accuracy)) {
+        val l = FixListener { loc ->
+            if (best.let { it == null || loc.accuracy <= it.accuracy }) {
+                // Encore quelques secondes pour affiner, puis le GPS se repose.
+                if (best == null) stopAfter(REFINE_MS)
                 best = loc
+                _state.update { it.copy(locating = false, locationIssue = null) }
                 onLocation(loc)
             }
+            if (loc.hasAccuracy() && loc.accuracy <= GOOD_M) stopLocating()
         }
-        val executor = ContextCompat.getMainExecutor(getApplication())
-        for (provider in active) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching { lm.getCurrentLocation(provider, null, executor) { accept(it) } }
-            } else {
-                @Suppress("DEPRECATION")
-                runCatching { lm.requestSingleUpdate(provider, LocationListener { accept(it) }, Looper.getMainLooper()) }
-            }
+        locatingListener = l
+        stopAfter(SEARCH_MS)
+        active.forEach { runCatching { lm.requestLocationUpdates(it, 1_000L, 0f, l, Looper.getMainLooper()) } }
+    }
+
+    private fun stopAfter(ms: Long) {
+        locatingTimeout?.cancel()
+        locatingTimeout = viewModelScope.launch {
+            delay(ms)
+            stopLocating()
+            _state.update { it.copy(locationIssue = LocationIssue.NOT_FOUND.takeIf { _ -> it.location == null }) }
         }
+    }
+
+    private fun stopLocating() {
+        locatingTimeout?.cancel()
+        locatingListener?.let { getApplication<Application>().getSystemService(LocationManager::class.java)?.removeUpdates(it) }
+        locatingListener = null
+        _state.update { it.copy(locating = false) }
     }
 
     private fun onLocation(loc: Location) {
@@ -1512,7 +1537,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         offRouteMutedUntil = 0L
         moveHeading = null
         headingAnchor = null
-        followListener = LocationListener { onFollowFix(it) }
+        followListener = FixListener { onFollowFix(it) }
         followStartedAt = System.currentTimeMillis()
         lastGpsAt = 0L
         gpsHeadingAt = 0L
@@ -1971,7 +1996,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- temps réel et info trafic
 
-    /** Appelé par l'activité : le temps réel ne tourne qu'au premier plan. */
+    /** Appelé par l'activité : le temps réel et la recherche de position ne tournent qu'au premier plan. */
     fun setForeground(on: Boolean) {
         foreground = on
         if (on) {
@@ -1979,9 +2004,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             startLive()
             checkData(force = false)
             checkOfflineMap(force = false)
+            // Au retour (des réglages d'Android, par exemple), la recherche de position reprend si besoin.
+            if (_state.value.location == null) refreshLocation()
         } else {
             liveJob?.cancel()
             liveJob = null
+            stopLocating()
         }
     }
 
@@ -2320,6 +2348,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         networkCallback?.let { getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
+        stopLocating()
         stopFollowing()
         super.onCleared()
     }

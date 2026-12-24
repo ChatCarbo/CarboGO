@@ -107,6 +107,44 @@ class DepartTest {
     private val far = GeoPoint(48.8010, 2.1300)
 
     @Test
+    fun `GPS seul, position trouvée après plus de 30 s, ou introuvable`() {
+        gps()
+        lm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        lm.setProviderEnabled("fused", false)
+        vm.onLocationPermission(true)
+        assertEquals(true to LocationIssue.GPS_ONLY, s.locating to s.locationIssue)
+        // Un GPS sans aide du réseau met souvent plus de 30 s.
+        ShadowLooper.idleMainLooper(90, java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(s.locating)
+        fix(far)
+        assertEquals(far.lat, s.location!!.lat, 1e-6)
+        assertEquals(false to null, s.locating to s.locationIssue)
+    }
+
+    @Test
+    fun `position introuvable ou localisation coupée, le dire`() {
+        gps()
+        lm.setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
+        lm.setProviderEnabled("fused", false)
+        vm.onLocationPermission(true)
+        ShadowLooper.idleMainLooper(200, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(false to LocationIssue.NOT_FOUND, s.locating to s.locationIssue)
+        rule.onNodeWithText("Position introuvable", substring = true).assertExists()
+
+        lm.setProviderEnabled(LocationManager.GPS_PROVIDER, false)
+        vm.onLocationPermission(true)
+        assertEquals(LocationIssue.OFF, s.locationIssue)
+        rule.onNodeWithText("Ouvrir les réglages").assertExists()
+    }
+
+    @Test
+    fun `le GPS coupé pendant l'écoute ne fait rien planter`() {
+        // Avant Android 11, ces méthodes n'ont pas de corps par défaut : l'écoute doit les écrire elle-même.
+        val own = FixListener::class.java.declaredMethods.map { it.name }
+        assertTrue(own.containsAll(listOf("onProviderDisabled", "onProviderEnabled", "onStatusChanged")))
+    }
+
+    @Test
     fun `une position qui arrive ne remplace pas le départ en cours de saisie`() {
         gps()
         vm.startSearch(Field.FROM)
