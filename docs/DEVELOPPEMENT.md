@@ -118,6 +118,14 @@ résumé de l'exécution et publie le paquet sur la release `donnees-v<format>` 
 GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans commit :
 un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 
+### Réseaux vérifiés et réseaux « au mieux »
+
+Un réseau n'est vérifié qu'après un vrai trajet fait à bord, jamais après une simple recherche. On l'écrit
+dans son flux de `regions.toml`, avec la date du trajet : `verified = { "TER" = "2026-12-20" }`. Noms
+acceptés : celui du champ `network` ; `Île-de-France` pour IDFM ; `TER`, `Intercités`, `TGV INOUI` et `OUIGO`
+pour la SNCF. Un nom porté par plusieurs flux est refusé : l'app ne saurait pas lequel a été vérifié. La
+mention part avec le paquet suivant, sans nouvelle version de l'app. Tout le reste est affiché « au mieux ».
+
 ## Calcul d'itinéraire
 
 `carbogo-raptor` implémente RAPTOR : il donne en une passe les trajets les plus

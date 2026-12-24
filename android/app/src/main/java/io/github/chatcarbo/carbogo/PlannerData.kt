@@ -51,6 +51,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     dataStart = manifest?.calendar?.firstDay,
                     dataLast = manifest?.calendar?.lastDay,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
+                    verified = manifest?.packs.orEmpty().flatMap { p -> p.verified.entries }.associate { v -> v.key to v.value },
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,

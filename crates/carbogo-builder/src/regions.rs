@@ -2,8 +2,9 @@
 
 use crate::classify::SourceKind;
 use anyhow::{Context, Result, ensure};
+use chrono::NaiveDate;
 use serde::Deserialize;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -94,6 +95,24 @@ pub struct Feed {
     pub reservation: Vec<String>,
     /// Mention légale : producteur et licence.
     pub attribution: String,
+    /// Réseaux vérifiés par un vrai trajet, et jour de ce trajet : `{ "TER" = "2026-12-20" }`.
+    /// Les noms sont ceux de [`Feed::line_networks`]. Tout autre réseau est « au mieux ».
+    #[serde(default)]
+    pub verified: BTreeMap<String, NaiveDate>,
+}
+
+/// Nom donné à l'Île-de-France, dont les lignes n'ont pas de réseau (Report.kt, IDFM_NETWORK).
+const IDFM_NETWORK: &str = "Île-de-France";
+
+impl Feed {
+    /// Réseaux que peuvent porter les lignes de ce flux (build.rs les tire du mode à la SNCF).
+    fn line_networks(&self) -> Vec<&str> {
+        match self.source {
+            SourceKind::Idfm => vec![IDFM_NETWORK],
+            SourceKind::Sncf => vec![&self.network, "Intercités", "TGV INOUI", "OUIGO"],
+            SourceKind::Regional => vec![&self.network],
+        }
+    }
 }
 
 impl Pack {
@@ -161,6 +180,24 @@ impl Regions {
                     f.file.is_some() || (!f.dataset.is_empty() && f.resource > 0),
                     "{} / {} : il faut dataset et resource",
                     p.id,
+                    f.name
+                );
+            }
+        }
+        // L'app ne connaît que le nom du réseau d'une ligne : vérifier « TUL » à Laon ne doit
+        // pas marquer aussi « TUL » à Laval.
+        let feeds = || r.packs.iter().flat_map(|p| &p.feeds);
+        for f in feeds() {
+            for name in f.verified.keys() {
+                ensure!(
+                    !name.is_empty() && f.line_networks().contains(&name.as_str()),
+                    "{} : réseau vérifié inconnu : {name:?}",
+                    f.name
+                );
+                let same = feeds().filter(|o| o.line_networks().contains(&name.as_str()));
+                ensure!(
+                    same.count() == 1,
+                    "{} : plusieurs flux s'appellent {name:?}, donnez à celui-ci un nom de réseau à lui",
                     f.name
                 );
             }
@@ -248,6 +285,31 @@ mod tests {
         ] {
             assert!(Regions::parse(&bad).is_err(), "accepté :\n{bad}");
         }
+    }
+
+    #[test]
+    fn reseaux_verifies() {
+        let feed = |network: &str, verified: &str| {
+            format!(
+                "[[pack.feed]]\nname='x'\nnetwork='{network}'\nsource='regional'\nfile='x.zip'\nattribution='x'\n{verified}\n"
+            )
+        };
+        let packs = |a: &str, b: &str| {
+            Regions::parse(&format!(
+                "[[pack]]\nid='fr-a'\nname='A'\n{a}[[pack]]\nid='fr-b'\nname='B'\n{b}"
+            ))
+        };
+        let tul = "verified={'TUL'='2026-12-20'}";
+        let r = packs(&feed("TUL", tul), &feed("TBM", "")).unwrap();
+        assert_eq!(
+            r.packs[0].feeds[0].verified["TUL"].to_string(),
+            "2026-12-20"
+        );
+        assert!(r.packs[1].feeds[0].verified.is_empty());
+        // Même nom ailleurs, réseau d'un autre flux, date illisible.
+        assert!(packs(&feed("TUL", tul), &feed("TUL", "")).is_err());
+        assert!(packs(&feed("TBM", tul), &feed("X", "")).is_err());
+        assert!(packs(&feed("TUL", "verified={'TUL'='oui'}"), &feed("X", "")).is_err());
     }
 
     #[test]

@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /** Manifeste des paquets régionaux (V2) et choix des régions. */
 class PacksTest {
@@ -49,6 +50,15 @@ class PacksTest {
         assertEquals(all.packs.map { it.copy(raw = "") }, again.packs.map { it.copy(raw = "") })
         assertEquals("2027-01-10T08:00:00Z", again.base!!.generatedAt)
         assertEquals(8L, again.base!!.downloadSize)
+    }
+
+    @Test
+    fun `seuls les reseaux du manifeste sont verifies`() {
+        assertEquals(emptyMap<String, LocalDate>(), all.base!!.verified)
+        val m = manifest(pack("fr-trains").replace("\"size_bytes\"", "\"verified\":{\"TER\":\"2026-12-20\"},\"size_bytes\""))!!
+        val ter = mapOf("TER" to LocalDate.of(2026, 12, 20))
+        assertEquals(ter, m.base!!.verified)
+        assertEquals(ter, DataManifest.parse(m.toJson())!!.base!!.verified)
     }
 
     @Test

@@ -3,6 +3,10 @@
 # Les flux viennent de l'archive de transport.data.gouv.fr : `dataset` est
 # l'identifiant du jeu de données, `resource` celui du GTFS dans ce jeu. Les autres
 # champs sont décrits dans src/regions.rs.
+#
+# `verified` marque un réseau vérifié, avec la date d'un vrai trajet fait à bord :
+# verified = { "TER" = "2026-12-20" }. Un essai de recherche ne suffit pas. Sans cette
+# ligne, l'app annonce le réseau « au mieux ».
 
 [[pack]]
 id = "fr-idfm"
