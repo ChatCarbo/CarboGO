@@ -2,11 +2,12 @@
 
 # CarboGO
 
-**Vos trajets en Île-de-France, CO₂ économisé.**
+**Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé.**
 
-Application Android gratuite pour se déplacer dans toute l'Île-de-France. Les itinéraires
-sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni
-services Google.
+Application Android gratuite pour se déplacer en Île-de-France, en Centre-Val de Loire, dans les
+Hauts-de-France, en Normandie, en Bourgogne-Franche-Comté et dans le Grand Est. Les itinéraires
+sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni services
+Google.
 
 <p align="center">
   <img src="docs/captures/telephone-rapide.jpg" alt="Onglet Rapide : Gare Montparnasse vers Gare de Lyon en 21 min" width="200">
@@ -24,14 +25,17 @@ services Google.
 
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
   Vélib.
+- **Cinq régions voisines** : trains, bus des villes et cars, région par région au choix.
+- **TGV et OUIGO** de toute la France, sur demande. « Réserver sur SNCF Connect » copie le trajet, à
+  coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
   pied, à vélo, en Vélib ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
   prout.
 - **Guidage** « Y aller » : consignes, alerte « Descends à la prochaine » et recalcul depuis
   la position.
-- **Temps réel** : prochains passages, perturbations, contournements et gares non
-  desservies.
+- **Temps réel** en Île-de-France : prochains passages, perturbations, contournements et
+  gares non desservies.
 - **À éviter** : lignes, modes et gares de son choix.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
@@ -40,7 +44,7 @@ services Google.
 
 | | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
 |---|---|---|---|---|
-| Zone | Île-de-France, trains et une partie des cars et bus des 5 régions voisines | Île-de-France | France et Europe | monde |
+| Zone | Île-de-France, trains, bus et cars des 5 régions voisines, TGV et OUIGO de toute la France | Île-de-France | France et Europe | monde |
 | Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
 | Temps réel | Île-de-France, prévu pour les autres régions | ✅ | ✅ | ✅ |
 | CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |
@@ -56,17 +60,17 @@ parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENT
 
 ## Vitesse de recherche
 
-| « Arriver à » 9 h | Avant | Maintenant |
-|---|---|---|
-| Châtelet → Versailles | 809 ms | 191 ms |
-| La Défense → Marne-la-Vallée Chessy | 537 ms | 92 ms |
-| Meaux → Rambouillet | 657 ms | 102 ms |
-| Chartres → Nation | 220 ms | 150 ms |
-| Lille → Amiens | 296 ms | 68 ms |
-| **Médiane de 62 recherches** | **350 ms** | **96 ms** |
+| | « Partir à » 8 h | « Arriver à » 9 h | « Arriver à » avant le 23/12 |
+|---|---|---|---|
+| Châtelet → Versailles | 278 ms | 191 ms | 809 ms |
+| La Défense → Marne-la-Vallée Chessy | 196 ms | 92 ms | 537 ms |
+| Meaux → Rambouillet | 136 ms | 102 ms | 657 ms |
+| Chartres → Nation | 73 ms | 150 ms | 220 ms |
+| Lille → Amiens | 126 ms | 68 ms | 296 ms |
+| **Médiane de 62 recherches** | **101 ms** | **96 ms** | **350 ms** |
 
-<sub>Calcul des itinéraires sans réseau, avec les cinq régions voisines. Mesuré le 23/12/2026 sur un
-ordinateur (Xeon 2,3 GHz, 4 cœurs), pas sur un téléphone, où c'est plus lent.</sub>
+<sub>Calcul sans réseau, cinq régions comprises ; la médiane couvre aussi d'autres heures. Mesuré le
+23/12/2026 sur un ordinateur (Xeon 2,3 GHz, 4 cœurs), pas sur un téléphone.</sub>
 
 ## Avancement
 
@@ -77,10 +81,10 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Itinéraires, onglets, CO₂, succès, guidage, temps réel, horaires hebdomadaires | fait |
 | Vélib, affluence, carte hors ligne, export / import, badge Navigo | fait |
 | Recherche plus rapide, relais plus économe | fait |
-| Version signée sur GitHub | [1.0.1 publiée](https://github.com/ChatCarbo/CarboGO/releases/latest), les suivantes sur Google Play |
+| Version signée sur GitHub | [1.0.2 publiée](https://github.com/ChatCarbo/CarboGO/releases/latest), les suivantes sur Google Play |
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
-| [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) | spécification |
+| [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
 
 En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
@@ -90,8 +94,10 @@ En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 
 Code sous AGPL-3.0-or-later (voir `LICENSE`), GPL-3.0-or-later avant le 16/12/2026.
 
-Horaires et temps réel : Île-de-France Mobilités
+Horaires et temps réel d'Île-de-France : Île-de-France Mobilités
 ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)).
+Trains : SNCF (ODbL). Bus et cars des régions : sources et licences dans
+[regions.toml](crates/carbogo-builder/regions.toml).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
 Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
