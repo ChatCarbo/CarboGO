@@ -33,3 +33,17 @@ if ! unzip -tqq "$out.part" || ! unzip -l "$out.part" | grep -q 'stop_times\.txt
 fi
 mv "$out.part" "$out"
 echo "TCL : $(stat -c %s "$out") octets"
+# Les lignes par type : un changement chez le Grand Lyon (circuits scolaires, par exemple) se voit ici.
+python3 - "$out" <<'PY'
+import collections, csv, io, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    def rows(name):
+        path = next(n for n in z.namelist() if n.split("/")[-1] == name)
+        return csv.DictReader(io.TextIOWrapper(z.open(path), "utf-8-sig"))
+    trips = collections.Counter(t["route_id"] for t in rows("trips.txt"))
+    lines = collections.defaultdict(lambda: collections.defaultdict(int))
+    for r in rows("routes.txt"):
+        lines[r["route_type"]][r["route_short_name"] or r["route_long_name"]] += trips[r["route_id"]]
+for kind, names in sorted(lines.items()):
+    print(f"TCL, type {kind} : {len(names)} lignes ({', '.join(f'{n} {c}' for n, c in sorted(names.items()))})")
+PY
