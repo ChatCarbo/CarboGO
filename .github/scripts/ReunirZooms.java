@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.locationtech.jts.algorithm.Area;
 import org.locationtech.jts.algorithm.Orientation;
 import org.locationtech.jts.geom.Envelope;
 import org.locationtech.jts.geom.Geometry;
@@ -26,7 +27,12 @@ import org.locationtech.jts.geom.LinearRing;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
 import org.locationtech.jts.geom.util.AffineTransformation;
+import org.locationtech.jts.index.strtree.STRtree;
+import org.locationtech.jts.operation.buffer.BufferOp;
+import org.locationtech.jts.operation.buffer.BufferParameters;
+import org.locationtech.jts.operation.overlayng.OverlayNGRobust;
 import org.locationtech.jts.precision.GeometryPrecisionReducer;
+import org.locationtech.jts.simplify.TopologyPreservingSimplifier;
 
 /**
  * Réunit les zooms 13 et 14 de la carte : les rues n'y sont plus enregistrées deux fois.
@@ -34,7 +40,7 @@ import org.locationtech.jts.precision.GeometryPrecisionReducer;
  * ReunirZooms <carte.pmtiles, tuiles MVT> <sortie>
  *
  * Quatre tuiles de zoom 14 deviennent leur tuile de zoom 13, avec tout leur contenu, que
- * MapLibre agrandit au-delà. Même grille de 4096 pas : environ 0,8 m sur le terrain. Les
+ * MapLibre agrandit au-delà. Les bâtiments deviennent des blocs à plat ({@link #blocks}). Même grille de 4096 pas : environ 0,8 m sur le terrain. Les
  * zooms 0 à 12 ne changent pas. Sortie : une suite de tuiles MLT « zoom, x, y, taille
  * (4 octets chacun), données », lue par decouper-carte.py.
  */
@@ -47,7 +53,7 @@ public class ReunirZooms {
     keep("water_name", "name name:latin name:nonlatin name_en"),
     keep("transportation", "brunnel class oneway ramp"),
     keep("transportation_name", "class network ref ref_length name name:latin name:nonlatin name_en"),
-    keep("building", "hide_3d render_height render_min_height"),
+    keep("building", ""),
     keep("boundary", "admin_level claimed_by disputed maritime"),
     keep("poi", "class rank subclass name name:latin name:nonlatin name_en"),
     keep("aerodrome_label", "iata name name:latin name:nonlatin name_en"),
@@ -218,7 +224,77 @@ public class ReunirZooms {
         rest.addAll(FeatureMerge.mergeLineStrings(free, 0, 0, BUFFER));
         yield rest;
       }
+      case "building" -> blocks(features);
       default -> features;
     };
+  }
+
+  /** Bâtiments séparés de moins de deux fois cet écart réunis : passages de moins de 5 m. */
+  static final double GAP = .2;
+  /** Écart permis au contour des blocs : environ 5 m. */
+  static final double SHAPE = .4;
+  /** Cour comblée en dessous : environ 400 m². */
+  static final double YARD = 2.5;
+  /** Abri ou cabanon retiré en dessous : environ 30 m². */
+  static final double SHED = .2;
+  /** Angles vifs : un arrondi ajouterait des points. */
+  static final BufferParameters SHARP = new BufferParameters(1, BufferParameters.CAP_SQUARE, BufferParameters.JOIN_MITRE, 2);
+
+  /**
+   * Bâtiments à plat, comme sur une carte routière : sans hauteur, réunis en blocs aux
+   * contours simples. Les rues ne sont pas concernées.
+   */
+  static List<VectorTile.Feature> blocks(List<VectorTile.Feature> features) throws Exception {
+    var wide = new ArrayList<Geometry>();
+    for (var f : features) {
+      var g = f.geometry().decode();
+      for (int i = 0; i < g.getNumGeometries(); i++) {
+        if (g.getGeometryN(i) instanceof Polygon p && !p.isEmpty()) wide.add(p);
+      }
+    }
+    wide = touching(wide);
+    wide.replaceAll(p -> BufferOp.bufferOp(p, GAP, SHARP));
+    var ready = new ArrayList<Geometry>();
+    for (var block : touching(wide)) {
+      var back = BufferOp.bufferOp(block, -GAP, SHARP);
+      for (int i = 0; i < back.getNumGeometries(); i++) {
+        if (!(back.getGeometryN(i) instanceof Polygon p) || p.getArea() < SHED) continue;
+        var yards = new ArrayList<LinearRing>();
+        for (int k = 0; k < p.getNumInteriorRing(); k++) {
+          if (Area.ofRing(p.getInteriorRingN(k).getCoordinateSequence()) >= YARD) yards.add(p.getInteriorRingN(k));
+        }
+        var plain = GF.createPolygon(p.getExteriorRing(), yards.toArray(LinearRing[]::new));
+        var snapped = GeometryPrecisionReducer.reduce(TopologyPreservingSimplifier.simplify(plain, SHAPE), GRID);
+        for (int k = 0; k < snapped.getNumGeometries(); k++) {
+          if (snapped.getGeometryN(k) instanceof Polygon q && !q.isEmpty()) ready.add(orient(q));
+        }
+      }
+    }
+    if (ready.isEmpty()) return List.of();
+    return List.of(new VectorTile.Feature("building", VectorTile.NO_FEATURE_ID, VectorTile.encodeGeometry(GF.buildGeometry(ready)), Map.of()));
+  }
+
+  /** Réunit les polygones voisins, groupe par groupe : bien plus rapide que toute la tuile d'un coup. */
+  static ArrayList<Geometry> touching(List<Geometry> polygons) {
+    var index = new STRtree();
+    for (int i = 0; i < polygons.size(); i++) index.insert(polygons.get(i).getEnvelopeInternal(), i);
+    var seen = new boolean[polygons.size()];
+    var out = new ArrayList<Geometry>();
+    for (int i = 0; i < seen.length; i++) {
+      if (seen[i]) continue;
+      seen[i] = true;
+      var group = new ArrayList<Geometry>(List.of(polygons.get(i)));
+      for (int k = 0; k < group.size(); k++) {
+        for (Object n : index.query(group.get(k).getEnvelopeInternal())) {
+          int j = (Integer) n;
+          if (seen[j]) continue;
+          seen[j] = true;
+          group.add(polygons.get(j));
+        }
+      }
+      var union = group.size() == 1 ? group.getFirst() : OverlayNGRobust.union(group);
+      for (int k = 0; k < union.getNumGeometries(); k++) out.add(union.getGeometryN(k));
+    }
+    return out;
   }
 }

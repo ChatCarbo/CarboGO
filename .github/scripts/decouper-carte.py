@@ -69,6 +69,9 @@ LATE_PLACES = ["neighbourhood", "quarter", "isolated_dwelling"]
 def restyle(style):
     layers = []
     for layer in style["layers"]:
+        # Carte à plat : les bâtiments n'ont plus de hauteur (ReunirZooms.java).
+        if layer["id"] == "building-3d":
+            continue
         if layer["id"] in LATE or any(w in layer["id"] for w in LATE_WORDS):
             if layer["id"] == "highway-name-major":
                 # Les voies rapides gardent leur nom.
@@ -82,9 +85,8 @@ def restyle(style):
             layers.append({**layer, "id": "label_other-quartiers", "minzoom": 14, "filter": ["all", layer["filter"], late]})
             layer["filter"] = ["all", layer["filter"], ["!", late]]
         elif layer["id"] == "building":
-            # Chaque bâtiment a son contour, trop serré vu d'aussi loin.
+            layer.pop("maxzoom", None)
             layer.setdefault("paint", {}).pop("fill-outline-color", None)
-            layer["paint"]["fill-antialias"] = False
         layers.append(layer)
     style["layers"] = layers
 

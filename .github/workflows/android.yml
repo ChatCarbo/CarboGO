@@ -59,12 +59,12 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e
-          # carbogo.essai : app « CarboGO carte », installable à côté de la V1 et de « CarboGO v2 ».
+          # carbogo.essai : app « CarboGO plat », installable à côté de la V1, de « CarboGO v2 » et de « CarboGO carte ».
           # x86_64 : pour l'émulateur du job « carte » seulement.
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
           ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts \
             -Pcarbogo.robolectricRepo=https://maven-central.storage-download.googleapis.com/maven2 \
-            -Pcarbogo.essai=carte -Pcarbogo.carte=carte -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+            -Pcarbogo.essai=plat -Pcarbogo.carte=carte -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.
