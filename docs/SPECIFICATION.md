@@ -417,7 +417,7 @@ précédent n'est pas publié.
   (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
   manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
   la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
-- **Construction** : la routine **Carte** (premier lundi du mois) produit avec Planetiler,
+- **Construction** : la routine **Carte** (le 1er du mois) produit avec Planetiler,
   depuis les extraits OpenStreetMap de Geofabrik (Île-de-France et cinq régions voisines
   entières), des tuiles au format MLT et au schéma OpenMapTiles. `decouper-carte.py` les
   range en morceaux compressés en Zstandard : une vue d'ensemble (zooms 0 à 8), des carrés
