@@ -236,7 +236,9 @@ class RegionsTest {
             assertTrue("réseau absent : $it", it in networks)
         }
         vm.open(Screen.PREFS)
-        rule.waitForIdle()
+        waitFor("mesures de l'app d'essai") {
+            rule.onAllNodes(hasText("Mémoire en ce moment", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
         shot("5-reglages")
         rule.onNodeWithText("Régions").assertDoesNotExist()
         rule.onNodeWithText("Proposer les TGV et OUIGO").assertDoesNotExist()
