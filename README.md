@@ -60,7 +60,7 @@ parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENT
 
 ## Carte légère
 
-À partir de la version qui suivra la 1.0.2, l'app télécharge seulement les morceaux de carte utiles, des carrés d'environ 6 km, au lieu d'une
+À partir de la V1.5, l'app télécharge seulement les morceaux de carte utiles, des carrés d'environ 6 km, au lieu d'une
 région entière.
 
 | | Avant | Maintenant |

@@ -32,7 +32,7 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Horaires | GitHub | aucune donnée sur vous |
 | Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
 
-**Carte hors ligne** (versions après la 1.0.2 ; avant, seule la carte entière d'Île-de-France se
+**Carte hors ligne** (à partir de la V1.5 ; avant, seule la carte entière d'Île-de-France se
 télécharge, si vous la demandez) : l'app la présente au premier lancement et ne télécharge rien avant votre choix.
 GitHub voit quels carrés sont téléchargés, jamais votre position précise. Avec le temps, ces carrés
 peuvent indiquer la zone, à quelques kilomètres près, où vous habitez, travaillez ou allez souvent.

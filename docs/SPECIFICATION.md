@@ -410,7 +410,7 @@ précédent n'est pas publié.
 ## Carte
 
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
-- **Hors ligne** (depuis la 1.0.3, Réglages → Carte hors ligne) : aucune zone à choisir. Le
+- **Hors ligne** (depuis la V1.5, Réglages → Carte hors ligne) : aucune zone à choisir. Le
   premier lancement la présente, avec ce que GitHub en voit et l'interrupteur ; rien n'est
   téléchargé avant ce choix.
   L'app garde la carte autour de la position (3 km), des favoris et du trajet ouvert

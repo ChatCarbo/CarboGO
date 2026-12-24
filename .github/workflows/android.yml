@@ -45,20 +45,6 @@ jobs:
             echo "::error title=Échec de la compilation Android::$msg"
           fi
           exit $status
-      - name: Variantes (DIAGNOSTIC PROVISOIRE)
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
-          d=android/app/build/outputs/apk/debug; mkdir -p /tmp/var
-          garde() { cp "$(find $d -name '*x86_64*.apk' | head -1)" "/tmp/var/$1.apk"; }
-          garde pr
-          (cd android && ./gradlew --no-daemon assembleDebug -Pdiag.carte=org.maplibre.gl:android-sdk:13.7.1 -q); garde pr-1371
-          (cd android && ./gradlew --no-daemon assembleDebug -Pdiag.carte=org.maplibre.gl:android-sdk-opengl:13.8.0 -q); garde pr-opengl
-          git fetch -q --depth 1 origin main
-          git rm -rq --cached android/app/src && rm -rf android/app/src && git checkout FETCH_HEAD -- android/app/src
-          (cd android && ./gradlew --no-daemon assembleDebug -q); garde main
-          ls -l /tmp/var
-      - uses: actions/upload-artifact@v4
-        with: { name: variantes, path: /tmp/var }
       - uses: actions/upload-artifact@v4
         with:
           name: apk
@@ -67,19 +53,14 @@ jobs:
   # Carte automatique : téléchargement autour de la position, puis affichage sans réseau.
   carte:
     needs: apk
-    # DIAGNOSTIC PROVISOIRE
-    strategy:
-      fail-fast: false
-      matrix: { essai: [1, 2, 3, 4, 5, 6, 7, 8] }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: variantes, path: apk }
+        with: { name: apk, path: apk }
       - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick
-      - run: |
-          bash .github/scripts/diag.sh apk captures
+      - run: bash .github/scripts/essayer-carte.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures io.github.chatcarbo.carbogo
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "captures-carte-${{ matrix.essai }}", path: captures }
+        with: { name: captures-carte, path: captures }
