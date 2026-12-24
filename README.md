@@ -46,7 +46,7 @@ services Google.
 | Processeur | 64 bits (`arm64-v8a`) | 64 bits récent |
 | Android | 10 | 14 ou plus |
 | Mémoire | 3 Go | 6 Go ou plus |
-| Espace libre | 300 Mo, sans la carte hors ligne | 1 Go, avec la carte hors ligne |
+| Espace libre | 300 Mo, sans la carte hors ligne | 1,5 Go, avec la carte hors ligne |
 
 <sub>D'après nos essais de décembre 2026 sur un Zenfone de 2018, un Meizu Note 21 et un Nothing Phone.
 Seul le processeur est bloquant. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été

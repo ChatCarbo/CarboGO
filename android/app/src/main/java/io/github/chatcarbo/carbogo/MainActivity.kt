@@ -1,8 +1,10 @@
 package io.github.chatcarbo.carbogo
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -18,7 +20,9 @@ class MainActivity : ComponentActivity() {
         // qu'il reste, la fenêtre ne se dessine pas, et Android propose de fermer l'app au bout de 5 s.
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // L'app est toujours claire : heure et batterie en foncé, même si le téléphone est en thème sombre.
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(bars, bars)
         setContent {
             CarboGoTheme {
                 CarboApp(vm)
