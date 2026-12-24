@@ -230,4 +230,58 @@ class CartesHorsLigneTest {
         // Carte supprimée : retour en ligne.
         assertEquals(MapGround.ONLINE, pick(ici, null, paris, online = false))
     }
+
+    private fun region(id: String, vararg streets: MapCell) = MapRegion(id, id, setOf("fr-$id"), 1, true, streets.toSet())
+
+    @Test
+    fun regions_entieres() {
+        val regions = MapRegion.load(app)
+        assertEquals(13, regions.size)
+        assertEquals(regions.map { it.name.replace("Î", "I") }.sorted(), regions.map { it.name.replace("Î", "I") })
+        val par = regions.associateBy { it.id }
+        val lieux = mapOf(
+            "idf" to paris, "ges" to reims, "ara" to GeoPoint(45.7605, 4.8596), "paca" to GeoPoint(43.3027, 5.3806),
+            "cor" to GeoPoint(41.9264, 8.7369), "bre" to GeoPoint(48.3879, -4.4806), "pdl" to GeoPoint(47.2173, -1.5421),
+            "naq" to GeoPoint(44.8259, -0.5563), "occ" to GeoPoint(43.6112, 1.4539),
+        )
+        for ((id, p) in lieux) {
+            assertTrue(id, MapCell.at(p, MapCell.STREETS) in par.getValue(id).cells && MapCell.at(p, MapCell.AREA) in par.getValue(id).cells)
+            assertEquals(id, listOf(id), regions.filter { MapCell.at(p, MapCell.STREETS) in it.cells }.map { it.id })
+        }
+    }
+
+    @Test
+    fun region_gardee_puis_retiree() {
+        publier("20261224", tout)
+        val est = region("est", east)
+        val voulu = MapNeed(regions = listOf(est)).cells()
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(voulu + streets, allowMetered = true, pinned = est.cells))
+        assertEquals(listOf("base", "environs", "rues", "rues-est"), tuiles())
+        assertTrue(carte.cover(listOf(est)).getValue("est").complete)
+        // Pas dans la carte publiée : dit comme tel, sans nouvel essai sans fin.
+        val loin = region("loin", MapCell(MapCell.STREETS, 1, 1))
+        assertFalse(carte.cover(listOf(loin)).getValue("loin").available)
+        assertEquals(OfflineMap.Outcome.UpToDate, carte.sync(voulu + loin.cells, allowMetered = true))
+
+        // Région retirée : sa base est refaite sans elle, et rien d'autre ne reste sur le téléphone.
+        carte.prune(setOf(area, streets))
+        assertEquals(listOf("base", "environs", "rues"), tuiles())
+        assertEquals(1, bases().size)
+        assertEquals(0.5, carte.cover(listOf(est)).getValue("est").held, 0.01)
+    }
+
+    /** Toute la France dépasse 2 Gio : la suite de la carte est dans un deuxième fichier, avec son index. */
+    @Test
+    fun carte_en_plusieurs_fichiers() {
+        publier("20261225", mapOf(east to "rues-est"))
+        val suite = JSONObject(files["/carte-auto-v1/carte-auto.json"]!!.decodeToString())
+        publier("20261224", tout - east)
+        val o = JSONObject(files["/carte-auto-v1/carte-auto.json"]!!.decodeToString())
+        o.put("suite", org.json.JSONArray().put(JSONObject().put("name", suite.getString("name")).put("index", suite.getJSONObject("index"))))
+        files["/carte-auto-v1/carte-auto.json"] = o.toString().toByteArray()
+        assertEquals(OfflineMap.Outcome.Installed, carte.sync(tout.keys.toList(), allowMetered = true))
+        assertEquals(listOf("base", "environs", "rues", "rues-est"), tuiles())
+        assertEquals(2, asked.count { it.contains("bytes=") })
+        assertEquals(OfflineMap.Outcome.UpToDate, carte.sync(tout.keys.toList(), allowMetered = true))
+    }
 }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -163,6 +164,38 @@ class RegionsTest {
         assertTrue("Normandie" in s().regions)
     }
 
+    /** Premier lancement : cocher une région garde sa carte et ajoute ses horaires. */
+    @Test
+    fun `une région choisie au premier lancement`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        needRegions(app)
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
+        waitFor("choix proposé") { rule.onAllNodes(hasText("Vos cartes hors ligne")).fetchSemanticsNodes().isNotEmpty() }
+        out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-20-choix.png").path) }
+        rule.onNodeWithText("Normandie").performScrollTo().performClick()
+        rule.onNodeWithText("1 région entière", substring = true).assertExists()
+        out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-21-choix-region.png").path) }
+        rule.onNodeWithText("Télécharger et continuer").performClick()
+        waitFor("horaires de Normandie") { s().regions == listOf("Normandie") }
+        assertFalse(s().offlineAsk)
+        assertTrue(s().offlineOn)
+        assertEquals(setOf("nor"), Prefs(app).mapRegions)
+        vm.open(Screen.PREFS)
+        rule.waitForIdle()
+        rule.onNodeWithText("Garder une région entière…").performScrollTo().performClick()
+        shot("22-reglages-cartes")
+        rule.onNodeWithContentDescription("Retirer Normandie").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(emptySet<String>(), Prefs(app).mapRegions)
+        // Ses horaires restent.
+        assertEquals(listOf("Normandie"), s().regions)
+    }
+
     /** Version publiée : la région se télécharge. Hors ligne d'abord, puis « Réessayer » avec le réseau revenu. */
     @Test
     fun `région hors ligne puis téléchargée`() {
@@ -235,9 +268,9 @@ class RegionsTest {
         // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
         vm.addAllRegions()
-        waitFor("toutes les régions") { s().regions.size == 6 && s().regionAdd == null }
+        waitFor("toutes les régions") { s().regions.size >= 13 && s().regionAdd == null }
         val networks = s().lines.values.map { it.network }.toSet()
-        listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo").forEach {
+        listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo", "Aléop", "BreizhGo", "TBM", "Tisséo", "TAG", "ZOU !").forEach {
             assertTrue("réseau absent : $it", it in networks)
         }
         vm.open(Screen.PREFS)

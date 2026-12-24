@@ -144,7 +144,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     }
     // Carte hors ligne : ce que GitHub en voit est dit avant le premier téléchargement.
     if (s.offlineAsk && !s.loading && !s.noData && s.screen == Screen.HOME && !explainLocation) {
-        OfflineMapDialog(onDismiss = vm::postponeOfflineMap, onChoose = vm::setOfflineMap)
+        MapChoiceDialog(s.mapRegions, onDismiss = vm::postponeOfflineMap, onChoose = vm::chooseMaps)
     }
     LaunchedEffect(Unit) {
         // Aucune demande au lancement : on utilise la position seulement si elle a déjà été accordée.
@@ -823,29 +823,6 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
         },
         confirmButton = { TextButton(onClick = { if (label.isNotBlank()) onSave(label.trim()) }) { Text("Enregistrer") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
-}
-
-/** Premier lancement : la carte hors ligne, ce qu'elle révèle, et l'interrupteur juste à côté. */
-@Composable
-internal fun OfflineMapDialog(onDismiss: () -> Unit, onChoose: (Boolean) -> Unit) {
-    var on by remember { mutableStateOf(true) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Carte hors ligne") },
-        text = {
-            Column {
-                Text("La carte se télécharge autour de vous, de vos favoris et de vos trajets, pour s'afficher sans réseau.")
-                Spacer(Modifier.height(8.dp))
-                Text(MAP_SIZE)
-                Spacer(Modifier.height(8.dp))
-                Text(MAP_NOTICE)
-                Spacer(Modifier.height(8.dp))
-                SwitchRow("Garder la carte autour de moi", on) { on = it }
-                Hint("Modifiable à tout moment dans Réglages, Carte hors ligne.")
-            }
-        },
-        confirmButton = { TextButton(onClick = { onChoose(on) }) { Text("Continuer") } },
     )
 }
 

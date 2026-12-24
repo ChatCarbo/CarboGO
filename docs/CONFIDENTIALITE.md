@@ -29,7 +29,8 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Prochains passages et info trafic, si vous avez saisi votre propre clé PRIM | Île-de-France Mobilités | numéros des arrêts et votre clé |
 | Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
 | Fond de carte en ligne, hors des secteurs gardés sur le téléphone | OpenFreeMap | zone de carte affichée |
-| Vélib | Vélib Métropole | aucune donnée sur vous |
+| Vélib, pour un trajet à Paris et autour | Vélib Métropole | aucune donnée sur vous |
+| Vélo'v, pour un trajet à Lyon et autour | Métropole de Lyon | aucune donnée sur vous |
 | Horaires des trains | GitHub | aucune donnée sur vous |
 | Horaires d'une région, Île-de-France comprise | GitHub | nom de la région téléchargée |
 | Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
@@ -46,6 +47,7 @@ le reçoit seulement si vous le collez dans sa recherche.
 **Carte hors ligne** : l'app la présente au premier lancement et ne télécharge rien avant votre choix.
 GitHub voit quels carrés sont téléchargés, jamais votre position précise. Avec le temps, ces carrés
 peuvent indiquer la zone, à quelques kilomètres près, où vous habitez, travaillez ou allez souvent.
+Garder une région entière ne montre que le nom de cette région, par ses carrés et ses horaires.
 Vous pouvez la couper dans Réglages → Carte hors ligne : la carte s'affiche alors en ligne, et
 OpenFreeMap voit la zone affichée.
 

@@ -190,6 +190,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadFirstData() = data.downloadFirstData()
     fun setDataMobile(on: Boolean) = data.setDataMobile(on)
     fun setOfflineMap(on: Boolean) = map.setOfflineMap(on)
+    fun chooseMaps(auto: Boolean, regions: Set<String>) = map.choose(auto, regions)
+    fun addMapRegion(id: String) = map.addRegion(id)
+    fun removeMapRegion(id: String) = map.removeRegion(id)
     fun postponeOfflineMap() = map.postponeChoice()
 
     // ---------------------------------------------------------------- CO₂, succès, sauvegarde

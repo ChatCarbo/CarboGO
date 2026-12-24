@@ -54,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Réglages : carte gardée sur le téléphone, sans rien à choisir. */
+/** Réglages : carte gardée sur le téléphone, autour de soi et par régions entières. */
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -67,8 +67,9 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
         Hint(MAP_SIZE)
         Hint(MAP_NOTICE)
     } else {
-        Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
+        if (s.mapChosen.isEmpty()) Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
     }
+    MapRegionPrefs(s, vm)
     listOfNotNull(
         s.offlineBytes.takeIf { it > 0 }?.let { "${(it + 500_000) / 1_000_000} Mo sur le téléphone" },
         s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
@@ -144,7 +145,7 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text(range, fontSize = 14.sp, color = Ink)
     Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (quelques Mo). Les trains, TGV et OUIGO compris, sont toujours là.")
     Hint(
-        "Les horaires d'une région (2 à 4 Mo, 11 Mo pour l'Île-de-France) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
+        "Les horaires d'une région (5 Mo au plus, 11 Mo pour l'Île-de-France) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
             "GitHub, qui les héberge, voit alors quelle région est téléchargée, jamais votre position ni votre trajet." +
             if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
     )

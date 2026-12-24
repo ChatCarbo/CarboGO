@@ -164,7 +164,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
             SortMode.RAPIDE -> "Le temps de trajet le plus court, parmi les départs des $RAPID_WINDOW_MIN prochaines minutes. La feuille signale le trajet qui émet le moins de CO₂." +
                 if (tabs.confort.isEmpty() && s.plans.size > 1) " Aucun trajet plus confortable que le plus rapide." else ""
             SortMode.CONFORT -> "Moins de correspondances ou de marche que le plus rapide."
-            SortMode.ECOLO -> "À pied, à vélo, en Vélib, ou à vélo ou à pied jusqu'aux transports ($SOBER_MAX_MIN min au plus)."
+            SortMode.ECOLO -> "À pied, à vélo, en Vélib ou Vélo'v, ou à vélo ou à pied jusqu'aux transports ($SOBER_MAX_MIN min au plus)."
         },
         Modifier.padding(bottom = 8.dp),
     )
@@ -221,13 +221,14 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     t.walk?.takeIf { duration(it) <= SOFT_MAX_MIN }?.let { SoftTrip("À pied", it, t.walkSavedG, null, vm::selectWalk) },
                     t.bike?.takeIf { duration(it) <= SOFT_MAX_MIN }?.let { SoftTrip("À vélo", it, t.bikeSavedG, null, vm::selectBike) },
                     t.velib?.takeIf { duration(it.plan) <= SOFT_MAX_MIN }?.let { v ->
-                        SoftTrip("En Vélib", v.plan, v.plan.savedCo2G.toInt(), velibNote(v), vm::selectVelib)
+                        SoftTrip("En ${v.service.label}", v.plan, v.plan.savedCo2G.toInt(), velibNote(v), vm::selectVelib)
                     },
                 ).sortedBy { duration(it.plan) }
                 items(soft, key = { "ecolo-" + it.label }) { SoberCard(it, s) }
-                if (t.velib == null) {
+                val service = t.bikeShare
+                if (t.velib == null && service != null) {
                     item(key = "ecolo-velib") {
-                        Hint(if (t.velibChecked) "Vélib : pas de station proche." else "Vélib : recherche des stations…")
+                        Hint(service.label + if (t.velibChecked) " : pas de station proche." else " : recherche des stations…")
                     }
                 }
             }

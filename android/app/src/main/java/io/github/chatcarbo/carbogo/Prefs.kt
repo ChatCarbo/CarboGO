@@ -81,6 +81,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("offline_auto", false)
         set(v) = sp.edit().putBoolean("offline_auto", v).apply()
 
+    /** Régions dont la carte entière est gardée (identifiants de regions-carte.json). */
+    var mapRegions: Set<String>
+        get() = sp.getStringSet("map_regions", null).orEmpty().toSet()
+        set(v) = sp.edit().putStringSet("map_regions", v).apply()
+
     /** Le choix ci-dessus a été présenté et fait. */
     val offlineMapChosen: Boolean get() = sp.contains("offline_auto")
 

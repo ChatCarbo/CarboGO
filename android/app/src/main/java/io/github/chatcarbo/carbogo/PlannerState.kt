@@ -26,6 +26,8 @@ data class Tiles(
     val velib: VelibTrip? = null,
     /** Flux Vélib lu : false = en cours ou sans réseau. */
     val velibChecked: Boolean = false,
+    /** Vélos en libre-service de la ville du trajet (Vélib, Vélo'v) ; null ailleurs. */
+    val bikeShare: BikeShare? = null,
 )
 
 enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC }
@@ -115,6 +117,11 @@ data class PlannerState(
     /** Carte gardée sur le téléphone autour de la position et des trajets ; null si rien n'est encore installé. */
     val offlineView: OfflineView? = null,
     val offlineOn: Boolean = false,
+    /** Régions dont on peut garder la carte entière, et celles qui sont choisies. */
+    val mapRegions: List<MapRegion> = emptyList(),
+    val mapChosen: Set<String> = emptySet(),
+    /** Avancement de chaque région choisie, une fois la carte publiée connue. */
+    val mapCover: Map<String, RegionCover> = emptyMap(),
     /** Premier lancement : présenter la carte hors ligne et ce que GitHub en voit, avant tout téléchargement. */
     val offlineAsk: Boolean = false,
     /** Version (AAAAMMJJ) et place occupée, en octets. */

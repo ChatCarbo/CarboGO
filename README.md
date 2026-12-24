@@ -24,13 +24,13 @@ Google.
 
 ## Fonctions
 
-- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
-  Vélib.
+- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo,
+  Vélib et Vélo'v.
 - **Toute la France métropolitaine** : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
   coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
-  pied, à vélo, en Vélib ou combinés aux transports).
+  pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
   prout.
 - **Guidage** « Y aller » : consignes, alerte « Descends à la prochaine » et recalcul depuis
@@ -117,6 +117,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
+| V2.5 : toute la France métropolitaine, choix des cartes au premier lancement, Vélo'v | en développement |
 
 En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
@@ -132,7 +133,7 @@ Trains : SNCF (ODbL). Bus et cars des régions, horaires et temps réel : source
 [regions.toml](crates/carbogo-builder/regions.toml) ; les paquets tirés de sources ODbL
 restent sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
-Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
+Vélib : Vélib Métropole (ODbL). Vélo'v : Métropole de Lyon et JCDecaux (Licence Ouverte 2.0). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.

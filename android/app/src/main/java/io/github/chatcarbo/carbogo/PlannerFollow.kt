@@ -281,8 +281,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val path = leg.path.map { GeoPoint(it.lat, it.lon) }
         val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
             when {
-                leg.kind == LegType.BIKE -> "station Vélib ${v.to.name}"
-                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station Vélib ${v.from.name}"
+                leg.kind == LegType.BIKE -> "station ${v.service.label} ${v.to.name}"
+                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station ${v.service.label} ${v.from.name}"
                 else -> null
             }
         }

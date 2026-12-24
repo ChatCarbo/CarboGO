@@ -533,16 +533,16 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
             Hint("À vélo : $details")
         }
     } else {
-        Text("Station Vélib ${v.from.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text("Station ${v.service.label} ${v.from.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Hint(
             v.fromStatus?.let { st ->
                 "${st.mechanical} mécanique${if (st.mechanical > 1) "s" else ""} · ${st.ebike} électrique${if (st.ebike > 1) "s" else ""} disponibles"
             } ?: "Disponibilités inconnues (pas de réseau)",
         )
-        Hint((if (v.electric) "Vélib électrique : " else "Vélib : ") + details + " (1 min pour prendre et 1 min pour rendre le vélo)")
+        Hint(v.service.label + (if (v.electric) " électrique : " else " : ") + details + " (1 min pour prendre et 1 min pour rendre le vélo)")
         Text("Rendre à ${v.to.name}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Hint(v.toStatus?.let { "${it.docks} place${if (it.docks > 1) "s" else ""} libre${if (it.docks > 1) "s" else ""}" } ?: "Places libres inconnues")
-        Hint("Disponibilités Vélib Métropole en direct, relues chaque minute (licence ODbL).")
+        Hint("Disponibilités en direct, relues chaque minute. Source : ${v.service.operator} (${v.service.licence}).")
     }
 }
 

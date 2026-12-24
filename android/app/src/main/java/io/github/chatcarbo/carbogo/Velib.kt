@@ -10,8 +10,34 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Station Vélib (flux GBFS station_information). */
-data class VelibStation(val id: Long, val name: String, val lat: Double, val lon: Double, val capacity: Int) {
+/**
+ * Vélos en libre-service proposés dans l'app. Chaque ville publie ses stations au format
+ * GBFS, sans clé ni compte ; le téléphone les lit directement, et seulement pour un trajet
+ * dont les deux bouts sont dans [area].
+ */
+enum class BikeShare(val label: String, val operator: String, val licence: String, val base: String, val area: MapBox) {
+    VELIB(
+        "Vélib", "Vélib Métropole", "ODbL",
+        "https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole",
+        MapBox(south = 48.68, west = 2.05, north = 49.03, east = 2.65),
+    ),
+    VELOV(
+        "Vélo'v", "Métropole de Lyon et JCDecaux", "Licence Ouverte 2.0",
+        "https://download.data.grandlyon.com/files/rdata/jcd_jcdecaux.jcdvelov",
+        MapBox(south = 45.55, west = 4.65, north = 45.95, east = 5.10),
+    ),
+    ;
+
+    private fun covers(p: GeoPoint) = p.lat in area.south..area.north && p.lon in area.west..area.east
+
+    companion object {
+        /** Le service qui peut servir de [a] à [b], s'il y en a un. */
+        fun between(a: GeoPoint, b: GeoPoint): BikeShare? = entries.firstOrNull { it.covers(a) && it.covers(b) }
+    }
+}
+
+/** Station de vélos en libre-service (flux GBFS station_information). */
+data class VelibStation(val id: String, val name: String, val lat: Double, val lon: Double, val capacity: Int) {
     val point: GeoPoint get() = GeoPoint(lat, lon)
 }
 
@@ -27,7 +53,7 @@ data class VelibStatus(
 }
 
 /**
- * Trajet à Vélib : marche jusqu'à la station de départ, vélo, station
+ * Trajet à Vélib ou Vélo'v : marche jusqu'à la station de départ, vélo, station
  * d'arrivée, marche finale. `fromStatus` / `toStatus` null = disponibilités
  * inconnues (pas de réseau) : le trajet est alors calculé sur la liste des
  * stations seule.
@@ -40,18 +66,18 @@ data class VelibTrip(
     val toStatus: VelibStatus?,
     /** Vélo électrique (aucun mécanique libre au départ). */
     val electric: Boolean,
+    val service: BikeShare = BikeShare.VELIB,
 )
 
 /**
- * Flux GBFS public de Vélib Métropole : sans clé ni compte, lu directement
+ * Flux GBFS public d'un service de vélos : sans clé ni compte, lu directement
  * par le téléphone (aucun appel au relais). Liste des stations gardée un jour
  * dans le cache, disponibilités relues au plus toutes les 60 s.
- * Données sous licence ODbL (Vélib Métropole).
  */
-class VelibClient(context: Context) {
-    private val infoFile = File(context.cacheDir, "velib-stations.json")
+class VelibClient(context: Context, private val service: BikeShare) {
+    private val infoFile = File(context.cacheDir, "${service.name.lowercase()}-stations.json")
     private var stations: List<VelibStation>? = null
-    private var status: Map<Long, VelibStatus> = emptyMap()
+    private var status: Map<String, VelibStatus> = emptyMap()
     private var statusAt = 0L
 
     /** Appel bloquant. Liste vide sans réseau ni cache. */
@@ -59,7 +85,7 @@ class VelibClient(context: Context) {
     fun stations(): List<VelibStation> {
         stations?.let { if (System.currentTimeMillis() - infoFile.lastModified() < DAY_MS) return it }
         val fresh = infoFile.exists() && System.currentTimeMillis() - infoFile.lastModified() < DAY_MS
-        val text = if (fresh) null else fetch("$BASE/station_information.json")?.also { runCatching { infoFile.writeText(it) } }
+        val text = if (fresh) null else fetch("${service.base}/station_information.json")?.also { runCatching { infoFile.writeText(it) } }
         val body = text ?: runCatching { infoFile.readText() }.getOrNull() ?: return emptyList()
         val list = runCatching { parseStations(JSONObject(body)) }.getOrDefault(emptyList())
         if (list.isNotEmpty()) stations = list
@@ -68,9 +94,9 @@ class VelibClient(context: Context) {
 
     /** Appel bloquant. Disponibilités par station ; vide sans réseau. */
     @Synchronized
-    fun status(): Map<Long, VelibStatus> {
+    fun status(): Map<String, VelibStatus> {
         if (System.currentTimeMillis() - statusAt < STATUS_MS && status.isNotEmpty()) return status
-        val body = fetch("$BASE/station_status.json") ?: return status
+        val body = fetch("${service.base}/station_status.json") ?: return status
         runCatching { parseStatus(JSONObject(body)) }.getOrNull()?.let {
             status = it
             statusAt = System.currentTimeMillis()
@@ -93,7 +119,6 @@ class VelibClient(context: Context) {
     }
 
     companion object {
-        private const val BASE = "https://velib-metropole-opendata.smovengo.cloud/opendata/Velib_Metropole"
         private const val DAY_MS = 24 * 3600 * 1000L
         private const val STATUS_MS = 60_000L
 
@@ -101,18 +126,29 @@ class VelibClient(context: Context) {
             val arr = json.optJSONObject("data")?.optJSONArray("stations") ?: return emptyList()
             return (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optLong("station_id", -1).takeIf { it >= 0 } ?: return@mapNotNull null
+                val id = id(o) ?: return@mapNotNull null
                 VelibStation(id, o.optString("name"), o.optDouble("lat"), o.optDouble("lon"), o.optInt("capacity"))
-                    .takeIf { !it.lat.isNaN() && !it.lon.isNaN() }
+                    // Station fermée : Lyon la laisse dans la liste, sans nom, à la position 0, 0.
+                    .takeIf { !it.lat.isNaN() && !it.lon.isNaN() && (it.lat != 0.0 || it.lon != 0.0) }
             }
         }
 
-        fun parseStatus(json: JSONObject): Map<Long, VelibStatus> {
+        /** Nombre à Paris, texte dans les versions récentes du format. */
+        private fun id(o: JSONObject): String? = o.optString("station_id").takeIf { it.isNotEmpty() }
+
+        /** « 1 » à Paris (GBFS 1), « true » à Lyon (GBFS 2). */
+        private fun yes(o: JSONObject, key: String): Boolean = when (val v = o.opt(key)) {
+            null -> true
+            is Boolean -> v
+            else -> v.toString() == "1"
+        }
+
+        fun parseStatus(json: JSONObject): Map<String, VelibStatus> {
             val arr = json.optJSONObject("data")?.optJSONArray("stations") ?: return emptyMap()
-            val out = HashMap<Long, VelibStatus>(arr.length())
+            val out = HashMap<String, VelibStatus>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val id = o.optLong("station_id", -1).takeIf { it >= 0 } ?: continue
+                val id = id(o) ?: continue
                 var mech = 0
                 var ebike = 0
                 val types = o.optJSONArray("num_bikes_available_types")
@@ -121,13 +157,19 @@ class VelibClient(context: Context) {
                     mech += t.optInt("mechanical", 0)
                     ebike += t.optInt("ebike", 0)
                 }
-                if (types == null) mech = o.optInt("num_bikes_available", 0)
+                // GBFS 2 : un compte par modèle de vélo, « mechanical » ou « electrical » à Lyon.
+                val models = o.optJSONArray("vehicle_types_available")
+                for (k in 0 until (models?.length() ?: 0)) {
+                    val m = models?.optJSONObject(k) ?: continue
+                    if (m.optString("vehicle_type_id").contains("elec", ignoreCase = true)) ebike += m.optInt("count", 0) else mech += m.optInt("count", 0)
+                }
+                if (types == null && models == null) mech = o.optInt("num_bikes_available", 0)
                 out[id] = VelibStatus(
                     mech,
                     ebike,
                     o.optInt("num_docks_available", 0),
-                    o.optInt("is_renting", 1) == 1 && o.optInt("is_installed", 1) == 1,
-                    o.optInt("is_returning", 1) == 1 && o.optInt("is_installed", 1) == 1,
+                    yes(o, "is_renting") && yes(o, "is_installed"),
+                    yes(o, "is_returning") && yes(o, "is_installed"),
                 )
             }
             return out
@@ -208,13 +250,14 @@ object BikePlanner {
         at: Int,
         arriveBy: Boolean,
         stations: List<VelibStation>,
-        status: Map<Long, VelibStatus>,
+        status: Map<String, VelibStatus>,
         mechanicalCo2: Double,
         ebikeCo2: Double,
         carG: Double,
         saved: (Double, Double) -> Int,
         fromSt: UInt?,
         toSt: UInt?,
+        service: BikeShare = BikeShare.VELIB,
     ): VelibTrip? {
         if (stations.isEmpty() || distanceM(a, b) < 500) return null
         val live = status.isNotEmpty()
@@ -249,6 +292,6 @@ object BikePlanner {
         val rideG = distanceM(s.point, e.point) * DETOUR / 1000 * (if (electric) ebikeCo2 else mechanicalCo2)
         val co2 = kotlin.math.round(rideG).toUInt()
         val plan = PlanInfo(legs.first().depart, legs.last().arrive, 0u, legs, co2, carG.toUInt(), saved(carG, rideG).toUInt())
-        return VelibTrip(plan, s, e, st, status[e.id], electric)
+        return VelibTrip(plan, s, e, st, status[e.id], electric, service)
     }
 }

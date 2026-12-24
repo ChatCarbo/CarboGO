@@ -37,7 +37,7 @@ private const val FREE_MAX = 3
 
 /** Recherche d'un trajet : départ, arrivée, heure, calcul, et les modes sans transport (marche, vélo, Vélib). */
 internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
-    private val velib = VelibClient(app)
+    private val bikeClients = BikeShare.entries.associateWith { VelibClient(app, it) }
     var co2Factors: Co2FactorsInfo? = null
     private var searchJob: Job? = null
     private var planJob: Job? = null
@@ -448,7 +448,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private var velibJob: Job? = null
 
     /**
-     * Tuile Vélib : liste des stations (cache d'un jour) et disponibilités en
+     * Tuile Vélib (Vélo'v à Lyon, [BikeShare]) : liste des stations (cache d'un jour) et disponibilités en
      * direct (au plus toutes les 60 s), lues sur le flux GBFS public.
      */
     fun refreshVelib() {
@@ -460,13 +460,20 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val minutes = s.minutes ?: nowMinutes()
         val arriveBy = s.arriveBy
         velibJob?.cancel()
+        val service = BikeShare.between(a, b)
+        if (service == null) {
+            state.update { st -> st.copy(tiles = st.tiles?.copy(velib = null, bikeShare = null)) }
+            return
+        }
+        val client = bikeClients.getValue(service)
+        state.update { st -> st.copy(tiles = st.tiles?.copy(bikeShare = service)) }
         velibJob = scope.launch {
-            val (stations, status) = withContext(Dispatchers.IO) { velib.stations().let { it to if (it.isEmpty()) emptyMap() else velib.status() } }
+            val (stations, status) = withContext(Dispatchers.IO) { client.stations().let { it to if (it.isEmpty()) emptyMap() else client.status() } }
             val car = carG(distanceM(a, b))
             val trip = BikePlanner.velib(
                 a, b, minutes, arriveBy, stations, status,
                 co2Factors?.bike ?: 0.17, co2Factors?.ebike ?: 11.0, car, ::savedG,
-                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx,
+                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx, service,
             )
             state.update { st ->
                 val t = st.tiles ?: return@update st

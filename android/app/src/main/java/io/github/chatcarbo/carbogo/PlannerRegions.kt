@@ -100,6 +100,12 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Bouton du bandeau : réessayer, ou télécharger sans attendre le Wi-Fi. */
     fun retry() = add(asked.keys.toSet(), byUser = true)
 
+    /** Carte d'une région choisie en entier : ses horaires viennent avec, en Wi-Fi sauf si le réseau mobile est permis. */
+    fun addChosen(ids: Set<String>) {
+        lastAutoTry = 0
+        add(ids.filter { it in catalogue }.toSet() - installed, byUser = false)
+    }
+
     /** APK d'essai : toutes les régions, pour mesurer le pire cas. */
     fun addAll() = add(catalogue.keys - installed, byUser = true)
 
