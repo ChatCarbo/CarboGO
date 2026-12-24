@@ -579,9 +579,14 @@ prefix = "aeroport-de-lille:"
 optional = true
 attribution = "Métropole européenne de Lille (Navette de l'aéroport), Licence Ouverte 2.0"
 
-# Les cars des cinq départements n'indiquent aucune licence sur transport.data.gouv.fr
-# (vérifié le 23/12/2026) : à éclaircir avant de publier ce paquet. Il est séparé des
-# villes pour ne pas les bloquer.
+# transport.data.gouv.fr indique « licence non spécifiée » pour ces cars, mais les fiches
+# d'origine de la Région, sur Géo2France, disent « Licence ODbL » (vérifié le 24/12/2026) :
+# https://www.geo2france.fr/geonetwork/srv/api/records/<id>, avec
+#   Oise          bb2704d2-4bc9-491b-9fce-84d1be4ed05c
+#   Aisne         e3ac67b5-75db-4990-9076-d59bd5c4aa26
+#   Nord          86792931-6b81-4a05-b2a5-7b41695aeadd
+#   Pas-de-Calais 1ad26741-322b-4906-9869-a7f21dd14375
+#   Somme         b01a1325-2863-4727-9ca7-c86e121bf412
 [[pack]]
 id = "fr-hdfcars"
 name = "Hauts-de-France, cars interurbains"
@@ -598,7 +603,7 @@ prefix = "oise1:"
 coach = true
 # Les lignes à quatre chiffres desservent les établissements.
 school = ["6???"]
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Oise, périmètre 2"
@@ -609,7 +614,7 @@ resource = 81821
 prefix = "oise2:"
 coach = true
 school = ["6???"]
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Oise, périmètre 3"
@@ -620,7 +625,7 @@ resource = 81822
 prefix = "oise3:"
 coach = true
 school = ["6???"]
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Oise, périmètre 4"
@@ -632,7 +637,7 @@ prefix = "oise4:"
 coach = true
 optional = true
 school = ["6???"]
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Aisne"
@@ -643,7 +648,7 @@ resource = 82170
 prefix = "aisne:"
 coach = true
 reservation = ["*_TAD"]
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Nord, secteur 1"
@@ -654,7 +659,7 @@ resource = 81832
 prefix = "nord1:"
 coach = true
 optional = true
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Nord, secteur 2"
@@ -665,7 +670,7 @@ resource = 81828
 prefix = "nord2:"
 coach = true
 optional = true
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Nord, secteur 3"
@@ -676,7 +681,7 @@ resource = 81829
 prefix = "nord3:"
 coach = true
 optional = true
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Nord, secteur 4"
@@ -687,7 +692,7 @@ resource = 81830
 prefix = "nord4:"
 coach = true
 optional = true
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Pas-de-Calais"
@@ -698,7 +703,7 @@ resource = 82169
 prefix = "pas-de-calais:"
 coach = true
 optional = true
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack.feed]]
 name = "Somme"
@@ -709,7 +714,7 @@ resource = 82277
 prefix = "somme:"
 coach = true
 optional = true
-attribution = "Région Hauts-de-France (cars interurbains)"
+attribution = "Région Hauts-de-France (cars interurbains), ODbL"
 
 [[pack]]
 id = "fr-nor"

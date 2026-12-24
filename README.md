@@ -98,7 +98,8 @@ Code sous AGPL-3.0-or-later (voir `LICENSE`), GPL-3.0-or-later avant le 16/12/20
 Horaires et temps réel d'Île-de-France : Île-de-France Mobilités
 ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)).
 Trains : SNCF (ODbL). Bus et cars des régions, horaires et temps réel : sources et licences dans
-[regions.toml](crates/carbogo-builder/regions.toml).
+[regions.toml](crates/carbogo-builder/regions.toml) ; les paquets tirés de sources ODbL
+restent sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
 Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty

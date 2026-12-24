@@ -48,7 +48,7 @@ Flux écartés :
 * Les Intercités de jour sont gardés, mais Paris – Clermont et Paris – Limoges – Toulouse sont à réservation obligatoire ([SNCF Connect](https://www.sncf-connect.com/intercites)) : leurs lignes portent `reservation = 1`, que l'app devra afficher.
 
 Points à surveiller (23/12/2026) :
-* **Licence des cars des Hauts-de-France** : non précisée sur transport.data.gouv.fr pour les cinq départements. À éclaircir auprès de la Région avant de publier `fr-hdfcars`. Le paquet est séparé pour ne pas bloquer celui des villes.
+* **Licence des cars des Hauts-de-France** : ✅ **ODbL**, vérifié le 24/12/2026 sur les fiches Géo2France de la Région ([Oise](https://www.geo2france.fr/geonetwork/srv/api/records/bb2704d2-4bc9-491b-9fce-84d1be4ed05c), [Aisne](https://www.geo2france.fr/geonetwork/srv/api/records/e3ac67b5-75db-4990-9076-d59bd5c4aa26), [Nord](https://www.geo2france.fr/geonetwork/srv/api/records/86792931-6b81-4a05-b2a5-7b41695aeadd), [Pas-de-Calais](https://www.geo2france.fr/geonetwork/srv/api/records/1ad26741-322b-4906-9869-a7f21dd14375), [Somme](https://www.geo2france.fr/geonetwork/srv/api/records/b01a1325-2863-4727-9ca7-c86e121bf412)). transport.data.gouv.fr affiche « non spécifiée ». `fr-hdfcars` cite la Région Hauts-de-France et reste sous ODbL.
 * **Fins de validité proches** : une vingtaine de réseaux n'ont pas encore publié leurs horaires au-delà du 31/12/2026 au 03/01/2027 (Dunkerque, Lens-Béthune, Compiègne, Nevers, Auxerre, Chalon, Sens…). Ces flux sont facultatifs : le paquet se construit sans eux, avec une alerte.
 
 > **Ordre de déploiement recommandé** : valider d'abord toute la chaîne technique sur `fr-trains` + `fr-cvl` en pilote (Chartres → Paris-Montparnasse), puis activer les 4 autres régions par configuration.
@@ -95,7 +95,7 @@ Un seul paquet est montré ; les autres ont la même forme. Chaque fichier garde
 }
 ```
 
-Le flux d'Île-de-France Mobilités est sous **Licence Mobilités** : `fr-idfm` cite la source et reste sous cette licence. Les flux SNCF, Rémi et Linéad sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
+Le flux d'Île-de-France Mobilités est sous **Licence Mobilités** : `fr-idfm` cite la source et reste sous cette licence. Les flux SNCF, Rémi, Linéad et les cars des Hauts-de-France sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
 
 ### Poids
 * Mesuré : chaque paquet régional de cars pèse entre **0,02 et 1,2 Mo** compressé. `fr-trains` pèse moins de 1 Mo.
