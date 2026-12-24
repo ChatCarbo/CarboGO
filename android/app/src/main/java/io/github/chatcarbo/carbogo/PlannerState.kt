@@ -111,9 +111,17 @@ data class PlannerState(
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
     val tgv: Boolean = false,
-    /** Cartes hors ligne : style local qui les réunit (null = carte en ligne) et état de chaque zone. */
-    val offlineStyle: String? = null,
-    val offlineZones: List<OfflineZoneState> = OfflineZone.entries.map { OfflineZoneState(it) },
+    /** Carte gardée sur le téléphone autour de la position et des trajets ; null si rien n'est encore installé. */
+    val offlineView: OfflineView? = null,
+    val offlineOn: Boolean = true,
+    /** Version (AAAAMMJJ) et place occupée, en octets. */
+    val offlineVersion: String? = null,
+    val offlineBytes: Long = 0,
+    /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
+    val offlineProgress: Int? = null,
+    val offlineNote: String? = null,
+    /** Le téléphone a un accès à Internet qui répond. */
+    val online: Boolean = false,
     /** Résultat du dernier export ou import des données. */
     val backupNote: String? = null,
     val lines: Map<UInt, LineInfo> = emptyMap(),

@@ -86,19 +86,10 @@ class Prefs(context: Context) {
         get() = sp.getLong("data_checked_at", 0L)
         set(v) = sp.edit().putLong("data_checked_at", v).apply()
 
-    /** Zones dont la carte hors ligne est activée (téléchargée et utilisée à la place de la carte en ligne). */
-    var offlineZones: Set<OfflineZone>
-        get() {
-            // Avant les régions, un seul réglage : la carte de l'Île-de-France.
-            val ids = sp.getStringSet("offline_zones", null) ?: return if (sp.getBoolean("offline_map", false)) setOf(OfflineZone.IDF) else emptySet()
-            return OfflineZone.entries.filter { it.id in ids }.toSet()
-        }
-        set(v) = sp.edit().putStringSet("offline_zones", v.map { it.id }.toSet()).apply()
-
-    /** Dernière vérification de la carte d'une zone (ms depuis 1970). */
-    fun offlineCheckedAt(zone: OfflineZone): Long = sp.getLong("offline_checked_at_${zone.id}", 0L)
-
-    fun setOfflineCheckedAt(zone: OfflineZone, ms: Long) = sp.edit().putLong("offline_checked_at_${zone.id}", ms).apply()
+    /** Garder sur le téléphone la carte autour de la position et des trajets. */
+    var offlineMap: Boolean
+        get() = sp.getBoolean("offline_auto", true)
+        set(v) = sp.edit().putBoolean("offline_auto", v).apply()
 
     /** Télécharger les nouveaux horaires aussi sur réseau mobile (sinon Wi-Fi seulement). */
     var dataMobile: Boolean

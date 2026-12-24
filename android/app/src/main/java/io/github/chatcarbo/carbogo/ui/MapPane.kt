@@ -18,7 +18,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.chatcarbo.carbogo.GeoPoint
+import io.github.chatcarbo.carbogo.MapBox
+import io.github.chatcarbo.carbogo.MapGround
 import io.github.chatcarbo.carbogo.MapLine
+import io.github.chatcarbo.carbogo.OfflineView
 import io.github.chatcarbo.carbogo.PickStation
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
@@ -77,8 +80,9 @@ fun MapPane(
     vehicle: Boolean = false,
     /** Hauteur (px) cachée en haut (bandeau de navigation), pour centrer la position en dessous. */
     topPaddingPx: Int = 0,
-    /** Style de la carte hors ligne ; null = carte en ligne d'OpenFreeMap. */
-    styleJson: String? = null,
+    /** Carte gardée sur le téléphone ; null = seulement celle d'OpenFreeMap, en ligne. */
+    offline: OfflineView? = null,
+    online: Boolean = true,
 ) {
     // Aperçus et captures d'écran (CapturesTest) : pas de MapLibre natif hors du
     // téléphone ; la zone reste transparente et le fond de carte est ajouté ensuite.
@@ -100,6 +104,25 @@ fun MapPane(
     var paused by remember { mutableStateOf(false) }
     var recenterTick by remember { mutableStateOf(0) }
     val following by rememberUpdatedState(follow)
+    val local by rememberUpdatedState(offline)
+    val connected by rememberUpdatedState(online)
+    /** Fond de carte affiché, et compteur : à chaque nouveau style, les tracés sont à redessiner. */
+    var ground by remember { mutableStateOf<MapGround?>(null) }
+    var drawn by remember { mutableStateOf(0) }
+
+    /** Choisit le fond pour ce qui est à l'écran ; [fresh] : sans tenir à celui déjà affiché. */
+    fun refreshGround(m: MapLibreMap, fresh: Boolean) {
+        val b = m.projection.visibleRegion.latLngBounds
+        val box = MapBox(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
+        val next = MapGround.pick(ground.takeUnless { fresh }, local, box, m.cameraPosition.zoom, connected, following)
+        if (next == ground) return
+        ground = next
+        val style = next.view?.style(next.maxZoom)
+        m.setStyle(if (style != null) Style.Builder().fromJson(style) else Style.Builder().fromUri(STYLE_URL)) {
+            addOverlays(context, it)
+            drawn++
+        }
+    }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -120,149 +143,72 @@ fun MapPane(
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
-            m.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(10.5).build()
-            val builder = if (styleJson != null) Style.Builder().fromJson(styleJson) else Style.Builder().fromUri(STYLE_URL)
-            m.setStyle(builder) { style ->
-                style.addSource(GeoJsonSource(SOURCE))
-                style.addSource(GeoJsonSource(ME))
-                style.addSource(GeoJsonSource(SHAPES))
-                style.addSource(GeoJsonSource(STATIONS))
-                style.addSource(GeoJsonSource(CENTER))
-                style.addLayer(
-                    LineLayer("lignes-trace", SHAPES).withProperties(
-                        PropertyFactory.lineColor(Expression.get("couleur")),
-                        PropertyFactory.lineWidth(3.5f),
-                        PropertyFactory.lineOpacity(0.75f),
-                        PropertyFactory.lineCap("round"),
-                        PropertyFactory.lineJoin("round"),
-                    ),
-                )
-                style.addLayer(
-                    LineLayer("trajet-ligne", SOURCE).withProperties(
-                        PropertyFactory.lineColor(Expression.get("couleur")),
-                        PropertyFactory.lineWidth(Expression.get("largeur")),
-                        PropertyFactory.lineCap("round"),
-                        PropertyFactory.lineJoin("round"),
-                    ).withFilter(Expression.not(Expression.get("marche"))),
-                )
-                // Marche : pointillés ronds, comme sur les plans piétons.
-                style.addLayer(
-                    LineLayer("trajet-marche", SOURCE).withProperties(
-                        PropertyFactory.lineColor(Expression.get("couleur")),
-                        PropertyFactory.lineWidth(4.5f),
-                        PropertyFactory.lineCap("round"),
-                        PropertyFactory.lineJoin("round"),
-                        PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
-                    ).withFilter(Expression.get("marche")),
-                )
-                style.addLayer(
-                    CircleLayer("moi-halo", ME).withProperties(
-                        PropertyFactory.circleRadius(16f),
-                        PropertyFactory.circleColor("#13897E"),
-                        PropertyFactory.circleOpacity(0.18f),
-                    ),
-                )
-                style.addLayer(
-                    CircleLayer("moi-point", ME).withProperties(
-                        PropertyFactory.circleRadius(6f),
-                        PropertyFactory.circleColor("#13897E"),
-                        PropertyFactory.circleStrokeColor("#FFFFFF"),
-                        PropertyFactory.circleStrokeWidth(3f),
-                    ).withFilter(Expression.not(Expression.has("cap"))),
-                )
-                // Suivi : flèche verte orientée dans le sens de marche.
-                style.addImage("fleche", arrowBitmap(context))
-                style.addLayer(
-                    SymbolLayer("moi-fleche", ME).withProperties(
-                        PropertyFactory.iconImage("fleche"),
-                        PropertyFactory.iconRotate(Expression.get("cap")),
-                        PropertyFactory.iconRotationAlignment("map"),
-                        PropertyFactory.iconAllowOverlap(true),
-                        PropertyFactory.iconIgnorePlacement(true),
-                    ).withFilter(Expression.has("cap")),
-                )
-                style.addLayer(
-                    CircleLayer("gares-cercle", STATIONS).withProperties(
-                        PropertyFactory.circleRadius(Expression.switchCase(Expression.get("choisie"), Expression.literal(10f), Expression.literal(7f))),
-                        PropertyFactory.circleColor(Expression.switchCase(Expression.get("choisie"), Expression.literal("#F28C28"), Expression.literal("#FFFFFF"))),
-                        PropertyFactory.circleStrokeColor("#14315C"),
-                        PropertyFactory.circleStrokeWidth(2.5f),
-                    ),
-                )
-                style.addLayer(
-                    SymbolLayer("gares-nom", STATIONS).withProperties(
-                        PropertyFactory.textField(Expression.get("nom")),
-                        PropertyFactory.textSize(12f),
-                        PropertyFactory.textColor("#14315C"),
-                        PropertyFactory.textHaloColor("#FFFFFF"),
-                        PropertyFactory.textHaloWidth(1.5f),
-                        PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
-                        PropertyFactory.textAnchor("top"),
-                        PropertyFactory.textOptional(true),
-                    ),
-                )
-                style.addLayer(
-                    CircleLayer("centre-point", CENTER).withProperties(
-                        PropertyFactory.circleRadius(7f),
-                        PropertyFactory.circleColor("#F28C28"),
-                        PropertyFactory.circleStrokeColor("#FFFFFF"),
-                        PropertyFactory.circleStrokeWidth(3f),
-                    ),
-                )
-                // Geste de l'utilisateur pendant le suivi : on arrête de recentrer.
-                m.addOnCameraMoveStartedListener { reason ->
-                    if (following && reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) paused = true
-                }
-                m.addOnMapClickListener { at ->
-                    val px = m.projection.toScreenLocation(at)
-                    val hit = m.queryRenderedFeatures(
-                        android.graphics.RectF(px.x - 24f, px.y - 24f, px.x + 24f, px.y + 24f),
-                        "gares-cercle",
-                    ).firstOrNull()
-                    val idx = hit?.getNumberProperty("idx")?.toLong()
-                    if (idx != null) {
-                        tap(idx.toUInt())
-                        true
-                    } else {
-                        false
-                    }
-                }
-                // Appui long : détecté sur la vue elle-même (l'écouteur de MapLibre ne
-                // se déclenchait pas toujours sous le panneau Compose), sans consommer
-                // le geste pour garder le déplacement de la carte.
-                val detector = android.view.GestureDetector(
-                    mapView.context,
-                    object : android.view.GestureDetector.SimpleOnGestureListener() {
-                        override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
-                            val cb = doubleTap ?: return false
-                            cb()
-                            return true
-                        }
-
-                        override fun onLongPress(e: android.view.MotionEvent) {
-                            val cb = longPress ?: return
-                            val at = m.projection.fromScreenLocation(android.graphics.PointF(e.x, e.y))
-                            mapView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                            cb(GeoPoint(at.latitude, at.longitude))
-                        }
-                    },
-                )
-                @SuppressLint("ClickableViewAccessibility")
-                mapView.setOnTouchListener { _, ev ->
-                    detector.onTouchEvent(ev)
+            m.cameraPosition = CameraPosition.Builder().apply {
+                // Dès la position connue : évite un fond de Paris aussitôt remplacé.
+                if (location != null) target(LatLng(location.lat, location.lon)).zoom(15.0) else target(LatLng(48.8566, 2.3522)).zoom(10.5)
+            }.build()
+            refreshGround(m, fresh = true)
+            // Sous les doigts, le fond affiché reste s'il convient ; quand l'app se déplace
+            // elle-même (position, autre trajet), c'est le moment d'en changer.
+            var touched = false
+            m.addOnCameraIdleListener { refreshGround(m, fresh = !touched) }
+            // Geste de l'utilisateur pendant le suivi : on arrête de recentrer.
+            m.addOnCameraMoveStartedListener { reason ->
+                touched = reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+                if (following && touched) paused = true
+            }
+            m.addOnMapClickListener { at ->
+                val px = m.projection.toScreenLocation(at)
+                val hit = m.queryRenderedFeatures(
+                    android.graphics.RectF(px.x - 24f, px.y - 24f, px.x + 24f, px.y + 24f),
+                    "gares-cercle",
+                ).firstOrNull()
+                val idx = hit?.getNumberProperty("idx")?.toLong()
+                if (idx != null) {
+                    tap(idx.toUInt())
+                    true
+                } else {
                     false
                 }
-                map = m
             }
+            // Appui long : détecté sur la vue elle-même (l'écouteur de MapLibre ne
+            // se déclenchait pas toujours sous le panneau Compose), sans consommer
+            // le geste pour garder le déplacement de la carte.
+            val detector = android.view.GestureDetector(
+                mapView.context,
+                object : android.view.GestureDetector.SimpleOnGestureListener() {
+                    override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+                        val cb = doubleTap ?: return false
+                        cb()
+                        return true
+                    }
+
+                    override fun onLongPress(e: android.view.MotionEvent) {
+                        val cb = longPress ?: return
+                        val at = m.projection.fromScreenLocation(android.graphics.PointF(e.x, e.y))
+                        mapView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        cb(GeoPoint(at.latitude, at.longitude))
+                    }
+                },
+            )
+            @SuppressLint("ClickableViewAccessibility")
+            mapView.setOnTouchListener { _, ev ->
+                detector.onTouchEvent(ev)
+                false
+            }
+            map = m
         }
     }
+
+    // Réseau perdu ou retrouvé, morceaux de carte arrivés : le fond affiché reste s'il convient.
+    LaunchedEffect(map, offline, online) { map?.let { refreshGround(it, fresh = false) } }
 
     // Le double tapotement de MapLibre zoome : désactivé quand l'app l'utilise.
     LaunchedEffect(map, onDoubleTap != null) {
         map?.uiSettings?.isDoubleTapGesturesEnabled = onDoubleTap == null
     }
 
-    LaunchedEffect(map, shapes) {
+    LaunchedEffect(map, drawn, shapes) {
         val style = map?.style ?: return@LaunchedEffect
         val features = shapes.filter { it.points.size >= 2 }.map { l ->
             Feature.fromGeometry(LineString.fromLngLats(l.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
@@ -272,7 +218,7 @@ fun MapPane(
         style.getSourceAs<GeoJsonSource>(SHAPES)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    LaunchedEffect(map, markers, selected) {
+    LaunchedEffect(map, drawn, markers, selected) {
         val style = map?.style ?: return@LaunchedEffect
         val features = markers.map { p ->
             Feature.fromGeometry(Point.fromLngLat(p.station.lon, p.station.lat)).apply {
@@ -284,11 +230,14 @@ fun MapPane(
         style.getSourceAs<GeoJsonSource>(STATIONS)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
-    LaunchedEffect(map, focus, bottomPaddingPx) {
-        val m = map ?: return@LaunchedEffect
-        val style = m.style ?: return@LaunchedEffect
+    LaunchedEffect(map, drawn, focus) {
+        val style = map?.style ?: return@LaunchedEffect
         val features = listOfNotNull(focus?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
         style.getSourceAs<GeoJsonSource>(CENTER)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    LaunchedEffect(map, focus, bottomPaddingPx) {
+        val m = map ?: return@LaunchedEffect
         if (focus != null) {
             // Environ 800 m autour du point, au-dessus du panneau du bas.
             val d = 0.0075
@@ -308,9 +257,8 @@ fun MapPane(
         }
     }
 
-    LaunchedEffect(map, location, heading, follow) {
-        val m = map ?: return@LaunchedEffect
-        val style = m.style ?: return@LaunchedEffect
+    LaunchedEffect(map, drawn, location, heading, follow) {
+        val style = map?.style ?: return@LaunchedEffect
         val features = listOfNotNull(
             location?.let {
                 Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)).apply {
@@ -319,6 +267,10 @@ fun MapPane(
             },
         )
         style.getSourceAs<GeoJsonSource>(ME)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    LaunchedEffect(map, location, follow) {
+        val m = map ?: return@LaunchedEffect
         if (location != null && plan == null && focus == null && !follow) {
             m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(location.lat, location.lon), 15.0))
         }
@@ -345,9 +297,8 @@ fun MapPane(
 
     // Cadrage seulement quand le trajet change, pas quand un chemin piéton arrive.
     val fitKey = plan?.let { p -> listOf(p.depart, p.arrive, p.legs.size, p.legs.firstOrNull()?.path?.firstOrNull()) }
-    LaunchedEffect(map, plan) {
-        val m = map ?: return@LaunchedEffect
-        val style = m.style ?: return@LaunchedEffect
+    LaunchedEffect(map, drawn, plan) {
+        val style = map?.style ?: return@LaunchedEffect
         val features = plan?.legs.orEmpty().filter { it.path.size >= 2 }.map { leg ->
             val line = leg.line?.let { lines[it] }
             Feature.fromGeometry(LineString.fromLngLats(leg.path.map { Point.fromLngLat(it.lon, it.lat) })).apply {
@@ -383,6 +334,96 @@ fun MapPane(
             }
         }
     }
+}
+
+/** Tracés, gares et position : dessinés par l'app au-dessus du fond, à remettre à chaque nouveau style. */
+private fun addOverlays(context: android.content.Context, style: Style) {
+    style.addSource(GeoJsonSource(SOURCE))
+    style.addSource(GeoJsonSource(ME))
+    style.addSource(GeoJsonSource(SHAPES))
+    style.addSource(GeoJsonSource(STATIONS))
+    style.addSource(GeoJsonSource(CENTER))
+    style.addLayer(
+        LineLayer("lignes-trace", SHAPES).withProperties(
+            PropertyFactory.lineColor(Expression.get("couleur")),
+            PropertyFactory.lineWidth(3.5f),
+            PropertyFactory.lineOpacity(0.75f),
+            PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round"),
+        ),
+    )
+    style.addLayer(
+        LineLayer("trajet-ligne", SOURCE).withProperties(
+            PropertyFactory.lineColor(Expression.get("couleur")),
+            PropertyFactory.lineWidth(Expression.get("largeur")),
+            PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round"),
+        ).withFilter(Expression.not(Expression.get("marche"))),
+    )
+    // Marche : pointillés ronds, comme sur les plans piétons.
+    style.addLayer(
+        LineLayer("trajet-marche", SOURCE).withProperties(
+            PropertyFactory.lineColor(Expression.get("couleur")),
+            PropertyFactory.lineWidth(4.5f),
+            PropertyFactory.lineCap("round"),
+            PropertyFactory.lineJoin("round"),
+            PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+        ).withFilter(Expression.get("marche")),
+    )
+    style.addLayer(
+        CircleLayer("moi-halo", ME).withProperties(
+            PropertyFactory.circleRadius(16f),
+            PropertyFactory.circleColor("#13897E"),
+            PropertyFactory.circleOpacity(0.18f),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("moi-point", ME).withProperties(
+            PropertyFactory.circleRadius(6f),
+            PropertyFactory.circleColor("#13897E"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ).withFilter(Expression.not(Expression.has("cap"))),
+    )
+    // Suivi : flèche verte orientée dans le sens de marche.
+    style.addImage("fleche", arrowBitmap(context))
+    style.addLayer(
+        SymbolLayer("moi-fleche", ME).withProperties(
+            PropertyFactory.iconImage("fleche"),
+            PropertyFactory.iconRotate(Expression.get("cap")),
+            PropertyFactory.iconRotationAlignment("map"),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+        ).withFilter(Expression.has("cap")),
+    )
+    style.addLayer(
+        CircleLayer("gares-cercle", STATIONS).withProperties(
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("choisie"), Expression.literal(10f), Expression.literal(7f))),
+            PropertyFactory.circleColor(Expression.switchCase(Expression.get("choisie"), Expression.literal("#F28C28"), Expression.literal("#FFFFFF"))),
+            PropertyFactory.circleStrokeColor("#14315C"),
+            PropertyFactory.circleStrokeWidth(2.5f),
+        ),
+    )
+    style.addLayer(
+        SymbolLayer("gares-nom", STATIONS).withProperties(
+            PropertyFactory.textField(Expression.get("nom")),
+            PropertyFactory.textSize(12f),
+            PropertyFactory.textColor("#14315C"),
+            PropertyFactory.textHaloColor("#FFFFFF"),
+            PropertyFactory.textHaloWidth(1.5f),
+            PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
+            PropertyFactory.textAnchor("top"),
+            PropertyFactory.textOptional(true),
+        ),
+    )
+    style.addLayer(
+        CircleLayer("centre-point", CENTER).withProperties(
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleColor("#F28C28"),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
 }
 
 /** Flèche de navigation : chevron vert bordé de blanc, pointe vers le haut (cap 0). */

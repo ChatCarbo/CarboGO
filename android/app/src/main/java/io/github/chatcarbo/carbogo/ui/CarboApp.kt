@@ -183,8 +183,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 else -> null
             }
             val picking = s.screen == Screen.PICK
-            // Nouveau style (carte hors ligne activée, mise à jour ou supprimée) : nouvelle carte.
-            androidx.compose.runtime.key(s.offlineStyle) { MapPane(
+            MapPane(
                 mapPlan,
                 s.lines,
                 if (s.following) s.navPoint ?: s.location else s.location,
@@ -203,8 +202,9 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 heading = s.heading,
                 vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
                 topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
-                styleJson = s.offlineStyle,
-            ) }
+                offline = s.offlineView,
+                online = s.online,
+            )
 
             when (s.screen) {
                 Screen.HOME -> {
