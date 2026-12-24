@@ -1,4 +1,6 @@
 # Brouillon de la fiche F-Droid, à proposer dans fdroiddata (metadata/io.github.chatcarbo.carbogo.yml).
+# Les paquets régionaux de la V2 ne changent rien ici : cette version n'embarque aucun horaire.
+# À la sortie de la V2, remplacer les trois « Builds » par ceux du nouveau tag.
 AntiFeatures:
   NonFreeNet:
     en-US: Real-time data and disruptions come from Île-de-France Mobilités, whose

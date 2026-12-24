@@ -52,7 +52,7 @@ plus mise à jour.
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
 
-### Paquets régionaux (V2, en test)
+### Paquets régionaux (V2)
 
 ```sh
 cargo run --release -p carbogo-builder -- packs --only fr-trains,fr-cvl --out out
@@ -63,9 +63,23 @@ téléchargés dans `gtfs-cache/` depuis l'archive de transport.data.gouv.fr. `o
 `network-<id>.sqlite`, `timetable-<id>.bin`, un manifeste commun, `rapport.md` et
 `alertes.txt` (vide si tout va bien). `--previous manifest.json` donne le manifeste
 publié : un paquet qui échoue y est repris tant qu'il est valable. Le workflow
-**Paquets V2** les construit pour chaque pull request, sans les publier.
+**Paquets V2** ([`paquets.yml`](../.github/workflows/paquets.yml)) les construit pour chaque pull
+request qui touche au builder, sans les publier.
 
-L'app embarque ces paquets, puis fusionne sur le téléphone l'Île-de-France et les régions
+Une fois la V2 dans `main`, ce workflow les publie chaque lundi à 4 h 30 UTC sur la release `donnees-v3`
+([`publier-paquets.sh`](../.github/scripts/publier-paquets.sh)). Hors de `main`, il ne publie jamais rien.
+
+- Un paquet qui échoue est repris de la semaine d'avant tant qu'il est valable, les autres sont
+  publiés, puis la tâche échoue exprès : GitHub envoie alors un e-mail.
+- Le texte de la release cite toutes les sources et leurs licences, lues dans le manifeste. Une
+  source sans licence connue bloque la publication.
+- **Données** (`donnees.yml`, release `donnees-v2`) doit continuer : les téléphones restés en
+  1.0.x ne lisent que ce format.
+- Avant de publier la première version de la V2 : lancer **Paquets V2** depuis `main` avec
+  « Publier », sinon l'app ne trouve pas les régions à télécharger.
+
+La version signée embarque `fr-idfm` et `fr-trains` ; les autres régions se téléchargent depuis les
+réglages. L'APK d'essai de la V2 (workflow **Android**) les embarque toutes. L'app fusionne sur le téléphone l'Île-de-France et les régions
 choisies (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
 
 ```sh
@@ -212,14 +226,14 @@ Actions, artefact `apk`).
 ## Version signée
 
 Le workflow **Version signée** ([`version.yml`](../.github/workflows/version.yml)) construit
-l'app au format Google Play (AAB), ouvre le même code sur un émulateur avec une clé jetable, puis
-attend un accord avant de signer l'AAB et de préparer un **brouillon** de release, sans APK
-(choix du 23/12/2026 ; les APK de la 1.0.0 et de la 1.0.1 restent en ligne). Rien n'est envoyé à
-Google ni publié sans un geste à la main.
+les APK pour GitHub et l'app au format Google Play (AAB), les ouvre sur un émulateur avec une clé
+jetable, puis attend un accord avant de les signer. Les APK vont dans un **brouillon** de release,
+l'AAB dans les fichiers de l'exécution. Rien n'est envoyé à Google ni publié sans un geste à la main.
 
 ### La clé, une seule fois
 
-Cette clé a signé les APK de GitHub. Pour Google Play, elle sert seulement de clé d'importation :
+Cette clé signe les APK de GitHub : **perdue, plus aucune mise à jour possible** pour ceux qui les ont
+installés. Pour Google Play, elle sert seulement de clé d'importation :
 Google signe l'app installée avec une clé qu'il crée lui-même, et peut remplacer la clé
 d'importation si elle est perdue. On ne passe donc pas d'un APK de GitHub à la version du Play Store
 sans désinstaller. La clé et son mot de passe ne vont ni dans le dépôt, ni dans une
@@ -254,10 +268,10 @@ conversation, ni dans un ticket.
    (déjà bons pour la première version), fusionner dans `main`.
 2. Actions > **Version signée** > Run workflow, sur `main`.
 3. Quand GitHub le demande, « Review deployments » > approuver `signature`.
-4. Dans la page de l'exécution, télécharger `aab-google-play`, le dézipper et l'envoyer dans la
+4. Page Releases : installer l'APK du brouillon sur un téléphone, puis « Publish release ».
+   GitHub crée alors le tag `v<version>`, à partir duquel F-Droid construira.
+5. Dans la page de l'exécution, télécharger `aab-google-play`, le dézipper et l'envoyer dans la
    Play Console, en test interne d'abord.
-5. Une fois l'app essayée depuis le Play Store, page Releases > « Publish release » : GitHub crée le
-   tag `v<version>`, à partir duquel F-Droid construira.
 
 ## Google Play
 
@@ -279,7 +293,8 @@ propose de les télécharger au premier lancement.
 - Textes et images de la fiche : `fastlane/metadata/android/`. À chaque version, ajouter un
   fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1, 2 ou 3>.txt`), et un pour Google Play (`+ 4`).
 - Le job `fdroid` du workflow **Version signée** construit l'app avec les versions de Rust et
-  de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur.
+  de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur, avec des paquets
+  servis en local (`-Pcarbogo.dataUrl=http://…` ; l'app n'accepte le HTTP en clair que dans ce cas).
 
 ## Captures d'écran
 

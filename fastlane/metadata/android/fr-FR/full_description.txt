@@ -1,16 +1,18 @@
-CarboGO calcule vos trajets dans toute l'Île-de-France, directement sur le téléphone. Ni publicité, ni compte, ni pistage, ni services Google.
+CarboGO calcule vos trajets en Île-de-France et dans les cinq régions voisines, directement sur le téléphone. Ni publicité, ni compte, ni pistage, ni services Google.
 
 * Tous les transports : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et Vélib.
+* Cinq régions au choix : Centre-Val de Loire, Hauts-de-France, Normandie, Bourgogne-Franche-Comté et Grand Est, avec leurs trains, les bus des villes et les cars.
+* TGV et OUIGO de toute la France, sur demande.
 * Trois onglets : Rapide, Confort (moins de correspondances ou de marche) et Écolo.
 * CO₂ économisé par rapport à la voiture, avec bilans et succès.
 * Guidage « Y aller », avec l'alerte « Descends à la prochaine ».
-* Temps réel : prochains passages, perturbations et contournements.
+* Temps réel en Île-de-France : prochains passages, perturbations et contournements.
 * Lignes, modes et gares à éviter.
 * Affluence estimée et conseil de placement dans la rame.
 * Carte hors ligne en option.
 
-Au premier lancement, l'app propose de télécharger les horaires (environ 12 Mo). La recherche fonctionne ensuite sans réseau, et les horaires sont mis à jour chaque semaine.
+Au premier lancement, l'app propose de télécharger les horaires d'Île-de-France (environ 12 Mo). Les régions s'ajoutent dans les réglages. La recherche fonctionne ensuite sans réseau, et les horaires sont mis à jour chaque semaine.
 
 La carte en ligne, les adresses, les chemins à pied, Vélib et le temps réel ont besoin d'Internet.
 
-Application indépendante, sans lien avec Île-de-France Mobilités ni les transporteurs. Horaires, temps réel et info trafic : données ouvertes d'Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), sous Licence Mobilités.
+Application indépendante, sans lien avec Île-de-France Mobilités ni les transporteurs. Île-de-France : horaires, temps réel et info trafic d'Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), sous Licence Mobilités. Trains : SNCF (ODbL). Régions : données ouvertes de https://transport.data.gouv.fr, sources et licences dans l'app.

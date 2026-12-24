@@ -263,7 +263,7 @@ private fun AboutTab(s: PlannerState) {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
     Text("CarboGO", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-    Hint("Vos trajets en Île-de-France, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
+    Hint("Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
     Button(onClick = { open(GITHUB_ISSUES) }, colors = ButtonDefaults.buttonColors(containerColor = Forest), modifier = Modifier.fillMaxWidth()) {
         Text("M'écrire / signaler un problème")
     }
