@@ -52,7 +52,7 @@ plus mise à jour.
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
 
-### Paquets régionaux (V2, en test)
+### Paquets régionaux (V2)
 
 ```sh
 cargo run --release -p carbogo-builder -- packs --only fr-trains,fr-cvl --out out
@@ -63,9 +63,23 @@ téléchargés dans `gtfs-cache/` depuis l'archive de transport.data.gouv.fr. `o
 `network-<id>.sqlite`, `timetable-<id>.bin`, un manifeste commun, `rapport.md` et
 `alertes.txt` (vide si tout va bien). `--previous manifest.json` donne le manifeste
 publié : un paquet qui échoue y est repris tant qu'il est valable. Le workflow
-**Paquets V2** les construit pour chaque pull request, sans les publier.
+**Paquets V2** ([`paquets.yml`](../.github/workflows/paquets.yml)) les construit pour chaque pull
+request qui touche au builder, sans les publier.
 
-L'app embarque ces paquets, puis fusionne sur le téléphone l'Île-de-France et les régions
+Une fois la V2 dans `main`, ce workflow les publie chaque lundi à 4 h 30 UTC sur la release `donnees-v3`
+([`publier-paquets.sh`](../.github/scripts/publier-paquets.sh)). Hors de `main`, il ne publie jamais rien.
+
+- Un paquet qui échoue est repris de la semaine d'avant tant qu'il est valable, les autres sont
+  publiés, puis la tâche échoue exprès : GitHub envoie alors un e-mail.
+- Le texte de la release cite toutes les sources et leurs licences, lues dans le manifeste. Une
+  source sans licence connue bloque la publication.
+- **Données** (`donnees.yml`, release `donnees-v2`) doit continuer : les téléphones restés en
+  1.0.x ne lisent que ce format.
+- Avant de publier la première version de la V2 : lancer **Paquets V2** depuis `main` avec
+  « Publier », sinon l'app ne trouve pas les régions à télécharger.
+
+La version signée embarque `fr-idfm` et `fr-trains` ; les autres régions se téléchargent depuis les
+réglages. L'APK d'essai de la V2 (workflow **Android**) les embarque toutes. L'app fusionne sur le téléphone l'Île-de-France et les régions
 choisies (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
 
 ```sh
@@ -276,7 +290,8 @@ propose de les télécharger au premier lancement.
 - Textes et images de la fiche : `fastlane/metadata/android/`. À chaque version, ajouter un
   fichier de nouveautés par APK (`changelogs/<versionCode × 10 + 1, 2 ou 3>.txt`), et un pour Google Play (`+ 4`).
 - Le job `fdroid` du workflow **Version signée** construit l'app avec les versions de Rust et
-  de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur.
+  de cargo-ndk de la recette, puis essaie le premier lancement sur un émulateur, avec des paquets
+  servis en local (`-Pcarbogo.dataUrl=http://…` ; l'app n'accepte le HTTP en clair que dans ce cas).
 
 ## Captures d'écran
 

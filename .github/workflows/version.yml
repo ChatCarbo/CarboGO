@@ -5,7 +5,8 @@
 #   essayer    : l'APK de GitHub et celui de Google Play, signés avec une clé jetable, sont
 #                ouverts chacun sur un émulateur
 #   fdroid     : construit comme F-Droid (sans horaires embarqués) et essaie le premier
-#                lancement ; sur les pull requests seulement
+#                lancement, avec les paquets de « construire » servis par la machine de
+#                test : rien n'a besoin d'être publié ; sur les pull requests seulement
 #   signer     : attend l'accord demandé par l'environnement « signature », puis signe tout :
 #                - les APK vont dans un BROUILLON de release ; le publier les rend publics et
 #                  crée le tag v<version>, dont F-Droid a besoin
@@ -65,13 +66,24 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
-      - name: Paquets de données (GTFS IDFM)
+      - name: Paquets embarqués (Île-de-France et trains)
+        # Les autres régions se téléchargent depuis les réglages (paquets.yml les publie).
         run: |
-          curl -fsSL --retry 3 -o IDFM-gtfs.zip https://eu.ftp.opendatasoft.com/stif/GTFS/IDFM-gtfs.zip
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
-          cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
+          cargo run --release -p carbogo-builder -- packs --only fr-idfm,fr-trains --out out $opt
+          while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
+      - name: Garder les paquets pour l'essai du premier lancement
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: paquets
+          path: |
+            out/*.zst
+            out/manifest.json
+          compression-level: 0
+          retention-days: 3
       - name: APK, AAB et APK d'essai, non signés
         env:
           CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
@@ -152,6 +164,7 @@ jobs:
           path: emulateur
 
   fdroid:
+    needs: construire
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
@@ -172,14 +185,25 @@ jobs:
       - name: APK sans horaires
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
-          cd android && ./gradlew --no-daemon assembleRelease -Pcarbogo.abis=x86_64
+          cd android && ./gradlew --no-daemon assembleRelease -Pcarbogo.abis=x86_64 \
+            -Pcarbogo.dataUrl=http://10.0.2.2:8080
+      - uses: actions/download-artifact@v4
+        with: { name: paquets, path: serveur/paquets }
       - name: Premier lancement sur un émulateur
         timeout-minutes: 20
         env:
           CLE_JETABLE: 1
         run: |
           bash .github/scripts/signer-apk.sh android/app/build/outputs/apk/release essai fdroid
+          # Même disposition que les releases de GitHub ; 10.0.2.2 est cette machine, vue de l'émulateur.
+          mv serveur/paquets "serveur/donnees-v$(jq -r '.packs[0].format' serveur/paquets/manifest.json)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory serveur &
           bash .github/scripts/essayer-apk.sh essai/CarboGO-fdroid-x86_64.apk emulateur sans-horaires
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-emulateur-fdroid
+          path: emulateur
 
   signer:
     needs: [construire, essayer]
@@ -217,7 +241,7 @@ jobs:
           VERSION: ${{ needs.construire.outputs.version }}
         run: |
           cat > notes.md <<FIN
-          Trajets en Île-de-France, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
+          Trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
 
           **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\` pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits. \`x86_64\` : émulateurs et certains Chromebooks.
 
@@ -225,7 +249,7 @@ jobs:
 
           Empreinte SHA-256 du certificat de signature : \`$(cat signes/empreinte-certificat.txt)\`
 
-          Données : Île-de-France Mobilités (Licence Mobilités), © contributeurs OpenStreetMap.
+          Données : Île-de-France Mobilités (Licence Mobilités), SNCF (ODbL), réseaux des régions (sources et licences dans Réglages > À propos et [regions.toml](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/crates/carbogo-builder/regions.toml)), © contributeurs OpenStreetMap.
           FIN
           gh release create "v$VERSION" signes/*.apk signes/SHA256SUMS.txt --draft \
             --target "$GITHUB_SHA" --title "CarboGO $VERSION" --notes-file notes.md

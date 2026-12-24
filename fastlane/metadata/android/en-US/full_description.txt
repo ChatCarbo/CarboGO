@@ -1,16 +1,18 @@
-CarboGO plans trips across the whole Paris region (Île-de-France), directly on your phone. No ads, no account, no tracking, no Google services. The app is in French.
+CarboGO plans trips in the Paris region (Île-de-France) and the five regions around it, directly on your phone. No ads, no account, no tracking, no Google services. The app is in French.
 
 * Every mode: metro, RER, suburban trains, trams, cable car, buses, walking, cycling and Vélib bike sharing.
+* Five optional regions: Centre-Val de Loire, Hauts-de-France, Normandy, Burgundy-Franche-Comté and Grand Est, with their trains, city buses and coaches.
+* TGV and OUIGO trains across France, on request.
 * Three tabs: fastest, most comfortable (fewer changes or less walking) and greenest.
 * CO₂ saved compared with driving, with summaries and achievements.
 * Step-by-step guidance, with a "get off at the next stop" alert.
-* Real time: next departures, disruptions and detours.
+* Real time in Île-de-France: next departures, disruptions and detours.
 * Lines, modes and stations to avoid.
 * Estimated crowding and advice on where to board the train.
 * Optional offline map.
 
-On first launch the app offers to download the timetables (about 12 MB). Trip planning then works offline, and timetables are updated every week.
+On first launch the app offers to download the Île-de-France timetables (about 12 MB). Regions can be added in the settings. Trip planning then works offline, and timetables are updated every week.
 
 The online map, address search, walking routes, Vélib and real time need an Internet connection.
 
-Independent app, not affiliated with Île-de-France Mobilités or the transport operators. Timetables, real time and disruptions: open data from Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), under the "Licence Mobilités".
+Independent app, not affiliated with Île-de-France Mobilités or the transport operators. Île-de-France: timetables, real time and disruptions from Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), under the "Licence Mobilités". Trains: SNCF (ODbL). Regions: open data from https://transport.data.gouv.fr, sources and licences listed in the app.
