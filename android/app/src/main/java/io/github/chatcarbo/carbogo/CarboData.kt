@@ -215,6 +215,13 @@ object CarboData {
 
     fun wantedIds(context: Context): List<String> = wantedIds(known(context), Prefs(context).regions)
 
+    /** Faut-il télécharger avant d'ajouter une région : paquet absent, ou resté sur le téléphone et périmé ? */
+    fun mustDownload(wanted: List<String>, here: List<PackInfo>, today: LocalDate): Boolean = wanted.any { id ->
+        val p = here.firstOrNull { it.id == id }
+        // Le socle, déjà en service, est suivi par la vérification de la semaine.
+        p == null || (!p.required && p.lastDay.isBefore(today))
+    }
+
     /** Paquets à installer, le socle d'abord ; vide sans socle. */
     private fun wanted(context: Context): List<PackInfo> {
         val here = available(context)

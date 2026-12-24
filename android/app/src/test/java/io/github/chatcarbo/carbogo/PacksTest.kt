@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /** Manifeste des paquets régionaux (V2) et choix des régions. */
 class PacksTest {
@@ -44,6 +45,17 @@ class PacksTest {
         assertTrue(newer.newerThan(all.base))
         assertFalse(all.base!!.newerThan(all.base))
         assertTrue(newer.newerThan(null))
+    }
+
+    @Test
+    fun `une region absente ou perimee se telecharge avant d'etre ajoutee`() {
+        val ids = listOf("fr-idfm", "fr-trains", "fr-cvl")
+        val last = LocalDate.parse("2027-01-24")
+        assertFalse(CarboData.mustDownload(ids, all.packs, last))
+        assertTrue(CarboData.mustDownload(ids, all.packs, last.plusDays(1)))
+        assertTrue(CarboData.mustDownload(ids, all.packs.filter { it.id != "fr-cvl" }, last))
+        // L'Île-de-France périmée n'empêche pas de choisir ses régions.
+        assertFalse(CarboData.mustDownload(listOf("fr-idfm"), all.packs, last.plusDays(1)))
     }
 
     @Test

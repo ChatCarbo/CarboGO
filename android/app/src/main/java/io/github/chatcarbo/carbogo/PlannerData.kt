@@ -175,8 +175,8 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         dataJob = scope.launch {
             state.update { it.copy(dataBusy = true, dataNote = if (on) "Ajout de la région…" else "Retrait de la région…") }
             val failed = withContext(Dispatchers.IO) {
-                val here = CarboData.available(app).map { it.id }
-                if (CarboData.wantedIds(app).all { it in here }) null else dataUpdater.check(allowMetered = true) as? DataUpdater.Outcome.Failed
+                val download = on && CarboData.mustDownload(CarboData.wantedIds(app), CarboData.available(app), LocalDate.now(PARIS))
+                if (download) dataUpdater.check(allowMetered = true) as? DataUpdater.Outcome.Failed else null
             }
             if (failed != null) {
                 prefs.regions = if (on) prefs.regions - id else prefs.regions + id

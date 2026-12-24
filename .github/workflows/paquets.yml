@@ -1,19 +1,36 @@
-# Paquets régionaux de la V2 (regions.toml) : construits et vérifiés, pas publiés.
+# Paquets régionaux de la V2 (regions.toml), publiés chaque lundi sur la release
+# « donnees-v3 » : l'app y prend les horaires de l'Île-de-France et des régions choisies.
 #
-# Tant que la V2 est en test interne, les paquets restent des artefacts de cette tâche.
-# Les horaires de la V1 (donnees.yml, release « donnees-v2 ») n'en dépendent pas.
+# Rien n'est publié hors de `main` : tant que la V2 est en test sur sa branche, les paquets
+# restent des artefacts de cette tâche. GitHub ne lance d'ailleurs les tâches planifiées
+# que depuis `main`.
+#
+# Les horaires de la V1 (donnees.yml, release « donnees-v2 ») n'en dépendent pas et doivent
+# continuer après la sortie de la V2 : les téléphones restés en 1.0.x ne lisent qu'eux.
 name: Paquets V2
 on:
+  schedule:
+    - cron: '30 4 * * 1'   # lundi 4 h 30 UTC, une heure après donnees.yml
   pull_request:
     paths:
       - 'crates/carbogo-builder/**'
       - 'crates/carbogo-raptor/src/format.rs'
       - '.github/workflows/paquets.yml'
+      - '.github/scripts/publier-paquets.sh'
   workflow_dispatch:
+    inputs:
+      days:
+        description: "Nombre de jours de service"
+        default: "14"
+      publish:
+        description: "Publier pour les téléphones (depuis main seulement)"
+        type: boolean
+        default: false
 
 concurrency:
   group: paquets-${{ github.ref }}
-  cancel-in-progress: true
+  # Une publication commencée va au bout.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -27,11 +44,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Télécharger les validations (affluence)
         run: bash .github/scripts/telecharger-validations.sh validations
+      - name: Manifeste déjà publié
+        # Un paquet qui échoue y est repris tant qu'il est valable.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publier-paquets.sh precedent precedent.json
       - name: Construire les paquets
+        env:
+          DAYS: ${{ inputs.days || '14' }}
         run: |
-          opt=""
-          ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
-          cargo run --release -p carbogo-builder -- packs --out out $opt
+          opt=()
+          ls validations/*.csv > /dev/null 2>&1 && opt+=(--validations validations)
+          [ -f precedent.json ] && opt+=(--previous precedent.json)
+          cargo run --release -p carbogo-builder -- packs --out out --days "$DAYS" "${opt[@]}"
       - name: Rapport
         if: always()
         run: |
@@ -40,6 +65,10 @@ jobs:
           if [ -f out/alertes.txt ]; then
             while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
           fi
+      - name: Texte de la release
+        run: |
+          bash .github/scripts/publier-paquets.sh notes out > out/notes.md
+          { echo; echo "---"; echo; cat out/notes.md; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: paquets-v2
@@ -48,3 +77,27 @@ jobs:
             out/manifest.json
             out/rapport.md
             out/alertes.txt
+            out/notes.md
+
+  publier:
+    needs: packs
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: paquets-v2, path: out }
+      - name: Publier pour les téléphones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publier-paquets.sh publier out
+      - name: Paquets en échec
+        # GitHub n'envoie un e-mail que si la tâche échoue : on le fait après la publication
+        # des autres paquets, qui n'en souffre pas.
+        run: |
+          if grep -E "construction échouée|n'est plus valable que|retiré du manifeste" out/alertes.txt; then
+            echo "::error title=Paquets V2::Au moins un paquet n'a pas pu être renouvelé (voir les alertes)."
+            exit 1
+          fi

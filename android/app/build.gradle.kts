@@ -46,6 +46,9 @@ android {
         // .github/workflows/donnees.yml (un fork peut pointer vers ses propres releases).
         val dataUrl = conf("CARBOGO_DATA_URL", "carbogo.dataUrl").ifEmpty { "https://github.com/ChatCarbo/CarboGO/releases/download" }
         buildConfigField("String", "DATA_URL", "\"$dataUrl\"")
+        // HTTP en clair seulement si l'adresse donnée à la main l'exige : essai du premier
+        // lancement avec des paquets locaux (version.yml, job « fdroid »).
+        manifestPlaceholders["cleartext"] = dataUrl.startsWith("http://").toString()
         buildConfigField("boolean", "PLAY", "false")
     }
 
@@ -69,7 +72,7 @@ android {
         }
     }
 
-    // Un APK par ABI : plus petit à télécharger (F-Droid).
+    // Un APK par ABI : plus petit à télécharger (F-Droid et GitHub Releases).
     splits {
         abi {
             isEnable = !play
