@@ -78,6 +78,11 @@ def places(path):
         yield from all_tiles(lambda at, n: (at, n) if at in tiles else source(at, n))
 
 
+def use(path):
+    """Archive lue par chaque processus de découpe : une fonction, car une méthode de liste agirait sur une copie."""
+    ARCHIVE.append(path)
+
+
 def squeeze(item):
     key, tiles = item
     raw = bytearray()
@@ -124,7 +129,7 @@ def main(pack, out, version):
     first = set().union(*(zones[r][1] for r in FIRST))
     parts = []
     weight = {}
-    with Pool(initializer=ARCHIVE.append, initargs=(ARCHIVE[0],)) as pool:
+    with Pool(initializer=use, initargs=(ARCHIVE[0],)) as pool:
         for keys in (
             [c for c in cells if c in first or c not in known],
             [c for c in cells if c in known and c not in first],
