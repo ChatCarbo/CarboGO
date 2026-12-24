@@ -26,7 +26,7 @@ import { PRIM, areaNumber, parisStamp, reduceStopMonitoring } from "./prim.js";
 import { MAX_TRIPS, tripUpdates, wantedTrips } from "./trips.js";
 
 /** À changer à chaque modification du relais : /health dit si le déploiement est à jour. */
-const VERSION = "2026-12-24";
+const VERSION = "2026-12-24b";
 
 const MAX_STOPS = 10;
 const CACHE_S = 30;

@@ -102,23 +102,24 @@ export function plainText(html) {
     .slice(0, 1500);
 }
 
-/** Heure de Paris au format des périodes PRIM : « 20261214T221500 ». */
+/** Dernier dimanche d'un mois (0 = janvier) à 1 h UTC : les changements d'heure européens. */
+function lastSunday(year, month) {
+  const d = new Date(Date.UTC(year, month + 1, 0, 1));
+  return d.getTime() - d.getUTCDay() * 86_400_000;
+}
+
+/**
+ * Heure de Paris au format des périodes PRIM : « 20261214T221500 ».
+ * Calculée par la règle européenne (heure d'été du dernier dimanche de mars au dernier
+ * dimanche d'octobre) : le premier usage d'Intl.DateTimeFormat prend à lui seul une dizaine
+ * de ms, soit tout le calcul permis par l'offre gratuite de Cloudflare.
+ */
 export function parisStamp(date = new Date()) {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Paris",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(date)
-      .map((x) => [x.type, x.value]),
-  );
-  return `${p.year}${p.month}${p.day}T${p.hour}${p.minute}${p.second}`;
+  const t = date.getTime();
+  const year = date.getUTCFullYear();
+  const summer = t >= lastSunday(year, 2) && t < lastSunday(year, 9);
+  const local = new Date(t + (summer ? 2 : 1) * 3_600_000).toISOString(); // « 2026-12-14T22:15:00.000Z »
+  return local.slice(0, 19).replace(/[-:]/g, "");
 }
 
 /** Horodatage de période PRIM lisible (« 20261214T221500 »), sinon null. */
