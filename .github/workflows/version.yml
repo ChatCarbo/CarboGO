@@ -1,9 +1,9 @@
 # Version de CarboGO, lancée à la main sur main (onglet Actions > Version signée) : APK signés
 # pour GitHub et AAB pour Google Play, à partir du même code.
 #
-#   construire : APK de release (un par ABI), AAB et APK d'essai de Google Play (src/play), sans la clé
-#   essayer    : l'APK de GitHub et celui de Google Play, signés avec une clé jetable, sont
-#                ouverts chacun sur un émulateur
+#   construire : APK de release et AAB en arm64-v8a et armeabi-v7a, plus leurs APK d'émulateur en x86_64, sans la clé
+#   essayer    : l'app de GitHub et celle de Google Play (src/play), signées avec une clé jetable, sont
+#                ouvertes chacune sur un émulateur
 #   fdroid     : construit comme F-Droid (sans horaires embarqués) et essaie le premier
 #                lancement ; sur les pull requests seulement
 #   signer     : attend l'accord demandé par l'environnement « signature », puis signe tout :
@@ -79,12 +79,21 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e
-          # Deux lancements : un APK par ABI pour GitHub, tout en un pour Google Play.
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease 2>&1 | tee ../build.log
+          # x86_64 sert seulement à l'émulateur : ni la release ni l'AAB ne la contiennent.
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -eq 0 ]; then
-            ./gradlew --no-daemon bundlePlay assemblePlay -Pcarbogo.play 2>&1 | tee ../build.log
+            ./gradlew --no-daemon assemblePlay -Pcarbogo.play -Pcarbogo.abis=x86_64 2>&1 | tee ../build.log
             status=${PIPESTATUS[0]}
+          fi
+          if [ "$status" -eq 0 ]; then
+            ./gradlew --no-daemon bundlePlay -Pcarbogo.play 2>&1 | tee ../build.log
+            status=${PIPESTATUS[0]}
+          fi
+          if [ "$status" -eq 0 ]; then
+            # Google exige le 64 bits à côté du 32 bits ; rien d'autre ne doit partir.
+            abis=$(unzip -Z1 app/build/outputs/bundle/play/app-play.aab 'base/lib/*' | cut -d/ -f3 | sort -u | paste -sd' ')
+            [ "$abis" = "arm64-v8a armeabi-v7a" ] || { echo "::error title=AAB::ABI inattendues : $abis"; exit 1; }
           fi
           if [ "$status" -ne 0 ]; then
             msg=$( (grep -E "^e: |error:|Missing class" ../build.log | head -40; grep -A15 "What went wrong" ../build.log | head -50) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
@@ -99,7 +108,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk-non-signes
-          path: android/app/build/outputs/apk/release/*-unsigned.apk
+          path: android/app/build/outputs/apk/release/*-arm*-unsigned.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-emulateur-non-signe
+          path: android/app/build/outputs/apk/release/*x86_64*-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -119,7 +133,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: github, source: apk-non-signes, fichier: x86_64 }
+          - { version: github, source: apk-emulateur-non-signe, fichier: x86_64 }
           - { version: google-play, source: apk-play-non-signe, fichier: play }
     steps:
       - uses: actions/checkout@v4
@@ -219,7 +233,7 @@ jobs:
           cat > notes.md <<FIN
           Trajets en Île-de-France, CO₂ économisé. Logiciel libre (AGPL-3.0), sans services Google ni pistage.
 
-          **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\` pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits. \`x86_64\` : émulateurs et certains Chromebooks.
+          **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\` pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits, plus lents.
 
           **Mise à jour** : ces APK ont la même signature que la 1.0.0 et la 1.0.1 et s'installent normalement par-dessus. Si Android refuse, exporter ses données (Réglages > Sauvegarde), désinstaller, installer, puis importer. Même démarche pour passer à la version de Google Play ou en revenir : elle a une autre signature.
 

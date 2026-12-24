@@ -37,6 +37,21 @@ services Google.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
 
+## Téléphone
+
+À partir de la version qui suivra la 1.0.2 :
+
+| | Minimum | Conseillé |
+|---|---|---|
+| Processeur | 32 bits (`armeabi-v7a`), plus lent | 64 bits (`arm64-v8a`) récent |
+| Android | 10 | 14 ou plus |
+| Mémoire | 3 Go | 6 Go ou plus |
+| Espace libre | 300 Mo, sans la carte hors ligne | 1,5 Go, avec la carte hors ligne |
+
+<sub>D'après nos essais de décembre 2026 sur un OnePlus One, un Zenfone de 2018, un Meizu Note 21 et
+un Nothing Phone. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
+essayées. L'espace libre est une estimation ; il comprend la place nécessaire aux mises à jour.</sub>
+
 ## Carte plus légère
 
 À partir de la version qui suivra la 1.0.2, la carte hors ligne de l'Île-de-France passe de 276 à

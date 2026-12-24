@@ -13,4 +13,6 @@ On first launch the app offers to download the timetables (about 12 MB). Trip pl
 
 The online map, address search, walking routes, Vélib and real time need an Internet connection.
 
+Recommended phone: 64-bit processor, Android 14 or later, 6 GB of RAM, 1.5 GB free. Minimum: 32-bit processor (slower), Android 10, 3 GB of RAM, 300 MB free without the offline map.
+
 Independent app, not affiliated with Île-de-France Mobilités or the transport operators. Timetables, real time and disruptions: open data from Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), under the "Licence Mobilités".
