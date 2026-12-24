@@ -69,10 +69,12 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private fun onLocation(loc: Location) {
         val p = GeoPoint(loc.latitude, loc.longitude)
         state.update {
+            // « Ma position » par défaut, sauf si le départ est en cours de saisie ou vient d'être effacé.
+            val untouched = it.from == null && it.fromText.isEmpty() && it.editing != Field.FROM
             it.copy(
                 location = p,
-                from = it.from ?: Endpoint.Here,
-                fromText = if (it.from == null) HERE_LABEL else it.fromText,
+                from = if (untouched) Endpoint.Here else it.from,
+                fromText = if (untouched) HERE_LABEL else it.fromText,
             )
         }
         refreshNearby(p)

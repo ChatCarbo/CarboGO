@@ -27,15 +27,23 @@ timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sle
 "$adb" logcat -c
 "$adb" shell am start -W -n "$pkg/.MainActivity"
 sleep 40
-if [ "$mode" = sans-horaires ]; then
-  "$adb" shell uiautomator dump /sdcard/premier.xml > /dev/null
-  "$adb" pull /sdcard/premier.xml "$out/premier.xml" > /dev/null
-  zone=$(grep -o 'text="Télécharger les horaires"[^>]*bounds="[^"]*"' "$out/premier.xml" | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
-  [ -n "$zone" ] || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
+# Appuie sur un bouton, trouvé par son texte ; échoue s'il n'est pas à l'écran.
+appuyer() {
+  local zone x1 y1 x2 y2
+  "$adb" shell uiautomator dump /sdcard/avant.xml > /dev/null
+  "$adb" pull /sdcard/avant.xml "$out/avant.xml" > /dev/null
+  zone=$(grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" "$out/avant.xml" | head -1 | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
+  [ -n "$zone" ] || return 1
   read -r x1 y1 x2 y2 <<< "$zone"
   "$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+if [ "$mode" = sans-horaires ]; then
+  appuyer "Télécharger les horaires" || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
   sleep 60
 fi
+# La carte hors ligne se présente au premier lancement, par-dessus l'accueil.
+appuyer "Continuer" || { echo "::error title=Premier lancement::La carte hors ligne ne s'est pas présentée."; exit 1; }
+sleep 5
 "$adb" logcat -d > "$out/journal.txt"
 "$adb" exec-out screencap -p > "$out/ecran.png"
 "$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null || true

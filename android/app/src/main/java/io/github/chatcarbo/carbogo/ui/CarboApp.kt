@@ -140,6 +140,10 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             dismissButton = { TextButton(onClick = { explainLocation = false }) { Text("Pas maintenant") } },
         )
     }
+    // Carte hors ligne : ce que GitHub en voit est dit avant le premier téléchargement.
+    if (s.offlineAsk && !s.loading && !s.noData && s.screen == Screen.HOME && !explainLocation) {
+        OfflineMapDialog(onDismiss = vm::postponeOfflineMap, onChoose = vm::setOfflineMap)
+    }
     LaunchedEffect(Unit) {
         // Aucune demande au lancement : on utilise la position seulement si elle a déjà été accordée.
         if (LOCATION_PERMISSIONS.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
@@ -183,8 +187,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 else -> null
             }
             val picking = s.screen == Screen.PICK
-            // Nouveau style (carte hors ligne activée, mise à jour ou supprimée) : nouvelle carte.
-            androidx.compose.runtime.key(s.offlineStyle) { MapPane(
+            MapPane(
                 mapPlan,
                 s.lines,
                 if (s.following) s.navPoint ?: s.location else s.location,
@@ -203,8 +206,9 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 heading = s.heading,
                 vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
                 topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
-                styleJson = s.offlineStyle,
-            ) }
+                offline = s.offlineView,
+                online = s.online,
+            )
 
             when (s.screen) {
                 Screen.HOME -> {
@@ -773,6 +777,31 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
 }
+
+/** Premier lancement : la carte hors ligne, ce qu'elle révèle, et l'interrupteur juste à côté. */
+@Composable
+internal fun OfflineMapDialog(onDismiss: () -> Unit, onChoose: (Boolean) -> Unit) {
+    var on by remember { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Carte hors ligne") },
+        text = {
+            Column {
+                Text("La carte se télécharge autour de vous, de vos favoris et de vos trajets, pour s'afficher sans réseau.")
+                Spacer(Modifier.height(8.dp))
+                Text(MAP_NOTICE)
+                Spacer(Modifier.height(8.dp))
+                SwitchRow("Garder la carte autour de moi", on) { on = it }
+                Hint("Modifiable à tout moment dans Réglages, Carte hors ligne.")
+            }
+        },
+        confirmButton = { TextButton(onClick = { onChoose(on) }) { Text("Continuer") } },
+    )
+}
+
+/** Ce que voit l'hébergeur de la carte (docs/CONFIDENTIALITE.md). */
+internal const val MAP_NOTICE =
+    "GitHub, qui l'héberge, voit votre adresse IP et les carrés téléchargés, d'environ 6 km, jamais votre position précise."
 
 /** Libellé d'une extrémité pour les en-têtes. */
 fun endpointName(e: Endpoint?): String = when (e) {

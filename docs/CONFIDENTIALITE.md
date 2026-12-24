@@ -28,19 +28,26 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Temps réel des trains et des réseaux hors Île-de-France | relais de CarboGO, hébergé par Cloudflare, qui télécharge les fichiers publics de ces réseaux | identifiants des trains et des bus du trajet |
 | Prochains passages et info trafic, si vous avez saisi votre propre clé PRIM | Île-de-France Mobilités | numéros des arrêts et votre clé |
 | Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
-| Fond de carte en ligne | OpenFreeMap | zone de carte affichée |
+| Fond de carte en ligne, hors des secteurs gardés sur le téléphone | OpenFreeMap | zone de carte affichée |
 | Vélib | Vélib Métropole | aucune donnée sur vous |
-| Horaires d'Île-de-France et des trains, carte hors ligne | GitHub | aucune donnée sur vous |
+| Horaires d'Île-de-France et des trains | GitHub | aucune donnée sur vous |
 | Horaires d'une région voisine | GitHub | nom de la région téléchargée |
+| Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
 
 Les horaires d'une région voisine se téléchargent tout seuls dès qu'un trajet, un favori ou votre
-position y mène, puis chaque semaine. GitHub voit donc, avec votre adresse IP, quelle région vous
+position y mène, puis chaque semaine. Par ces horaires, GitHub voit donc, avec votre adresse IP, quelle région vous
 intéresse, et rien de plus précis : ni la ville, ni le trajet, ni la position. C'est le téléphone qui
 reconnaît la région, avec une liste d'arrêts qu'il a déjà.
 
 « Réserver sur SNCF Connect » ouvre le site ou l'application de SNCF Connect et copie votre trajet
 (gares, date et heure) dans le presse-papiers du téléphone. CarboGO ne l'envoie pas : SNCF Connect
 le reçoit seulement si vous le collez dans sa recherche.
+
+**Carte hors ligne** : l'app la présente au premier lancement et ne télécharge rien avant votre choix.
+GitHub voit quels carrés sont téléchargés, jamais votre position précise. Avec le temps, ces carrés
+peuvent indiquer la zone, à quelques kilomètres près, où vous habitez, travaillez ou allez souvent.
+Vous pouvez la couper dans Réglages → Carte hors ligne : la carte s'affiche alors en ligne, et
+OpenFreeMap voit la zone affichée.
 
 Comme pour tout accès à Internet, chaque service voit aussi l'adresse IP de l'appareil. Toutes les
 connexions sont chiffrées (HTTPS). Rien n'est vendu, ni utilisé pour la publicité.

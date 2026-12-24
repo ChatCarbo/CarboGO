@@ -10,25 +10,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** Horaires de la semaine et cartes hors ligne : chargement, téléchargement, installation. */
+/** Horaires de la semaine : chargement, téléchargement, installation. */
 internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val dataUpdater = DataUpdater(app)
     private var dataJob: Job? = null
-    private val offlineMaps = OfflineZone.entries.associateWith { OfflineMap(app, it) }
-    private val mapJobs = HashMap<OfflineZone, Job>()
-    /** Un seul téléchargement de carte à la fois : les autres attendent leur tour. */
-    private val mapLock = Mutex()
-    private var sizesJob: Job? = null
 
-    /** Au lancement : carte hors ligne déjà installée, moteur, puis vérifications de la semaine. */
+    /** Au lancement : moteur, puis vérifications de la semaine. */
     suspend fun start() {
-        val zones = prefs.offlineZones
-        val versions = withContext(Dispatchers.IO) { zones.associateWith { offlineMaps.getValue(it).installed()?.version } }
-        state.update { s -> s.copy(offlineZones = s.offlineZones.map { it.copy(on = it.zone in zones, version = versions[it.zone]) }) }
-        showOfflineStyle()
         load(null)
         checkData(force = false)
-        checkOfflineMaps(force = false)
     }
 
     /**
@@ -220,92 +210,12 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
     }
 
-    /** Active la carte hors ligne d'une zone (téléchargement immédiat) ou la supprime du téléphone. */
-    fun setOfflineMap(zone: OfflineZone, on: Boolean) {
-        prefs.offlineZones = if (on) prefs.offlineZones + zone else prefs.offlineZones - zone
-        updateZone(zone) { it.copy(on = on) }
-        if (on) {
-            // Suppression encore en cours : on attend sa fin avant de retélécharger.
-            val before = mapJobs[zone]
-            scope.launch {
-                before?.join()
-                checkOfflineMap(zone, force = true)
-            }
-        } else if (mapJobs[zone]?.isActive != true) {
-            // Sinon, la tâche en cours voit que la carte n'est plus demandée et la supprime.
-            mapJobs[zone] = scope.launch { mapLock.withLock { dropMap(zone) } }
-        }
-    }
-
-    /** Tailles des cartes publiées, pour les annoncer avant le téléchargement. */
-    fun loadOfflineMapSizes() {
-        if (sizesJob?.isActive == true) return
-        sizesJob = scope.launch {
-            state.value.offlineZones.filter { it.size == null }.forEach { z ->
-                launch {
-                    val size = withContext(Dispatchers.IO) { offlineMaps.getValue(z.zone).remote()?.size } ?: return@launch
-                    updateZone(z.zone) { it.copy(size = size) }
-                }
-            }
-        }
-    }
-
-    /**
-     * Met les cartes hors ligne à jour : à la demande ([force], tout réseau), sinon une
-     * fois tous les 7 jours, en Wi-Fi ou si le réseau mobile est autorisé pour les horaires.
-     */
-    fun checkOfflineMaps(force: Boolean) = prefs.offlineZones.forEach { checkOfflineMap(it, force) }
-
-    private fun checkOfflineMap(zone: OfflineZone, force: Boolean) {
-        if (mapJobs[zone]?.isActive == true) return
-        if (!force && System.currentTimeMillis() - prefs.offlineCheckedAt(zone) < 7 * 24 * 3_600_000L) return
-        val map = offlineMaps.getValue(zone)
-        val wanted = { zone in prefs.offlineZones }
-        mapJobs[zone] = scope.launch {
-            updateZone(zone) { it.copy(busy = true, note = if (force) "En attente…" else it.note) }
-            mapLock.withLock {
-                if (force) updateZone(zone) { it.copy(note = "Téléchargement de la carte…") }
-                val outcome = withContext(Dispatchers.IO) {
-                    if (!wanted()) return@withContext null
-                    map.update(force || prefs.dataMobile, wanted) { pct -> updateZone(zone) { it.copy(progress = pct) } }
-                }
-                // Option désactivée pendant le téléchargement : on ne garde rien.
-                if (outcome == null || !wanted()) return@withLock dropMap(zone)
-                if (outcome !is OfflineMap.Outcome.Failed) prefs.setOfflineCheckedAt(zone, System.currentTimeMillis())
-                val version = withContext(Dispatchers.IO) { map.installed()?.version }
-                val note = when (outcome) {
-                    OfflineMap.Outcome.UpToDate -> "À jour"
-                    is OfflineMap.Outcome.Installed -> "Carte installée"
-                    is OfflineMap.Outcome.WaitingWifi -> "Nouvelle carte disponible (${outcome.manifest.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
-                    is OfflineMap.Outcome.Failed -> "Échec : ${outcome.reason}"
-                }
-                updateZone(zone) { it.copy(busy = false, progress = null, note = note, version = version) }
-                showOfflineStyle()
-            }
-        }
-    }
-
-    private suspend fun dropMap(zone: OfflineZone) {
-        if (zone !in prefs.offlineZones) {
-            withContext(Dispatchers.IO) { offlineMaps.getValue(zone).remove() }
-        }
-        val version = withContext(Dispatchers.IO) { offlineMaps.getValue(zone).installed()?.version }
-        updateZone(zone) { it.copy(busy = false, progress = null, version = version, note = if (it.on) null else "Carte supprimée du téléphone") }
-        showOfflineStyle()
-    }
-
-    /** Affiche les cartes installées, réunies ; sans aucune, retour à la carte en ligne. */
-    private suspend fun showOfflineStyle() {
-        val style = withContext(Dispatchers.IO) { OfflineMap.style(app, prefs.offlineZones) }
-        state.update { it.copy(offlineStyle = style) }
-    }
-
-    private fun updateZone(zone: OfflineZone, change: (OfflineZoneState) -> OfflineZoneState) =
-        state.update { s -> s.copy(offlineZones = s.offlineZones.map { if (it.zone == zone) change(it) else it }) }
-
     fun setDataMobile(on: Boolean) {
         prefs.dataMobile = on
         state.update { it.copy(dataMobile = on) }
-        if (on) checkData(force = false)
+        if (on) {
+            checkData(force = false)
+            map.check()
+        }
     }
 }
