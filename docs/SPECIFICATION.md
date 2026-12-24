@@ -419,7 +419,9 @@ précédent n'est pas publié.
   gares desservies, plus environ 5 km. Désactiver l'option supprime la carte.
 - **Régions voisines** : une carte de plus par région, au choix (release
   `cartes-regions-v1`), prise entière dans les extraits Geofabrik : Centre, Picardie,
-  Haute et Basse-Normandie, Bourgogne, Champagne-Ardenne. L'app réunit les cartes
+  Nord-Pas-de-Calais, Haute et Basse-Normandie, Bourgogne, Franche-Comté,
+  Champagne-Ardenne, Lorraine, Alsace. La construction échoue si une des villes de
+  contrôle manque. L'app réunit les cartes
   installées en un seul style : chaque couche est répétée pour chaque région, juste à sa
   suite. Hors des régions choisies, le fond reste vide (aucune tuile demandée en ligne).
 - Tracés, gares et trajet sont dessinés par l'app depuis `network.sqlite`.
