@@ -107,8 +107,13 @@ class OfflineMap(
             val assets = File(dir, s.assets)
             val tiles = "mbtiles://${File(dir, s.file).absolutePath}?file={x}/{y}/{z}.mlt"
             val style = JSONObject(File(assets, "style.json").readText().replace("{CARTE}", "file://${assets.absolutePath}").replace("{TUILES}", tiles))
+            // Le fond en ligne nomme sa source pareil, et MapLibre garde pour un même nom le
+            // format de tuiles vu en premier (MVT ou MLT) : un nom à part, sinon la carte
+            // reste vide en passant de l'un à l'autre.
             val sources = style.getJSONObject("sources")
-            sources.keys().forEach { sources.getJSONObject(it).put("maxzoom", "{ZOOM}") }
+            style.put("sources", JSONObject().also { own -> sources.keys().forEach { own.put(OWN + it, sources.getJSONObject(it).put("maxzoom", "{ZOOM}")) } })
+            val layers = style.getJSONArray("layers")
+            for (i in 0 until layers.length()) layers.getJSONObject(i).let { l -> if (l.has("source")) l.put("source", OWN + l.getString("source")) }
             OfflineView(style.toString(), s.cells.keys)
         } catch (e: Exception) {
             null
@@ -448,6 +453,9 @@ class OfflineMap(
         const val LIMIT = 150_000_000L
 
         private const val INDEX = "index.bin"
+
+        /** Devant le nom des sources de la carte du téléphone. */
+        private const val OWN = "telephone-"
         private const val DAY_MS = 24 * 3_600_000L
 
         /** Carte du mois : vérifiée une fois par semaine. */
