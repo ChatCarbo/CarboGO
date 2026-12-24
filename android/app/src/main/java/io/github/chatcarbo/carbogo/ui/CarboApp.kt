@@ -153,7 +153,21 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     BackHandler(enabled = s.screen != Screen.HOME) { vm.back() }
 
     when {
-        s.loading -> Splash { CircularProgressIndicator(color = Forest) }
+        s.loading -> Splash {
+            CircularProgressIndicator(color = Forest)
+            // Une ouverture ordinaire est finie avant : le message ne concerne que la préparation.
+            var slow by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(2_000)
+                slow = true
+            }
+            if (slow) {
+                Text(
+                    "Préparation des horaires…\nCela peut prendre quelques secondes au premier démarrage.",
+                    fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+                )
+            }
+        }
         s.noData -> Splash {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(

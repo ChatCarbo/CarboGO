@@ -79,7 +79,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (dataJob?.isActive == true || core == null) return
         val now = System.currentTimeMillis()
         if (!force && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
-            if (CarboData.hasUpdate(app)) onDataReady()
+            scope.launch { if (withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) onDataReady() }
             return
         }
         dataJob = scope.launch {
