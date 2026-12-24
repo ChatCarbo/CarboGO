@@ -205,7 +205,7 @@ trajet au moins aussi bon sur tous les plans.
 ## App Android
 
 Outils à installer une fois : Rust, les cibles Android
-(`rustup target add aarch64-linux-android`),
+(`rustup target add aarch64-linux-android armv7-linux-androideabi`),
 `cargo install cargo-ndk`, un JDK 17 et le SDK Android avec le NDK r30
 (Android Studio > Settings > Android SDK > SDK Tools > « NDK (Side by side) »).
 
@@ -221,7 +221,8 @@ adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 `-Pcarbogo.essai=v2` donne une app d'essai à part, « CarboGO v2 », qui s'installe à côté de
 la version publiée sans toucher à ses données.
 
-Seul arm64-v8a est compilé et distribué. Pour un émulateur sur PC : cible Rust
+arm64-v8a et armeabi-v7a sont compilés et distribués ; `-Pcarbogo.abis=arm64-v8a` seul va plus
+vite en développement. Pour un émulateur sur PC : cible Rust
 `x86_64-linux-android` et `-Pcarbogo.abis=x86_64`. Android Studio ouvre directement le dossier `android/`.
 
 Sur GitHub, le workflow **Android** produit l'APK de debug à chaque push (onglet

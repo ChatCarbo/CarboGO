@@ -15,6 +15,6 @@ Au premier lancement, l'app propose de télécharger les horaires (environ 16 Mo
 
 La carte en ligne, les adresses, les chemins à pied, Vélib et le temps réel ont besoin d'Internet.
 
-Téléphone conseillé : Android 14 ou plus, 6 Go de mémoire, 1 Go libre. Minimum : processeur 64 bits, Android 10, 3 Go de mémoire, 500 Mo libres.
+Téléphone conseillé : Android 14 ou plus, 6 Go de mémoire, 1 Go libre. Minimum : Android 10, 3 Go de mémoire, 500 Mo libres.
 
 Application indépendante, sans lien avec Île-de-France Mobilités ni les transporteurs. Île-de-France : horaires, temps réel et info trafic d'Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), sous Licence Mobilités. Trains : SNCF (ODbL). Régions : données ouvertes de https://transport.data.gouv.fr, sources et licences dans l'app.

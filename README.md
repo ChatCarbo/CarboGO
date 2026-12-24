@@ -47,13 +47,13 @@ Google.
 
 | | Minimum | Conseillé |
 |---|---|---|
-| Processeur | 64 bits (`arm64-v8a`) | 64 bits récent |
+| Processeur | 32 bits (`armeabi-v7a`), plus lent | 64 bits récent (`arm64-v8a`) |
 | Android | 10 | 14 ou plus |
 | Mémoire | 3 Go | 6 Go ou plus |
 | Espace libre | 500 Mo | 1 Go, avec la carte hors ligne |
 
-<sub>D'après nos essais de décembre 2026 sur un Zenfone de 2018, un Meizu Note 21 et un Nothing Phone.
-Seul le processeur est bloquant. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
+<sub>D'après nos essais de décembre 2026 sur un OnePlus One de 2014 (32 bits), un Zenfone de 2018, un
+Meizu Note 21 et un Nothing Phone. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
 essayées. L'espace libre est une estimation, cinq régions et mises à jour comprises.</sub>
 
 ## Comparatif
