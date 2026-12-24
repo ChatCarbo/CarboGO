@@ -44,6 +44,8 @@ pub struct Station {
     /// régions les cite à la place de la zone (V2.1).
     pub stop_points: Vec<String>,
     pub name: String,
+    /// Commune ; vide hors des départements couverts (voir `communes`).
+    pub city: String,
     pub lat: f64,
     pub lon: f64,
     pub navigo: bool,
@@ -403,6 +405,9 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
                 areas: Vec::new(),
                 stop_points: Vec::new(),
                 name: st.name.clone(),
+                city: crate::communes::commune_of(&st.name, st.lat, st.lon)
+                    .unwrap_or_default()
+                    .to_string(),
                 lat: st.lat,
                 lon: st.lon,
                 navigo: false,

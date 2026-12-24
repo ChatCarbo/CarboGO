@@ -90,7 +90,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(tempAvoidLines = emptySet(), tempAvoidStations = emptySet()) }
         val label = when (e) {
             Endpoint.Here -> HERE_LABEL
-            is Endpoint.At -> e.station.name
+            is Endpoint.At -> e.station.label
             is Endpoint.Place -> e.address.label
         }
         state.update {
@@ -128,7 +128,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun goTo(s: StationInfo) {
         state.update {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
-            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.name)
+            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.label)
         }
         if (state.value.from == null) startSearch(Field.FROM) else plan()
     }
@@ -139,9 +139,9 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update {
             it.copy(
                 from = from?.let { s -> Endpoint.At(s) } ?: Endpoint.Here,
-                fromText = from?.name ?: HERE_LABEL,
+                fromText = from?.label ?: HERE_LABEL,
                 to = Endpoint.At(to),
-                toText = to.name,
+                toText = to.label,
             )
         }
         plan()
@@ -178,9 +178,9 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 LegType.RIDE -> {
                     val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) + if (it.reservation) " (réservation obligatoire)" else "" } ?: "?"
                     val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
-                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.name ?: "?"} à ${station(leg.toStation)?.name ?: "?"}"
+                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}"
                 }
-                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.name?.let { " jusqu'à $it" } ?: "")
+                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "")
                 LegType.TRANSFER -> {}
                 LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
             }

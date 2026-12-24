@@ -97,6 +97,8 @@ fn gares_regroupees_et_hors_navigo() {
         "forcée hors forfait malgré sa zone 5"
     );
     assert!(gare("Meaux").navigo);
+    assert_eq!(gare("Nation").city, "Paris");
+    assert_eq!(gare("Vélizy 2").city, "Vélizy-Villacoublay");
     assert!(gare("Gare de l'Est").navigo);
     assert!(
         gare("Versailles Château").navigo,

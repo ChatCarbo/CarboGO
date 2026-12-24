@@ -3,6 +3,7 @@
 //!
 //! L'app Android l'utilise à travers `carbogo-ffi` (UniFFI).
 
+pub mod cities;
 pub mod co2;
 pub mod crowd;
 mod engine;

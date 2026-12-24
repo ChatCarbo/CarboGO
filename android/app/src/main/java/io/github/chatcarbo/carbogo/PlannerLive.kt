@@ -128,7 +128,8 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (byArea.isNotEmpty()) return byArea.toSet()
         line ?: return emptySet()
         return names.mapNotNull { name ->
-            val hits = runCatching { c.search(name, 10u) }.getOrDefault(emptyList())
+            // Large : la recherche donne aussi les arrêts de la ville, et la gare est choisie par sa ligne.
+            val hits = runCatching { c.search(name, 200u) }.getOrDefault(emptyList())
             Closures.matchStation(name, line, hits.map { Triple(it.idx, it.name, it.lines) })
         }.toSet()
     }

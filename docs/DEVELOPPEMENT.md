@@ -78,6 +78,11 @@ Une fois la V2 dans `main`, ce workflow les publie chaque lundi à 4 h 30 UTC su
 - Avant de publier la première version de la V2 : lancer **Paquets V2** depuis `main` avec
   « Publier », sinon l'app ne trouve pas d'horaires à télécharger.
 
+La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche devant son nom
+(« Paris · Nation », règles dans `carbogo-core/src/cities.rs`). Les contours viennent de
+`communes.bin.zst` ; pour ajouter un département, le mettre dans `departements.json` puis refaire
+ce fichier avec [`examples/communes.rs`](../crates/carbogo-builder/examples/communes.rs).
+
 L'app embarque tous les paquets (sauf la version F-Droid, qui les télécharge au premier lancement)
 et les fusionne toujours sur le téléphone, sans choix de région (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
 

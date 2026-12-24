@@ -526,15 +526,15 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
 
 @Composable
 private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
-    val from = t.from?.let { vm.station(it)?.name } ?: PlannerViewModel.HERE_LABEL
-    val to = vm.station(t.to)?.name ?: "?"
+    val from = t.from?.let { vm.station(it)?.label } ?: PlannerViewModel.HERE_LABEL
+    val to = vm.station(t.to)?.label ?: "?"
     Row(
         Modifier.fillMaxWidth().clickable { vm.openTrip(t) }.padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Star, null, tint = Orange, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
-        Text("$from → $to", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 1)
+        Text("$from → $to", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 2)
         TextButton(onClick = { vm.removeTrip(t) }) { Text("Retirer", color = Muted, fontSize = 13.sp) }
     }
 }
@@ -705,7 +705,7 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.label, fontWeight = FontWeight.SemiBold, color = Ink)
-            vm.station(p.station)?.let { Hint(it.name) }
+            vm.station(p.station)?.let { Hint(it.label) }
         }
         TextButton(onClick = { vm.removePlace(p) }) { Text("Retirer", color = Muted, fontSize = 13.sp) }
     }
@@ -718,7 +718,7 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean,
         Icon(Icons.Filled.LocationOn, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(st.name, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(st.label, fontWeight = FontWeight.SemiBold, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                 badgeLines(st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }).take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
@@ -742,7 +742,7 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
         title = { Text("Ajouter aux favoris") },
         text = {
             Column {
-                Hint(st.name)
+                Hint(st.label)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(onClick = { label = "Maison" }, label = { Text("Maison") })
@@ -760,7 +760,7 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
 fun endpointName(e: Endpoint?): String = when (e) {
     null -> "?"
     Endpoint.Here -> PlannerViewModel.HERE_LABEL
-    is Endpoint.At -> e.station.name
+    is Endpoint.At -> e.station.label
     is Endpoint.Place -> e.address.label
 }
 

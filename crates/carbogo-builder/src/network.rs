@@ -32,7 +32,8 @@ CREATE TABLE stations (
     name TEXT NOT NULL,
     lat REAL NOT NULL,
     lon REAL NOT NULL,
-    navigo INTEGER NOT NULL DEFAULT 1 -- 0 = hors forfait Navigo
+    navigo INTEGER NOT NULL DEFAULT 1, -- 0 = hors forfait Navigo
+    city TEXT NOT NULL DEFAULT ''     -- commune ; vide si inconnue
 );
 
 CREATE TABLE station_areas (          -- zones d'arrêt IDFM d'une gare regroupée (temps réel)
@@ -162,13 +163,15 @@ pub fn write(
                 l.reservation
             ])?;
         }
-        let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+        let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
         let mut sl = tx.prepare("INSERT INTO station_lines VALUES (?1, ?2)")?;
         // Une zone d'arrêt appartient à une seule gare : une collision est une erreur.
         let mut sa = tx.prepare("INSERT INTO station_areas VALUES (?1, ?2)")?;
         let mut sp = tx.prepare("INSERT INTO stop_points VALUES (?1, ?2)")?;
         for (i, s) in m.stations.iter().enumerate() {
-            st.execute(params![i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo])?;
+            st.execute(params![
+                i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo, s.city
+            ])?;
             for a in &s.areas {
                 sa.execute(params![a, i as i64])?;
             }
@@ -465,6 +468,7 @@ mod tests {
             areas: areas.iter().map(|a| a.to_string()).collect(),
             stop_points: vec![],
             name: id.into(),
+            city: String::new(),
             lat: 48.8,
             lon: 2.3,
             navigo: true,
