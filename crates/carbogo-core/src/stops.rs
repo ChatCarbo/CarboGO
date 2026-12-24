@@ -2,7 +2,7 @@
 //! ses horaires. L'app s'en sert pour installer une région au premier besoin.
 //!
 //! Un fichier texte par région (`carbogo-builder`), une ligne par gare, champs séparés par
-//! des tabulations : zone d'arrêt, latitude, longitude, nombre de lignes, réseau, nom.
+//! des tabulations : zone d'arrêt, latitude, longitude, nombre de lignes, réseau, commune, nom.
 
 use crate::network::{Query, words};
 use crate::{Error, Result, distance_m, valid_point};
@@ -16,7 +16,9 @@ pub struct RegionStop {
     /// Zone d'arrêt, pour retrouver la gare une fois la région installée.
     pub area: String,
     pub name: String,
-    /// Réseau qui la dessert (« Astuce ») : beaucoup de noms d'arrêts ne citent pas la ville.
+    /// Commune ; vide si elle est inconnue.
+    pub city: String,
+    /// Réseau qui la dessert (« Astuce »).
     pub network: String,
     pub lat: f64,
     pub lon: f64,
@@ -28,6 +30,7 @@ struct Entry {
     pack: u16,
     lines: u16,
     network: u16,
+    city: u16,
     lat: f32,
     lon: f32,
     /// Début de la ligne dans `text`, puis début et fin de la zone d'arrêt et du nom.
@@ -40,6 +43,8 @@ struct Entry {
 pub struct StopIndex {
     packs: Vec<String>,
     networks: Vec<String>,
+    /// Communes, et leurs mots sans accents.
+    cities: Vec<(String, Vec<String>)>,
     text: String,
     /// Noms en mots sans accents (`words`), séparés par une espace.
     folded: String,
@@ -67,11 +72,15 @@ impl StopIndex {
         let bad = |n: usize| Error::Invalid(format!("arrêts de {pack}, ligne {} illisible", n + 1));
         let id = u16::try_from(self.packs.len()).map_err(|_| bad(0))?;
         self.packs.push(pack.to_string());
+        let mut known: std::collections::HashMap<String, usize> = (self.cities.iter())
+            .enumerate()
+            .map(|(i, c)| (c.0.clone(), i))
+            .collect();
         for (n, line) in text.lines().enumerate() {
-            let mut f = line.splitn(6, '\t');
+            let mut f = line.splitn(7, '\t');
             let mut next = || f.next().ok_or_else(|| bad(n));
             let (area, lat, lon) = (next()?, next()?, next()?);
-            let (lines, network, name) = (next()?, next()?, next()?);
+            let (lines, network, city, name) = (next()?, next()?, next()?, next()?);
             let lat: f64 = lat.parse().map_err(|_| bad(n))?;
             let lon: f64 = lon.parse().map_err(|_| bad(n))?;
             if !valid_point(lat, lon) || area.is_empty() {
@@ -84,6 +93,10 @@ impl StopIndex {
                     self.networks.len() - 1
                 }
             };
+            let city = *known.entry(city.to_string()).or_insert_with(|| {
+                self.cities.push((city.to_string(), words(city)));
+                self.cities.len() - 1
+            });
             let keep = |all: &mut String, s: &str| {
                 let start = all.len() as u32;
                 all.push_str(s);
@@ -93,6 +106,7 @@ impl StopIndex {
                 pack: id,
                 lines: lines.parse().map_err(|_| bad(n))?,
                 network: u16::try_from(network).map_err(|_| bad(n))?,
+                city: u16::try_from(city).map_err(|_| bad(n))?,
                 lat: lat as f32,
                 lon: lon as f32,
                 area: keep(&mut self.text, area),
@@ -116,6 +130,7 @@ impl StopIndex {
             pack: self.packs[e.pack as usize].clone(),
             area: part(&self.text, e.area).to_string(),
             name: part(&self.text, e.name).to_string(),
+            city: self.cities[e.city as usize].0.clone(),
             network: self.networks[e.network as usize].clone(),
             lat: e.lat as f64,
             lon: e.lon as f64,
@@ -166,16 +181,24 @@ impl StopIndex {
             return Vec::new();
         }
         let skipped: Vec<bool> = self.packs.iter().map(|p| skip.contains(p)).collect();
+        let named: Vec<bool> = (self.cities.iter())
+            .map(|c| q.starts_with_city(&c.1))
+            .collect();
         let mut hits: Vec<_> = self
             .entries
             .iter()
             .filter(|e| !skipped[e.pack as usize])
             .filter_map(|e| {
                 let flat = part(&self.folded, e.folded);
-                let missing = q.missing_filler(flat.split(' '))?;
+                let name = flat.split(' ');
+                let city = self.cities[e.city as usize].1.iter().map(String::as_str);
+                let missing = q.missing_filler(name.clone().chain(city))?;
+                let named = named[e.city as usize];
                 let rank = (
                     flat != q.joined,
+                    !named,
                     missing,
+                    if named { 0 } else { q.absent(name) },
                     !flat.starts_with(&q.joined),
                     std::cmp::Reverse(e.lines),
                 );
@@ -195,12 +218,12 @@ mod tests {
         let mut i = StopIndex::default();
         i.add(
             "fr-cvl",
-            "a:1\t48.4477\t1.4811\t3\tRémi\tChartres - Gare\na:2\t48.44\t1.49\t9\tFilibus\tChartres - Hôtel de Ville\n",
+            "a:1\t48.4477\t1.4811\t3\tRémi\tChartres\tChartres - Gare\na:2\t48.44\t1.49\t9\tFilibus\tChartres\tHôtel de Ville\n",
         )
         .unwrap();
         i.add(
             "fr-nor",
-            "b:1\t49.4431\t1.0993\t2\tAstuce\tRouen Théâtre des Arts\n",
+            "b:1\t49.4431\t1.0993\t2\tAstuce\tRouen\tThéâtre des Arts\n",
         )
         .unwrap();
         i
@@ -223,7 +246,9 @@ mod tests {
         let names = |q: &str, skip: &[String]| -> Vec<String> {
             i.search(q, skip, 5).into_iter().map(|s| s.area).collect()
         };
-        assert_eq!(names("chartres", &[]), ["a:2", "a:1"]);
+        assert_eq!(names("chartres", &[]), ["a:1", "a:2"]);
+        // La ville compte même si le nom ne la dit pas.
+        assert_eq!(names("chartres hotel", &[]), ["a:2"]);
         assert_eq!(names("CHARTRES gare", &[]), ["a:1", "a:2"]);
         assert_eq!(names("theatre rouen", &[]), ["b:1"]);
         assert!(names("theatre rouen", &["fr-nor".into()]).is_empty());
@@ -234,10 +259,10 @@ mod tests {
     #[test]
     fn fichier_abime_refuse() {
         for bad in [
-            "a\t48\t1\t2\tr",
-            "a\tx\t1\t2\tr\tn",
-            "a\t91\t1\t2\tr\tn",
-            "\t48\t1\t2\tr\tn",
+            "a\t48\t1\t2\tr\tv",
+            "a\tx\t1\t2\tr\tv\tn",
+            "a\t91\t1\t2\tr\tv\tn",
+            "\t48\t1\t2\tr\tv\tn",
         ] {
             assert!(StopIndex::default().add("p", bad).is_err(), "{bad}");
         }

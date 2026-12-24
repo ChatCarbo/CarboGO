@@ -22,7 +22,7 @@ data class RegionAdd(
 }
 
 /** Arrêt d'une région pas encore installée, proposé par la recherche. */
-data class RegionStop(val area: String, val name: String, val network: String, val region: String, val lat: Double, val lon: Double)
+data class RegionStop(val area: String, val name: String, val label: String, val network: String, val region: String, val lat: Double, val lon: Double)
 
 /** Un arrêt à moins de cette distance d'un lieu y « mène » : une bonne vingtaine de minutes à pied. */
 private const val NEAR_M = 2000.0
@@ -122,7 +122,7 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun search(text: String): List<RegionStop> {
         val i = index ?: return emptyList()
         return i.search(text, installed.toList(), 6u).mapNotNull { s ->
-            catalogue[s.pack]?.let { RegionStop(s.area, s.name, s.network, it.regionName, s.lat, s.lon) }
+            catalogue[s.pack]?.let { RegionStop(s.area, s.name, s.label, s.network, it.regionName, s.lat, s.lon) }
         }
     }
 

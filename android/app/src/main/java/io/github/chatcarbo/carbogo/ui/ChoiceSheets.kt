@@ -59,7 +59,7 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
             OptionRow(onClick = { vm.togglePickStation(p.station.idx) }, highlight = on) {
                 Checkbox(checked = on, onCheckedChange = { vm.togglePickStation(p.station.idx) })
                 Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                    Text(p.station.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.station.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                         badgeLines(p.station.lines.mapNotNull { s.lines[it] }.sortedBy { it.mode }).take(10).forEach { LineBadge(it) }
                         if (!p.station.navigo) NavigoBadge()
@@ -133,7 +133,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                 is AvoidCandidate.Station -> OptionRow(onClick = { vm.toggleStation(cand.station.idx); vm.searchAvoid("") }) {
                     Icon(Icons.Filled.LocationOn, null, tint = Muted)
                     Spacer(Modifier.width(10.dp))
-                    Text(cand.station.name, fontSize = 14.sp, color = Ink)
+                    Text(cand.station.label, fontSize = 14.sp, color = Ink)
                 }
             }
         }
@@ -145,7 +145,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                         FilterChip(selected = true, onClick = { vm.toggleLine(l.idx) }, label = { Text("${lineTitle(l)} ✕") })
                     }
                     s.avoidStations.forEach { idx ->
-                        FilterChip(selected = true, onClick = { vm.toggleStation(idx) }, label = { Text("${vm.station(idx)?.name ?: "?"} ✕") })
+                        FilterChip(selected = true, onClick = { vm.toggleStation(idx) }, label = { Text("${vm.station(idx)?.label ?: "?"} ✕") })
                     }
                 }
             }

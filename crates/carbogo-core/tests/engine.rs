@@ -440,7 +440,12 @@ fn recherche_de_gares_tolerante() {
     assert_eq!(first("porte d orleans"), "Porte d'Orléans");
     // À égalité, les gares du forfait Navigo d'abord.
     assert_eq!(first("chateau"), "Versailles Château");
-    assert!(e.network.search("paris", 5).unwrap().is_empty() || first("paris").contains("Paris"));
+    // La ville compte comme le nom, et ses gares ferrées passent d'abord.
+    let paris = e.network.search("paris", 20).unwrap();
+    assert!(paris.iter().all(|s| s.city == "Paris"), "{paris:?}");
+    assert!(paris.iter().any(|s| s.name == "Nation"));
+    assert_eq!(first("vélizy-villacoublay"), "Vélizy 2");
+    assert_eq!(first("versailles chateau"), "Versailles Château");
     assert!(e.network.search("zzz", 5).unwrap().is_empty());
 }
 

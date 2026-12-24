@@ -83,9 +83,9 @@ internal abstract class PlannerPart(private val ctx: PlannerContext) {
     protected fun open(screen: Screen) = state.update { it.copy(screen = screen) }
 
     protected fun endpointLabel(e: Endpoint?, station: UInt?): String = when (e) {
-        is Endpoint.At -> e.station.name
+        is Endpoint.At -> e.station.label
         is Endpoint.Place -> e.address.label
-        else -> station(station)?.name ?: HERE_LABEL
+        else -> station(station)?.label ?: HERE_LABEL
     }
 
     protected fun today(): UInt = LocalDate.now(PARIS).toEpochDay().toUInt()

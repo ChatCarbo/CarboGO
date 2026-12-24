@@ -90,7 +90,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         if (s.navigoKnown && io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
             Box(Modifier.padding(top = 8.dp)) {
                 val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)
-                if (out != null) NavigoBadge(out.name) else NavigoCoveredBadge()
+                if (out != null) NavigoBadge(out.label) else NavigoCoveredBadge()
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
@@ -318,7 +318,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
             when (leg.kind) {
                 LegType.RIDE -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f, fill = false))
+                        Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f, fill = false))
                         Spacer(Modifier.width(8.dp))
                         // Un appui sur la ligne : ses prochains passages (retour du 18/12, comme Citymapper).
                         line?.let { Box(Modifier.clickable { ridesOpen = !ridesOpen }) { LineBadge(it) } }
@@ -370,7 +370,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                 }
                 LegType.WALK -> {
-                    Text(from?.name ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(from?.label ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CarboIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -382,7 +382,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                 }
                 LegType.TRANSFER -> {
-                    Text(from?.name ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
                 }
                 LegType.BIKE -> BikeStep(leg, index, s, to?.name)
@@ -446,7 +446,10 @@ private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color
     val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
     Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
         if (delay >= 2) Hint("Heures recalées sur le temps réel : + $delay min", Modifier.padding(bottom = 4.dp))
-        leg.stations.forEachIndexed { k, st ->
+        // La ville seulement au premier arrêt et quand elle change : la liste reste lisible.
+        val stops = leg.stations.map(vm::station)
+        leg.stations.indices.forEach { k ->
+            val stop = stops[k]
             val planned = leg.times[k].toInt()
             val at = planned + delay
             val passed = now >= 0 && at < now
@@ -475,7 +478,7 @@ private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color
                     )
                 }
                 Text(
-                    vm.station(st)?.name ?: "?",
+                    (if (k == 0 || stop?.city != stops[k - 1]?.city) stop?.label else stop?.name) ?: "?",
                     fontSize = 13.sp,
                     fontWeight = if (ends) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (passed) Muted else Ink,
@@ -546,7 +549,7 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
 @Composable
 private fun ArrivalStep(plan: PlanInfo, vm: PlannerViewModel) {
     val last = plan.legs.lastOrNull()
-    val name = vm.station(last?.toStation)?.name ?: endpointName(vm.state.value.to)
+    val name = vm.station(last?.toStation)?.label ?: endpointName(vm.state.value.to)
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
         Text(formatTime(plan.arrive), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.width(50.dp))
         Box(Modifier.width(16.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(14.dp).background(Orange, RoundedCornerShape(4.dp))) }

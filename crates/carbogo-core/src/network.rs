@@ -27,6 +27,8 @@ pub struct Line {
 pub struct Station {
     pub idx: u32,
     pub name: String,
+    /// Commune ; vide si elle est inconnue (étranger, paquet plus ancien).
+    pub city: String,
     pub lat: f64,
     pub lon: f64,
     pub navigo: bool,
@@ -46,6 +48,9 @@ pub struct Network {
     co2: crate::co2::Co2Factors,
     /// Noms des gares découpés en mots normalisés, pour la recherche.
     search_names: Vec<Vec<String>>,
+    /// Villes en mots normalisés (une fois chacune), et celle de chaque gare.
+    cities: Vec<Vec<String>>,
+    station_city: Vec<u32>,
     /// Zones d'arrêt IDFM de chaque gare (« IDFM:71264 »), pour le temps réel.
     areas: Vec<Vec<String>>,
     /// Numéro de zone d'arrêt -> gare.
@@ -58,9 +63,10 @@ pub struct Network {
     quays: HashMap<(u32, u32), (f64, f64)>,
 }
 
-/// Clé de tri d'un résultat : nom différent de la saisie, mots de liaison
-/// absents, hors forfait, nom qui ne commence pas par la saisie, desserte.
-type SearchRank = (bool, usize, bool, bool, bool, std::cmp::Reverse<usize>);
+/// Clé de tri d'un résultat : rang (voir `search`), mots de liaison absents, mots
+/// trouvés seulement dans la ville, hors forfait, nom qui ne commence pas par la
+/// saisie, desserte.
+type SearchRank = (u8, usize, usize, bool, bool, std::cmp::Reverse<usize>);
 
 /// Mots qui peuvent manquer dans le nom d'une gare sans l'exclure.
 const FILLER: [&str; 12] = [
@@ -100,6 +106,20 @@ impl Query {
             missing += 1;
         }
         Some(missing)
+    }
+
+    /// Mots qui ne commencent aucun mot du nom.
+    pub fn absent<'a>(&self, name: impl Iterator<Item = &'a str> + Clone) -> usize {
+        let found = |w: &&String| name.clone().any(|n| n.starts_with(w.as_str()));
+        self.words.iter().filter(|w| !found(w)).count()
+    }
+
+    /// La saisie commence-t-elle par cette ville, seule ou suivie d'un arrêt ? Les mots de
+    /// liaison du début ne comptent pas (« gare de lille »).
+    pub fn starts_with_city(&self, city: &[String]) -> bool {
+        let filler = |w: &String| w != "paris" && FILLER.contains(&w.as_str());
+        let start = self.words.iter().position(|w| !filler(w)).unwrap_or(0);
+        !city.is_empty() && (self.words.starts_with(city) || self.words[start..].starts_with(city))
     }
 }
 
@@ -160,7 +180,7 @@ fn is_road(mode: u32) -> bool {
     [Mode::Bus as u32, Mode::Autocar as u32].contains(&mode)
 }
 
-fn has_column(db: &Connection, table: &str, column: &str) -> Result<bool> {
+pub(crate) fn has_column(db: &Connection, table: &str, column: &str) -> Result<bool> {
     Ok(db.query_row(
         "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2",
         [table, column],
@@ -211,10 +231,16 @@ impl Network {
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
+        // Commune, ajoutée le 24/12/2026 sans changer de format : une app plus ancienne l'ignore.
+        let city = if has_column(&db, "stations", "city")? {
+            "city"
+        } else {
+            "''"
+        };
         let mut stations = db
-            .prepare(
-                "SELECT station_idx, name, lat, lon, navigo FROM stations ORDER BY station_idx",
-            )?
+            .prepare(&format!(
+                "SELECT station_idx, name, lat, lon, navigo, {city} FROM stations ORDER BY station_idx",
+            ))?
             .query_map([], |r| {
                 Ok(Station {
                     idx: r.get(0)?,
@@ -222,6 +248,7 @@ impl Network {
                     lat: r.get(2)?,
                     lon: r.get(3)?,
                     navigo: r.get(4)?,
+                    city: r.get(5)?,
                     lines: Vec::new(),
                 })
             })?
@@ -270,6 +297,17 @@ impl Network {
         };
         let co2 = crate::co2::Co2Factors::default().with(&rows);
         let search_names = stations.iter().map(|s| words(&s.name)).collect();
+        let mut cities: Vec<Vec<String>> = Vec::new();
+        let mut known: HashMap<&str, u32> = HashMap::new();
+        let station_city = stations
+            .iter()
+            .map(|s| {
+                *known.entry(s.city.as_str()).or_insert_with(|| {
+                    cities.push(words(&s.city));
+                    cities.len() as u32 - 1
+                })
+            })
+            .collect();
         // Zones d'arrêt ; un paquet plus ancien n'a que la zone principale.
         let mut pairs: Vec<(String, u32)> = if has_table(&db, "station_areas")? {
             db.prepare("SELECT stop_id, station_idx FROM station_areas")?
@@ -383,6 +421,8 @@ impl Network {
             grid,
             co2,
             search_names,
+            cities,
+            station_city,
             areas,
             area_station,
             foreign_areas,
@@ -459,16 +499,22 @@ impl Network {
     /// Lyon », « st denis » trouve « Saint-Denis »). Les mots de liaison
     /// (« paris », « gare », « de »…) qui ne figurent pas dans le nom sont
     /// ignorés : « paris Montparnasse » trouve « Montparnasse ».
-    /// Classement : tous les mots trouvés, gares du forfait Navigo d'abord,
-    /// nom qui commence par la saisie, puis les gares les plus desservies.
+    /// La ville compte comme le nom : « lille république » trouve « République » à Lille.
+    /// Classement : gare ferrée du nom exact, puis arrêts de la ville par laquelle commence
+    /// la saisie, puis arrêt de bus du nom exact ; ensuite le nom avant la ville, les gares
+    /// du forfait Navigo, le nom qui commence par la saisie et les gares les plus desservies.
     pub fn search(&self, query: &str, limit: u32) -> Result<Vec<Station>> {
         let q = Query::new(query);
         if q.is_empty() {
             return Ok(Vec::new());
         }
+        let named: Vec<bool> = self.cities.iter().map(|c| q.starts_with_city(c)).collect();
         let mut hits: Vec<(u32, SearchRank)> = Vec::new();
         for (i, name) in self.search_names.iter().enumerate() {
-            let Some(missing_filler) = q.missing_filler(name.iter().map(String::as_str)) else {
+            let c = self.station_city[i] as usize;
+            let name_words = name.iter().map(String::as_str);
+            let city = self.cities[c].iter().map(String::as_str);
+            let Some(missing_filler) = q.missing_filler(name_words.clone().chain(city)) else {
                 continue;
             };
             let st = &self.stations[i];
@@ -482,9 +528,16 @@ impl Network {
             hits.push((
                 i as u32,
                 (
-                    flat != q.joined,
+                    match (flat == q.joined, rail, named[c]) {
+                        (true, true, _) => 0,
+                        (_, true, true) | (true, false, true) => 1,
+                        (_, false, true) => 2,
+                        (true, false, false) => 3,
+                        _ => 4,
+                    },
                     missing_filler,
-                    flat == q.joined && !rail,
+                    // Ville déjà reconnue : ses arrêts se valent, au plus desservi.
+                    if named[c] { 0 } else { q.absent(name_words) },
                     !st.navigo,
                     !flat.starts_with(&q.joined),
                     std::cmp::Reverse(st.lines.len()),
