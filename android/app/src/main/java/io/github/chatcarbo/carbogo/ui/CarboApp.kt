@@ -827,6 +827,8 @@ internal fun OfflineMapDialog(onDismiss: () -> Unit, onChoose: (Boolean) -> Unit
             Column {
                 Text("La carte se télécharge autour de vous, de vos favoris et de vos trajets, pour s'afficher sans réseau.")
                 Spacer(Modifier.height(8.dp))
+                Text(MAP_SIZE)
+                Spacer(Modifier.height(8.dp))
                 Text(MAP_NOTICE)
                 Spacer(Modifier.height(8.dp))
                 SwitchRow("Garder la carte autour de moi", on) { on = it }
@@ -836,6 +838,10 @@ internal fun OfflineMapDialog(onDismiss: () -> Unit, onChoose: (Boolean) -> Unit
         confirmButton = { TextButton(onClick = { onChoose(on) }) { Text("Continuer") } },
     )
 }
+
+/** Mesuré le 24/12 : de 11 Mo à Épernon à 33 Mo pour un trajet Meaux-Rambouillet, style et polices compris. */
+internal const val MAP_SIZE =
+    "En général 10 à 35 Mo à télécharger. La carte prend plus de place sur le téléphone, car elle y est décompressée."
 
 /** Ce que voit l'hébergeur de la carte (docs/CONFIDENTIALITE.md). */
 internal const val MAP_NOTICE =
