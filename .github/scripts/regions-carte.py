@@ -17,22 +17,22 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 ENTRY = struct.Struct(">BHHQII32s")
 N = 1 << 12
-# (identifiant, nom, départements, paquets horaires, estimation en Mo). Estimations du
-# 24/12/2026 : taille des extraits OpenStreetMap, rapportée aux régions mesurées.
+# (identifiant, nom, départements, paquets horaires, taille en Mo). Tailles de la carte à
+# plat de toute la France construite le 24/12/2026, pour les régions absentes de l'index donné.
 REGIONS = [
-    ("ara", "Auvergne-Rhône-Alpes", "01 03 07 15 26 38 42 43 63 69 73 74", ["fr-ara", "fr-lyon"], 240),
-    ("bfc", "Bourgogne-Franche-Comté", "21 25 39 58 70 71 89 90", ["fr-bfc"], None),
-    ("bre", "Bretagne", "22 29 35 56", ["fr-bre"], 120),
-    ("cvl", "Centre-Val de Loire", "18 28 36 37 41 45", ["fr-cvl"], None),
-    ("cor", "Corse", "2A 2B", ["fr-cor"], 16),
-    ("ges", "Grand Est", "08 10 51 52 54 55 57 67 68 88", ["fr-ges"], None),
-    ("hdf", "Hauts-de-France", "02 59 60 62 80", ["fr-hdf", "fr-hdfcars"], None),
-    ("idf", "Île-de-France", "75 77 78 91 92 93 94 95", ["fr-idfm"], None),
-    ("nor", "Normandie", "14 27 50 61 76", ["fr-nor"], None),
-    ("naq", "Nouvelle-Aquitaine", "16 17 19 23 24 33 40 47 64 79 86 87", ["fr-naq"], 260),
-    ("occ", "Occitanie", "09 11 12 30 31 32 34 46 48 65 66 81 82", ["fr-occ"], 240),
-    ("pdl", "Pays de la Loire", "44 49 53 72 85", ["fr-pdl"], 135),
-    ("paca", "Provence-Alpes-Côte d'Azur", "04 05 06 13 83 84", ["fr-paca"], 140),
+    ("ara", "Auvergne-Rhône-Alpes", "01 03 07 15 26 38 42 43 63 69 73 74", ["fr-ara", "fr-lyon"], 205),
+    ("bfc", "Bourgogne-Franche-Comté", "21 25 39 58 70 71 89 90", ["fr-bfc"], 121),
+    ("bre", "Bretagne", "22 29 35 56", ["fr-bre"], 80),
+    ("cvl", "Centre-Val de Loire", "18 28 36 37 41 45", ["fr-cvl"], 84),
+    ("cor", "Corse", "2A 2B", ["fr-cor"], 12),
+    ("ges", "Grand Est", "08 10 51 52 54 55 57 67 68 88", ["fr-ges"], 112),
+    ("hdf", "Hauts-de-France", "02 59 60 62 80", ["fr-hdf", "fr-hdfcars"], 85),
+    ("idf", "Île-de-France", "75 77 78 91 92 93 94 95", ["fr-idfm"], 54),
+    ("nor", "Normandie", "14 27 50 61 76", ["fr-nor"], 77),
+    ("naq", "Nouvelle-Aquitaine", "16 17 19 23 24 33 40 47 64 79 86 87", ["fr-naq"], 185),
+    ("occ", "Occitanie", "09 11 12 30 31 32 34 46 48 65 66 81 82", ["fr-occ"], 175),
+    ("pdl", "Pays de la Loire", "44 49 53 72 85", ["fr-pdl"], 99),
+    ("paca", "Provence-Alpes-Côte d'Azur", "04 05 06 13 83 84", ["fr-paca"], 86),
 ]
 
 
