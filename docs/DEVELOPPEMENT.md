@@ -63,6 +63,10 @@ pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour les ver
 Les suivantes utilisent `construire-carte.sh <dossier> auto` : l'Île-de-France et les régions voisines
 découpées en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v2`.
 
+Carte livrée dans l'app : `pip install pmtiles==3.8.2 zstandard==0.26.0`, puis
+`python3 .github/scripts/carte-embarquee.py carte` et `./gradlew … -Pcarbogo.carte=carte`.
+Sans cette option, l'app montre la carte en ligne et propose de la télécharger.
+
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
 affiche le rapport dans le
