@@ -43,6 +43,19 @@ Google.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte gardée toute seule autour de vous, de
   vos favoris et de vos trajets.
 
+## Téléphone
+
+| | Minimum | Conseillé |
+|---|---|---|
+| Processeur | 64 bits (`arm64-v8a`) | 64 bits récent |
+| Android | 10 | 14 ou plus |
+| Mémoire | 3 Go | 6 Go ou plus |
+| Espace libre | 500 Mo | 1 Go, avec la carte hors ligne |
+
+<sub>D'après nos essais de décembre 2026 sur un Zenfone de 2018, un Meizu Note 21 et un Nothing Phone.
+Seul le processeur est bloquant. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
+essayées. L'espace libre est une estimation, cinq régions et mises à jour comprises.</sub>
+
 ## Comparatif
 
 | | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
@@ -123,3 +136,5 @@ Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplat
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.
+
+<p align="right"><sub><a href="https://liberapay.com/ChatCarbo/donate">Faire un don</a></sub></p>

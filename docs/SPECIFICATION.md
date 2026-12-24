@@ -132,6 +132,9 @@ Puis :
 « Arriver à » cherche le départ le plus tardif qui arrive à l'heure (`suggest_arrive_by`),
 par une recherche inversée depuis l'heure voulue, sans remonter à la veille de la date demandée.
 
+Sans aucun trajet à l'heure demandée (le soir, par exemple), l'app cherche dans les trois jours
+suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
+
 ### Conventions de calcul (audit de décembre 2026)
 
 - Heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le haut,
@@ -287,7 +290,8 @@ thermique, calculé hors ligne.
 |---|---|
 | Voiture thermique (référence) | 142 |
 | Bus | 122 (valeur « bus thermique », prudente) |
-| RER, Transilien, TER | 9,78 |
+| RER, Transilien | 9,78 |
+| TER | 27,69 |
 | Métro | 4,44 |
 | Tramway, tram-train, câble | 4,28 |
 | Vélib électrique | 11 |
@@ -417,7 +421,7 @@ précédent n'est pas publié.
   (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
   manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
   la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
-- **Construction** : la routine **Carte** (premier lundi du mois) produit avec Planetiler,
+- **Construction** : la routine **Carte** (le 1er du mois) produit avec Planetiler,
   depuis les extraits OpenStreetMap de Geofabrik (Île-de-France et cinq régions voisines
   entières), des tuiles au format MLT et au schéma OpenMapTiles. `decouper-carte.py` les
   range en morceaux compressés en Zstandard : une vue d'ensemble (zooms 0 à 8), des carrés

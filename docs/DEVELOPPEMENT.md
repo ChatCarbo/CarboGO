@@ -92,7 +92,7 @@ cargo run --release -p carbogo-core --example fusion -- fusion \
 cargo run --release -p carbogo-core --example trajet -- fusion/network.sqlite fusion/timetable.bin 48.4482 1.4810 48.8483 2.3959
 ```
 
-Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
+Le workflow **Carte** (le 1er du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
 pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour la V1. La V2 utilise `construire-carte.sh <dossier> auto` : six régions
@@ -121,7 +121,7 @@ un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 rapides pour 0, 1, 2… correspondances, avec des lignes, modes et gares à éviter,
 et les courses de la veille qui circulent après minuit.
 
-Conventions (audit de décembre 2026, voir `AUDIT_GLOBAL_RESULTATS.md`) :
+Conventions (audit de décembre 2026, voir [`AUDIT_GLOBAL_RESULTATS.md`](audits/AUDIT_GLOBAL_RESULTATS.md)) :
 
 - heures du GTFS à la seconde arrondies prudemment à la minute : arrivées vers le
   haut, départs vers le bas, pour ne jamais proposer une correspondance impossible ;
