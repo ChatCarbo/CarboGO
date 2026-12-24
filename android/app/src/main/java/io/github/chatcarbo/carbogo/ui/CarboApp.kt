@@ -318,10 +318,7 @@ private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
                     AlertDot(if (blocking > 0) io.github.chatcarbo.carbogo.Severity.BLOCKING else io.github.chatcarbo.carbogo.Severity.DISTURBED)
                     Spacer(Modifier.width(8.dp))
                     val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        lines.forEach { LineBadge(it) }
-                        if (alerts.size > lines.size) Text("+${alerts.size - lines.size}", fontSize = 13.sp, color = Muted)
-                    }
+                    AlertedLines(lines, alerts.size, Modifier.weight(1f))
                 }
             }
             Text("Trafic ›", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
