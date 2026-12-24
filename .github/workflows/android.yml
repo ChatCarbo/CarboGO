@@ -12,7 +12,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+        # Cache de Gradle : Maven Central refuse parfois de tout redonner à chaque exécution (erreur 429).
+        with: { distribution: temurin, java-version: '17', cache: gradle }
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
