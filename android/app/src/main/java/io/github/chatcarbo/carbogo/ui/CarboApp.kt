@@ -77,6 +77,7 @@ import io.github.chatcarbo.carbogo.FavPlace
 import io.github.chatcarbo.carbogo.FavTrip
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.FieldStatus
+import io.github.chatcarbo.carbogo.LocationIssue
 import io.github.chatcarbo.carbogo.canSearch
 import io.github.chatcarbo.carbogo.fieldStatus
 import io.github.chatcarbo.carbogo.PlannerState
@@ -518,7 +519,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
                     Button(onClick = askLocation) { Text("Activer la localisation") }
                 }
             }
-            s.location == null -> item { Hint("Recherche de votre position…", Modifier.padding(vertical = 12.dp)) }
+            s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
             s.nearby.isEmpty() -> item { Hint("Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp)) }
             else -> items(s.nearby) { n ->
                 val line = s.lines[n.line]
@@ -539,6 +540,29 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
         }
         if (s.hasLocationPermission && s.nearby.isNotEmpty()) {
             item { Hint("Horaires théoriques", Modifier.padding(top = 8.dp)) }
+        }
+    }
+}
+
+/** Position pas encore connue : ce qui se passe, et quoi faire. */
+@Composable
+private fun NoLocation(issue: LocationIssue?, retry: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Hint(
+            when (issue) {
+                LocationIssue.OFF -> "La localisation est coupée dans les réglages du téléphone."
+                LocationIssue.GPS_ONLY -> "Recherche de votre position par GPS seul. Près d'une fenêtre ou dehors, cela peut prendre une à trois minutes."
+                LocationIssue.NOT_FOUND -> "Position introuvable. Réessayez dehors ou près d'une fenêtre."
+                null -> "Recherche de votre position…"
+            },
+        )
+        when (issue) {
+            LocationIssue.OFF -> TextButton(onClick = {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            }) { Text("Ouvrir les réglages", color = Forest) }
+            LocationIssue.NOT_FOUND -> TextButton(onClick = retry) { Text("Réessayer", color = Forest) }
+            else -> {}
         }
     }
 }

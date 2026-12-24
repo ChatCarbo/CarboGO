@@ -294,7 +294,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
             if (s.from == Endpoint.Here || s.to == Endpoint.Here) {
-                state.update { it.copy(error = "Position inconnue : activez la localisation ou choisissez une gare.") }
+                state.update { it.copy(error = if (s.hasLocationPermission) "Position pas encore trouvée : attendez un peu ou choisissez une gare." else "Position inconnue : activez la localisation ou choisissez une gare.") }
             }
             return
         }
