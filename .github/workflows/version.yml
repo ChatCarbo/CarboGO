@@ -66,7 +66,7 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
-      - name: Paquets (embarqués : Île-de-France, trains et arrêts des régions)
+      - name: Paquets (Île-de-France, trains et arrêts des régions embarqués)
         run: |
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
