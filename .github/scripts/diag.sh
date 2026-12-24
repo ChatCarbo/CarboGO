@@ -20,7 +20,7 @@ timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 
 prepare() {
-  "$adb" install "$1" > /dev/null
+  "$adb" install -r "$1" > /dev/null
   for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do "$adb" shell pm grant "$pkg" android.permission.$p || true; done
 }
 vue() { # nom
@@ -33,18 +33,19 @@ vue() { # nom
 }
 lscpu | grep 'Model name'
 sleep 20
-prepare v102.apk
-vue a1-version-102; vue a2-version-102; vue a3-version-102
-"$adb" uninstall "$pkg" > /dev/null
-prepare "$apk"
+prepare "$apk/main.apk"
+vue a1-main; vue a2-main; vue a3-main
+prepare "$apk/pr.apk"
 vue b0-choix 5
 "$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null
 read -r x1 y1 x2 y2 <<< "$("$adb" shell cat /sdcard/ecran.xml | grep -o 'text="Continuer"[^>]*' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' ')"
 "$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 45
-vue b1-rien; vue b2-rien
-"$adb" shell setprop log.tag.CarboRepeint DEBUG
-vue c1-repeint; vue c2-repeint
-"$adb" shell setprop log.tag.CarboRepeint INFO; "$adb" shell setprop log.tag.CarboBouge DEBUG
-vue d1-bouge; vue d2-bouge
-montage "$out"/*-c.png -tile 10x1 -geometry 200x+3+0 -quality 50 "$out/planche.jpg"
+vue b1-pr; vue b2-pr; vue b3-pr
+prepare "$apk/pr-1371.apk"
+vue c1-1371; vue c2-1371; vue c3-1371
+prepare "$apk/pr-opengl.apk"
+vue d1-opengl; vue d2-opengl; vue d3-opengl
+prepare "$apk/main.apk"
+vue e1-main
+montage "$out"/*-c.png -tile 14x1 -geometry 140x+3+0 -quality 50 "$out/planche.jpg"
 base64 -w 3000 "$out/planche.jpg" | sed 's/^/PLANCHE /'

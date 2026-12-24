@@ -45,6 +45,20 @@ jobs:
             echo "::error title=Échec de la compilation Android::$msg"
           fi
           exit $status
+      - name: Variantes (DIAGNOSTIC PROVISOIRE)
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          d=android/app/build/outputs/apk/debug; mkdir -p /tmp/var
+          garde() { cp "$(find $d -name '*x86_64*.apk' | head -1)" "/tmp/var/$1.apk"; }
+          garde pr
+          (cd android && ./gradlew --no-daemon assembleDebug -Pdiag.carte=org.maplibre.gl:android-sdk:13.7.1 -q); garde pr-1371
+          (cd android && ./gradlew --no-daemon assembleDebug -Pdiag.carte=org.maplibre.gl:android-sdk-opengl:13.8.0 -q); garde pr-opengl
+          git fetch -q --depth 1 origin main
+          git rm -rq --cached android/app/src && rm -rf android/app/src && git checkout FETCH_HEAD -- android/app/src
+          (cd android && ./gradlew --no-daemon assembleDebug -q); garde main
+          ls -l /tmp/var
+      - uses: actions/upload-artifact@v4
+        with: { name: variantes, path: /tmp/var }
       - uses: actions/upload-artifact@v4
         with:
           name: apk
@@ -62,11 +76,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apk, path: apk }
+        with: { name: variantes, path: apk }
       - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick
       - run: |
-          curl -fsSLo v102.apk https://github.com/ChatCarbo/CarboGO/releases/download/v1.0.2/CarboGO-1.0.2-x86_64.apk
-          bash .github/scripts/diag.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures
+          bash .github/scripts/diag.sh apk captures
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "captures-carte-${{ matrix.essai }}", path: captures }
