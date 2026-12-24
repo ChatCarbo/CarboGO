@@ -11,6 +11,7 @@ use crate::{FileInfo, archive, build, report, validations, zones};
 use anyhow::{Context, Result, bail, ensure};
 use chrono::{Datelike, Days, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -70,6 +71,9 @@ pub struct PackEntry {
     /// Taille à télécharger (fichiers compressés).
     pub size_bytes: u64,
     pub attribution: Vec<String>,
+    /// Réseaux vérifiés par un vrai trajet, et jour de ce trajet ; les autres sont « au mieux ».
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verified: BTreeMap<String, NaiveDate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -382,6 +386,7 @@ fn build_pack(
     let mut merged: Option<Gtfs> = None;
     let mut feeds = String::from("| Flux | Version | Dernier jour |\n|---|---|---|\n");
     let mut attribution: Vec<String> = Vec::new();
+    let mut verified = BTreeMap::new();
     for feed in &pack.feeds {
         let l = match load_feed(feed, opts, alerts) {
             Ok(l) => l,
@@ -408,6 +413,7 @@ fn build_pack(
                 valid_until = valid_until.min(l.last_day);
             }
         }
+        verified.extend(feed.verified.clone());
         if !attribution.contains(&feed.attribution) {
             attribution.push(feed.attribution.clone());
         }
@@ -456,7 +462,8 @@ fn build_pack(
         &tmp,
     );
     std::fs::remove_dir_all(&tmp)?;
-    let entry = result?;
+    let mut entry = result?;
+    entry.verified = verified;
 
     let files = [entry.files.network.clone(), entry.files.timetable.clone()];
     let mut text = format!("\n---\n\n# {} : {}\n\n{feeds}\n", pack.id, pack.name);
@@ -589,5 +596,6 @@ fn finish_pack(
         stops: own,
         size_bytes,
         attribution: attribution.to_vec(),
+        verified: BTreeMap::new(),
     })
 }

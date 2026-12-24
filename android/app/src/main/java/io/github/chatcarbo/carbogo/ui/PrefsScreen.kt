@@ -149,6 +149,12 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
             "GitHub, qui les héberge, voit alors quelle région est téléchargée, jamais votre position ni votre trajet." +
             if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
     )
+    Hint(
+        "Réseaux vérifiés par un vrai trajet : " +
+            (s.verified.takeIf { it.isNotEmpty() }?.let { v -> io.github.chatcarbo.carbogo.NetworkTrust.names(v) } ?: "aucun pour l'instant") +
+            ". Les autres sont « au mieux » : l'app reprend les horaires publiés par le réseau, sans les avoir contrôlés à bord. " +
+            "Une erreur ? Ouvrez le trajet, puis « Signaler une erreur ».",
+    )
     SwitchRow("Télécharger aussi sur réseau mobile", s.dataMobile, vm::setDataMobile)
     if (!s.dataMobile) Hint("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

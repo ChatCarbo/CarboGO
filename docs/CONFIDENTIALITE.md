@@ -33,6 +33,7 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Vélo'v, pour un trajet à Lyon et autour | Métropole de Lyon | aucune donnée sur vous |
 | Horaires des trains | GitHub | aucune donnée sur vous |
 | Horaires d'une région, Île-de-France comprise | GitHub | nom de la région téléchargée |
+| « Signaler une erreur », si vous touchez « Ouvrir GitHub » | GitHub | le texte affiché dans la fenêtre : voir ci-dessous |
 | Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
 
 Les horaires d'une région se téléchargent tout seuls dès qu'un trajet, un favori ou votre
@@ -43,6 +44,12 @@ reconnaît la région, avec une liste d'arrêts qu'il a déjà.
 « Réserver sur SNCF Connect » ouvre le site ou l'application de SNCF Connect et copie votre trajet
 (gares, date et heure) dans le presse-papiers du téléphone. CarboGO ne l'envoie pas : SNCF Connect
 le reçoit seulement si vous le collez dans sa recherche.
+
+**Signaler une erreur** : la fenêtre montre le texte exact avant tout envoi. Il contient la ligne, le
+réseau, la version de l'app et celle des horaires. Les deux arrêts, la date et l'heure de cette ligne n'y sont
+que si vous cochez la case. Votre position et les adresses saisies n'y sont jamais. « Ouvrir GitHub »
+transmet ce texte à GitHub dans l'adresse de la page. Il ne devient un ticket, **public**, que si vous le validez
+sur GitHub, avec votre compte. « Copier » n'envoie rien.
 
 **Carte hors ligne** : l'app la présente au premier lancement et ne télécharge rien avant votre choix.
 GitHub voit quels carrés sont téléchargés, jamais votre position précise. Avec le temps, ces carrés

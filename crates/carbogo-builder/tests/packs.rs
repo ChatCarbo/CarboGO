@@ -91,6 +91,7 @@ source = "regional"
 file = "remi"
 coach = true
 attribution = "Rémi"
+verified = { "Rémi" = "2026-12-20" }
 [[pack.feed]]
 name = "Filibus"
 network = "Filibus"
@@ -291,6 +292,14 @@ fn trains_et_cars() {
     let cvl = &m.packs[1];
     assert_eq!((cvl.valid_from, cvl.valid_until), (day(0), day(13)));
     assert_eq!(cvl.attribution, ["Rémi", "Filibus"]);
+    // Seul le réseau essayé est vérifié ; les trains n'ont rien au manifeste.
+    let verified: Vec<_> = cvl
+        .verified
+        .iter()
+        .map(|(n, d)| format!("{n} {d}"))
+        .collect();
+    assert_eq!(verified, ["Rémi 2026-12-20"]);
+    assert!(m.packs[0].verified.is_empty());
     for f in m
         .packs
         .iter()

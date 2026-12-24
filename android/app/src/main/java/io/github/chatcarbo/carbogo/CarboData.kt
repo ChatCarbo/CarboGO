@@ -37,6 +37,8 @@ data class PackInfo(
     /** Arrêts d'une région installée au besoin ; null pour le socle, ou un paquet d'avant la V2.5. */
     val stops: DataFile?,
     val attribution: List<String>,
+    /** Réseaux vérifiés par un vrai trajet, et jour de ce trajet ; les autres sont « au mieux ». */
+    val verified: Map<String, LocalDate> = emptyMap(),
 ) {
     val files: List<DataFile> get() = listOf(network, timetable)
     val downloadSize: Long get() = files.sumOf { it.compressedSize }
@@ -77,6 +79,7 @@ data class PackInfo(
                 // L'Île-de-France range sa liste à part, pour rester lisible par l'app V2.
                 stops = (files.optJSONObject("stops") ?: o.optJSONObject("stops"))?.let { file(it) },
                 attribution = strings(o.optJSONArray("attribution")),
+                verified = o.optJSONObject("verified")?.let { v -> v.keys().asSequence().associateWith { LocalDate.parse(v.getString(it)) } }.orEmpty(),
             )
         }
 

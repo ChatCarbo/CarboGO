@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Co2Equivalent
+import io.github.chatcarbo.carbogo.NetworkTrust
 import io.github.chatcarbo.carbogo.Notifier
 import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
@@ -95,6 +97,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         }
         item { Spacer(Modifier.height(12.dp)) }
         if (plan.legs.any { it.kind == LegType.RIDE }) item { LiveOutage(s) }
+        if (plan.legs.any { it.kind == LegType.RIDE }) item { NetworkTrustNote(NetworkTrust.of(plan, s.lines, s.verified)) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
         item {
@@ -105,19 +108,24 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         }
     }
     val shareCtx = LocalContext.current
-    TextButton(
-        onClick = {
-            vm.shareText()?.let { text ->
-                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                shareCtx.startActivity(android.content.Intent.createChooser(send, "Partager le trajet"))
-            }
-        },
-    ) {
-        Icon(CarboIcons.Share, null, tint = Forest, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("Partager le trajet", color = Forest)
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) ReportDialog(plan, s, { vm.station(it)?.label }) { reporting = false }
+    FlowRow {
+        TextButton(
+            onClick = {
+                vm.shareText()?.let { text ->
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    shareCtx.startActivity(android.content.Intent.createChooser(send, "Partager le trajet"))
+                }
+            },
+        ) {
+            Icon(CarboIcons.Share, null, tint = Forest, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Partager le trajet", color = Forest)
+        }
+        if (plan.legs.any { it.kind == LegType.RIDE }) TextButton(onClick = { reporting = true }) { Text("Signaler une erreur", color = Forest) }
     }
     if (s.following) {
         OutlinedButton(onClick = vm::stopFollowing, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp)) {

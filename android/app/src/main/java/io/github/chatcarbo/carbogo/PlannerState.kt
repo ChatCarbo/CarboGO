@@ -114,6 +114,8 @@ data class PlannerState(
     val regionAdd: RegionAdd? = null,
     /** Sources des horaires installés, pour « À propos ». */
     val attribution: List<String> = emptyList(),
+    /** Réseaux installés vérifiés par un vrai trajet, et jour de ce trajet (Report.kt). */
+    val verified: Map<String, LocalDate> = emptyMap(),
     /** Carte gardée sur le téléphone autour de la position et des trajets ; null si rien n'est encore installé. */
     val offlineView: OfflineView? = null,
     val offlineOn: Boolean = false,
