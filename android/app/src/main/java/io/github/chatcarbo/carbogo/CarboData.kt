@@ -28,7 +28,6 @@ data class PackInfo(
     val name: String,
     /** Le socle : toujours installé. */
     val required: Boolean,
-    val dependsOn: List<String>,
     val datasetId: String,
     val generatedAt: String,
     val firstDay: LocalDate,
@@ -63,7 +62,6 @@ data class PackInfo(
                 id = id,
                 name = o.getString("name"),
                 required = o.optBoolean("required"),
-                dependsOn = strings(o.optJSONArray("depends_on")),
                 datasetId = o.getString("dataset_id"),
                 generatedAt = o.getString("generated_at"),
                 firstDay = LocalDate.parse(o.getString("valid_from")),
@@ -112,17 +110,6 @@ data class DataManifest(val packs: List<PackInfo>) {
     }
 }
 
-/** Une région dans les réglages. */
-data class Region(
-    val id: String,
-    val name: String,
-    val size: Long,
-    val lastDay: LocalDate,
-    val on: Boolean,
-    /** Socle, ou paquet dont une région choisie a besoin : ne peut pas être décoché. */
-    val locked: Boolean,
-)
-
 /**
  * Paquets horaires sur le téléphone.
  *
@@ -130,7 +117,7 @@ data class Region(
  * - l'APK (assets/data, .zst) ;
  * - les téléchargements de [DataUpdater] (files/packs/<id>, .zst vérifiés).
  *
- * L'Île-de-France et les régions choisies sont décompressées, fusionnées par le cœur
+ * L'Île-de-France et toutes les régions sont décompressées, fusionnées par le cœur
  * Rust et rangées dans files/data, seul endroit que l'app lit ensuite. manifest.json y
  * décrit les paquets du résultat.
  *
@@ -188,65 +175,25 @@ object CarboData {
         }
     }
 
-    private fun catalogFile(context: Context) = File(packsDir(context), "catalogue.json")
-
-    /** Garde la liste des paquets publiés, pour proposer les régions pas encore téléchargées. */
-    fun saveCatalog(context: Context, m: DataManifest) {
-        packsDir(context).mkdirs()
-        writeText(catalogFile(context), m.toJson())
-    }
-
-    /** Tous les paquets connus : ceux du téléphone, puis ceux qui se téléchargent. */
-    private fun known(context: Context): List<PackInfo> {
-        val here = available(context)
-        val catalog = DataManifest.parse(catalogFile(context).takeIf { it.exists() }?.readText())?.packs.orEmpty()
-        return here + catalog.filter { c -> here.none { it.id == c.id } }
-    }
-
-    /** Régions choisies, socle et dépendances compris, dans l'ordre du manifeste. */
-    fun wantedIds(packs: List<PackInfo>, chosen: Set<String>): List<String> {
-        val on = LinkedHashSet<String>()
-        fun add(p: PackInfo) {
-            if (on.add(p.id)) p.dependsOn.forEach { d -> packs.firstOrNull { it.id == d }?.let(::add) }
-        }
-        packs.filter { it.required || it.id in chosen }.forEach(::add)
-        return packs.sortedByDescending { it.required }.map { it.id }.filter { it in on }
-    }
-
-    fun wantedIds(context: Context): List<String> = wantedIds(known(context), Prefs(context).regions)
-
-    /** Faut-il télécharger avant d'ajouter une région : paquet absent, ou resté sur le téléphone et périmé ? */
-    fun mustDownload(wanted: List<String>, here: List<PackInfo>, today: LocalDate): Boolean = wanted.any { id ->
-        val p = here.firstOrNull { it.id == id }
-        // Le socle, déjà en service, est suivi par la vérification de la semaine.
-        p == null || (!p.required && p.lastDay.isBefore(today))
-    }
-
     /** Paquets à installer, le socle d'abord ; vide sans socle. */
-    private fun wanted(context: Context): List<PackInfo> {
-        val here = available(context)
-        val packs = wantedIds(context).mapNotNull { id -> here.firstOrNull { it.id == id } }
-        return if (packs.firstOrNull()?.required == true) packs else emptyList()
-    }
+    private fun wanted(context: Context): List<PackInfo> = wanted(available(context))
 
-    /** Régions proposées dans les réglages. */
-    fun regions(context: Context): List<Region> {
-        val packs = known(context)
-        val chosen = Prefs(context).regions
-        val on = wantedIds(packs, chosen).toSet()
-        return packs.map { p ->
-            val needed = packs.any { it.id in on && p.id in it.dependsOn }
-            Region(p.id, p.name, p.downloadSize, p.lastDay, on = p.id in on, locked = p.required || needed)
-        }
+    /**
+     * Toutes les régions, toujours. Un paquet qui n'est plus publié finit par ne plus couvrir
+     * aucun jour du socle : on le laisse de côté plutôt que de montrer des gares sans passage.
+     */
+    fun wanted(here: List<PackInfo>): List<PackInfo> {
+        val base = here.firstOrNull { it.required } ?: return emptyList()
+        return listOf(base) + here.filter { !it.required && !it.lastDay.isBefore(base.firstDay) }
     }
 
     private fun same(a: DataManifest?, b: List<PackInfo>): Boolean = a?.packs?.map { it.datasetId } == b.map { it.datasetId }
 
-    /** Le réseau installé est-il à refaire (horaires plus récents, régions changées) ? */
+    /** Le réseau installé est-il à refaire (horaires plus récents) ? */
     fun hasUpdate(context: Context): Boolean = wanted(context).let { it.isNotEmpty() && !same(installed(context), it) }
 
     /**
-     * Prépare le réseau (paquets les plus récents, régions choisies) si besoin et ouvre le
+     * Prépare le réseau (paquets les plus récents) si besoin et ouvre le
      * cœur Rust. [previous] : moteur déjà ouvert (rechargement à chaud), pour retrouver
      * favoris et évitements.
      */

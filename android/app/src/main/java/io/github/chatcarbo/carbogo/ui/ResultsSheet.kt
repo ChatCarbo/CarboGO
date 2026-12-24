@@ -26,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,23 +58,19 @@ import io.github.chatcarbo.carbogo.soberExtras
 import io.github.chatcarbo.carbogo.walkMinutes
 import kotlin.math.roundToInt
 
-/** Durée (min) à partir de laquelle un trajet en train fait proposer les TGV. */
-private const val TGV_OFFER_MIN = 90
-
 /** Aucun trajet : on dit pourquoi, et on propose le premier possible. */
 @Composable
 private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
     val next = s.nextTrip
-    val trains = s.regions.any { it.id == "fr-trains" && it.on }
+    val trains = s.lines.values.any { it.mode == io.github.chatcarbo.carbogo.MODE_TGV }
     Hint(
         when {
             s.arriveBy -> "Aucun trajet n'arrive à temps."
             next != null || s.searchingNext -> "Plus aucun trajet à cette heure."
             else -> "Aucun trajet trouvé à cette heure, ni les jours suivants."
-        } + if (trains) " CarboGO cherche avec les TER, les Transilien et les cars, ${if (s.tgv) "TGV compris" else "sans les TGV"}." else "",
+        } + if (trains) " CarboGO cherche avec les trains, TGV compris, et les cars." else "",
         Modifier.padding(top = 12.dp),
     )
-    if (s.tgvLeftOut) TgvOffer(vm)
     when {
         s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
         next != null -> {
@@ -89,15 +84,6 @@ private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
             Button(onClick = { vm.showNextTrip() }, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Text("Voir ce trajet") }
         }
     }
-}
-
-/** Refaire la recherche avec les TGV et OUIGO, écartés par défaut. */
-@Composable
-private fun TgvOffer(vm: PlannerViewModel) {
-    OutlinedButton(onClick = vm::searchWithTgv, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
-        Text("Chercher aussi en TGV et OUIGO", color = Navy)
-    }
-    Hint("Billet à part, réservation obligatoire.")
 }
 
 /** En-tête des résultats : trajet, heure et onglets. Il défile avec la liste (INS-09). */
@@ -283,9 +269,6 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 note = s.detours[i],
             ) { vm.select(i) }
         }
-        // Long trajet en train : un TGV irait peut-être plus vite.
-        val longTrain = s.plans.any { p -> duration(p) >= TGV_OFFER_MIN && p.legs.any { l -> l.line?.let { s.lines[it]?.mode } in setOf(6u, 7u) } }
-        if (shown != SortMode.ECOLO && s.tgvLeftOut && longTrain) item(key = "tgv") { Column { TgvOffer(vm) } }
     }
 }
 
@@ -456,8 +439,10 @@ private fun PlanCard(
                 )
             }
             PlanBar(plan, lines)
-            if (plan.legs.any { l -> l.line?.let { lines[it]?.reservation } == true }) {
+            if (s.needsBooking(plan)) {
                 Text("Réservation obligatoire", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8A4B00))
+            } else if (s.plans.any(s::needsBooking)) {
+                Text("Sans réservation", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Co2Green)
             }
             firstRide?.let { legLive(it, s, vm.station(it.direction)?.name) }?.match?.let { MatchStatus(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {

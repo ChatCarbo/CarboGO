@@ -66,13 +66,12 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - name: NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
-      - name: Paquets embarqués (Île-de-France et trains)
-        # Les autres régions se téléchargent depuis les réglages (paquets.yml les publie).
+      - name: Paquets embarqués (Île-de-France et cinq régions)
         run: |
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
-          cargo run --release -p carbogo-builder -- packs --only fr-idfm,fr-trains --out out $opt
+          cargo run --release -p carbogo-builder -- packs --out out $opt
           while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
       - name: Garder les paquets pour l'essai du premier lancement
         if: github.event_name == 'pull_request'

@@ -31,6 +31,9 @@ const val MODE_TGV: UInt = 9u
 private const val SERVICE_START = 240
 private const val NEXT_TRIP_DAYS = 3
 
+/** Trajets sans réservation ajoutés quand tous les autres en demandent une. */
+private const val FREE_MAX = 3
+
 /** Recherche d'un trajet : départ, arrivée, heure, calcul, et les modes sans transport (marche, vélo, Vélib). */
 internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val velib = VelibClient(app)
@@ -242,10 +245,16 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         to = to,
         epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
-        avoidModes = (s.avoidModes + if (s.tgv) emptySet() else setOf(MODE_TGV)).toList(),
+        avoidModes = s.avoidModes.toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
     )
+
+    /** La même recherche sans les lignes à réservation obligatoire, sauf celles de [keep]. */
+    fun withoutBooking(req: PlanRequest, s: PlannerState, keep: Set<UInt> = emptySet()): PlanRequest {
+        val booked = s.lines.values.filter { it.reservation && it.idx !in keep }.map { it.idx }
+        return req.copy(avoidLines = (req.avoidLines + booked).distinct())
+    }
 
     /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
     private fun closedNow(dayOffset: Int = state.value.dayOffset): Set<UInt> =
@@ -273,7 +282,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val tiles = tiles(from, to, minutes, s.arriveBy)
                 state.update { it.copy(tiles = tiles) }
                 refreshVelib()
-                val plans = withContext(Dispatchers.Default) {
+                var plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
                 state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, searchingNext = plans.isEmpty(), detours = emptyMap(), live = emptyMap(), liveError = null) }
@@ -281,6 +290,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     val next = nextTrip(c, from, to, s)
                     state.update { it.copy(nextTrip = next, searchingNext = false) }
                 }
+                plans = addFree(c, from, to, minutes, s, plans)
                 live.touch()
                 addSober(c, from, to, minutes, s, plans)
                 live.addDetours(c, from, to, minutes, s, plans)
@@ -320,6 +330,22 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return NextTrip(day + depart / 1440, depart % 1440, day + arrive / 1440, arrive % 1440)
         }
         return null
+    }
+
+    /**
+     * Un TGV est souvent si rapide que les TER disparaissent de la liste : si tous les trajets
+     * demandent une réservation, on ajoute à la suite les meilleurs qui n'en demandent pas.
+     */
+    private suspend fun addFree(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>): List<PlanInfo> {
+        if (plans.isEmpty() || !plans.all(s::needsBooking)) return plans
+        val req = withoutBooking(request(from, to, minutes, s), s)
+        val found = runCatching {
+            withContext(Dispatchers.Default) { if (s.arriveBy) c.suggestArriveBy(req) else c.suggest(req) }
+        }.getOrNull().orEmpty().take(FREE_MAX)
+        if (found.isEmpty()) return plans
+        val all = plans + found
+        state.update { st -> if (st.plans !== plans) st else st.copy(plans = all) }
+        return all
     }
 
     /**

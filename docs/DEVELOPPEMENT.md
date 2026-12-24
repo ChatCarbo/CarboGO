@@ -76,11 +76,10 @@ Une fois la V2 dans `main`, ce workflow les publie chaque lundi à 4 h 30 UTC su
 - **Données** (`donnees.yml`, release `donnees-v2`) doit continuer : les téléphones restés en
   1.0.x ne lisent que ce format.
 - Avant de publier la première version de la V2 : lancer **Paquets V2** depuis `main` avec
-  « Publier », sinon l'app ne trouve pas les régions à télécharger.
+  « Publier », sinon l'app ne trouve pas d'horaires à télécharger.
 
-La version signée embarque `fr-idfm` et `fr-trains` ; les autres régions se téléchargent depuis les
-réglages. L'APK d'essai de la V2 (workflow **Android**) les embarque toutes. L'app fusionne sur le téléphone l'Île-de-France et les régions
-choisies (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
+L'app embarque tous les paquets (sauf la version F-Droid, qui les télécharge au premier lancement)
+et les fusionne toujours sur le téléphone, sans choix de région (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
 
 ```sh
 cargo run --release -p carbogo-core --example fusion -- fusion \

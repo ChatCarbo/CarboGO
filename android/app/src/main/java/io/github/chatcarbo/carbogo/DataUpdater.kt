@@ -12,8 +12,8 @@ import java.security.MessageDigest
  * Récupère les paquets horaires publiés chaque semaine sur la GitHub Release
  * « donnees-v<format> » du dépôt.
  *
- * Seul le manifeste (quelques ko) est lu à chaque vérification ; seuls les paquets de
- * l'Île-de-France et des régions choisies sont téléchargés, s'ils sont plus récents,
+ * Seul le manifeste (quelques ko) est lu à chaque vérification ; seuls les paquets
+ * plus récents que ceux du téléphone sont téléchargés, l'Île-de-France d'abord,
  * vérifiés par leur empreinte SHA-256, puis rangés dans files/packs. [CarboData.open]
  * les installe ensuite.
  * Aucune donnée personnelle n'est envoyée : de simples téléchargements de fichiers.
@@ -44,9 +44,8 @@ class DataUpdater(private val context: Context) {
         } catch (e: Exception) {
             return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucun paquet publié" else "hors ligne")
         }
-        CarboData.saveCatalog(context, remote)
         val here = CarboData.available(context)
-        val missing = CarboData.wantedIds(context).mapNotNull(remote::pack)
+        val missing = remote.packs.sortedByDescending { it.required }
             .filter { p -> p.newerThan(here.firstOrNull { it.id == p.id }) }
         if (missing.isEmpty()) return upToDate()
         if (!allowMetered && metered()) return Outcome.WaitingWifi(missing.sumOf { it.downloadSize })
