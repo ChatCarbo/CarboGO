@@ -1,20 +1,26 @@
-# Carte hors ligne de l'Île-de-France (option de l'app) : construite le premier
-# lundi de chaque mois à partir d'OpenStreetMap et publiée sur la release
-# « carte-v1 ». L'app la télécharge seulement si l'utilisateur l'active.
+# Cartes hors ligne, construites le premier lundi de chaque mois à partir d'OpenStreetMap :
+# « idf » pour les versions 1.0.0 à 1.0.2 (release « carte-v1 »), « auto » ensuite (« carte-auto-v1 »),
+# dont l'app prend seulement les morceaux autour de l'utilisateur et de ses trajets.
 name: Carte
 on:
   schedule:
     - cron: '0 4 1-7 * 1'   # premier lundi du mois, 4 h UTC
   workflow_dispatch:
     inputs:
+      cartes:
+        description: "Cartes à construire"
+        type: choice
+        options: [toutes, auto, idf]
+        default: toutes
       publish:
-        description: "Publier la carte pour les téléphones"
+        description: "Publier pour les téléphones"
         type: boolean
         default: true
   pull_request:
     paths:
       - ".github/workflows/carte.yml"
       - ".github/scripts/construire-carte.sh"
+      - ".github/scripts/decouper-carte.py"
       - ".github/scripts/publier-carte.sh"
 
 concurrency:
@@ -26,6 +32,11 @@ permissions:
 
 jobs:
   carte:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(inputs.cartes == 'idf' && '["idf"]' || inputs.cartes == 'auto' && '["auto"]' || '["idf","auto"]') }}
+    name: carte ${{ matrix.id }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,12 +44,23 @@ jobs:
         with: { distribution: temurin, java-version: '25' }
       - name: Outils OpenStreetMap
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool sqlite3 zstd
+      - name: Découpage de la carte automatique
+        if: matrix.id == 'auto'
+        run: pip install pmtiles==3.8.2 zstandard==0.26.0
       - name: Construire la carte
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/construire-carte.sh carte
+        run: bash .github/scripts/construire-carte.sh carte ${{ matrix.id }}
+      - name: Garder la carte quelques jours pour vérification
+        if: github.event_name == 'pull_request' && matrix.id != 'idf'
+        uses: actions/upload-artifact@v4
+        with:
+          name: carte-${{ matrix.id }}
+          path: carte
+          compression-level: 0
+          retention-days: 3
       - name: Publier pour les téléphones
         if: github.event_name == 'schedule' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/publier-carte.sh carte
+        run: bash .github/scripts/publier-carte.sh carte ${{ matrix.id }}

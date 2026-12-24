@@ -37,6 +37,21 @@ services Google.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
 
+## Carte plus légère
+
+À partir de la version qui suivra la 1.0.2, la carte hors ligne de l'Île-de-France passe de 276 à
+198 Mo à télécharger (28 % de moins), pour le même territoire.
+
+| | Avant | Maintenant |
+|---|---|---|
+| Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://github.com/maplibre/maplibre-tile-spec) (MapLibre Tile) |
+| Compression du téléchargement | gzip, tuile par tuile | Zstandard (niveau 19), par morceau de carte |
+| Lecture sur le téléphone | gzip | gzip : MapLibre lit les tuiles directement |
+
+<sub>Chaque morceau est décompressé une seule fois, à son arrivée : la compression forte ne ralentit pas
+l'affichage. Mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en langues étrangères,
+absents de la carte affichée, sont retirés.</sub>
+
 ## Comparatif
 
 | | CarboGO | Île-de-France Mobilités | Bonjour RATP | Citymapper | Google Maps |

@@ -15,6 +15,7 @@
         <exclude domain="file" path="carte/" />
         <exclude domain="file" path="carte-maj/" />
         <exclude domain="file" path="carte-ancienne/" />
+        <exclude domain="file" path="carte-auto/" />
         <exclude domain="file" path="trafic.json" />
         <exclude domain="file" path="trafic.etag" />
     </cloud-backup>
@@ -28,6 +29,7 @@
         <exclude domain="file" path="carte/" />
         <exclude domain="file" path="carte-maj/" />
         <exclude domain="file" path="carte-ancienne/" />
+        <exclude domain="file" path="carte-auto/" />
         <exclude domain="file" path="trafic.json" />
         <exclude domain="file" path="trafic.etag" />
     </device-transfer>

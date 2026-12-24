@@ -410,13 +410,17 @@ précédent n'est pas publié.
 ## Carte
 
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
-- **Hors ligne** (option, Réglages → Carte hors ligne) : la routine **Carte** (premier
-  lundi du mois) construit avec Planetiler, à partir des extraits OpenStreetMap Geofabrik
-  de l'Île-de-France et des régions voisines, des tuiles PMTiles au schéma OpenMapTiles,
-  avec le style Liberty, ses polices et ses pictogrammes en fichiers locaux (release
-  `carte-v1`). L'app annonce la taille, télécharge, vérifie l'empreinte, puis vérifie la
-  mise à jour chaque semaine (Wi-Fi sauf réseau mobile autorisé). Elle couvre toutes les
-  gares desservies, plus environ 5 km. Désactiver l'option supprime la carte.
+- **Hors ligne** (option, Réglages → Carte hors ligne) : la carte de l'Île-de-France et des
+  gares desservies au-delà, plus environ 5 km. La routine **Carte** (premier lundi du mois)
+  construit avec Planetiler, à partir d'OpenStreetMap, des tuiles au schéma OpenMapTiles et au
+  format MLT, avec le style Liberty, ses polices et ses pictogrammes. Elle les découpe en
+  morceaux compressés en Zstandard (niveau 19) sur la release `carte-auto-v1`, commune avec la
+  V2. L'app télécharge tous les morceaux de la zone (198 Mo le 24/12/2026, contre 276 Mo avant),
+  vérifie chaque empreinte, décompresse une fois et range les tuiles en gzip dans une base
+  MBTiles que MapLibre lit directement. Un téléchargement interrompu reprend où il en était.
+  La mise à jour, vérifiée chaque semaine (Wi-Fi sauf réseau mobile autorisé), ne reprend que ce
+  qui a changé. Désactiver l'option supprime la carte.
+  La release `carte-v1` reste en ligne et à jour pour les versions 1.0.0 à 1.0.2.
 - Tracés, gares et trajet sont dessinés par l'app depuis `network.sqlite`.
 
 ## Relais temps réel
@@ -484,7 +488,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `version.yml` | APK signés en brouillon de release et AAB signé pour Google Play, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
-| `carte.yml` | carte hors ligne chaque mois (release `carte-v1`) |
+| `carte.yml` | carte hors ligne chaque mois (releases `carte-auto-v1`, et `carte-v1` pour les versions 1.0.0 à 1.0.2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
 La release signée (clé hors du dépôt) et la publication F-Droid sont à l'étape 10 ; le
