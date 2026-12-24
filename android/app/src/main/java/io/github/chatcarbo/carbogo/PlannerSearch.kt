@@ -16,6 +16,7 @@ import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.PlanRequest
 import io.github.chatcarbo.carbogo.core.StationInfo
+import io.github.chatcarbo.carbogo.core.namesStop
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -88,11 +89,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val others = if (text.trim().length < 3) emptyList() else withContext(Dispatchers.Default) {
                 regions.search(text).filter { r -> hits.none { distanceM(GeoPoint(it.lat, it.lon), GeoPoint(r.lat, r.lon)) < 150 } }
             }
-            state.update { it.copy(suggestions = hits, regionStops = others, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
+            // « Nation » désigne la station de Paris avant les « Route Nationale » du réseau installé.
+            val othersFirst = others.any { namesStop(text, it.name, it.city) } && hits.none { namesStop(text, it.name, it.city) }
+            state.update { it.copy(suggestions = hits, regionStops = others, regionStopsFirst = othersFirst, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
             // Adresses : seulement après une courte pause de frappe, pour limiter les requêtes.
             if (text.trim().length >= 4) {
                 kotlinx.coroutines.delay(400)
-                val found = withContext(Dispatchers.IO) { Geocoder.search(text) }
+                val found = withContext(Dispatchers.IO) { Geocoder.search(text, regions.aroundParis) }
                 state.update { it.copy(addresses = found) }
             }
         }
@@ -102,7 +105,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /** Arrêt d'une région pas encore installée : un simple lieu, qui devient une gare une fois la région ajoutée. */
     fun chooseRegionStop(s: RegionStop) {
-        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.label, s.network, s.lat, s.lon, s.area)))
+        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.label, s.network.ifBlank { s.region }, s.lat, s.lon, s.area)))
         regions.onTrip(listOf(GeoPoint(s.lat, s.lon)))
     }
 

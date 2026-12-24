@@ -14,8 +14,8 @@ import java.time.LocalDate
  * « donnees-v<format> » du dépôt.
  *
  * À chaque vérification, l'app lit le manifeste (quelques ko) et la liste des arrêts des
- * régions, puis télécharge les paquets plus récents que ceux du téléphone : l'Île-de-France
- * d'abord, les trains, et les seules régions déjà utiles ([Prefs.regions]). Ils sont
+ * régions, puis télécharge les paquets plus récents que ceux du téléphone : les trains
+ * d'abord, puis les seules régions déjà utiles ([Prefs.regions]). Ils sont
  * vérifiés par leur empreinte SHA-256, puis rangés dans files/packs. [CarboData.open]
  * les installe ensuite.
  * Aucune donnée personnelle n'est envoyée : de simples téléchargements de fichiers.
@@ -62,7 +62,7 @@ class DataUpdater(private val context: Context) {
             for (f in CarboData.missingStops(context, remote)) CarboData.storeStops(context, f, fetchFile(f, newTmpDir()))
             CarboData.storeCatalogue(context, remote)
             val here = CarboData.available(context)
-            val missing = remote.packs.sortedByDescending { it.required }
+            val missing = remote.packs.sortedBy { it.onDemand }
                 .filter { p -> wanted(p) && p.newerThan(here.firstOrNull { it.id == p.id }) }
             if (missing.isEmpty()) return upToDate()
             if (!allowMetered && metered()) return Outcome.WaitingWifi(missing.sumOf { it.downloadSize })

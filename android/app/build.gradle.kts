@@ -191,7 +191,8 @@ val copyData = tasks.register<Sync>("copyData") {
         val packs = (groovy.json.JsonSlurper().parse(manifest) as Map<*, *>)["packs"] as List<*>
         packs.flatMap { p ->
             val files = (p as Map<*, *>)["files"] as Map<*, *>
-            val keep = if (all || "stops" !in files) files.values else listOf(files["stops"])
+            // L'Île-de-France a sa liste à part (PackEntry::stops) et reste embarquée en entier.
+            val keep = if (all || "stops" !in files) files.values + listOfNotNull(p["stops"]) else listOf(files["stops"])
             keep.map { (it as Map<*, *>)["compressed_name"] as String }
         }
     } else {

@@ -19,7 +19,8 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 # Assets en ligne, un nom par ligne ; vide si la release n'existe pas encore.
 assets() { gh release view "$1" --json assets -q '.assets[].name'; }
 
-files() { jq -r '.packs[].files[].compressed_name' "$@"; }
+# Horaires de chaque paquet, et listes d'arrêts (celle de l'Île-de-France est à part).
+files() { jq -r '.packs[] | (.files[], .stops // empty) | .compressed_name' "$@"; }
 
 precedent() {
   local fmt tag list

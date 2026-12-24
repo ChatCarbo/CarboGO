@@ -136,6 +136,7 @@ class CapturesTest {
         seedLedger(app)
         val t0 = System.currentTimeMillis()
         try {
+            Prefs(app).regions = setOf(CarboData.IDFM)
             CarboData.open(app)?.close()
             println("CAPTURES open ok en ${System.currentTimeMillis() - t0} ms")
         } catch (e: Throwable) {

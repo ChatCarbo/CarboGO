@@ -63,6 +63,10 @@ pub struct PackEntry {
     pub valid_from: NaiveDate,
     pub valid_until: NaiveDate,
     pub files: PackFiles,
+    /// Arrêts du paquet `required`. À part des autres : l'app V2 prend pour une région à
+    /// ajouter tout paquet qui a `files.stops`, et ne mettrait plus celui-ci à jour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stops: Option<FileInfo>,
     /// Taille à télécharger (fichiers compressés).
     pub size_bytes: u64,
     pub attribution: Vec<String>,
@@ -72,8 +76,8 @@ pub struct PackEntry {
 pub struct PackFiles {
     pub network: FileInfo,
     pub timetable: FileInfo,
-    /// Liste des arrêts d'une région installée au besoin ; absente d'un paquet que l'app
-    /// installe toujours.
+    /// Liste des arrêts d'une région installée au besoin ; absente du socle, et rangée dans
+    /// `PackEntry::stops` pour le paquet `required`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stops: Option<FileInfo>,
 }
@@ -152,7 +156,7 @@ pub fn run(opts: &PackOptions) -> Result<Outcome> {
                         entries.push(entry);
                         line
                     }
-                    None if failed && pack.required => {
+                    None if failed && (pack.required || pack.always) => {
                         write_alerts(&opts.out, &alerts)?;
                         bail!(
                             "{} est indispensable et n'a ni nouvelle version ni version précédente valable : {}",
@@ -466,18 +470,22 @@ fn build_pack(
     Ok((entry, text))
 }
 
+/// Ajouté au nombre de lignes d'une gare qui n'a pas que des bus et des autocars.
+const RAIL_BONUS: u32 = 1000;
+
 /// Arrêts d'une région, tels que les lit `carbogo_core::StopIndex` : une ligne par gare.
-/// Ceux d'Île-de-France sont laissés de côté : son paquet y suffit, et un trajet francilien
-/// ne doit pas faire installer la région voisine dont un car y a son terminus.
-fn write_stops(network: &Path, to: &Path) -> Result<()> {
+/// Un arrêt francilien n'est cité que par le paquet d'Île-de-France (`idfm`), qui y suffit :
+/// un trajet francilien ne doit pas faire installer la région voisine dont un car y a son
+/// terminus, ni une gare de Picardie faire installer l'Île-de-France.
+fn write_stops(network: &Path, idfm: bool, to: &Path) -> Result<()> {
     let db = rusqlite::Connection::open(network)?;
     let mut q = db.prepare(
         "SELECT stop_id, lat, lon, COUNT(line_idx), name,
                 (SELECT network FROM station_lines l JOIN lines USING (line_idx)
                  WHERE l.station_idx = s.station_idx
                  GROUP BY network ORDER BY COUNT(*) DESC, network LIMIT 1),
-                city
-         FROM stations s JOIN station_lines USING (station_idx)
+                city, MAX(mode NOT IN (4, 8))
+         FROM stations s JOIN station_lines USING (station_idx) JOIN lines USING (line_idx)
          GROUP BY s.station_idx ORDER BY stop_id",
     )?;
     let mut rows = q.query([])?;
@@ -485,10 +493,12 @@ fn write_stops(network: &Path, to: &Path) -> Result<()> {
     while let Some(r) = rows.next()? {
         let (id, name): (String, String) = (r.get(0)?, r.get(4)?);
         let (lat, lon): (f64, f64) = (r.get(1)?, r.get(2)?);
-        if zones::in_ile_de_france(lat, lon) {
+        if zones::in_ile_de_france(lat, lon) != idfm {
             continue;
         }
-        let lines: u32 = r.get(3)?;
+        // Ce nombre ne sert qu'à classer les recherches : à nom égal, une gare ferrée ou une
+        // station de métro passe devant un arrêt de bus (« Nation » est d'abord à Paris).
+        let lines: u32 = r.get::<_, u32>(3)? + if r.get(7)? { RAIL_BONUS } else { 0 };
         let (network, city): (String, String) = (r.get(5)?, r.get(6)?);
         let line = |s: String| s.split_whitespace().collect::<Vec<_>>().join(" ");
         let (network, name) = (line(network), line(name));
@@ -541,7 +551,7 @@ fn finish_pack(
         false => None,
         true => {
             let to = tmp.join(format!("stops-{suffix}.tsv"));
-            write_stops(&tmp.join(&names[0]), &to)?;
+            write_stops(&tmp.join(&names[0]), pack.is_idfm(), &to)?;
             Some(crate::compress(&to, opts.zstd_level)?)
         }
     };
@@ -553,6 +563,11 @@ fn finish_pack(
         std::fs::rename(tmp.join(&f.name), opts.out.join(&f.name))?;
         f.compressed_name = published;
     }
+    let (own, stops) = if pack.required {
+        (stops, None)
+    } else {
+        (None, stops)
+    };
     Ok(PackEntry {
         id: pack.id.clone(),
         name: pack.name.clone(),
@@ -568,6 +583,7 @@ fn finish_pack(
             timetable,
             stops,
         },
+        stops: own,
         size_bytes,
         attribution: attribution.to_vec(),
     })

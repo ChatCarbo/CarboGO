@@ -25,7 +25,7 @@ Google.
 
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
   Vélib.
-- **Cinq régions voisines** : les trains sont toujours là ; les bus et les cars d'une région s'ajoutent tout seuls dès qu'un trajet, un favori ou la position y mène.
+- **Île-de-France et cinq régions voisines** : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
   coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à

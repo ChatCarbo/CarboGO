@@ -364,7 +364,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     }
                     CrowdRow(leg, vm)
                     line?.let { LineAlerts(it, s) }
-                    if (to != null && !to.navigo) NavigoBadge()
+                    if (s.navigoKnown && to != null && !to.navigo) NavigoBadge()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         line?.let { l -> StepButton(if (isTer(l) || l.mode == MODE_TGV) "Éviter cette ligne" else "Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
                     }

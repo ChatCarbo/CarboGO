@@ -19,11 +19,12 @@ pub struct Pack {
     /// Identifiant stable, « fr-cvl ». La partie après « fr- » nomme les fichiers.
     pub id: String,
     pub name: String,
-    /// Paquet socle : sans lui, rien n'est publié.
+    /// Sans ce paquet, rien n'est publié. C'est aussi le socle de l'app V2, qui l'installe
+    /// toujours ; depuis la V2.5, l'app ne regarde plus ce champ.
     #[serde(default)]
     pub required: bool,
-    /// Toujours sur le téléphone, comme le socle. Les autres paquets sont des régions,
-    /// installées au premier besoin grâce à leur liste d'arrêts.
+    /// Socle de l'app : toujours sur le téléphone. Les autres paquets, Île-de-France
+    /// comprise, sont des régions installées au premier besoin grâce à leur liste d'arrêts.
     #[serde(default)]
     pub always: bool,
     #[serde(default)]
@@ -95,7 +96,12 @@ pub struct Feed {
 impl Pack {
     /// Région que l'app n'installe qu'au premier besoin.
     pub fn on_demand(&self) -> bool {
-        !self.required && !self.always
+        !self.always
+    }
+
+    /// Le paquet d'Île-de-France, qui fait foi pour les arrêts franciliens.
+    pub fn is_idfm(&self) -> bool {
+        self.feeds.iter().any(|f| f.source == SourceKind::Idfm)
     }
 
     /// Suffixe des fichiers : « fr-cvl » donne « network-cvl.sqlite ».
@@ -203,6 +209,11 @@ mod tests {
             assert!(ids.contains(&id), "{id}");
         }
         assert!(r.packs.iter().any(|p| p.required));
+        // L'app V2.5 a un seul socle, les trains (CarboData.BASE).
+        let base: Vec<&str> = (r.packs.iter().filter(|p| p.always))
+            .map(|p| p.id.as_str())
+            .collect();
+        assert_eq!(base, ["fr-trains"]);
     }
 
     #[test]

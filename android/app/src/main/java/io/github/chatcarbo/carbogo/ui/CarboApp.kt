@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -157,8 +158,9 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         s.noData -> Splash {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(
-                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires d'Île-de-France et " +
-                    "des cinq régions voisines (environ 16 Mo). Ils seront ensuite mis à jour chaque semaine.",
+                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires des trains " +
+                    "(environ 1 Mo). Ceux de votre région (11 Mo en Île-de-France, 2 à 4 Mo ailleurs) s'ajouteront " +
+                    "dès qu'un trajet ou votre position y mène. Tout est ensuite mis à jour chaque semaine.",
                 fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(16.dp))
@@ -628,27 +630,15 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel) {
                 if (s.suggestions.isEmpty()) {
                     items(s.places) { p -> PlaceRow(p, vm) }
                 }
+                if (s.regionStopsFirst) {
+                    regionStops(s, vm)
+                    if (s.suggestions.isNotEmpty()) item { Hint("Autres arrêts", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+                }
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->
-                    SuggestionRow(st, s.lines, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
+                    SuggestionRow(st, s.lines, s.navigoKnown, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
                     HorizontalDivider(color = Mist)
                 }
-                if (s.regionStops.isNotEmpty()) {
-                    item { Hint("Dans les régions voisines (horaires ajoutés si vous choisissez)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
-                    items(s.regionStops, key = { it.area }) { r ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.LocationOn, null, tint = Muted)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(r.label, fontWeight = FontWeight.SemiBold, color = Ink)
-                                Hint("Réseau ${r.network} · ${r.region}")
-                            }
-                        }
-                        HorizontalDivider(color = Mist)
-                    }
-                }
+                if (!s.regionStopsFirst) regionStops(s, vm)
                 if (s.addresses.isNotEmpty()) {
                     item { Hint("Adresses", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     items(s.addresses) { a ->
@@ -714,6 +704,26 @@ private fun EndpointField(label: String, text: String, chosenName: String?, focu
     }
 }
 
+/** Arrêts des régions pas encore installées, qui s'ajoutent quand on les choisit. */
+private fun LazyListScope.regionStops(s: PlannerState, vm: PlannerViewModel) {
+    if (s.regionStops.isEmpty()) return
+    item { Hint("Dans d'autres régions (horaires ajoutés si vous choisissez)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+    items(s.regionStops, key = { it.area }) { r ->
+        Row(
+            Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.LocationOn, null, tint = Muted)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(r.label, fontWeight = FontWeight.SemiBold, color = Ink)
+                Hint(if (r.network.isBlank()) r.region else "Réseau ${r.network} · ${r.region}")
+            }
+        }
+        HorizontalDivider(color = Mist)
+    }
+}
+
 @Composable
 private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
     Row(
@@ -732,7 +742,7 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
 }
 
 @Composable
-fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean, onStar: (() -> Unit)?, onClick: () -> Unit) {
+fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, starred: Boolean, onStar: (() -> Unit)?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.LocationOn, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
@@ -742,7 +752,7 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean,
                 badgeLines(st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }).take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
                 if (bus > 0) Hint("+ $bus bus")
-                if (!st.navigo) NavigoBadge()
+                if (navigo && !st.navigo) NavigoBadge()
             }
         }
         if (onStar != null) {

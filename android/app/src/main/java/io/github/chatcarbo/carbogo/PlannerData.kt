@@ -45,10 +45,11 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     noData = false,
                     lines = lines,
                     dataVersion = version,
-                    navigoKnown = c.navigoKnown(),
+                    // Sans l'Île-de-France, le forfait Navigo ne concerne aucun trajet.
+                    navigoKnown = c.navigoKnown() && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
                     crowdPeriod = c.crowdPeriod(),
-                    dataStart = manifest?.base?.firstDay,
-                    dataLast = manifest?.base?.lastDay,
+                    dataStart = manifest?.calendar?.firstDay,
+                    dataLast = manifest?.calendar?.lastDay,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
@@ -110,7 +111,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             state.update { it.copy(dataBusy = true, dataNote = null) }
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true) }
             val ready = outcome is DataUpdater.Outcome.Ready
-            // L'Île-de-France vient en premier : si une région a manqué, l'app sert déjà, et le
+            // Les trains viennent en premier : si une région a manqué, l'app sert déjà, et le
             // reste se télécharge au lancement suivant (la vérification n'est pas notée faite).
             if (ready || withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) {
                 if (ready) prefs.dataCheckedAt = System.currentTimeMillis()

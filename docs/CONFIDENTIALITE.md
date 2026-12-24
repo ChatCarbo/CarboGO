@@ -30,11 +30,11 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
 | Fond de carte en ligne, hors des secteurs gardés sur le téléphone | OpenFreeMap | zone de carte affichée |
 | Vélib | Vélib Métropole | aucune donnée sur vous |
-| Horaires d'Île-de-France et des trains | GitHub | aucune donnée sur vous |
-| Horaires d'une région voisine | GitHub | nom de la région téléchargée |
+| Horaires des trains | GitHub | aucune donnée sur vous |
+| Horaires d'une région, Île-de-France comprise | GitHub | nom de la région téléchargée |
 | Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
 
-Les horaires d'une région voisine se téléchargent tout seuls dès qu'un trajet, un favori ou votre
+Les horaires d'une région se téléchargent tout seuls dès qu'un trajet, un favori ou votre
 position y mène, puis chaque semaine. Par ces horaires, GitHub voit donc, avec votre adresse IP, quelle région vous
 intéresse, et rien de plus précis : ni la ville, ni le trajet, ni la position. C'est le téléphone qui
 reconnaît la région, avec une liste d'arrêts qu'il a déjà.

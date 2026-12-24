@@ -24,6 +24,14 @@ pub struct RegionStop {
     pub lon: f64,
 }
 
+/// La saisie commence-t-elle par le nom de cet arrêt ou par sa ville, ou l'inverse ? « Nation »
+/// désigne mieux la station Nation que « Route Nationale », même si sa région reste à ajouter.
+pub fn names_stop(query: &str, name: &str, city: &str) -> bool {
+    let q = Query::new(query);
+    !q.is_empty()
+        && (words(name).join(" ").starts_with(&q.joined) || q.starts_with_city(&words(city)))
+}
+
 /// Champs d'une gare : des positions dans les textes communs, pour rester léger
 /// (des dizaines de milliers de gares).
 struct Entry {
@@ -238,6 +246,15 @@ mod tests {
         assert!(i.near(f64::NAN, 2.0, 2000.0).is_empty());
         assert_eq!(i.packs_of(&["b:1".into(), "z".into()]), ["fr-nor"]);
         assert_eq!(i.near(48.9, 1.3, 100_000.0), ["fr-cvl", "fr-nor"]);
+    }
+
+    #[test]
+    fn saisie_qui_nomme_un_arret() {
+        assert!(names_stop("nation", "Nation", "Paris"));
+        assert!(names_stop("Natio", "Nation", "Paris"));
+        assert!(!names_stop("Nation", "Bébing Route Nationale", "Imling"));
+        assert!(names_stop("Lille théâtre", "Théâtre des Arts", "Lille"));
+        assert!(!names_stop(" ", "Nation", "Paris"));
     }
 
     #[test]

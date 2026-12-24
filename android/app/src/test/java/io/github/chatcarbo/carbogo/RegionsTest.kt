@@ -81,15 +81,10 @@ class RegionsTest {
         }
         // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
-        // Au départ, l'Île-de-France et les trains seulement.
+        // Au départ, les trains seulement.
         val installed = { CarboData.installed(app)!!.packs.map { it.id }.toSet() }
-        assertEquals(setOf("fr-idfm", "fr-trains"), installed())
+        assertEquals(setOf("fr-trains"), installed())
         assertFalse(CarboData.hasUpdate(app))
-        val find = { name: String ->
-            vm.edit(Field.TO, name)
-            waitFor("recherche $name") { s().suggestions.isNotEmpty() }
-            s().suggestions.first()
-        }
 
         // Un jour de semaine ordinaire, de Chartres au métro.
         val today = LocalDate.now(PARIS)
@@ -100,11 +95,19 @@ class RegionsTest {
         val chartres = s().suggestions.first()
         assertEquals("Chartres", chartres.name)
         vm.choose(chartres)
-        vm.choose(find("Nation"))
+        vm.edit(Field.TO, "Nation")
+        waitFor("arrêts d'Île-de-France") { s().regionStops.any { it.name == "Nation" } }
+        // La station avant les « Route Nationale » des cars TER, et pas de forfait Navigo sans l'Île-de-France.
+        assertTrue(s().regionStopsFirst)
+        assertFalse(s().navigoKnown)
+        shot("2-ile-de-france")
+        vm.chooseRegionStop(s().regionStops.first { it.name == "Nation" && it.region == "Île-de-France" })
         vm.setWhen(offset, 8 * 60)
-        waitFor("itinéraires") { s().regions.isNotEmpty() && s().regionAdd == null && !s().searching && s().plans.isNotEmpty() }
-        // Chartres a fait venir le Centre-Val de Loire, et lui seul ; la recherche est restée.
-        assertEquals(listOf("Centre-Val de Loire"), s().regions)
+        waitFor("itinéraires") { s().regions.size == 2 && s().regionAdd == null && !s().searching && s().plans.isNotEmpty() }
+        // Chartres et Nation ont fait venir leurs deux régions, et elles seules ; la recherche est restée.
+        assertEquals(listOf("Centre-Val de Loire", "Île-de-France"), s().regions)
+        assertEquals("Nation", (s().to as Endpoint.At).station.name)
+        assertTrue(s().navigoKnown)
         assertEquals(setOf("fr-idfm", "fr-trains", "fr-cvl"), installed())
         assertEquals("Chartres", (s().from as Endpoint.At).station.name)
         assertEquals(offset, s().dayOffset)
@@ -121,6 +124,7 @@ class RegionsTest {
     fun `un arrêt et un favori d'une région pas encore là`() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         needRegions(app)
+        Prefs(app).regions = setOf(CarboData.IDFM)
         val vm = PlannerViewModel(app)
         val s = { vm.state.value }
         rule.setContent {
@@ -176,6 +180,7 @@ class RegionsTest {
             x.sendResponseHeaders(200, bytes.size.toLong())
             x.responseBody.use { it.write(bytes) }
         }
+        Prefs(app).regions = setOf(CarboData.IDFM)
         val before = DataUpdater.dataUrl
         // Port fermé : personne ne répond, comme sans réseau.
         DataUpdater.dataUrl = "http://127.0.0.1:1"
@@ -204,7 +209,7 @@ class RegionsTest {
             server.start()
             DataUpdater.dataUrl = "http://127.0.0.1:${server.address.port}"
             rule.onNodeWithText("Réessayer").performClick()
-            waitFor("région téléchargée") { s().regions == listOf("Centre-Val de Loire") && s().regionAdd == null }
+            waitFor("région téléchargée") { s().regions == listOf("Centre-Val de Loire", "Île-de-France") && s().regionAdd == null }
             waitFor("trajets recalculés") { !s().searching && s().plans.isNotEmpty() }
             assertEquals(Screen.RESULTS, s().screen)
             assertEquals("Chartres", (s().from as Endpoint.At).station.name)
@@ -230,7 +235,7 @@ class RegionsTest {
         // Vérification des horaires au lancement comprise.
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
         vm.addAllRegions()
-        waitFor("toutes les régions") { s().regions.size == 5 && s().regionAdd == null }
+        waitFor("toutes les régions") { s().regions.size == 6 && s().regionAdd == null }
         val networks = s().lines.values.map { it.network }.toSet()
         listOf("TER", "Rémi", "Oise", "Aisne", "Nomad", "Mobigo", "Fluo").forEach {
             assertTrue("réseau absent : $it", it in networks)

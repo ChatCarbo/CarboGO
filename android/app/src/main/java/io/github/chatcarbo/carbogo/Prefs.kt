@@ -94,6 +94,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("regions", null).orEmpty().toSet()
         set(v) = sp.edit().putStringSet("regions", v).apply()
 
+    /** Passage de la V1 ou de la V2 à la V2.5 fait ([CarboData.open]). */
+    var idfmChecked: Boolean
+        get() = sp.getBoolean("idfm_checked", false)
+        set(v) = sp.edit().putBoolean("idfm_checked", v).apply()
+
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }
         set(v) = putArray("places", v.map { JSONObject().put("label", it.label).put("station", it.station.toLong()) })

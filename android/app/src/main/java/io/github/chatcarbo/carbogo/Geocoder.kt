@@ -18,15 +18,15 @@ data class Address(
 /**
  * Recherche d'adresses avec le service de géocodage de la Géoplateforme
  * (IGN, Base Adresse Nationale) : gratuit, sans clé ni compte. Seul le texte
- * saisi est envoyé, avec un point de Paris pour favoriser l'Île-de-France.
+ * saisi est envoyé, avec un point de Paris pour favoriser l'Île-de-France quand elle sert.
  */
 object Geocoder {
     private const val ENDPOINT = "https://data.geopf.fr/geocodage/search"
 
     /** Appel bloquant : à lancer hors du fil principal. Liste vide en cas d'erreur. */
-    fun search(query: String, limit: Int = 5): List<Address> = try {
+    fun search(query: String, aroundParis: Boolean, limit: Int = 5): List<Address> = try {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val conn = URL("$ENDPOINT?q=$q&limit=$limit&lat=48.8566&lon=2.3522&index=address").openConnection() as HttpURLConnection
+        val conn = URL("$ENDPOINT?q=$q&limit=$limit${if (aroundParis) "&lat=48.8566&lon=2.3522" else ""}&index=address").openConnection() as HttpURLConnection
         conn.connectTimeout = 4000
         conn.readTimeout = 4000
         conn.setRequestProperty("User-Agent", "CarboGO")

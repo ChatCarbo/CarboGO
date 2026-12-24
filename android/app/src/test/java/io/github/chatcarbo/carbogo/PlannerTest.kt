@@ -51,7 +51,8 @@ class PlannerTest {
 
     @Before
     fun ouvrir() {
-        assumeTrue("paquets absents de out/", CarboData.available(app).any { it.required })
+        assumeTrue("paquets absents de out/", CarboData.available(app).any { it.id == CarboData.BASE })
+        Prefs(app).regions = setOf(CarboData.IDFM)
         vm = PlannerViewModel(app)
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }

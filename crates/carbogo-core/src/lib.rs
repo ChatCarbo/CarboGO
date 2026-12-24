@@ -18,7 +18,7 @@ pub use engine::{
     query_minutes, valid_point,
 };
 pub use network::{Line, Network, Station, area_number};
-pub use stops::{RegionStop, StopIndex};
+pub use stops::{RegionStop, StopIndex, names_stop};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

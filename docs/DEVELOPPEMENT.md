@@ -83,8 +83,11 @@ La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche 
 `communes.bin.zst` ; pour ajouter un département, le mettre dans `departements.json` puis refaire
 ce fichier avec [`examples/communes.rs`](../crates/carbogo-builder/examples/communes.rs).
 
-L'app embarque tous les paquets (sauf la version F-Droid, qui les télécharge au premier lancement)
-et les fusionne toujours sur le téléphone, sans choix de région (`carbogo-core/src/merge.rs`). Pour faire la même chose sur l'ordinateur :
+L'app part des seuls trains (`fr-trains`) et fusionne sur le téléphone les régions dont on a besoin,
+Île-de-France comprise (`carbogo-core/src/merge.rs`). L'Île-de-France, si elle est là, vient toujours en
+premier. Le manifeste publié sert aussi aux téléphones restés en V2 : `fr-idfm` y garde
+`required: true`, et sa liste d'arrêts est dans `stops`, pas dans `files.stops`. Pour faire la même
+fusion sur l'ordinateur :
 
 ```sh
 cargo run --release -p carbogo-core --example fusion -- fusion \

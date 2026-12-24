@@ -141,9 +141,9 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         "Horaires : dates inconnues"
     }
     Text(range, fontSize = 14.sp, color = Ink)
-    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 16 Mo). L'Île-de-France et les trains, TGV et OUIGO compris, sont toujours là.")
+    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (quelques Mo). Les trains, TGV et OUIGO compris, sont toujours là.")
     Hint(
-        "Les horaires d'une région voisine (2 à 4 Mo) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
+        "Les horaires d'une région (2 à 4 Mo, 11 Mo pour l'Île-de-France) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
             "GitHub, qui les héberge, voit alors quelle région est téléchargée, jamais votre position ni votre trajet." +
             if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
     )
@@ -256,7 +256,7 @@ private fun AboutTab(s: PlannerState) {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
     Text("CarboGO", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-    Hint("Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
+    Hint("Vos trajets en Île-de-France et dans les régions, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
     Button(onClick = { open(GITHUB_ISSUES) }, colors = ButtonDefaults.buttonColors(containerColor = Forest), modifier = Modifier.fillMaxWidth()) {
         Text("M'écrire / signaler un problème")
     }

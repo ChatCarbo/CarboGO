@@ -20,7 +20,7 @@ data class Measures(
 ) {
     fun text(regions: List<String>): String = listOfNotNull(
         "$phone, $ramMb Mo de mémoire",
-        "Horaires : Île-de-France, trains" + regions.joinToString("") { ", $it" },
+        "Horaires : trains" + regions.joinToString("") { ", $it" },
         "Mémoire en ce moment : $nowMb Mo",
         "Mémoire au plus haut depuis le lancement : $peakMb Mo",
         "Place des horaires sur le téléphone : $storageMb Mo",
