@@ -93,6 +93,13 @@ class OfflineMap(
         null
     }
 
+    /** Écrit à part puis renommé : jamais d'état à moitié écrit. */
+    private fun save(s: State) {
+        val tmp = File(stateFile.path + ".tmp")
+        tmp.writeText(s.toJson())
+        if (!tmp.renameTo(stateFile)) throw IOException("installation de la carte")
+    }
+
     /** La carte du téléphone, prête à afficher ; null si elle n'est pas installée. */
     fun view(): OfflineView? {
         val s = state() ?: return null
@@ -214,7 +221,7 @@ class OfflineMap(
         val checkedAt = if (failure == null) now else 0L
         val target = File(dir, file)
         if (!tmp.renameTo(target)) throw IOException("installation de la carte")
-        CarboData.writeText(stateFile, State(file, assets, manifest.version, checkedAt, cells).toJson())
+        save(State(file, assets, manifest.version, checkedAt, cells))
         // La base précédente peut être encore affichée : elle part à la mise à jour suivante.
         dir.listFiles().orEmpty().filter { it.name.startsWith("tuiles-") && it.name != file && it.name != old?.file }.forEach { it.delete() }
         dir.listFiles().orEmpty().filter { it.name.startsWith("habillage-") && it.name != assets && it.name != old?.assets }.forEach { it.deleteRecursively() }
@@ -311,7 +318,7 @@ class OfflineMap(
         val late = wanted.filter { c -> s.cells[c]?.let { now - it.seen > DAY_MS } ?: false }
         if (late.isEmpty()) return
         val cells = s.cells + late.associateWith { s.cells.getValue(it).copy(seen = now) }
-        CarboData.writeText(stateFile, State(s.file, s.assets, s.version, s.checkedAt, cells).toJson())
+        save(State(s.file, s.assets, s.version, s.checkedAt, cells))
     }
 
     // ---------------------------------------------------------------- fichiers publiés
