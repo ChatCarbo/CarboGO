@@ -44,6 +44,7 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
     private var stationCache = HashMap<UInt, StationInfo>()
 
     val data = DataPart(this)
+    val map = MapPart(this)
     val position = PositionPart(this)
     val search = SearchPart(this)
     val choices = ChoicesPart(this)
@@ -68,6 +69,7 @@ internal abstract class PlannerPart(private val ctx: PlannerContext) {
 
     // Lues au moment de l'appel : les parties se créent l'une après l'autre.
     protected val data get() = ctx.data
+    protected val map get() = ctx.map
     protected val position get() = ctx.position
     protected val search get() = ctx.search
     protected val choices get() = ctx.choices

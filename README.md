@@ -39,7 +39,8 @@ Google.
   cars Rémi et de plus de 70 réseaux urbains.
 - **À éviter** : lignes, modes et gares de son choix.
 - **Affluence estimée** et conseil de placement dans la rame.
-- **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
+- **Hors ligne** : horaires mis à jour chaque semaine, carte gardée toute seule autour de vous, de
+  vos favoris et de vos trajets.
 
 ## Comparatif
 
@@ -72,6 +73,22 @@ parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENT
 
 <sub>Calcul sans réseau, cinq régions comprises ; la médiane couvre aussi d'autres heures. Mesuré le
 23/12/2026 sur un ordinateur (Xeon 2,3 GHz, 4 cœurs), pas sur un téléphone.</sub>
+
+## Carte légère
+
+L'app télécharge seulement les morceaux de carte utiles, des carrés d'environ 6 km, au lieu d'une
+région entière.
+
+| | Avant | Maintenant |
+|---|---|---|
+| Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://github.com/maplibre/maplibre-tile-spec) (MapLibre Tile) |
+| Compression du téléchargement | gzip, tuile par tuile | Zstandard (niveau 19), par morceau de carte |
+| Lecture sur le téléphone | gzip | gzip : MapLibre lit les tuiles directement |
+| Tuiles de la Champagne-Ardenne | 86 Mo | 59 Mo (31 % de moins) |
+
+<sub>Chaque morceau est décompressé une seule fois, à son arrivée : la compression forte ne ralentit pas
+l'affichage. Même territoire, mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en
+langues étrangères, absents de la carte affichée, sont retirés.</sub>
 
 ## Avancement
 

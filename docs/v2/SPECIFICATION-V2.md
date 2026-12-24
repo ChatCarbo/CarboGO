@@ -159,7 +159,7 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 * **Régions** : aucun réglage, tout est installé. La liste à cocher des premiers essais a été retirée le 24/12/2026.
 * **Badge tarifaire** : adapter la logique du badge « Hors forfait Navigo » pour afficher le nom du réseau régional concerné (*Rémi*, *Nomad*, *Mobigo*, *Fluo*, *TER*).
 * **Calcul CO₂** : ajouter les facteurs ADEME manquants dans `network.sqlite`, notamment *Autocar interurbain thermique* et *TER* distinct du Transilien.
-* **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Les départements limitrophes sont publiés en **fichiers PMTiles séparés, un par région**, téléchargés seulement avec la région correspondante.
+* **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Depuis le 24/12/2026, plus de carte à choisir : l'app garde seule les morceaux autour de la position, des trajets et des favoris (release `carte-auto-v1`, voir la spécification, « Carte »).
 
 ---
 
@@ -170,6 +170,6 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 3. **`carbogo-builder`** (✅ écrit le 23/12/2026 pour `fr-idfm`, `fr-trains` et `fr-cvl` ; publication prête dans `paquets.yml`, active seulement une fois la V2 dans `main`) : `regions.toml`, téléchargement depuis l'archive transport.data.gouv.fr, classification TER / Intercités / Autocar, paquets `network-<id>.sqlite` et `timetable-<id>.bin`, job CI unique avec repli et alerte.
 4. **Jonctions et dédoublonnage** (✅ écrit le 23/12/2026) : jonctions automatiques, `junctions.toml` d'exceptions, retrait des TER IDFM en double. Tests Rust : Chartres → Paris-Montparnasse en un seul train, Beauvais → La Défense, Sens → Gare de Lyon.
 5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
-6. **Interface Android** (✅ première version le 23/12/2026) : nom du réseau et réservation sur chaque étape, facteurs CO₂. Cartes hors ligne par région à cocher dans les réglages. Depuis le 24/12/2026 : plus de choix, toutes les régions sont toujours installées. L'APK les embarque toutes, la version F-Droid les télécharge au premier lancement.
+6. **Interface Android** (✅ première version le 23/12/2026) : nom du réseau et réservation sur chaque étape, facteurs CO₂. Carte hors ligne automatique autour de la position et des trajets. Depuis le 24/12/2026 : plus de choix, toutes les régions sont toujours installées. L'APK les embarque toutes, la version F-Droid les télécharge au premier lancement.
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` dans le premier APK de test, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges` (✅ paquets écrits le 23/12/2026, en test interne).
 8. **V2.1** (✅ écrite le 24/12/2026, en test) : temps réel GTFS-RT via le relais.

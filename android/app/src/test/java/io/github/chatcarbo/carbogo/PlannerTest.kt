@@ -88,6 +88,34 @@ class PlannerTest {
         return plans()
     }
 
+    private val lm get() = shadowOf(app.getSystemService(LocationManager::class.java))
+
+    private fun gps() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
+        lm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+    }
+
+    private fun fix(p: GeoPoint) {
+        // Android n'envoie une position que 2 s au moins après la précédente.
+        ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        lm.simulateLocation(
+            Location(LocationManager.GPS_PROVIDER).apply {
+                latitude = p.lat
+                longitude = p.lon
+                accuracy = 8f
+                time = System.currentTimeMillis()
+                elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
+            },
+        )
+        ShadowLooper.idleMainLooper()
+    }
+
+    /** Adresse à 600 m environ de la place de la Nation : le trajet commence à pied. */
+    private val address = Address("Rue de Picpus", "Paris", 48.8440, 2.4010)
+
+    /** Versailles : loin de tous les trajets de ces tests. */
+    private val far = GeoPoint(48.8010, 2.1300)
+
     @Test
     fun `chercher, ouvrir un trajet, inverser, revenir à l'accueil`() {
         search("Nation", "La Défense")
@@ -168,25 +196,9 @@ class PlannerTest {
 
     @Test
     fun `Y aller, écart proposé puis ignoré, arrivée comptée`() {
-        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
-        val lm = shadowOf(app.getSystemService(LocationManager::class.java))
-        lm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        gps()
         // À 600 m environ de la place de la Nation : le trajet commence à pied.
         val start = GeoPoint(48.8440, 2.4010)
-        fun fix(p: GeoPoint) {
-            // Android n'envoie une position que 2 s au moins après la précédente.
-            ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
-            lm.simulateLocation(
-                Location(LocationManager.GPS_PROVIDER).apply {
-                    latitude = p.lat
-                    longitude = p.lon
-                    accuracy = 8f
-                    time = System.currentTimeMillis()
-                    elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
-                },
-            )
-            ShadowLooper.idleMainLooper()
-        }
         vm.onLocationPermission(true)
         fix(start)
         waitFor("position") { s.location != null }
@@ -219,5 +231,78 @@ class PlannerTest {
         assertEquals(plan!!.savedCo2G.toInt(), s.arrivedSavedG)
         assertEquals(1, s.today!!.trips.size)
         assertNotNull(s.co2)
+    }
+
+    @Test
+    fun `une position qui arrive ne remplace pas le départ en cours de saisie`() {
+        gps()
+        vm.startSearch(Field.FROM)
+        vm.edit(Field.FROM, "Nat")
+        vm.onLocationPermission(true)
+        fix(far)
+        waitFor("position") { s.location != null }
+        assertEquals(null to "Nat", s.from to s.fromText)
+
+        // « Tout effacer » : le départ reste vide, au choix.
+        vm.clearAll()
+        fix(GeoPoint(far.lat + 0.001, far.lon))
+        vm.onLocationPermission(true)
+        waitFor("position") { s.location!!.lat > far.lat + 0.0005 }
+        assertEquals(null to "", s.from to s.fromText)
+    }
+
+    @Test
+    fun `« Ma position » proposée tant que le départ n'est pas touché`() {
+        gps()
+        vm.startSearch()
+        assertNull(s.from)
+        vm.onLocationPermission(true)
+        fix(far)
+        waitFor("position") { s.location != null }
+        assertEquals(Endpoint.Here to PlannerViewModel.HERE_LABEL, s.from to s.fromText)
+
+        // Écrire dans le champ remplace « Ma position » au lieu de s'y ajouter.
+        vm.edit(Field.FROM, "Ma positionN")
+        assertEquals(null to "N", s.from to s.fromText)
+        vm.chooseHere(Field.FROM)
+        vm.edit(Field.FROM, "Ma positio")
+        assertEquals("", s.fromText)
+    }
+
+    @Test
+    fun `Y aller loin du départ choisi garde ce départ`() {
+        gps()
+        vm.onLocationPermission(true)
+        fix(far)
+        waitFor("position") { s.location != null }
+        vm.startSearch(Field.FROM)
+        vm.chooseAddress(address)
+        choose(Field.TO, "La Défense")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        val walked = plans().indexOfFirst { p -> p.legs.first().kind == LegType.WALK && p.legs.any { it.kind == LegType.RIDE } }
+        assertTrue("trajet qui commence à pied", walked >= 0)
+        vm.select(walked)
+        val plan = s.selectedPlan
+        rule.onNodeWithText("Y aller").performClick()
+        waitFor("suivi") { s.following && s.guide != null }
+        repeat(4) { fix(GeoPoint(far.lat, far.lon + 0.0001 * it)) }
+        waitFor("fin du recalcul") { !s.rerouting }
+        assertEquals(Endpoint.Place(address), s.from)
+        assertEquals(plan, s.selectedPlan)
+
+        // Arrivé près du départ, puis écarté : le trajet est de nouveau recalculé d'ici.
+        fix(GeoPoint(address.lat, address.lon))
+        repeat(3) { fix(GeoPoint(address.lat - 0.004, address.lon + 0.0001 * it)) }
+        waitFor("trajet recalculé") { s.from == Endpoint.Here && !s.rerouting }
+    }
+
+    @Test
+    fun `un trajet qui part d'une adresse ne devient pas un favori depuis ma position`() {
+        vm.startSearch(Field.FROM)
+        vm.chooseAddress(address)
+        choose(Field.TO, "La Défense")
+        assertNull(vm.currentTrip())
+        vm.chooseHere(Field.FROM)
+        assertNull(vm.currentTrip()!!.from)
     }
 }

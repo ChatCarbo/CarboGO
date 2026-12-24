@@ -1,33 +1,20 @@
 #!/usr/bin/env bash
-# Construit une carte hors ligne dans le dossier $1. $2 = la carte : « idf » (par
-# défaut : l'Île-de-France et les gares desservies au-delà) ou une région voisine
-# (cvl, hdf, nor, bfc, ges). Chaque carte contient :
-# - tuiles vectorielles au schéma OpenMapTiles (Planetiler, extrait OpenStreetMap
-#   Geofabrik), en un seul fichier PMTiles ;
-# - style « Liberty » d'OpenFreeMap (celui de la carte en ligne), sources, polices
-#   et pictogrammes remplacés par des fichiers locaux ({CARTE} = dossier sur le téléphone) ;
-# - le tout dans carte-<id>.zip, décrit par carte.json (carte-<id>.json pour une
-#   région) : taille, empreinte SHA-256.
-# L'app réunit elle-même les cartes installées (OfflineMap.kt).
+# Construit une carte hors ligne dans le dossier $1. $2 = la carte :
+# - « idf » (par défaut) : l'Île-de-France et les gares desservies au-delà, en une
+#   archive carte-idf.zip décrite par carte.json. C'est la carte de la V1.
+# - « auto » : l'Île-de-France et les cinq régions voisines, découpées en morceaux que
+#   l'app (V2) prend toute seule autour de la position et des trajets (decouper-carte.py).
+# Tuiles vectorielles au schéma OpenMapTiles (Planetiler, extraits OpenStreetMap de
+# Geofabrik), style « Liberty » d'OpenFreeMap (celui de la carte en ligne), polices et
+# pictogrammes en fichiers locaux ({CARTE} = dossier sur le téléphone).
 set -euo pipefail
 out=${1:-carte}
 id=${2:-idf}
-# Extraits de Geofabrik (anciennes régions, plus petites). Les régions voisines sont
-# prises entières ; l'Île-de-France est découpée à l'emprise des gares. « towns » : des
-# villes réparties sur la carte et leur tuile (x/y au zoom 14), contrôlées à la fin.
+# Extraits de Geofabrik (anciennes régions, plus petites).
 case "$id" in
-  idf) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne"
-    towns="Paris:8298/5636" ;;
-  cvl) regions="centre"
-    towns="Chartres:8259/5664 Tours:8223/5736 Bourges:8301/5757" ;;
-  hdf) regions="picardie nord-pas-de-calais"
-    towns="Amiens:8296/5564 Laon:8356/5587 Lille:8331/5511 Dunkerque:8300/5482" ;;
-  nor) regions="haute-normandie basse-normandie"
-    towns="Rouen:8242/5595 Alençon:8196/5665 Cherbourg:8118/5582" ;;
-  bfc) regions="bourgogne franche-comte"
-    towns="Dijon:8421/5741 Nevers:8335/5763 Besançon:8466/5746 Belfort:8504/5719" ;;
-  ges) regions="champagne-ardenne lorraine alsace"
-    towns="Reims:8375/5608 Chaumont:8425/5687 Metz:8473/5618 Strasbourg:8544/5656 Mulhouse:8526/5712" ;;
+  idf) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
+  auto) regions="ile-de-france centre picardie nord-pas-de-calais haute-normandie basse-normandie
+    bourgogne franche-comte champagne-ardenne lorraine alsace" ;;
   *) echo "::error::carte inconnue : $id"; exit 1 ;;
 esac
 work=$(mktemp -d)
@@ -65,22 +52,15 @@ if [ "$id" = idf ]; then
   mv "$work/decoupe.osm.pbf" "$work/zone.osm.pbf"
 fi
 
+# Carte automatique : format compact MLT, sans les données que le style n'affiche jamais
+# (identifiants, noms en d'autres langues, numéros de maison, sommets).
+options=() nodes=ram
+if [ "$id" = auto ]; then
+  options=(--tile-format=mlt --exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak)
+  nodes=mmap
+fi
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=zone.osm.pbf --download \
-  --output="pack/$id.pmtiles" --maxzoom=14 --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
-
-# Contrôle : une tuile vide ne pèse que quelques octets, celle d'une ville des dizaines de Ko.
-curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
-  https://github.com/protomaps/go-pmtiles/releases/download/v1.28.0/go-pmtiles_1.28.0_Linux_x86_64.tar.gz \
-  | tar -xz -C "$work" pmtiles
-for t in $towns; do
-  xy=${t#*:}
-  bytes=$("$work/pmtiles" tile "$work/pack/$id.pmtiles" 14 "${xy%/*}" "${xy#*/}" | wc -c)
-  echo "Tuile de ${t%:*} : $bytes octets"
-  if [ "$bytes" -lt 10000 ]; then
-    echo "::error title=Carte incomplète::${t%:*} est absente de la carte $id."
-    exit 1
-  fi
-done
+  --output="pack/$id.pmtiles" --maxzoom=14 "${options[@]}" --force --nodemap-type=sparsearray --nodemap-storage=$nodes 2>&1 | tail -20)
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
@@ -120,9 +100,14 @@ jq -r '[.. | objects | ."text-font"? // empty | .. | strings | select(test("^[A-
   echo "Police $font : $(ls "$work/pack/fonts/$font" | wc -l) plages"
 done
 
-manifest=carte.json
-[ "$id" = idf ] || manifest="carte-$id.json"
 version=$(date -u +%Y%m%d)
+if [ "$id" = auto ]; then
+  rm -f "$work/zone.osm.pbf"
+  python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version"
+  exit
+fi
+
+manifest=carte.json
 name="carte-$id.$version.zip"
 (cd "$work/pack" && zip -q -r -0 "$OLDPWD/$out/$name" .)
 size=$(stat -c %s "$out/$name")

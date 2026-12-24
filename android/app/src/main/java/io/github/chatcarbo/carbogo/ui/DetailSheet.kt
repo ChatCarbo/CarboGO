@@ -513,11 +513,7 @@ private fun CrowdRow(leg: LegInfo, vm: PlannerViewModel) {
         }
     }
     io.github.chatcarbo.carbogo.Crowd.placement(leg)?.let { where ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(CarboIcons.Walk, null, tint = Forest, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Pour la correspondance, monte plutôt $where", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
-        }
+        Tip("Pour la correspondance, monte plutôt $where")
     }
 }
 
@@ -532,7 +528,7 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
         if (toName != null) {
             // Sobre, trajet mixte : le vélo personnel jusqu'à la gare, puis les transports.
             Hint("À vélo jusqu'à $toName : $details")
-            Hint("Compter 2 min pour garer et attacher le vélo.")
+            Tip("Compter 2 min pour garer et attacher le vélo.")
         } else {
             Hint("À vélo : $details")
         }
@@ -562,6 +558,17 @@ private fun ArrivalStep(plan: PlanInfo, vm: PlannerViewModel) {
     }
 }
 
+/** Conseil d'une étape : cadre bleu à texte blanc, pour le distinguer des informations du trajet (retour du 24/12). */
+@Composable
+private fun Tip(text: String) {
+    Text(
+        text,
+        fontSize = 13.sp,
+        color = Color.White,
+        modifier = Modifier.padding(vertical = 2.dp).background(Navy, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+    )
+}
+
 @Composable
 private fun StepButton(text: String, onClick: () -> Unit) {
     OutlinedButton(
@@ -584,8 +591,7 @@ private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
 @Composable
 private fun SncfBooking(search: String?) {
     val context = LocalContext.current
-    Hint("Prix et places restantes à vérifier avant de partir : le train peut être complet.")
-    if (search != null) Hint("Le bouton copie « $search » : collez-le dans la barre de recherche de SNCF Connect.")
+    Tip("Le train peut être complet." + if (search != null) " Le bouton copie le trajet : collez-le dans la recherche." else "")
     StepButton("Réserver sur SNCF Connect") {
         if (search != null) {
             context.getSystemService(android.content.ClipboardManager::class.java)

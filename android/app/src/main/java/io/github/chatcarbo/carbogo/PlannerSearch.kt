@@ -57,7 +57,10 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Revenir à la recherche sans rien effacer (départ et destination gardés). */
     fun reopenSearch() = state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList()) }
 
-    fun edit(field: Field, text: String) {
+    fun edit(field: Field, typed: String) {
+        // Écrire dans « Ma position » la remplace, au lieu de chercher « Ma positionLille ».
+        val here = state.value.let { if (field == Field.FROM) it.from else it.to } == Endpoint.Here
+        val text = if (here) typedOver(HERE_LABEL, typed) else typed
         state.update {
             if (field == Field.FROM) it.copy(fromText = text, from = null, fromStations = emptySet(), editing = field)
             else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
