@@ -3,6 +3,9 @@
 # (R8 peut retirer du code appelé par réflexion : JNA, UniFFI, MapLibre).
 # essayer-apk.sh <apk x86_64> <dossier de sortie> [sans-horaires]
 # « sans-horaires » : version F-Droid, on appuie d'abord sur « Télécharger les horaires ».
+# Puis la position passe d'une région à l'autre : chacune doit s'ajouter toute seule. La
+# mémoire est relevée à chaque fois, sur un émulateur de 2 Go : un ordre de grandeur, qui ne
+# remplace pas un vrai téléphone.
 set -euo pipefail
 apk=$1 out=$2 mode=${3:-}
 pkg=io.github.chatcarbo.carbogo
@@ -13,7 +16,7 @@ mkdir -p "$out" "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 "$bin/sdkmanager" emulator platform-tools "$image" < <(yes 2> /dev/null) > /dev/null
 echo no | "$bin/avdmanager" create avd -n essai -k "$image" -d pixel_6 --force > /dev/null
-"$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot \
+"$ANDROID_HOME/emulator/emulator" -avd essai -no-window -no-audio -no-boot-anim -no-snapshot -memory 2048 \
   -gpu swiftshader_indirect > "$out/emulateur.txt" 2>&1 &
 emu=$!
 adb="$ANDROID_HOME/platform-tools/adb"
@@ -24,15 +27,23 @@ timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sle
 "$adb" logcat -c
 "$adb" shell am start -W -n "$pkg/.MainActivity"
 sleep 40
-if [ "$mode" = sans-horaires ]; then
-  "$adb" shell uiautomator dump /sdcard/premier.xml > /dev/null
-  "$adb" pull /sdcard/premier.xml "$out/premier.xml" > /dev/null
-  zone=$(grep -o 'text="Télécharger les horaires"[^>]*bounds="[^"]*"' "$out/premier.xml" | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
-  [ -n "$zone" ] || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
+# Appuie sur un bouton, trouvé par son texte ; échoue s'il n'est pas à l'écran.
+appuyer() {
+  local zone x1 y1 x2 y2
+  "$adb" shell uiautomator dump /sdcard/avant.xml > /dev/null
+  "$adb" pull /sdcard/avant.xml "$out/avant.xml" > /dev/null
+  zone=$(grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" "$out/avant.xml" | head -1 | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
+  [ -n "$zone" ] || return 1
   read -r x1 y1 x2 y2 <<< "$zone"
   "$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+}
+if [ "$mode" = sans-horaires ]; then
+  appuyer "Télécharger les horaires" || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
   sleep 60
 fi
+# La carte hors ligne se présente au premier lancement, par-dessus l'accueil.
+appuyer "Continuer" || { echo "::error title=Premier lancement::La carte hors ligne ne s'est pas présentée."; exit 1; }
+sleep 5
 "$adb" logcat -d > "$out/journal.txt"
 "$adb" exec-out screencap -p > "$out/ecran.png"
 "$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null || true
@@ -50,3 +61,65 @@ if ! grep -q 'Activer la localisation' "$out/ecran.xml"; then
   echo "::error title=Accueil absent::L'app est ouverte mais l'écran d'accueil attendu ne s'affiche pas."
   exit 1
 fi
+
+[ "$mode" = sans-horaires ] || exit 0
+
+# ---- Régions ajoutées par la position ----
+"$adb" root > /dev/null
+sleep 3
+timeout 60 "$adb" wait-for-device
+# Paquets présents dans le réseau installé, du manifeste que l'app écrit après chaque fusion.
+paquets() { "$adb" shell cat "/data/data/$pkg/files/data/manifest.json" 2> /dev/null | jq -r '.packs[].id' 2> /dev/null | paste -sd' ' || true; }
+releve() {
+  local pid pss pic
+  pid=$("$adb" shell pidof "$pkg")
+  pss=$("$adb" shell dumpsys meminfo "$pkg" | sed -n 's/.*TOTAL PSS: *\([0-9]*\).*/\1/p' | head -1)
+  pic=$("$adb" shell cat "/proc/$pid/status" | sed -n 's/^VmHWM:[^0-9]*\([0-9]*\).*/\1/p')
+  echo "$1 : $((pss / 1000)) Mo maintenant, $((pic / 1000)) Mo au plus haut" | tee -a "$out/memoire.txt"
+}
+noter() { echo "::notice title=Mémoire sur émulateur de 2 Go (ordre de grandeur)::$(paste -sd'|' "$out/memoire.txt" | sed 's/|/%0A/g')"; }
+ouvrir() { "$adb" shell am force-stop "$pkg"; "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null; sleep 20; }
+[ "$(paquets)" = "fr-idfm fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
+ouvrir
+releve "Île-de-France et trains"
+"$adb" shell pm grant "$pkg" android.permission.ACCESS_FINE_LOCATION
+"$adb" shell pm grant "$pkg" android.permission.ACCESS_COARSE_LOCATION
+# Descripteur 3 : adb viderait l'entrée standard.
+while read -r id lat lon <&3; do
+  "$adb" shell am force-stop "$pkg"
+  # Android rend telle quelle une position de moins de 30 s : sans attendre, l'app se croirait
+  # encore dans la région d'avant.
+  sleep 35
+  "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null
+  for _ in $(seq 30); do
+    # L'émulateur ne donne sa position qu'au moment où on la fixe.
+    "$adb" emu geo fix "$lon" "$lat" > /dev/null
+    sleep 3
+    case " $(paquets) " in *" $id "*) break ;; esac
+  done
+  "$adb" exec-out screencap -p > "$out/region-$id.png"
+  case " $(paquets) " in
+    *" $id "*) sleep 5; releve "+ $id" ;;
+    *)
+      "$adb" logcat -d > "$out/journal-regions.txt"
+      noter
+      "$adb" shell dumpsys location | grep -i "last location" | head -5 || true
+      echo "::error title=Région absente::$id ne s'est pas ajouté à la position $lat, $lon ; installés : $(paquets)"
+      exit 1
+      ;;
+  esac
+done 3<<'FIN'
+fr-cvl 48.4477 1.4811
+fr-nor 49.4431 1.0993
+fr-hdf 50.6366 3.0635
+fr-bfc 47.3220 5.0415
+fr-ges 48.5734 7.7521
+FIN
+ouvrir
+releve "Toutes les régions, app relancée"
+if "$adb" logcat -d | grep -q "FATAL EXCEPTION"; then
+  "$adb" logcat -d > "$out/journal-regions.txt"
+  echo "::error title=Plantage::L'app a planté pendant l'ajout des régions."
+  exit 1
+fi
+noter

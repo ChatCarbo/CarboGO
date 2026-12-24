@@ -32,12 +32,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +71,7 @@ import io.github.chatcarbo.carbogo.Achievement
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.R
+import io.github.chatcarbo.carbogo.RegionAdd
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -263,6 +266,49 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun Hint(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** Région en cours d'ajout, ou qui n'a pas pu l'être : ce qui manque, et comment reprendre. */
+@Composable
+fun RegionBanner(add: RegionAdd?, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    add ?: return
+    val names = add.names.joinToString(", ")
+    val busy = add.status == RegionAdd.Status.BUSY
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        modifier = modifier.fillMaxWidth().border(1.dp, if (busy) Hairline else AlertOrange, RoundedCornerShape(14.dp)),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (busy) "Ajout des horaires : $names" else "Horaires pas encore ajoutés : $names",
+                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                )
+                Text(
+                    when (add.status) {
+                        RegionAdd.Status.BUSY -> "Quelques secondes. Les trajets se mettront à jour tout seuls."
+                        RegionAdd.Status.WAITING_WIFI ->
+                            "${megabytes(add.size)} à télécharger : au prochain Wi-Fi, ou maintenant."
+                        RegionAdd.Status.FAILED ->
+                            if (add.reason == "hors ligne") "Vous êtes hors ligne. Sans eux, il peut manquer des bus et des cars ; les trains sont là."
+                            else "Ajout impossible : ${add.reason}. Il peut manquer des bus et des cars ; les trains sont là."
+                    },
+                    fontSize = 13.sp, color = Muted,
+                )
+            }
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Forest)
+            } else {
+                TextButton(onClick = onRetry) {
+                    Text(if (add.status == RegionAdd.Status.FAILED) "Réessayer" else "Ajouter", color = Forest)
+                }
+            }
+        }
+    }
+}
+
+/** « 1,6 Mo » */
+private fun megabytes(bytes: Long): String = String.format(java.util.Locale.FRENCH, "%.1f Mo", bytes / 1e6)
 
 /** Texte de la Licence Mobilités (version du 03/02/2021). */
 private const val LICENCE_MOBILITES = "https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf"

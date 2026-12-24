@@ -55,7 +55,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     /** Revenir à la recherche sans rien effacer (départ et destination gardés). */
-    fun reopenSearch() = state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList()) }
+    fun reopenSearch() = state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList()) }
 
     fun edit(field: Field, typed: String) {
         // Écrire dans « Ma position » la remplace, au lieu de chercher « Ma positionLille ».
@@ -66,12 +66,29 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
         }
         val c = core ?: return
+        suggest(c, text)
+    }
+
+    /** Relance les suggestions après un changement de réseau : les numéros des gares ont pu changer. */
+    fun refreshSuggestions() {
+        val s = state.value
+        val text = if (s.editing == Field.FROM) s.fromText else s.toText
+        val chosen = if (s.editing == Field.FROM) s.from else s.to
+        state.update { it.copy(suggestions = emptyList(), regionStops = emptyList()) }
+        if (s.editing != null && chosen == null && text.isNotBlank()) core?.let { suggest(it, text) }
+    }
+
+    private fun suggest(c: CarboGo, text: String) {
         searchJob?.cancel()
         searchJob = scope.launch {
             val hits = withContext(Dispatchers.IO) {
                 try { c.search(text, 8u) } catch (e: CarboException) { emptyList() }
             }
-            state.update { it.copy(suggestions = hits, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
+            // Un arrêt déjà proposé par le réseau installé (une gare, le plus souvent) n'est pas répété.
+            val others = if (text.trim().length < 3) emptyList() else withContext(Dispatchers.Default) {
+                regions.search(text).filter { r -> hits.none { distanceM(GeoPoint(it.lat, it.lon), GeoPoint(r.lat, r.lon)) < 150 } }
+            }
+            state.update { it.copy(suggestions = hits, regionStops = others, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
             // Adresses : seulement après une courte pause de frappe, pour limiter les requêtes.
             if (text.trim().length >= 4) {
                 kotlinx.coroutines.delay(400)
@@ -83,7 +100,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     fun chooseAddress(a: Address) = set(state.value.editing ?: Field.TO, Endpoint.Place(a))
 
-    fun focus(field: Field) = state.update { it.copy(editing = field, suggestions = emptyList()) }
+    /** Arrêt d'une région pas encore installée : un simple lieu, qui devient une gare une fois la région ajoutée. */
+    fun chooseRegionStop(s: RegionStop) {
+        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.name, s.network, s.lat, s.lon, s.area)))
+        regions.onTrip(listOf(GeoPoint(s.lat, s.lon)))
+    }
+
+    fun focus(field: Field) = state.update { it.copy(editing = field, suggestions = emptyList(), regionStops = emptyList()) }
 
     fun chooseHere(field: Field) = set(field, Endpoint.Here)
 
@@ -106,6 +129,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 },
                 suggestions = emptyList(),
                 addresses = emptyList(),
+                regionStops = emptyList(),
             )
         }
         // Pas de calcul automatique : on peut encore corriger l'autre champ,
@@ -121,7 +145,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                 minutes = null, arriveBy = false, dayOffset = 0,
                 plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, error = null,
-                suggestions = emptyList(), addresses = emptyList(),
+                suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(),
                 editing = Field.FROM,
             )
         }
@@ -275,6 +299,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return
         }
         state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
         // (withContext lève CancellationException au retour d'un travail annulé).
