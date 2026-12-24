@@ -2,19 +2,18 @@
 """Découpe la carte en morceaux que l'app prend un par un (OfflineMap.kt).
 
 Usage : decouper-carte.py <pack> <sortie> <version>
-<pack> contient auto.pmtiles (tuiles MLT), style.json, fonts/ et sprites/.
+<pack> contient auto.tuiles (tuiles MLT, ReunirZooms.java), style.json, fonts/ et sprites/.
 
 Trois tailles de morceaux, chacun désigné par sa tuile de repère :
 - 0/0/0 : la vue d'ensemble, zooms 0 à 8, toujours sur le téléphone ;
 - 9/x/y : zooms 9 à 12 d'un carré d'environ 50 km, le long des trajets ;
-- 12/x/y : zooms 13 et 14 (toutes les rues) d'un carré d'environ 6 km.
+- 12/x/y : zoom 13 (toutes les rues, que l'app agrandit au-delà) d'un carré d'environ 6 km.
 
 Un morceau est une suite de tuiles « zoom (1 octet), x, y, taille (4 octets), données »,
 compressée d'un bloc en zstd : l'app le décompresse une fois, à l'arrivée. Tous les
 morceaux se suivent dans carte-auto.<version>.bin, lu par plages d'octets ; l'index
 donne leur place, leurs tailles et leur empreinte (SHA-256 du contenu décompressé).
 """
-import gzip
 import hashlib
 import json
 import os
@@ -25,9 +24,8 @@ from datetime import datetime, timezone
 from multiprocessing import Pool
 
 import zstandard
-from pmtiles.reader import MmapSource, all_tiles
 
-FORMAT = 1
+FORMAT = 2
 ENTRY = struct.Struct(">BHHQII32s")
 TILE = struct.Struct(">BIII")
 # Villes réparties sur la carte (tuile au zoom 14) : chacune doit avoir ses rues.
@@ -53,6 +51,45 @@ def squeeze(item):
     return key, zstandard.ZstdCompressor(level=19).compress(raw), len(raw), hashlib.sha256(raw).digest()
 
 
+def read(path):
+    with open(path, "rb") as f:
+        while head := f.read(16):
+            z, x, y, size = struct.unpack(">4i", head)
+            yield (z, x, y), f.read(size)
+
+
+# Les rues de zoom 14 sont dans les tuiles de zoom 13 : ce qui n'apparaissait qu'au zoom 14
+# attend toujours ce zoom, sinon la carte serait illisible au zoom 13.
+LATE = {"poi_transit", "highway-name-major", "water_name_point_label", "water_name_line_label"}
+LATE_WORDS = ("transit_rail", "path_pedestrian")
+LATE_PLACES = ["neighbourhood", "quarter", "isolated_dwelling"]
+
+
+def restyle(style):
+    layers = []
+    for layer in style["layers"]:
+        # Carte à plat : les bâtiments n'ont plus de hauteur (ReunirZooms.java).
+        if layer["id"] == "building-3d":
+            continue
+        if layer["id"] in LATE or any(w in layer["id"] for w in LATE_WORDS):
+            if layer["id"] == "highway-name-major":
+                # Les voies rapides gardent leur nom.
+                trunk = ["==", ["get", "class"], "trunk"]
+                layers.append({**layer, "id": layer["id"] + "-rapides", "minzoom": 13, "maxzoom": 14, "filter": trunk})
+            if layer.get("minzoom", 0) < 13:
+                layers.append({**layer, "id": layer["id"] + "-loin", "maxzoom": 13})
+            layer["minzoom"] = max(14, layer.get("minzoom", 0))
+        elif layer["id"] == "label_other":
+            late = ["match", ["get", "class"], LATE_PLACES, True, False]
+            layers.append({**layer, "id": "label_other-quartiers", "minzoom": 14, "filter": ["all", layer["filter"], late]})
+            layer["filter"] = ["all", layer["filter"], ["!", late]]
+        elif layer["id"] == "building":
+            layer.pop("maxzoom", None)
+            layer.setdefault("paint", {}).pop("fill-outline-color", None)
+        layers.append(layer)
+    style["layers"] = layers
+
+
 def write(path, data):
     with open(path, "wb") as f:
         f.write(data)
@@ -61,15 +98,14 @@ def write(path, data):
 def main(pack, out, version):
     cells = {}
     sizes = {}
-    with open(os.path.join(pack, "auto.pmtiles"), "rb") as f:
-        for (z, x, y), data in all_tiles(MmapSource(f)):
-            data = gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data
-            cells.setdefault(cell(z, x, y), []).append(((z, x, y), data))
-            if z == 14:
-                sizes[x, y] = len(data)
-    for town, xy in TOWNS.items():
-        if sizes.get(xy, 0) < 10_000:
-            sys.exit(f"::error title=Carte incomplète::{town} : {sizes.get(xy, 0)} octets.")
+    for (z, x, y), data in read(os.path.join(pack, "auto.tuiles")):
+        cells.setdefault(cell(z, x, y), []).append(((z, x, y), data))
+        if z == 13:
+            sizes[x, y] = len(data)
+    for town, (x, y) in TOWNS.items():
+        size = sizes.get((x >> 1, y >> 1), 0)
+        if size < 20_000:
+            sys.exit(f"::error title=Carte incomplète::{town} : {size} octets.")
 
     # Triés par rangée : les voisins d'est en ouest se téléchargent d'une seule traite.
     name = f"carte-auto.{version}.bin"
@@ -92,11 +128,12 @@ def main(pack, out, version):
     style = json.load(open(os.path.join(pack, "style.json")))
     for source in style["sources"].values():
         source.pop("url", None)
-        source.update(tiles=["{TUILES}"], encoding="mlt", minzoom=0, maxzoom=14)
+        source.update(tiles=["{TUILES}"], encoding="mlt", minzoom=0, maxzoom=13)
+    restyle(style)
     write(os.path.join(pack, "style.json"), json.dumps(style, ensure_ascii=False).encode())
     names = sorted(
         os.path.relpath(os.path.join(d, n), pack)
-        for d, _, files in os.walk(pack) for n in files if not n.endswith(".pmtiles")
+        for d, _, files in os.walk(pack) for n in files if not n.endswith((".pmtiles", ".tuiles"))
     )
     tmp = os.path.join(out, "habillage.zip")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:

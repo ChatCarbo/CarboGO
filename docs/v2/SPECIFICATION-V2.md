@@ -159,7 +159,7 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 * **Régions** : aucun réglage, tout est installé. La liste à cocher des premiers essais a été retirée le 24/12/2026.
 * **Badge tarifaire** : adapter la logique du badge « Hors forfait Navigo » pour afficher le nom du réseau régional concerné (*Rémi*, *Nomad*, *Mobigo*, *Fluo*, *TER*).
 * **Calcul CO₂** : ajouter les facteurs ADEME manquants dans `network.sqlite`, notamment *Autocar interurbain thermique* et *TER* distinct du Transilien.
-* **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Depuis le 24/12/2026, plus de carte à choisir : l'app garde seule les morceaux autour de la position, des trajets et des favoris (release `carte-auto-v1`, voir la spécification, « Carte »).
+* **Carte (MapLibre)** : la carte IDF pèse déjà 276 Mo. Depuis le 24/12/2026, plus de carte à choisir : l'app garde seule les morceaux autour de la position, des trajets et des favoris (release `carte-auto-v2`, voir la spécification, « Carte »).
 
 ---
 
