@@ -88,9 +88,9 @@ releve() {
 }
 noter() { echo "::notice title=Mémoire sur émulateur de 2 Go (ordre de grandeur)::$(paste -sd'|' "$out/memoire.txt" | sed 's/|/%0A/g')"; }
 ouvrir() { "$adb" shell am force-stop "$pkg"; "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null; sleep 20; }
-[ "$(paquets)" = "fr-idfm fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
+[ "$(paquets)" = "fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
 ouvrir
-releve "Île-de-France et trains"
+releve "Trains seuls"
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_FINE_LOCATION
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_COARSE_LOCATION
 # Descripteur 3 : adb viderait l'entrée standard.
@@ -118,6 +118,7 @@ while read -r id lat lon <&3; do
       ;;
   esac
 done 3<<'FIN'
+fr-idfm 48.8443 2.3737
 fr-cvl 48.4477 1.4811
 fr-nor 49.4431 1.0993
 fr-hdf 50.6366 3.0635

@@ -16,6 +16,9 @@ import kotlin.math.tan
  * tuiles des zooms 9 à 12) ou un carré d'environ 6 km ([STREETS], zoom 13).
  */
 data class MapCell(val zoom: Int, val x: Int, val y: Int) {
+    /** Le carré de zoom [at], plus grand, qui contient celui-ci. */
+    fun parent(at: Int) = MapCell(at, x shr (zoom - at), y shr (zoom - at))
+
     companion object {
         const val AREA = 9
         const val STREETS = 12
@@ -78,7 +81,7 @@ private const val MAX_RIDE_CELLS = 60
 /** Trajet régional : au plus ce nombre de carrés de 50 km. */
 private const val MAX_AREAS = 9
 
-/** Ce que la carte doit couvrir : la position, le trajet ouvert, puis les favoris. */
+/** Ce que la carte doit couvrir : la position, le trajet ouvert, puis les favoris et les régions choisies. */
 data class MapNeed(
     val here: GeoPoint? = null,
     /** Étapes du trajet ouvert : tracé, et vrai pour une marche ou un vélo. */
@@ -87,6 +90,8 @@ data class MapNeed(
     val places: List<GeoPoint> = emptyList(),
     /** Trajets favoris : départ et arrivée. */
     val trips: List<Pair<GeoPoint, GeoPoint>> = emptyList(),
+    /** Régions choisies en entier : après tout le reste. */
+    val regions: List<MapRegion> = emptyList(),
 ) {
     /** Morceaux à garder, les plus utiles d'abord. */
     fun cells(): List<MapCell> {
@@ -115,6 +120,7 @@ data class MapNeed(
             streets(b, STOP_M)
             out += MapCell.along(listOf(a, b), MapCell.AREA)
         }
+        regions.forEach { out += it.cells }
         return out.toList()
     }
 }

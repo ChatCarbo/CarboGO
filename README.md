@@ -2,10 +2,10 @@
 
 # CarboGO
 
-**Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé.**
+**Vos trajets dans toute la France, CO₂ économisé.**
 
-Application Android gratuite pour se déplacer en Île-de-France, en Centre-Val de Loire, dans les
-Hauts-de-France, en Normandie, en Bourgogne-Franche-Comté et dans le Grand Est. Les itinéraires
+Application Android gratuite pour se déplacer dans les treize régions de France métropolitaine :
+trains, métros, trams, cars et bus de plus de 350 réseaux. Les itinéraires
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni services
 Google.
 
@@ -24,13 +24,13 @@ Google.
 
 ## Fonctions
 
-- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
-  Vélib.
-- **Cinq régions voisines** : les trains sont toujours là ; les bus et les cars d'une région s'ajoutent tout seuls dès qu'un trajet, un favori ou la position y mène.
+- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo,
+  Vélib et Vélo'v.
+- **Toute la France**, avec la Guadeloupe, la Martinique, la Guyane, La Réunion et Mayotte : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
   coller dans leur barre de recherche.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
-  pied, à vélo, en Vélib ou combinés aux transports).
+  pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
   prout.
 - **Guidage** « Y aller » : consignes, alerte « Descends à la prochaine » et recalcul depuis
@@ -60,7 +60,7 @@ essayées. L'espace libre est une estimation, cinq régions et mises à jour com
 
 | | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
 |---|---|---|---|---|
-| Zone | Île-de-France, trains, bus et cars des 5 régions voisines, TGV et OUIGO de toute la France | Île-de-France | France et Europe | monde |
+| Zone | France métropolitaine : trains, TGV et OUIGO, bus et cars de plus de 350 réseaux (Corse sans ses trains) | Île-de-France | France et Europe | monde |
 | Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
 | Temps réel | Île-de-France, trains et plus de 70 réseaux des régions | ✅ | ✅ | ✅ |
 | CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |
@@ -119,6 +119,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
+| V2.5 : toute la France, outre-mer compris, choix des cartes au premier lancement, Vélo'v | en développement |
 
 En savoir plus : [spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
@@ -134,7 +135,7 @@ Trains : SNCF (ODbL). Bus et cars des régions, horaires et temps réel : source
 [regions.toml](crates/carbogo-builder/regions.toml) ; les paquets tirés de sources ODbL
 restent sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
-Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
+Vélib : Vélib Métropole (ODbL). Vélo'v : Métropole de Lyon et JCDecaux (Licence Ouverte 2.0). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.

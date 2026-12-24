@@ -26,7 +26,8 @@ on:
       - ".github/scripts/publier-carte.sh"
 
 concurrency:
-  group: carte
+  # Une pull request vérifie sans publier : elle ne prend pas la place d'une publication en attente.
+  group: ${{ github.event_name == 'pull_request' && format('carte-pr-{0}', github.event.number) || 'carte' }}
   cancel-in-progress: false
 
 permissions:
@@ -46,6 +47,12 @@ jobs:
         with: { distribution: temurin, java-version: '25' }
       - name: Outils OpenStreetMap
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool sqlite3 zstd
+      - name: Faire de la place
+        # Toute la France : l'extrait, les fichiers de travail de Planetiler et le résultat.
+        if: matrix.id == 'auto'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Découpage de la carte automatique
         if: matrix.id == 'auto'
         run: pip install zstandard==0.26.0

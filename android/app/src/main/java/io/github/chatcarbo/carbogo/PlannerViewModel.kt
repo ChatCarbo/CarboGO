@@ -9,6 +9,8 @@ import io.github.chatcarbo.carbogo.core.NextRideInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.StationInfo
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,6 +35,17 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         if (BuildConfig.ESSAI) Measures.recordCrashes(app)
+        Territory.restore(ctx.prefs.zone)
+        // L'heure affichée suit le départ dès qu'il est choisi, avant la recherche.
+        viewModelScope.launch {
+            state.map { s ->
+                when (val f = s.from) {
+                    is Endpoint.At -> GeoPoint(f.station.lat, f.station.lon)
+                    is Endpoint.Place -> GeoPoint(f.address.lat, f.address.lon)
+                    else -> s.location
+                }
+            }.distinctUntilChanged().collect { it?.let(ctx::departFrom) }
+        }
         viewModelScope.launch { data.start() }
         viewModelScope.launch { map.start() }
         // « Arrêter » dans la notification de guidage.
@@ -190,6 +203,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadFirstData() = data.downloadFirstData()
     fun setDataMobile(on: Boolean) = data.setDataMobile(on)
     fun setOfflineMap(on: Boolean) = map.setOfflineMap(on)
+    fun chooseMaps(auto: Boolean, regions: Set<String>) = map.choose(auto, regions)
+    fun addMapRegion(id: String) = map.addRegion(id)
+    fun removeMapRegion(id: String) = map.removeRegion(id)
     fun postponeOfflineMap() = map.postponeChoice()
 
     // ---------------------------------------------------------------- CO₂, succès, sauvegarde

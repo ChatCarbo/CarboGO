@@ -81,6 +81,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("offline_auto", false)
         set(v) = sp.edit().putBoolean("offline_auto", v).apply()
 
+    /** Régions dont la carte entière est gardée (identifiants de regions-carte.json). */
+    var mapRegions: Set<String>
+        get() = sp.getStringSet("map_regions", null).orEmpty().toSet()
+        set(v) = sp.edit().putStringSet("map_regions", v).apply()
+
     /** Le choix ci-dessus a été présenté et fait. */
     val offlineMapChosen: Boolean get() = sp.contains("offline_auto")
 
@@ -89,10 +94,20 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("data_mobile", false)
         set(v) = sp.edit().putBoolean("data_mobile", v).apply()
 
+    /** Fuseau du dernier lieu de départ ([Territory]). */
+    var zone: String?
+        get() = sp.getString("zone", null)
+        set(v) = sp.edit().putString("zone", v).apply()
+
     /** Régions ajoutées au premier besoin (identifiants de paquets), installées et mises à jour avec le reste. */
     var regions: Set<String>
         get() = sp.getStringSet("regions", null).orEmpty().toSet()
         set(v) = sp.edit().putStringSet("regions", v).apply()
+
+    /** Passage de la V1 ou de la V2 à la V2.5 fait ([CarboData.open]). */
+    var idfmChecked: Boolean
+        get() = sp.getBoolean("idfm_checked", false)
+        set(v) = sp.edit().putBoolean("idfm_checked", v).apply()
 
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }

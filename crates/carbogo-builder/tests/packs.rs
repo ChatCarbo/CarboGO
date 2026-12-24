@@ -303,7 +303,7 @@ fn trains_et_cars() {
     }
 
     // Arrêts de la région, sans ceux d'Île-de-France ; aucune liste pour les trains.
-    assert!(m.packs[0].files.stops.is_none());
+    assert!(m.packs[0].files.stops.is_none() && m.packs[0].stops.is_none());
     let stops = std::fs::read_to_string(out.join("stops-cvl.tsv")).unwrap();
     assert!(!stops.is_empty());
     for l in stops.lines() {

@@ -1,7 +1,8 @@
 //! Fusion, sur le téléphone, des paquets choisis en un seul réseau (V2).
 //!
-//! Le premier paquet est le socle (Île-de-France) : ses gares, lignes et courses gardent
-//! leurs numéros, ceux des autres paquets viennent à la suite. RAPTOR et l'app lisent
+//! Le premier paquet (l'Île-de-France si elle est installée, sinon les trains) est le
+//! socle : ses gares, lignes et courses gardent leurs numéros, ceux des autres paquets
+//! viennent à la suite. RAPTOR et l'app lisent
 //! donc le résultat comme un paquet ordinaire, et la correspondance entre numéros
 //! locaux et fusionnés se réduit à un décalage par paquet (table `packs`).
 //!

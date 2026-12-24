@@ -17,22 +17,13 @@ dataset = "6449c52caeceb71273a42dd3"
 resource = 80921
 attribution = "Île-de-France Mobilités, Licence Mobilités"
 
-# Tous les trains du Bassin, de bout en bout, et les TGV INOUI et OUIGO de toute la
-# France. Les trains de nuit et les cars à
-# réservation sont écartés par le builder (classify.rs, sncf_mode).
+# Tous les trains de France, de bout en bout : TER, Intercités, trams-trains, TGV INOUI et
+# OUIGO. Les trains de nuit et les cars à réservation sont écartés par le builder
+# (classify.rs, sncf_mode).
 [[pack]]
 id = "fr-trains"
 always = true
-name = "Trains du Bassin Parisien (TER, Intercités, TGV)"
-national = ["TGV INOUI", "OUIGO"]
-departments = [
-    "75", "77", "78", "91", "92", "93", "94", "95", # Île-de-France
-    "18", "28", "36", "37", "41", "45",             # Centre-Val de Loire
-    "02", "59", "60", "62", "80",                   # Hauts-de-France
-    "14", "27", "50", "61", "76",                   # Normandie
-    "21", "25", "39", "58", "70", "71", "89", "90", # Bourgogne-Franche-Comté
-    "08", "10", "51", "52", "54", "55", "57", "67", "68", "88", # Grand Est
-]
+name = "Trains de toute la France (TER, Intercités, TGV)"
 
 [[pack.feed]]
 name = "SNCF"
@@ -1586,3 +1577,2732 @@ resource = 79814
 prefix = "neufchateau:"
 optional = true
 attribution = "Ouest Vosgien (Neobus), Licence Ouverte 2.0"
+
+# Écartés : C'Bus (Châteaubriant), licence non indiquée ; Ogalo (Saumur), périmé depuis août 2026 ;
+# navettes d'été de Pornic et de Noirmoutier ; bacs de Loire et bateaux.
+[[pack]]
+id = "fr-pdl"
+name = "Pays de la Loire (Nantes, Angers, Le Mans…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Naolib (Nantes)"
+network = "Naolib"
+source = "regional"
+dataset = "685d9000ec5a7481ab634360"
+resource = 84101
+prefix = "naolib:"
+attribution = "Nantes Métropole (Naolib), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Aléop (cars des Pays de la Loire)"
+network = "Aléop"
+source = "regional"
+dataset = "632b2c56696ec36c7f4811c8"
+resource = 80721
+prefix = "aleop:"
+coach = true
+optional = true
+agencies = ["Aléop en*", "Aléop Lignes*"]
+attribution = "Région des Pays de la Loire (Aléop), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Irigo (Angers Loire)"
+network = "Irigo"
+source = "regional"
+dataset = "6178cee254e3b3f0744a1318"
+resource = 80036
+prefix = "irigo:"
+optional = true
+attribution = "Angers Loire Métropole (Irigo), ODbL"
+
+[[pack.feed]]
+name = "SETRAM (Le Mans)"
+network = "SETRAM"
+source = "regional"
+dataset = "5acb75f0c751df341652c886"
+resource = 84170
+prefix = "setram:"
+optional = true
+school = ["1??"]
+attribution = "SETRAM, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Illygo (Le Gesnois Bilurien)"
+network = "Illygo"
+source = "regional"
+dataset = "638a2bd69c7bba6c44d36efa"
+resource = 80586
+prefix = "illygo:"
+optional = true
+attribution = "Transdev (Illygo), ODbL"
+
+[[pack.feed]]
+name = "Ycéo (Saint-Nazaire)"
+network = "Ycéo"
+source = "regional"
+dataset = "66fb3be4370262b757436db9"
+resource = 83881
+prefix = "yceo:"
+optional = true
+agencies = ["Ycéo"]
+attribution = "Saint-Nazaire agglo - La CARENE (Ycéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUL (Laval)"
+network = "TUL"
+source = "regional"
+dataset = "5bc493d08b4c416c84a69500"
+resource = 81018
+prefix = "tul-laval:"
+optional = true
+attribution = "LAVAL Agglomération (TUL), ODbL"
+
+[[pack.feed]]
+name = "Choletbus"
+network = "Choletbus"
+source = "regional"
+dataset = "6294d9e0a420a2eb83a6c3b6"
+resource = 79352
+prefix = "choletbus:"
+optional = true
+attribution = "Transports Publics du Choletais (Choletbus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Impulsyon (La Roche-sur-Yon)"
+network = "Impulsyon"
+source = "regional"
+dataset = "5f11962cc694e04ea707f124"
+resource = 79520
+prefix = "impulsyon:"
+optional = true
+attribution = "La Roche-sur-Yon Agglomération (Impulsyon), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Lila Presqu'île (Guérande)"
+network = "Lila Presqu'île"
+source = "regional"
+dataset = "69413286d8eac0e7be03f284"
+resource = 83762
+prefix = "lila-presqu-ile:"
+optional = true
+attribution = "Transdev CapAtlantique Mobilités (Lila Presqu'île), ODbL"
+
+[[pack.feed]]
+name = "Navettes Pornic"
+network = "Navettes Pornic"
+source = "regional"
+dataset = "6b226c4da18bc2c3adfcf5c6"
+resource = 84353
+prefix = "navettes-pornic:"
+optional = true
+attribution = "Ca Pornic Agglo Pays De Retz (Navettes Pornic), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Oléane (Les Sables d'Olonne)"
+network = "Oléane"
+source = "regional"
+dataset = "5e3836e88b4c41404eb3d9aa"
+resource = 81421
+prefix = "oleane:"
+optional = true
+attribution = "Région des Pays de la Loire (Oléane), ODbL"
+
+[[pack.feed]]
+name = "Hilagobus et Gillobus (Pays de Saint-Gilles-Croix-de-Vie)"
+network = "Hilagobus et Gillobus"
+source = "regional"
+dataset = "65d359cdddf78448b0329094"
+resource = 82097
+prefix = "hilagobus-et-gillobus:"
+optional = true
+attribution = "Pays de Saint Gilles Croix de Vie Agglomération (Hilagobus et Gillobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Yolé (Challans-Gois)"
+network = "Yolé"
+source = "regional"
+dataset = "69c2b4e8c305846b8a911688"
+resource = 84326
+prefix = "yole:"
+optional = true
+attribution = "Challans Gois Communauté (Yolé), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Brévibus (Sud Estuaire)"
+network = "Brévibus"
+source = "regional"
+dataset = "60a50049fb874038a79867df"
+resource = 79151
+prefix = "brevibus:"
+optional = true
+attribution = "Transdev (Brévibus), ODbL"
+
+[[pack.feed]]
+name = "Réso (Pays Sabolien)"
+network = "Réso"
+source = "regional"
+dataset = "60febcaaf6d99c72ca482ac4"
+resource = 79537
+prefix = "reso:"
+optional = true
+attribution = "Transdev (Réso), ODbL"
+
+[[pack.feed]]
+name = "May'bus (Mayenne)"
+network = "May'bus"
+source = "regional"
+dataset = "5cf8e07a6f44416c5d8fdc46"
+resource = 12608
+prefix = "may-bus:"
+optional = true
+attribution = "Zenbus (May'bus), ODbL"
+
+# Écartés : bateaux, et navette d'été des Glénan.
+[[pack]]
+id = "fr-bre"
+name = "Bretagne (Rennes, Brest, Lorient…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "STAR (Rennes)"
+network = "STAR"
+source = "regional"
+dataset = "580defb1a3a7292dcfa9d33f"
+resource = 83281
+prefix = "star:"
+attribution = "STAR, ODbL"
+
+[[pack.feed]]
+name = "BreizhGo 35"
+network = "BreizhGo"
+source = "regional"
+dataset = "658626a8a582bbf574c71b48"
+resource = 81463
+prefix = "breizhgo-35:"
+coach = true
+optional = true
+attribution = "Région Bretagne (BreizhGo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "BreizhGo 29"
+network = "BreizhGo"
+source = "regional"
+dataset = "658626a8a582bbf574c71b48"
+resource = 81462
+prefix = "breizhgo-29:"
+coach = true
+optional = true
+attribution = "Région Bretagne (BreizhGo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "BreizhGo 56"
+network = "BreizhGo"
+source = "regional"
+dataset = "658626a8a582bbf574c71b48"
+resource = 81464
+prefix = "breizhgo-56:"
+coach = true
+optional = true
+attribution = "Région Bretagne (BreizhGo), Licence Ouverte 2.0"
+
+# Le flux de ce département manque dans l'archive : on le prend dans l'agrégat régional.
+[[pack.feed]]
+name = "BreizhGo Côtes-d'Armor"
+network = "BreizhGo"
+source = "regional"
+dataset = "65af92d12d38ceffacb04812"
+resource = 81559
+prefix = "breizhgo-22:"
+coach = true
+optional = true
+agencies = ["BreizhGo en Côtes d'Armor"]
+attribution = "Région Bretagne (KorriGo), ODbL"
+
+[[pack.feed]]
+name = "Bibus (Brest)"
+network = "Bibus"
+source = "regional"
+dataset = "55ffbe0888ee387348ccb97d"
+resource = 43286
+prefix = "bibus:"
+optional = true
+school = ["S??"]
+attribution = "Brest métropole (Bibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Izilo (Lorient)"
+network = "Izilo"
+source = "regional"
+dataset = "61c97dd9a3499a9c8e8b8ea0"
+resource = 80611
+prefix = "izilo:"
+optional = true
+school = ["15?", "16?", "20?", "21?", "25?", "26?"]
+attribution = "Lorient Agglomération (Izilo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kicéo (Vannes)"
+network = "Kicéo"
+source = "regional"
+dataset = "5a6f2ae8c751df6d2358936b"
+resource = 82553
+prefix = "kiceo:"
+optional = true
+school = ["S*"]
+attribution = "Transdev GMVA Mobilités (Kicéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUB (Saint-Brieuc)"
+network = "TUB"
+source = "regional"
+dataset = "5acb317988ee381778cbecf0"
+resource = 67655
+prefix = "tub:"
+optional = true
+school = ["S???"]
+attribution = "Saint-Brieuc Armor Agglomération (TUB), ODbL"
+
+[[pack.feed]]
+name = "Dinamo (Dinan)"
+network = "Dinamo"
+source = "regional"
+dataset = "60e324396e9514171898339c"
+resource = 79545
+prefix = "dinamo:"
+optional = true
+attribution = "Transdev (Dinamo), ODbL"
+
+[[pack.feed]]
+name = "Qub (Quimper)"
+network = "Qub"
+source = "regional"
+dataset = "61fd32feaa59c5ebde258f2d"
+resource = 83408
+prefix = "qub:"
+optional = true
+school = ["P1??"]
+not_school = ["P100"]
+attribution = "Quimper Bretagne Occidentale (Qub), ODbL"
+
+[[pack.feed]]
+name = "Tilt (Lannion-Trégor)"
+network = "Tilt"
+source = "regional"
+dataset = "66512dc2e8c9915204e5a98b"
+resource = 81770
+prefix = "tilt:"
+optional = true
+attribution = "Région Bretagne (Tilt), ODbL"
+
+[[pack.feed]]
+name = "Glazgo (Auray, Quiberon)"
+network = "Glazgo"
+source = "regional"
+dataset = "68873b0f9c270d4de53f9402"
+resource = 83300
+prefix = "glazgo:"
+optional = true
+attribution = "Auray Quiberon Terre Atlantique (Glazgo), ODbL"
+
+[[pack.feed]]
+name = "MAT (Saint-Malo)"
+network = "MAT"
+source = "regional"
+dataset = "601033a9f8ef84fd317562ae"
+resource = 82555
+prefix = "mat:"
+optional = true
+school = ["S*"]
+not_school = ["S10", "S11", "S12", "S13", "S14"]
+attribution = "Transdev SMA Mobilités (MAT), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Vitobus (Vitré)"
+network = "Vitobus"
+source = "regional"
+dataset = "6ad5cb9119b05c9e577a85e2"
+resource = 84327
+prefix = "vitobus:"
+optional = true
+attribution = "Vitre Communaute (Vitobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Guingamp-Paimpol Mobilité"
+network = "Guingamp-Paimpol Mobilité"
+source = "regional"
+dataset = "60a60327c7e5bc1ceacd5a95"
+resource = 72361
+prefix = "guingamp-paimpol-mobilite:"
+optional = true
+attribution = "Armor Argoat Mobilité (Guingamp-Paimpol Mobilité), ODbL"
+
+[[pack.feed]]
+name = "Distribus (Lamballe)"
+network = "Distribus"
+source = "regional"
+dataset = "60e32505bdb603a010708d6c"
+resource = 79528
+prefix = "distribus:"
+optional = true
+attribution = "Transdev (Distribus), ODbL"
+
+[[pack.feed]]
+name = "RED (Redon)"
+network = "RED"
+source = "regional"
+dataset = "68639a4dd9fa16cf1be741ad"
+resource = 83512
+prefix = "red:"
+optional = true
+attribution = "REDON Agglomération, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Linéotim (Morlaix)"
+network = "Linéotim"
+source = "regional"
+dataset = "66e4d27756fdff01d8227709"
+resource = 82291
+prefix = "lineotim:"
+optional = true
+attribution = "Région Bretagne (Linéotim), ODbL"
+
+[[pack.feed]]
+name = "TBK (Quimperlé)"
+network = "TBK"
+source = "regional"
+dataset = "63f7431da3834376a5947aae"
+resource = 80671
+prefix = "tbk:"
+optional = true
+school = ["1??", "2??", "3??"]
+attribution = "TBK - Réseau de transports publics de Quimperlé, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SURF (Fougères)"
+network = "SURF"
+source = "regional"
+dataset = "588a238d88ee3846659b81a4"
+resource = 64280
+prefix = "surf:"
+optional = true
+attribution = "Transdev Fougères (SURF), ODbL"
+
+[[pack.feed]]
+name = "Coralie (Concarneau Cornouaille)"
+network = "Coralie"
+source = "regional"
+dataset = "658626a9e96365230bac182d"
+resource = 81476
+prefix = "coralie:"
+optional = true
+school = ["10?", "11?", "12?", "13?", "15C", "16?", "17?", "18?"]
+not_school = ["13A"]
+attribution = "Région Bretagne (Coralie), ODbL"
+
+[[pack.feed]]
+name = "Ar bus (Landerneau)"
+network = "Ar bus"
+source = "regional"
+dataset = "658626a8d94ad9e953c71b48"
+resource = 81459
+prefix = "ar-bus:"
+optional = true
+attribution = "Région Bretagne (Ar bus), ODbL"
+
+[[pack.feed]]
+name = "PondiBUS (Pontivy)"
+network = "PondiBUS"
+source = "regional"
+dataset = "64d0f399b37ace5777f8b27a"
+resource = 81179
+prefix = "pondibus:"
+optional = true
+attribution = "Transdev (PondiBUS), ODbL"
+
+[[pack.feed]]
+name = "OBC (Oust à Brocéliande)"
+network = "OBC"
+source = "regional"
+dataset = "6aba64850843835c85dfe067"
+resource = 84235
+prefix = "obc:"
+optional = true
+attribution = "de l'Oust à Brocéliande communauté (OBC), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mobilifées (Roche aux Fées)"
+network = "Mobilifées"
+source = "regional"
+dataset = "6b0ecf8d4446960a7a1a94af"
+resource = 84336
+prefix = "mobilifees:"
+optional = true
+attribution = "Roche aux Fées Communauté (Mobilifées), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Couesnon Connexion (Maen Roch)"
+network = "Couesnon Connexion"
+source = "regional"
+dataset = "6b1feec8dc240b5bfce5fb5b"
+resource = 84352
+prefix = "couesnon-connexion:"
+optional = true
+attribution = "Couesnon Marches de Bretagne (Couesnon Connexion), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tudbus (Douarnenez)"
+network = "Tudbus"
+source = "regional"
+dataset = "658626a9e96365230bac182c"
+resource = 81927
+prefix = "tudbus:"
+optional = true
+attribution = "Région Bretagne (Tudbus), ODbL"
+
+# Écartés : TAC (Châtellerault), périmé depuis juillet 2026 ; DIGO et Biscabus, réseaux d'été ;
+# Charente-Maritime (17), flux absent de l'archive.
+[[pack]]
+id = "fr-naq"
+name = "Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "TBM (Bordeaux)"
+network = "TBM"
+source = "regional"
+dataset = "67f5bad303325228295b7dff"
+resource = 83024
+prefix = "tbm:"
+school = ["S??"]
+attribution = "Bordeaux Métropole (TBM), Licence Ouverte"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Gironde"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a68a907ff3d4eacfa5"
+resource = 82338
+prefix = "cars-region-nouvelle-aquitaine-gironde:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Pyrénées-Atlantiques"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a70dfc531954eacfa5"
+resource = 82346
+prefix = "cars-region-nouvelle-aquitaine-pyrenees-atlantiques:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Vienne"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "62955cfa91ea46c59fc7fd48"
+resource = 82332
+prefix = "cars-region-nouvelle-aquitaine-vienne:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Landes"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a7052625d602eacfa6"
+resource = 82342
+prefix = "cars-region-nouvelle-aquitaine-landes:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Dordogne"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a74916728dc7eacfa5"
+resource = 82336
+prefix = "cars-region-nouvelle-aquitaine-dordogne:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Deux-Sèvres"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a644e491b8ebeacfa5"
+resource = 82334
+prefix = "cars-region-nouvelle-aquitaine-deux-sevres:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Haute-Vienne"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a74561af3796eacfa7"
+resource = 82340
+prefix = "cars-region-nouvelle-aquitaine-haute-vienne:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "TXIK TXAK (Pays Basque)"
+network = "TXIK TXAK"
+source = "regional"
+dataset = "64106d7aad276449cf02fb0a"
+resource = 80701
+prefix = "txik-txak:"
+coach = true
+optional = true
+attribution = "Syndicat des Mobilités Pays Basque-Adour (TXIK TXAK), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Charente"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a75dfc2ff050eacfa5"
+resource = 82324
+prefix = "cars-region-nouvelle-aquitaine-charente:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Lot-et-Garonne"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a78a907ff3d4eacfa6"
+resource = 82344
+prefix = "cars-region-nouvelle-aquitaine-lot-et-garonne:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Corrèze"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a65dfc2ff050eacfa4"
+resource = 82328
+prefix = "cars-region-nouvelle-aquitaine-correze:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Nouvelle-Aquitaine Creuse"
+network = "Cars Région Nouvelle-Aquitaine"
+source = "regional"
+dataset = "632a56a60dfc531954eacfa4"
+resource = 82330
+prefix = "cars-region-nouvelle-aquitaine-creuse:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Région Nouvelle-Aquitaine), ODbL"
+
+[[pack.feed]]
+name = "Navette Aéroport de Bordeaux"
+network = "Navette Aéroport"
+source = "regional"
+dataset = "5ef1f091c37ec97bc6c53cf5"
+resource = 10230
+prefix = "navette-aeroport:"
+optional = true
+attribution = "Zenbus (Navette Aéroport), ODbL"
+
+[[pack.feed]]
+name = "TCL (Limoges)"
+network = "TCL (Limoges)"
+source = "regional"
+dataset = "632a56a6a0eb7f886aeacfa5"
+resource = 82348
+prefix = "tcl-limoges:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (TCL (Limoges)), ODbL"
+
+[[pack.feed]]
+name = "Vitalis (Poitiers)"
+network = "Vitalis"
+source = "regional"
+dataset = "58ef2cefa3a7293d49c4e178"
+resource = 83389
+prefix = "vitalis:"
+optional = true
+school = ["P??", "P???", "S*"]
+attribution = "Grand Poitiers Open Data (Vitalis), ODbL"
+
+[[pack.feed]]
+name = "Yélo (La Rochelle)"
+network = "Yélo"
+source = "regional"
+dataset = "632a56a68a907ff3d4eacfa4"
+resource = 82350
+prefix = "yelo:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Yélo), ODbL"
+
+[[pack.feed]]
+name = "Idelis (Pau)"
+network = "Idelis"
+source = "regional"
+dataset = "5f0ec2f7771991bd9dd05ffd"
+resource = 83632
+prefix = "idelis:"
+optional = true
+attribution = "Pau Béarn Pyrénées Mobilités (Idelis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Möbius (Angoulême)"
+network = "Möbius"
+source = "regional"
+dataset = "6038d0cdcb69d16225b11e23"
+resource = 82093
+prefix = "mobius:"
+optional = true
+school = ["5?", "5??", "6?", "7?", "8?"]
+attribution = "STGA - réseau Möbius, ODbL"
+
+[[pack.feed]]
+name = "Tanlib (Niort)"
+network = "Tanlib"
+source = "regional"
+dataset = "632a56a6052625d602eacfa4"
+resource = 82352
+prefix = "tanlib:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Tanlib), ODbL"
+
+[[pack.feed]]
+name = "Libéo (Brive)"
+network = "Libéo"
+source = "regional"
+dataset = "632a56a687192cc1b58c0d3a"
+resource = 82355
+prefix = "libeo:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Libéo), ODbL"
+
+[[pack.feed]]
+name = "Péribus (Périgueux)"
+network = "Péribus"
+source = "regional"
+dataset = "632a56a6375be9df218c0d3b"
+resource = 82357
+prefix = "peribus:"
+optional = true
+school = ["S??", "P??", "P???"]
+attribution = "Nouvelle-Aquitaine Mobilités (Péribus), ODbL"
+
+[[pack.feed]]
+name = "Tempo Bus (Agen)"
+network = "Tempo Bus"
+source = "regional"
+dataset = "5ff729169eef497ad3507b9c"
+resource = 80245
+prefix = "tempo-bus:"
+optional = true
+attribution = "Tempo Bus, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Calibus (Libourne)"
+network = "Calibus"
+source = "regional"
+dataset = "632a56a64561af3796eacfa4"
+resource = 82359
+prefix = "calibus:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Calibus), ODbL"
+
+[[pack.feed]]
+name = "Cara'bus (Royan)"
+network = "Cara'bus"
+source = "regional"
+dataset = "5ad0207bb595085722c04a3c"
+resource = 79499
+prefix = "cara-bus:"
+optional = true
+school = ["1??", "2??", "3??", "4??", "6??", "8??", "9??"]
+attribution = "Communauté d'Agglomération Royan Atlantique (Cara'bus), Licence Ouverte"
+
+[[pack.feed]]
+name = "Tréma (Bressuire)"
+network = "Tréma"
+source = "regional"
+dataset = "632a56a687192cc1b58c0d3b"
+resource = 82363
+prefix = "trema:"
+optional = true
+school = ["???", "????"]
+attribution = "Nouvelle-Aquitaine Mobilités (Tréma), ODbL"
+
+[[pack.feed]]
+name = "Alégo (Bassin d'Arcachon nord)"
+network = "Alégo"
+source = "regional"
+dataset = "66ce6955a79183f15b22771c"
+resource = 82155
+prefix = "alego:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Alégo), ODbL"
+
+[[pack.feed]]
+name = "Yégo (Maremne Adour Côte Sud)"
+network = "Yégo"
+source = "regional"
+dataset = "639ae5ab4056dd1ede760b6d"
+resource = 83416
+prefix = "yego:"
+optional = true
+attribution = "Trans-Landes (Yégo), ODbL"
+
+[[pack.feed]]
+name = "Baïa (Bassin d'Arcachon sud)"
+network = "Baïa"
+source = "regional"
+dataset = "66985b97b0421c1296444b0c"
+resource = 82319
+prefix = "baia:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Baïa), ODbL"
+
+[[pack.feed]]
+name = "Transcom (Cognac)"
+network = "Transcom"
+source = "regional"
+dataset = "632a56a74916728dc7eacfa6"
+resource = 82365
+prefix = "transcom:"
+optional = true
+school = ["??"]
+not_school = ["10", "91"]
+attribution = "Nouvelle-Aquitaine Mobilités (Transcom), ODbL"
+
+[[pack.feed]]
+name = "R'Bus (Rochefort)"
+network = "R'Bus"
+source = "regional"
+dataset = "632a56a7a0eb7f886aeacfa7"
+resource = 82367
+prefix = "r-bus:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (R'Bus), ODbL"
+
+[[pack.feed]]
+name = "TUB (Bergerac)"
+network = "TUB"
+source = "regional"
+dataset = "632a56a6a0eb7f886aeacfa4"
+resource = 82373
+prefix = "tub-bergerac:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (TUB), ODbL"
+
+[[pack.feed]]
+name = "Evalys (Marmande)"
+network = "Evalys"
+source = "regional"
+dataset = "632a56a744e491b8ebeacfa6"
+resource = 82370
+prefix = "evalys:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Evalys), ODbL"
+
+[[pack.feed]]
+name = "BUSS (Saintes)"
+network = "BUSS"
+source = "regional"
+dataset = "632a56a78a907ff3d4eacfa7"
+resource = 82375
+prefix = "buss:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (BUSS), ODbL"
+
+[[pack.feed]]
+name = "Couralin (Dax)"
+network = "Couralin"
+source = "regional"
+dataset = "63ea593a1fe7dde0473db640"
+resource = 83418
+prefix = "couralin:"
+optional = true
+attribution = "Trans-Landes (Couralin), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Movima (Mont de Marsan)"
+network = "Movima"
+source = "regional"
+dataset = "632a56a75dfc2ff050eacfa6"
+resource = 82377
+prefix = "movima:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Movima), ODbL"
+
+[[pack.feed]]
+name = "Elios (Villeneuve-sur-Lot)"
+network = "Elios"
+source = "regional"
+dataset = "65b7d9a88e6a41d91aad26a1"
+resource = 82189
+prefix = "elios:"
+optional = true
+attribution = "Communauté d'Agglomération du Grand Villeneuvois (Elios), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "CC de Montesquieu"
+network = "CC de Montesquieu"
+source = "regional"
+dataset = "65a71c608815fb6df85aa47f"
+resource = 81555
+prefix = "cc-de-montesquieu:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (CC de Montesquieu), ODbL"
+
+[[pack.feed]]
+name = "TuT (Tulle)"
+network = "TuT"
+source = "regional"
+dataset = "632a56a744e491b8ebeacfa7"
+resource = 82379
+prefix = "tut:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (TuT), ODbL"
+
+[[pack.feed]]
+name = "Sud Gironde Mobilités"
+network = "Sud Gironde Mobilités"
+source = "regional"
+dataset = "699652dd0a4128172bf1e1c8"
+resource = 83853
+prefix = "sud-gironde-mobilites:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Sud Gironde Mobilités), ODbL"
+
+[[pack.feed]]
+name = "T'Bus (Thouars)"
+network = "T'Bus"
+source = "regional"
+dataset = "68fc132e698e15f2e09cb534"
+resource = 83533
+prefix = "t-bus:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (T'Bus), ODbL"
+
+[[pack.feed]]
+name = "Navette Ariane (Aunis Atlantique)"
+network = "Navette Ariane"
+source = "regional"
+dataset = "69e6bfdb7a48bc9cf8a21d60"
+resource = 83982
+prefix = "navette-ariane:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Navette Ariane), ODbL"
+
+[[pack.feed]]
+name = "Jalle-Eau Bourde (Cestas)"
+network = "Jalle-Eau Bourde"
+source = "regional"
+dataset = "65af01d6ca6cb8d7415aa4a0"
+resource = 81557
+prefix = "jalle-eau-bourde:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Jalle-Eau Bourde), ODbL"
+
+[[pack.feed]]
+name = "Fil Bus (Haut Val de Sèvre)"
+network = "Fil Bus"
+source = "regional"
+dataset = "6ae867deeb42da06d5c6c145"
+resource = 84279
+prefix = "fil-bus:"
+optional = true
+attribution = "Communaute De Communes Haut Val De Sevre (Fil Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Agglo'Bus (Grand Guéret)"
+network = "Agglo'Bus"
+source = "regional"
+dataset = "5d1081696f444106b5aae5c7"
+resource = 79483
+prefix = "agglo-bus:"
+optional = true
+attribution = "Communauté d'agglomération du grand Gueret (Agglo'Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "RespiRé (Ile de Ré)"
+network = "RespiRé"
+source = "regional"
+dataset = "5dfcf2a4634f4110fc360457"
+resource = 8597
+prefix = "respire:"
+optional = true
+attribution = "Zenbus (RespiRé), ODbL"
+
+[[pack.feed]]
+name = "La Navette (Oloron-Sainte-Marie)"
+network = "La Navette"
+source = "regional"
+dataset = "60619b6609140ed9b58f9ef8"
+resource = 34265
+prefix = "la-navette:"
+optional = true
+attribution = "Zenbus (La Navette), ODbL"
+
+[[pack.feed]]
+name = "Pybus (Parthenay)"
+network = "Pybus"
+source = "regional"
+dataset = "675465e5cb8ed4046fb125de"
+resource = 82619
+prefix = "pybus:"
+optional = true
+attribution = "Alliance Atlantique (Pybus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sarlat Bus (Sarlat-la-Canéda)"
+network = "Sarlat Bus"
+source = "regional"
+dataset = "6373936546eacd272066a9cd"
+resource = 79992
+prefix = "sarlat-bus:"
+optional = true
+attribution = "Zenbus (Sarlat Bus), ODbL"
+
+# Sankéo : le second flux du jeu ajoute seulement les circuits scolaires.
+[[pack]]
+id = "fr-occ"
+name = "Occitanie (Toulouse, Montpellier, Perpignan…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Tisséo (Toulouse)"
+network = "Tisséo"
+source = "regional"
+dataset = "56b0c2fba3a7294d39b88a86"
+resource = 81678
+prefix = "tisseo:"
+attribution = "Toulouse métropole (Tisséo), ODbL"
+
+[[pack.feed]]
+name = "liO (cars d'Occitanie)"
+network = "liO"
+source = "regional"
+dataset = "647148f898aadb3cec613674"
+resource = 81026
+prefix = "lio:"
+coach = true
+optional = true
+attribution = "Région Occitanie / Pyrénées Méditerranée (liO), ODbL"
+
+[[pack.feed]]
+name = "TOTOOM (Hérault)"
+network = "TOTOOM"
+source = "regional"
+dataset = "6ae613129942aa6a2b416b6a"
+resource = 84275
+prefix = "totoom:"
+coach = true
+optional = true
+attribution = "TOTOOM, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TaM (Montpellier)"
+network = "TaM"
+source = "regional"
+dataset = "662ba9a3f7d9ff84a3060d0a"
+resource = 84199
+prefix = "tam:"
+optional = true
+attribution = "Montpellier Méditerranée Métropole (TaM), ODbL"
+
+[[pack.feed]]
+name = "Sankéo (Perpignan)"
+network = "Sankéo"
+source = "regional"
+dataset = "615fd9d5bbb0c1c35fe86fe3"
+resource = 83735
+prefix = "sankeo:"
+optional = true
+attribution = "Sankéo, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tango (Nîmes)"
+network = "Tango"
+source = "regional"
+dataset = "5c642379634f41657e9b5ea4"
+resource = 82911
+prefix = "tango:"
+optional = true
+attribution = "Tango, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ales'Y (Alès)"
+network = "Ales'Y"
+source = "regional"
+dataset = "5cdbefd68b4c41178efda275"
+resource = 75062
+prefix = "ales-y:"
+optional = true
+attribution = "Syndicat Mixte du Bassin d'Alès - Réseau Ales'Y, ODbL"
+
+[[pack.feed]]
+name = "Citibus (Narbonne)"
+network = "Citibus"
+source = "regional"
+dataset = "667e891f8e6b8d7da738991c"
+resource = 82661
+prefix = "citibus:"
+optional = true
+school = ["BC0?", "BC2*", "BC3*", "BC4*"]
+attribution = "Le Grand Narbonne Communauté d'Agglomération (Citibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "beeMob (Béziers)"
+network = "beeMob"
+source = "regional"
+dataset = "5b6c30668b4c412a8de5191e"
+resource = 83368
+prefix = "beemob:"
+optional = true
+attribution = "Réseau beeMob - Transports en commun de l'Agglomération Béziers Méditerranée, ODbL"
+
+[[pack.feed]]
+name = "Sète Agglopôle Mobilité"
+network = "Sète Agglopôle Mobilité"
+source = "regional"
+dataset = "5be9ad1c634f4170501cf093"
+resource = 81575
+prefix = "sete-agglopole-mobilite:"
+optional = true
+attribution = "Sète Agglopole Méditerranée (Sète Agglopôle Mobilité), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TLP (Tarbes, Lourdes)"
+network = "TLP"
+source = "regional"
+dataset = "66a90f08e6c2ab26341817a9"
+resource = 83134
+prefix = "tlp:"
+optional = true
+attribution = "TLP Mobilités, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "RTCA (Carcassonne)"
+network = "RTCA"
+source = "regional"
+dataset = "6661b213e00b47a6f617e471"
+resource = 81876
+prefix = "rtca:"
+optional = true
+attribution = "Carcassonne Agglo (RTCA), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Libéa périurbain (Albi)"
+network = "Libéa"
+source = "regional"
+dataset = "5d2352ad634f41602cdc8d8a"
+resource = 81522
+prefix = "libea:"
+optional = true
+attribution = "Communauté d'agglomération de l'Albigeois (Libéa), ODbL"
+
+[[pack.feed]]
+name = "Libéa navettes (Albi)"
+network = "Libéa"
+source = "regional"
+dataset = "5d2352ad634f41602cdc8d8a"
+resource = 79728
+prefix = "libea-navettes-albi:"
+optional = true
+attribution = "Communauté d'agglomération de l'Albigeois (Libéa), ODbL"
+
+[[pack.feed]]
+name = "Libéa (Albi)"
+network = "Libéa"
+source = "regional"
+dataset = "5d2352ad634f41602cdc8d8a"
+resource = 79687
+prefix = "libea-albi:"
+optional = true
+attribution = "Communauté d'agglomération de l'Albigeois (Libéa), ODbL"
+
+[[pack.feed]]
+name = "Cap'Bus (Agde)"
+network = "Cap'Bus"
+source = "regional"
+dataset = "5f1550566f83946237e2684c"
+resource = 64163
+prefix = "cap-bus:"
+optional = true
+attribution = "Communauté d'Agglomération Hérault Méditerranée (Cap'Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transports Montalbanais"
+network = "Transports Montalbanais"
+source = "regional"
+dataset = "5ab2376488ee383b60034880"
+resource = 84120
+prefix = "transports-montalbanais:"
+optional = true
+school = ["N*", "P?"]
+attribution = "Société d'économie Mixte des Transports Montalbanais, ODbL"
+
+[[pack.feed]]
+name = "Libellus (Castres Mazamet)"
+network = "Libellus"
+source = "regional"
+dataset = "5c9399f88b4c412a8b9315a8"
+resource = 79508
+prefix = "libellus:"
+optional = true
+attribution = "CA de CASTRES - MAZAMET (Libellus), ODbL"
+
+[[pack.feed]]
+name = "Le Passe Pont (Gaillac, Graulhet)"
+network = "Le Passe Pont"
+source = "regional"
+dataset = "65a4f5a84d649fda617ad0dd"
+resource = 82196
+prefix = "le-passe-pont:"
+optional = true
+attribution = "Communauté d'Agglomération Gaillac Graulhet (Le Passe Pont), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "UGGO (Bagnols-sur-Cèze)"
+network = "UGGO"
+source = "regional"
+dataset = "676000b2afd6e8d6796cde77"
+resource = 83042
+prefix = "uggo:"
+optional = true
+attribution = "Agglomeration Du Gard Rhodanien (UGGO), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Agglobus (Rodez)"
+network = "Agglobus"
+source = "regional"
+dataset = "61c065936154db12e7e1359d"
+resource = 81175
+prefix = "agglobus:"
+optional = true
+attribution = "Open Data Rodez Agglomération (Agglobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Olé (Lunel)"
+network = "Olé"
+source = "regional"
+dataset = "6995e6421d3e527b286d2298"
+resource = 83852
+prefix = "ole:"
+optional = true
+attribution = "Communauté d'Agglomération Lunel Agglo (Olé), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transp'Or (Mauguio)"
+network = "Transp'Or"
+source = "regional"
+dataset = "5c419aaa8b4c4144b27a82f3"
+resource = 84099
+prefix = "transp-or:"
+optional = true
+attribution = "Transp'Or - Pays de l'Or Agglomération, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Evidence (Cahors)"
+network = "Evidence"
+source = "regional"
+dataset = "5b4f299cc751df452b86361b"
+resource = 84278
+prefix = "evidence:"
+optional = true
+attribution = "Communauté d'Agglomération du Grand Cahors (Evidence), ODbL"
+
+[[pack.feed]]
+name = "Alliance (Auch)"
+network = "Alliance"
+source = "regional"
+dataset = "6aad138e7b2f5124c636d922"
+resource = 84228
+prefix = "alliance:"
+optional = true
+attribution = "Communauté d'agglomération Grand Auch Coeur de Gascogne (Alliance), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "L'agglobus (Foix)"
+network = "L'agglobus"
+source = "regional"
+dataset = "5bd9d098634f4139e42617c5"
+resource = 25381
+prefix = "l-agglobus:"
+optional = true
+attribution = "L'agglo Foix-Varilhes (L'agglobus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mio (Millau Grands Causses)"
+network = "Mio"
+source = "regional"
+dataset = "664314148651841f70a2d8a2"
+resource = 83978
+prefix = "mio:"
+optional = true
+attribution = "Communauté de communes de Millau Grands Causses (Mio), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUB (Decazeville)"
+network = "TUB"
+source = "regional"
+dataset = "5e2071886f44414fdba2b300"
+resource = 11492
+prefix = "tub-decazeville:"
+optional = true
+attribution = "Decazeville Communaute (TUB), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "La Navette (Gaillac)"
+network = "La Navette"
+source = "regional"
+dataset = "6585afbaa8b731f1c930a65a"
+resource = 82583
+prefix = "la-navette-gaillac:"
+optional = true
+attribution = "Communauté d'Agglomération Gaillac Graulhet (La Navette), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "La Navette (Graulhet)"
+network = "La Navette"
+source = "regional"
+dataset = "65a4f884b0e2cd38c17e8bc2"
+resource = 82584
+prefix = "la-navette-graulhet:"
+optional = true
+attribution = "Communauté d'Agglomération Gaillac Graulhet (La Navette), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUM (Mende)"
+network = "TUM"
+source = "regional"
+dataset = "5dfa54b46f44417bc185117a"
+resource = 8487
+prefix = "tum:"
+optional = true
+school = ["SCO?"]
+attribution = "Zenbus (TUM), ODbL"
+
+[[pack.feed]]
+name = "Bastibus (Villefranche-de-Rouergue)"
+network = "Bastibus"
+source = "regional"
+dataset = "6aba8a0e61c4060c6f32cee0"
+resource = 84234
+prefix = "bastibus:"
+optional = true
+attribution = "Réseau Urbain Bastibus, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "LISATIS (Lavaur)"
+network = "LISATIS"
+source = "regional"
+dataset = "6a3b7f4b40d43d3e99be5343"
+resource = 84087
+prefix = "lisatis:"
+optional = true
+attribution = "Spl D'Un Point A L'Autre (LISATIS), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Figeac - Le Bus"
+network = "Figeac - Le Bus"
+source = "regional"
+dataset = "5f6a06b05bcf2b29aa40083d"
+resource = 11725
+prefix = "figeac-le-bus:"
+optional = true
+attribution = "Zenbus (Figeac - Le Bus), ODbL"
+
+[[pack.feed]]
+name = "Bus de Saint-Sulpice-la-Pointe"
+network = "Saint-Sulpice-la-Pointe"
+source = "regional"
+dataset = "6a3b939e6d59013b6b98c46e"
+resource = 84089
+prefix = "saint-sulpice-la-pointe:"
+optional = true
+attribution = "Spl D'Un Point A L'Autre (Saint-Sulpice-la-Pointe), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes Bagnères-de-Bigorre - La Mongie"
+network = "Navettes La Mongie"
+source = "regional"
+dataset = "5f7d7f3750a9afcf4af57f88"
+resource = 14652
+prefix = "navettes-la-mongie:"
+optional = true
+attribution = "Zenbus (Navettes La Mongie), ODbL"
+
+[[pack.feed]]
+name = "Lislenbus (Lisle-sur-Tarn)"
+network = "Lislenbus"
+source = "regional"
+dataset = "65a4fa6dbd904e3c79af4c7a"
+resource = 81535
+prefix = "lislenbus:"
+optional = true
+attribution = "Communauté d'Agglomération Gaillac Graulhet (Lislenbus), Licence Ouverte 2.0"
+
+# Lyon (TCL) est dans fr-lyon.
+# Écartés : Pays de Gex et ARAVIS Bus, périmés ; navettes d'été ; lignes 19 et 32 de la Loire, en double.
+[[pack]]
+id = "fr-ara"
+name = "Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "TAG (Grenoble)"
+network = "TAG"
+source = "regional"
+dataset = "5af03701b595081c1880a8a4"
+resource = 83459
+prefix = "tag:"
+attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (TAG), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Express"
+network = "Cars Région Express"
+source = "regional"
+dataset = "61b36a0610344080a78cf407"
+resource = 83112
+prefix = "cars-region-express:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région Express), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Isère"
+network = "Cars Région"
+source = "regional"
+dataset = "5bb1caa6634f4136693d9053"
+resource = 40287
+prefix = "cars-region-isere:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Haute-Savoie"
+network = "Cars Région"
+source = "regional"
+dataset = "607861844a84ad655a94f8c5"
+resource = 80964
+prefix = "cars-region-haute-savoie:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Loire"
+network = "Cars Région"
+source = "regional"
+dataset = "607862167487e5d490677f13"
+resource = 83114
+prefix = "cars-region-loire:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Ain"
+network = "Cars Région"
+source = "regional"
+dataset = "60784f6022a1bbe2484cf248"
+resource = 83113
+prefix = "cars-region-ain:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Puy-de-Dôme"
+network = "Cars Région"
+source = "regional"
+dataset = "6082dacfd1d05e89970795f5"
+resource = 38888
+prefix = "cars-region-puy-de-dome:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Drôme"
+network = "Cars Région"
+source = "regional"
+dataset = "607860847e79b65f245982db"
+resource = 80960
+prefix = "cars-region-drome:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Savoie"
+network = "Cars Région"
+source = "regional"
+dataset = "607862da7487e5d490677f14"
+resource = 84247
+prefix = "cars-region-savoie:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Allier"
+network = "Cars Région"
+source = "regional"
+dataset = "6082da3e17667def63f6d47f"
+resource = 38889
+prefix = "cars-region-allier:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Ardèche"
+network = "Cars Région"
+source = "regional"
+dataset = "60785d62ee7e37e2041a9c6a"
+resource = 80961
+prefix = "cars-region-ardeche:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Haute-Loire"
+network = "Cars Région"
+source = "regional"
+dataset = "6082db303e52f13729b5e124"
+resource = 38881
+prefix = "cars-region-haute-loire:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "Cars Région Cantal"
+network = "Cars Région"
+source = "regional"
+dataset = "6082bcd3f3187a37252532bd"
+resource = 81245
+prefix = "cars-region-cantal:"
+coach = true
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Cars Région), ODbL"
+
+[[pack.feed]]
+name = "STAS (Saint-Étienne)"
+network = "STAS"
+source = "regional"
+dataset = "5c34c93f8b4c4104b817fb3a"
+resource = 81023
+prefix = "stas:"
+optional = true
+attribution = "Saint-Etienne Métropole (STAS), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transaltitude (Isère)"
+network = "Transaltitude"
+source = "regional"
+dataset = "678d0721a9efa066b6eed606"
+resource = 82729
+prefix = "transaltitude:"
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Transaltitude), ODbL"
+
+[[pack.feed]]
+name = "T2C (Clermont-Ferrand)"
+network = "T2C"
+source = "regional"
+dataset = "6397c0fb7612df845fc8cd1f"
+resource = 84309
+prefix = "t2c:"
+optional = true
+attribution = "Clermont Auvergne Métropole (T2C), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Citéa (Valence, Romans)"
+network = "Citéa"
+source = "regional"
+dataset = "649c3cc8d773e2df916455c7"
+resource = 82148
+prefix = "citea:"
+optional = true
+school = ["1??", "2??", "3??", "4??", "5??", "6??", "7??", "8??", "9??"]
+not_school = ["101", "132", "400", "911"]
+attribution = "Valence Romans Mobilités (Citéa), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sibra (Annecy)"
+network = "Sibra"
+source = "regional"
+dataset = "5bd9843e634f413220f7f04a"
+resource = 80100
+prefix = "sibra:"
+optional = true
+attribution = "Sibra, ODbL"
+
+[[pack.feed]]
+name = "Téléphérique de Grenoble"
+network = "Téléphérique"
+source = "regional"
+dataset = "6153ad370c072cfd9db0681a"
+resource = 81618
+prefix = "telepherique:"
+optional = true
+attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (Téléphérique), ODbL"
+
+[[pack.feed]]
+name = "Synchro Bus (Chambéry)"
+network = "Synchro Bus"
+source = "regional"
+dataset = "5bae8c2806e3e75b699dc606"
+resource = 82272
+prefix = "synchro-bus:"
+optional = true
+attribution = "Grand Chambéry (Synchro Bus), ODbL"
+
+[[pack.feed]]
+name = "Rubis (Bourg-en-Bresse)"
+network = "Rubis"
+source = "regional"
+dataset = "6389a514fb8c393c7d69aa99"
+resource = 80147
+prefix = "rubis:"
+optional = true
+attribution = "Oùra (Rubis), ODbL"
+
+[[pack.feed]]
+name = "Ruban (Bourgoin-Jallieu)"
+network = "Ruban"
+source = "regional"
+dataset = "5c516a03634f412863c471bf"
+resource = 52937
+prefix = "ruban:"
+optional = true
+attribution = "Communauté d'agglomération Porte de l'Isère (Ruban), ODbL"
+
+[[pack.feed]]
+name = "Tougo (Le Grésivaudan)"
+network = "Tougo"
+source = "regional"
+dataset = "5eb3510a4efd8f649ffe1b9f"
+resource = 81794
+prefix = "tougo:"
+optional = true
+school = ["3??"]
+attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (Tougo), ODbL"
+
+[[pack.feed]]
+name = "Star (Roanne)"
+network = "Star"
+source = "regional"
+dataset = "63569ccdc500506e15d60045"
+resource = 79861
+prefix = "star-roanne:"
+optional = true
+attribution = "Oùra (Star), ODbL"
+
+[[pack.feed]]
+name = "Transports du Pays Voironnais"
+network = "Transports du Pays Voironnais"
+source = "regional"
+dataset = "5f581b61a3c659162a8f0772"
+resource = 83462
+prefix = "transports-du-pays-voironnais:"
+optional = true
+school = ["5??"]
+not_school = ["501", "502", "503", "504"]
+attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (Transports du Pays Voironnais), ODbL"
+
+[[pack.feed]]
+name = "TAC Mobilité (Annemasse)"
+network = "TAC Mobilité"
+source = "regional"
+dataset = "5ca4bcec634f4125a78fad26"
+resource = 76779
+prefix = "tac-mobilite:"
+optional = true
+attribution = "Communauté d'Agglomération Annemasse - les Voirons Agglomération (TAC Mobilité), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "L'va (Vienne)"
+network = "L'va"
+source = "regional"
+dataset = "5f6afbf8efd0c352f9e16e10"
+resource = 52917
+prefix = "l-va:"
+optional = true
+agencies = ["Lignes de Vienne Condrieu*"]
+attribution = "Vienne Condrieu Agglomération (L'va), ODbL"
+
+[[pack.feed]]
+name = "Mobivie (Vichy)"
+network = "Mobivie"
+source = "regional"
+dataset = "647897201acf3f0714b69227"
+resource = 84137
+prefix = "mobivie:"
+optional = true
+attribution = "Vichy Communaute (Mobivie), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Tam (Plaine de l'Ain)"
+network = "Tam"
+source = "regional"
+dataset = "63569c091b095809e099d52b"
+resource = 79865
+prefix = "tam-plaine-de-l-ain:"
+optional = true
+attribution = "Oùra (Tam), ODbL"
+
+[[pack.feed]]
+name = "Mobilité en Velay (Le Puy)"
+network = "Mobilité en Velay"
+source = "regional"
+dataset = "654d7323492eed0ae612b365"
+resource = 83906
+prefix = "mobilite-en-velay:"
+optional = true
+attribution = "Communauté d'Agglomération du Puy-en-Velay (Mobilité en Velay), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ondéa (Aix-les-Bains)"
+network = "Ondéa"
+source = "regional"
+dataset = "6026675fc02b24d37069f81a"
+resource = 71223
+prefix = "ondea:"
+optional = true
+school = ["2??", "3??", "4??", "5??"]
+not_school = ["302"]
+attribution = "Ondéa - COMPAGNIE DE TRANSPORT DU LAC DU BOURGET-CTLB, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le 37 (Entre Bièvre et Rhône)"
+network = "Le 37"
+source = "regional"
+dataset = "692ebfb06204c44ce801ed0b"
+resource = 83725
+prefix = "le-37:"
+optional = true
+attribution = "Oùra (Le 37), ODbL"
+
+[[pack.feed]]
+name = "Montelibus (Montélimar)"
+network = "Montelibus"
+source = "regional"
+dataset = "6735bd14245d7deda96781d4"
+resource = 82545
+prefix = "montelibus:"
+optional = true
+agencies = ["MONTELIBUS"]
+attribution = "Montélibus (Montelibus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "RLV Mobilités (Riom)"
+network = "RLV Mobilités"
+source = "regional"
+dataset = "673c971b4f730fec5eacc517"
+resource = 82547
+prefix = "rlv-mobilites:"
+optional = true
+attribution = "Keolis RIOM (RLV Mobilités), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Aléo (Moulins)"
+network = "Aléo"
+source = "regional"
+dataset = "697ccf65f37d40ebc8c8aa98"
+resource = 83839
+prefix = "aleo:"
+optional = true
+attribution = "ALEO (Aléo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Duobus (Oyonnax)"
+network = "Duobus"
+source = "regional"
+dataset = "6a22836013f1fd880c041222"
+resource = 84112
+prefix = "duobus:"
+optional = true
+attribution = "Oùra (Duobus), ODbL"
+
+[[pack.feed]]
+name = "TRA Mobilité (Albertville)"
+network = "TRA Mobilité"
+source = "regional"
+dataset = "6a60de39435de98c1708fe89"
+resource = 84135
+prefix = "tra-mobilite:"
+optional = true
+attribution = "Oùra (TRA Mobilité), ODbL"
+
+[[pack.feed]]
+name = "Maelis (Montluçon)"
+network = "Maelis"
+source = "regional"
+dataset = "5f3e9f003caad471591e541f"
+resource = 84065
+prefix = "maelis:"
+optional = true
+school = ["S*"]
+attribution = "Montluçon Communauté (Maelis), ODbL"
+
+[[pack.feed]]
+name = "Arche Agglo"
+network = "Arche Agglo"
+source = "regional"
+dataset = "6a2bb945f9c07a372b6b71c3"
+resource = 84226
+prefix = "arche-agglo:"
+optional = true
+attribution = "Oùra (Arche Agglo), ODbL"
+
+[[pack.feed]]
+name = "Cherpa (Issoire)"
+network = "Cherpa"
+source = "regional"
+dataset = "65ddee1b3bc982d7e9dbb78b"
+resource = 81643
+prefix = "cherpa:"
+optional = true
+attribution = "Agglo Pays d'Issoire (Cherpa), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Trans'Cab (Aurillac)"
+network = "Trans'Cab"
+source = "regional"
+dataset = "6a60e05025eedbef97baf569"
+resource = 84136
+prefix = "trans-cab:"
+optional = true
+attribution = "Oùra (Trans'Cab), ODbL"
+
+[[pack.feed]]
+name = "CoqueliGO (Annonay)"
+network = "CoqueliGO"
+source = "regional"
+dataset = "67e4099d504ada1f4862a391"
+resource = 83716
+prefix = "coqueligo:"
+optional = true
+attribution = "Ca Annonay Rhone Agglo (CoqueliGO), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "ARVI (Cluses-Arve et Montagnes)"
+network = "ARVI"
+source = "regional"
+dataset = "68b48c2486fd35d69fb0272e"
+resource = 83578
+prefix = "arvi:"
+optional = true
+attribution = "Communauté de communes Cluses Arve et Montagne (ARVI), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "T'CAP (Privas)"
+network = "T'CAP"
+source = "regional"
+dataset = "5cb42b2a8b4c4178f85e4a16"
+resource = 79272
+prefix = "t-cap:"
+optional = true
+attribution = "Communauté d'Agglomération Privas Centre Ardèche (T'CAP), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "EVA'D (Pays d'Evian Vallée d'Abondance)"
+network = "EVA'D"
+source = "regional"
+dataset = "63b690e7498125c6c79a0b18"
+resource = 84342
+prefix = "eva-d:"
+optional = true
+attribution = "Communauté de communes pays d'Evian - vallée d'Abondance (EVA'D), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Saônibus (Dombes Saône Vallée)"
+network = "Saônibus"
+source = "regional"
+dataset = "63569e592e0b3789f55f360c"
+resource = 79859
+prefix = "saonibus:"
+optional = true
+attribution = "Oùra (Saônibus), ODbL"
+
+[[pack.feed]]
+name = "Tout'enbus (Bassin d'Aubenas)"
+network = "Tout'enbus"
+source = "regional"
+dataset = "64a07ad23ba03a28b3bdc790"
+resource = 81255
+prefix = "tout-enbus:"
+optional = true
+attribution = "Tout'enbus, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Nav'Espace (Coeur de Savoie)"
+network = "Nav'Espace"
+source = "regional"
+dataset = "6ae493660596d5c8a2e0e846"
+resource = 84277
+prefix = "nav-espace:"
+optional = true
+attribution = "Communauté de communes Coeur de Savoie (Nav'Espace), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mont'bus (Coeur de Savoie)"
+network = "Mont'bus"
+source = "regional"
+dataset = "6ae491aaab49b15084cd43ad"
+resource = 84276
+prefix = "mont-bus:"
+optional = true
+attribution = "Communauté de communes Coeur de Savoie (Mont'bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "SMTUT (Thiers)"
+network = "SMTUT"
+source = "regional"
+dataset = "6a0ad3fb76608d8f515d1d7b"
+resource = 84032
+prefix = "smtut:"
+optional = true
+attribution = "Oùra (SMTUT), ODbL"
+
+[[pack.feed]]
+name = "J'ybus (Rumilly)"
+network = "J'ybus"
+source = "regional"
+dataset = "616853a698450ae104dcab37"
+resource = 80092
+prefix = "j-ybus:"
+optional = true
+agencies = ["JYBUS"]
+attribution = "J'ybus, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes de Montbrison et Saint-Just-Saint-Rambert"
+network = "Navette de Montbrison"
+source = "regional"
+dataset = "65a52f9de00d359eea787e84"
+resource = 81539
+prefix = "navette-de-montbrison:"
+optional = true
+attribution = "Loire Forez Agglomeration (Navette de Montbrison), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Ticobus (Montluel)"
+network = "Ticobus"
+source = "regional"
+dataset = "635697bd1b7c5d4dcac33a47"
+resource = 79864
+prefix = "ticobus:"
+optional = true
+attribution = "Oùra (Ticobus), ODbL"
+
+[[pack.feed]]
+name = "Colibri (Miribel)"
+network = "Colibri"
+source = "regional"
+dataset = "62c7cdd63fb5b683d7457fe9"
+resource = 79810
+prefix = "colibri:"
+optional = true
+attribution = "Oùra (Colibri), ODbL"
+
+[[pack.feed]]
+name = "Mobi'Vals (Valserhône)"
+network = "Mobi'Vals"
+source = "regional"
+dataset = "691711a8d9de4a5fcf95f6f1"
+resource = 83633
+prefix = "mobi-vals:"
+optional = true
+attribution = "Région Auvergne-Rhône-Alpes (Mobi'Vals), ODbL"
+
+[[pack.feed]]
+name = "3CMA (Saint-Jean-de-Maurienne)"
+network = "3CMA"
+source = "regional"
+dataset = "671f73739ffc1d041004ddf5"
+resource = 83258
+prefix = "3cma:"
+optional = true
+attribution = "Communaute De Communes Coeur De Maurienne Arvan (3CMA), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Chamonix Bus"
+network = "Chamonix Bus"
+source = "regional"
+dataset = "6569e1dd21f63c926518143b"
+resource = 82663
+prefix = "chamonix-bus:"
+optional = true
+attribution = "Transdev Chamonix (Chamonix Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Funiculaire des Arcs (Bourg-Saint-Maurice)"
+network = "Funiculaire des Arcs"
+source = "regional"
+dataset = "699573585cec51215c157895"
+resource = 83848
+prefix = "funiculaire-des-arcs:"
+optional = true
+attribution = "Communauté de Communes Haute-Tarentaise (Funiculaire des Arcs), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes saisonnières Bourg-Saint-Maurice"
+network = "Navettes saisonnières Bourg-Saint-Maurice"
+source = "regional"
+dataset = "67978852ec1bc7b5e4b1f3bd"
+resource = 83626
+prefix = "navettes-saisonnieres-bourg-saint-maurice:"
+optional = true
+attribution = "Communauté de Communes Haute-Tarentaise (Navettes saisonnières Bourg-Saint-Maurice), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes du Giffre (Châtillon-sur-Cluses)"
+network = "Navettes du Giffre"
+source = "regional"
+dataset = "65aa542678712f7dba6ed173"
+resource = 81549
+prefix = "navettes-du-giffre:"
+optional = true
+attribution = "Communauté de Communes des Montagnes du Giffre (Navettes du Giffre), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Skibus Vallée des Belleville"
+network = "Skibus Belleville"
+source = "regional"
+dataset = "6943c818433a7943c9834b7b"
+resource = 83787
+prefix = "skibus-belleville:"
+optional = true
+attribution = "Transdev Savoie (Skibus Belleville), ODbL"
+
+[[pack.feed]]
+name = "Skibus Courchevel"
+network = "Skibus Courchevel"
+source = "regional"
+dataset = "6793a20138660ccb8785df10"
+resource = 84102
+prefix = "skibus-courchevel:"
+optional = true
+attribution = "Transdev Savoie (Skibus Courchevel), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Transport par câble de Courchevel"
+network = "Câble de Courchevel"
+source = "regional"
+dataset = "6afd5e41a3697c7e7888be56"
+resource = 84308
+prefix = "cable-de-courchevel:"
+optional = true
+attribution = "Société des Trois Vallées (Câble de Courchevel), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes saisonnières Tignes"
+network = "Navettes saisonnières Tignes"
+source = "regional"
+dataset = "6798ab6ab1a98a9f0d4220c0"
+resource = 83627
+prefix = "navettes-saisonnieres-tignes:"
+optional = true
+attribution = "Communauté de Communes Haute-Tarentaise (Navettes saisonnières Tignes), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes hivernales des 2 Alpes (Les Deux Alpes)"
+network = "Navettes hivernales des 2 Alpes"
+source = "regional"
+dataset = "69206120a3b522554e1a204a"
+resource = 83989
+prefix = "navettes-hivernales-des-2-alpes:"
+optional = true
+attribution = "Commune Les Deux Alpes (Navettes hivernales des 2 Alpes), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navette saisonnière Méribus (Les Allues)"
+network = "Navette saisonnière Méribus"
+source = "regional"
+dataset = "676e6faa376ffb861e0197f5"
+resource = 82682
+prefix = "navette-saisonniere-meribus:"
+optional = true
+attribution = "Transdev Savoie (Navette saisonnière Méribus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes saisonnières Val d'Isère (Val-d'Isère)"
+network = "Navettes saisonnières Val d'Isère"
+source = "regional"
+dataset = "6798942abc43332729738b53"
+resource = 83629
+prefix = "navettes-saisonnieres-val-d-isere:"
+optional = true
+attribution = "Communauté de Communes Haute-Tarentaise (Navettes saisonnières Val d'Isère), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes hivernales de l'Alpe d'Huez"
+network = "Navettes hivernales de l'Alpe d'Huez"
+source = "regional"
+dataset = "61fd29da29ea95c7bc0e1211"
+resource = 78387
+prefix = "navettes-hivernales-de-l-alpe-d-huez:"
+optional = true
+attribution = "Zenbus (Navettes hivernales de l'Alpe d'Huez), ODbL"
+
+[[pack.feed]]
+name = "Télécabine Eau d'Olle Express (Allemond)"
+network = "Télécabine Eau d'Olle Express"
+source = "regional"
+dataset = "69c3c79f37c9725d7b98bb91"
+resource = 83994
+prefix = "telecabine-eau-d-olle-express:"
+optional = true
+attribution = "Loopi, Mobilité Touristique (Télécabine Eau d'Olle Express), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes saisonnières Valmobus (Les Avanchers-Valmorel)"
+network = "Navettes saisonnières Valmobus"
+source = "regional"
+dataset = "5e3c29156f444172fa4ec754"
+resource = 12616
+prefix = "navettes-saisonnieres-valmobus:"
+optional = true
+attribution = "Zenbus (Navettes saisonnières Valmobus), ODbL"
+
+# Lyon a son propre paquet : son flux est sous Licence Mobilités, comme celui d'Île-de-France.
+# Le Grand Lyon demande un compte : la CI le télécharge avant la construction
+# (.github/scripts/telecharger-tcl.sh). Sans ce fichier, les autres paquets se font sans lui.
+# « JD » : les 590 lignes scolaires Junior Direct, de type 713 (« autobus scolaire et public »).
+[[pack]]
+id = "fr-lyon"
+name = "Lyon et le Rhône (TCL)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "TCL (Lyon)"
+network = "TCL"
+source = "regional"
+file = "tcl/gtfs.zip"
+prefix = "tcl:"
+school = ["JD???"]
+attribution = "SYTRAL Mobilités (TCL), Licence Mobilités"
+
+# Marseille : le flux de la Métropole réunit tous ses réseaux. Ses trains et ses lignes LER sont
+# écartés, comme les TER publiés par la Région : ils viennent du flux SNCF. Seule la ligne
+# Marseille - Toulon - Nice, qui n'est plus exploitée par la SNCF, est prise dans « ZOU ! Intermétropole ».
+# Écartés : navettes d'été du golfe de Saint-Tropez et de Serre-Ponçon, périmées.
+[[pack]]
+id = "fr-paca"
+name = "Provence-Alpes-Côte d'Azur (Marseille, Nice, Toulon…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "La Métropole Mobilité (Marseille, Aix)"
+network = "La Métropole Mobilité"
+source = "regional"
+dataset = "5b3b3de988ee38708ada1789"
+resource = 81969
+prefix = "la-metropole-mobilite:"
+agencies = ["Aix leb*", "Aix lec*", "Allauch", "Aubagne", "Cassis*", "Côte Bleue", "Envia", "Est Étang", "Gémenos", "La Ciotat", "Marseille", "Métropole lecar", "Ouest Étang", "Salon"]
+attribution = "Métropole d'Aix-Marseille-Provence (La Métropole Mobilité), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "ZOU ! Proximité"
+network = "ZOU !"
+source = "regional"
+dataset = "668d0a18a847603d391cbeec"
+resource = 82137
+prefix = "zou:"
+coach = true
+optional = true
+attribution = "Région Provence-Alpes-Côte-d'Azur (ZOU !), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "ZOU ! Express et Marseille - Nice"
+network = "ZOU !"
+source = "regional"
+dataset = "668d0a08a847603d391cbed7"
+resource = 82285
+prefix = "zou-express-et-marseille-nice:"
+coach = true
+optional = true
+agencies = ["ZOU ! Express Bus", "ZOU ! Intermétropole"]
+attribution = "Région Provence-Alpes-Côte-d'Azur (ZOU !), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Trans'Agglo (Manosque)"
+network = "Trans'Agglo"
+source = "regional"
+dataset = "687aec884e4a0dd29c55372d"
+resource = 83291
+prefix = "trans-agglo:"
+optional = true
+attribution = "Durance Luberon Verdon Agglomération (Trans'Agglo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Altigo (Briançon)"
+network = "Altigo"
+source = "regional"
+dataset = "63c562c646696c9cd83544b7"
+resource = 81455
+prefix = "altigo:"
+optional = true
+school = ["S??"]
+not_school = ["S10"]
+attribution = "Communauté de Communes du Briançonnais (Altigo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Lignes d'Azur (Nice)"
+network = "Lignes d'Azur"
+source = "regional"
+dataset = "685181f3733800e180c475fa"
+resource = 83178
+prefix = "lignes-d-azur:"
+optional = true
+attribution = "Métropole Nice Côte d'Azur (Lignes d'Azur), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Réseau Mistral (Toulon)"
+network = "Réseau Mistral"
+source = "regional"
+dataset = "5b6c1650634f4160a32d2a77"
+resource = 79560
+prefix = "reseau-mistral:"
+optional = true
+attribution = "Métropole Toulon Provence Méditerranée (Réseau Mistral), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Orizo (Avignon)"
+network = "Orizo"
+source = "regional"
+dataset = "5ae2e01d88ee381811e691b5"
+resource = 84115
+prefix = "orizo:"
+optional = true
+attribution = "Grand Avignon (Orizo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Envibus (Antibes)"
+network = "Envibus"
+source = "regional"
+dataset = "5be2ce698b4c414a99f9d84c"
+resource = 79342
+prefix = "envibus:"
+optional = true
+attribution = "Communauté d'Agglomération Sophia Antipolis (CASA) (Envibus), ODbL"
+
+[[pack.feed]]
+name = "Téléphérique du Mont Faron (Toulon)"
+network = "Réseau Mistral"
+source = "regional"
+dataset = "667d7d9f6ca66f624e3facbf"
+resource = 83739
+prefix = "telepherique-du-mont-faron-toulon:"
+optional = true
+attribution = "Métropole Toulon Provence Méditerranée (Réseau Mistral), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Palmbus (Cannes)"
+network = "Palmbus"
+source = "regional"
+dataset = "5c65bad88b4c4143d45c9d5c"
+resource = 79420
+prefix = "palmbus:"
+optional = true
+attribution = "Palmbus, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le Bus (Fréjus, Saint-Raphaël)"
+network = "Le Bus"
+source = "regional"
+dataset = "66f2e97fc41001275c716d9f"
+resource = 84361
+prefix = "le-bus:"
+optional = true
+attribution = "Estérel Côte d'Azur Agglomération (Le Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TEDbus (Draguignan)"
+network = "TEDbus"
+source = "regional"
+dataset = "667cacc64be7d63d6436b548"
+resource = 81907
+prefix = "tedbus:"
+optional = true
+attribution = "Dracénie Provence Verdon agglomération (TEDbus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mouv'enbus (Brignoles)"
+network = "Mouv'enbus"
+source = "regional"
+dataset = "66da461b80f91630d0227702"
+resource = 83429
+prefix = "mouv-enbus:"
+optional = true
+school = ["SCO*"]
+attribution = "Communauté d'Agglomération Provence Verte (Mouv'enbus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sillages (Grasse)"
+network = "Sillages"
+source = "regional"
+dataset = "5bc59247634f417c808580b3"
+resource = 79822
+prefix = "sillages:"
+optional = true
+attribution = "Communauté d'agglomération du Pays de Grasse (Sillages), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Zest (Menton)"
+network = "Zest"
+source = "regional"
+dataset = "5bb49085634f4115ddc9293b"
+resource = 79559
+prefix = "zest:"
+optional = true
+school = ["S?", "?S", "??S"]
+attribution = "Keolis Menton Riviera (Zest), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Trans'CoVe (Carpentras)"
+network = "Trans'CoVe"
+source = "regional"
+dataset = "5d155dbe9ce2e7713bf50c0e"
+resource = 84237
+prefix = "trans-cove:"
+optional = true
+attribution = "Communauté d'Agglomération Ventoux Comtat Venaissin (Trans'CoVe), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sud Sainte Baume"
+network = "Sud Sainte Baume"
+source = "regional"
+dataset = "69afe32b8f680dbbe2a4f898"
+resource = 83893
+prefix = "sud-sainte-baume:"
+optional = true
+attribution = "Agglomération Sud Sainte Baume, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "ToPAz (Terre de Provence)"
+network = "ToPAz"
+source = "regional"
+dataset = "6a96dffbcaf655ae9a2b46d2"
+resource = 84230
+prefix = "topaz:"
+optional = true
+attribution = "Terre de Provence Agglomération (ToPAz), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "C'mon bus (Cavaillon)"
+network = "C'mon bus"
+source = "regional"
+dataset = "68c3dc0495a8ecbfd7f4819c"
+resource = 83394
+prefix = "c-mon-bus:"
+optional = true
+attribution = "CA Luberon Monts de Vaucluse (C'mon bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Mont'en Bus (Sorgues du Comtat)"
+network = "Mont'en Bus"
+source = "regional"
+dataset = "69a00b78a19382cab63d1e5b"
+resource = 84186
+prefix = "mont-en-bus:"
+optional = true
+attribution = "Communauté d'agglomération Les Sorgues du Comtat (Mont'en Bus), ODbL"
+
+[[pack.feed]]
+name = "Sorg'en Bus (Sorgues du Comtat)"
+network = "Sorg'en Bus"
+source = "regional"
+dataset = "69a00b79a19382cab63d1e5c"
+resource = 84187
+prefix = "sorg-en-bus:"
+optional = true
+attribution = "Communauté d'agglomération Les Sorgues du Comtat (Sorg'en Bus), ODbL"
+
+[[pack.feed]]
+name = "L'Agglo en Bus (Gap)"
+network = "L'Agglo en Bus"
+source = "regional"
+dataset = "65a7d7a7fbf0d8d41d572b1b"
+resource = 81547
+prefix = "l-agglo-en-bus:"
+optional = true
+attribution = "Communauté d'Agglomération Gap-Tallard-Durance (L'Agglo en Bus), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TUD (Digne-les-Bains)"
+network = "TUD"
+source = "regional"
+dataset = "6357f252e8746ab0a790f68e"
+resource = 83915
+prefix = "tud:"
+optional = true
+attribution = "Provence-Alpes-Agglomeration (TUD), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Le TACO (Coeur du Var)"
+network = "Le TACO"
+source = "regional"
+dataset = "67cec116cbfd782a972788ab"
+resource = 82874
+prefix = "le-taco:"
+optional = true
+attribution = "Transdev Var (Le TACO), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "OZ'CAR (Coeur du Var)"
+network = "OZ'CAR"
+source = "regional"
+dataset = "6a8d543c2b8a9654f9d65b4f"
+resource = 84190
+prefix = "oz-car:"
+optional = true
+attribution = "Communauté de Communes Coeur du Var (OZ'CAR), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "TCVO (Orange)"
+network = "TCVO"
+source = "regional"
+dataset = "6785a9fc729b9729dbe536af"
+resource = 82715
+prefix = "tcvo:"
+optional = true
+attribution = "Communauté de Communes du Pays d'Orange en Provence (TCVO), ODbL"
+
+[[pack.feed]]
+name = "Compagnie d'Autobus de Monaco"
+network = "Compagnie d'Autobus de Monaco"
+source = "regional"
+dataset = "68daa98c15653c939e48a336"
+resource = 83756
+prefix = "compagnie-d-autobus-de-monaco:"
+optional = true
+attribution = "Compagnie Autobus De Monaco (Compagnie d'Autobus de Monaco), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes hivernales Vaï (Serre-Ponçon)"
+network = "Navettes Vaï"
+source = "regional"
+dataset = "692838b1fc4de6dd2c95f1f2"
+resource = 84365
+prefix = "navettes-vai:"
+optional = true
+attribution = "Communauté de communes de Serre-Ponçon (Navettes Vaï), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Vaï Embrun (Serre-Ponçon)"
+network = "Vaï Embrun"
+source = "regional"
+dataset = "67612c70408ff2fc34f1916d"
+resource = 84175
+prefix = "vai-embrun:"
+optional = true
+attribution = "Communauté de communes de Serre-Ponçon (Vaï Embrun), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Navettes du Guillestrois et du Queyras"
+network = "Navettes du Guillestrois et du Queyras"
+source = "regional"
+dataset = "674ec12d71d8fc02e805a58c"
+resource = 82604
+prefix = "navettes-du-guillestrois-et-du-queyras:"
+optional = true
+attribution = "Communauté de communes du Guillestrois et du Queyras (Navettes du Guillestrois et du Queyras), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Bus du Pays des Écrins"
+network = "Pays des Écrins"
+source = "regional"
+dataset = "68e4f0acdd9bf1d1d9902276"
+resource = 83467
+prefix = "pays-des-ecrins:"
+optional = true
+attribution = "Communauté de Communes du Pays des Écrins, Licence Ouverte 2.0"
+
+# Écartés : trains de Corse, dont le fichier s'arrête au 9 mars 2026 ; navettes d'été.
+[[pack]]
+id = "fr-cor"
+name = "Corse (Ajaccio, Bastia…)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Via Bastia"
+network = "Via Bastia"
+source = "regional"
+dataset = "63529c6ab75d6b3dbdc8e220"
+resource = 83962
+prefix = "via-bastia:"
+attribution = "Communauté d'Agglomération de Bastia (Via Bastia), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Cars de Corse"
+network = "Cars de Corse"
+source = "regional"
+dataset = "6425dda513316bf1ecaf7e4a"
+resource = 83200
+prefix = "cars-de-corse:"
+coach = true
+optional = true
+attribution = "Collectivité de Corse (Cars de Corse), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "A Citadina (Porto-Vecchio)"
+network = "A Citadina"
+source = "regional"
+dataset = "64a67be7a00fd1bbe918ec5d"
+resource = 81252
+prefix = "a-citadina:"
+optional = true
+attribution = "Communauté de Communes du Sud Corse (A Citadina), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "A Berlina (Corse-du-Sud)"
+network = "A Berlina"
+source = "regional"
+dataset = "64269d3ffdf344361a751199"
+resource = 82995
+prefix = "a-berlina:"
+optional = true
+attribution = "Collectivité de Corse (A Berlina), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Muvistrada (Ajaccio)"
+network = "Muvistrada"
+source = "regional"
+dataset = "5c9a32d2634f411ddd69eb05"
+resource = 83836
+prefix = "muvistrada:"
+optional = true
+attribution = "Communauté d'Agglomération du Pays Ajaccien (Muvistrada), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "A Balanina (L'Île-Rousse)"
+network = "A Balanina"
+source = "regional"
+dataset = "64269ed51399d8d111ca450f"
+resource = 84323
+prefix = "a-balanina:"
+optional = true
+attribution = "Collectivité de Corse (A Balanina), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "U Vagabondu (Spelunca-Liamone)"
+network = "U Vagabondu"
+source = "regional"
+dataset = "6a2a7cadaac4378abecb3028"
+resource = 84068
+prefix = "u-vagabondu:"
+optional = true
+attribution = "Régie de transport Communauté de communes Spelunca-Liamone (U Vagabondu), Licence Ouverte 2.0"
+
+# Outre-mer. Les horaires sont en heure locale, et l'app calcule dans celle du territoire
+# (Territory.kt). Écartés : bateaux de Martinique (pas de mode bateau dans l'app),
+# téléphérique Papang de Saint-Denis (un rythme de passage, pas d'horaires).
+[[pack]]
+id = "fr-reu"
+name = "La Réunion"
+depends_on = ["fr-trains"]
+departments = ["974"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Citalis (Saint-Denis)"
+network = "Citalis"
+source = "regional"
+dataset = "67d9595a0a0c002ca694c072"
+resource = 82879
+prefix = "reu-82879:"
+attribution = "CINOR (Citalis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Car Jaune"
+network = "Car Jaune"
+source = "regional"
+dataset = "5f3b576ef388432cf6071cc6"
+resource = 80934
+prefix = "reu-80934:"
+coach = true
+attribution = "Région Réunion (Car Jaune), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kar'Ouest"
+network = "Kar'Ouest"
+source = "regional"
+dataset = "601a4e7aa7c110b68de1b2b1"
+resource = 81116
+prefix = "reu-81116:"
+optional = true
+attribution = "SEMTO (Kar'Ouest), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Alternéo (Saint-Pierre)"
+network = "Alternéo"
+source = "regional"
+dataset = "5cb7170d634f414f552323c7"
+resource = 80676
+prefix = "reu-80676:"
+optional = true
+attribution = "CIVIS (Alternéo), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "carSud (Le Tampon)"
+network = "carSud"
+source = "regional"
+dataset = "5fc4bb07daf796b0fc95272a"
+resource = 81183
+prefix = "reu-81183:"
+optional = true
+attribution = "CA du Sud (carSud), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Estival (Est)"
+network = "Estival"
+source = "regional"
+dataset = "64f045b4fab41cdd6b3edf36"
+resource = 83774
+prefix = "reu-83774:"
+bus_only = true
+optional = true
+attribution = "CIREST (Estival), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-mtq"
+name = "Martinique"
+depends_on = ["fr-trains"]
+departments = ["972"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Centre (Fort-de-France)"
+network = "Martinique Centre"
+source = "regional"
+dataset = "636a99741450998eb73032df"
+resource = 79898
+prefix = "mtq-79898:"
+attribution = "Martinique Transport (Martinique Centre), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Sud"
+network = "Sudlib"
+source = "regional"
+dataset = "636a9af02a03225c607bc19e"
+resource = 79897
+prefix = "mtq-79897:"
+optional = true
+attribution = "Martinique Transport (Sudlib), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Nord"
+network = "Martinique Nord"
+source = "regional"
+dataset = "63da9677e47cfa0836c459e5"
+resource = 80606
+prefix = "mtq-80606:"
+optional = true
+attribution = "Martinique Transport (Martinique Nord), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-glp"
+name = "Guadeloupe"
+depends_on = ["fr-trains"]
+departments = ["971"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Karu'lis (Pointe-à-Pitre)"
+network = "Karu'lis"
+source = "regional"
+dataset = "5fbd322e32bda59e482719f4"
+resource = 82727
+prefix = "glp-82727:"
+optional = true
+attribution = "SMT du Petit Cul-de-Sac Marin (Karu'lis), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Trans Sud (Basse-Terre)"
+network = "Trans Sud"
+source = "regional"
+dataset = "679ba2410b1e79f2fd85236d"
+resource = 83511
+prefix = "glp-83511:"
+optional = true
+attribution = "CA Grand Sud Caraïbe (Trans Sud), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kar'Îles, Nord Grande-Terre"
+network = "Kar'Îles"
+source = "regional"
+dataset = "6af223a9526fcc60cab61b71"
+resource = 84362
+prefix = "glp-84362:"
+attribution = "STEP (Kar'Îles), Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Kar'Îles, Côte sous le Vent"
+network = "Kar'Îles"
+source = "regional"
+dataset = "6af2283d2d6daf44e2cec679"
+resource = 84363
+prefix = "glp-84363:"
+optional = true
+attribution = "STEP (Kar'Îles), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-guf"
+name = "Guyane (Cayenne)"
+depends_on = ["fr-trains"]
+departments = ["973"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Agglobus (Cayenne)"
+network = "Agglobus"
+source = "regional"
+dataset = "615c0b5448c0d2789eb0681b"
+resource = 83781
+prefix = "guf-83781:"
+attribution = "CA du Centre Littoral (Agglobus), Licence Ouverte 2.0"
+
+[[pack]]
+id = "fr-myt"
+name = "Mayotte"
+depends_on = ["fr-trains"]
+departments = ["976"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "TMCO (Centre-Ouest)"
+network = "TMCO"
+source = "regional"
+dataset = "69a55f80efa5f1d03cb1e9a0"
+resource = 83891
+prefix = "myt-83891:"
+attribution = "CC du Centre-Ouest (TMCO), Licence Ouverte 2.0"

@@ -278,6 +278,7 @@ dependencies = [
  "chrono",
  "memmap2",
  "rusqlite",
+ "serde_json",
  "tempfile",
  "thiserror",
 ]

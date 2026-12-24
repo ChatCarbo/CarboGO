@@ -45,7 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.chatcarbo.carbogo.PARIS
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.Measures
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
@@ -54,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Réglages : carte gardée sur le téléphone, sans rien à choisir. */
+/** Réglages : carte gardée sur le téléphone, autour de soi et par régions entières. */
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
@@ -67,8 +67,9 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
         Hint(MAP_SIZE)
         Hint(MAP_NOTICE)
     } else {
-        Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
+        if (s.mapChosen.isEmpty()) Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
     }
+    MapRegionPrefs(s, vm)
     listOfNotNull(
         s.offlineBytes.takeIf { it > 0 }?.let { "${(it + 500_000) / 1_000_000} Mo sur le téléphone" },
         s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
@@ -122,7 +123,7 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
-            onClick = { exporter.launch(io.github.chatcarbo.carbogo.Backup.fileName(java.time.LocalDate.now(io.github.chatcarbo.carbogo.PARIS))) },
+            onClick = { exporter.launch(io.github.chatcarbo.carbogo.Backup.fileName(java.time.LocalDate.now(io.github.chatcarbo.carbogo.LOCAL_ZONE))) },
             enabled = !s.loading,
         ) { Text("Exporter", color = Navy) }
         OutlinedButton(
@@ -142,9 +143,9 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         "Horaires : dates inconnues"
     }
     Text(range, fontSize = 14.sp, color = Ink)
-    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (environ 16 Mo). L'Île-de-France et les trains, TGV et OUIGO compris, sont toujours là.")
+    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (quelques Mo). Les trains, TGV et OUIGO compris, sont toujours là.")
     Hint(
-        "Les horaires d'une région voisine (2 à 4 Mo) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
+        "Les horaires d'une région (5 Mo au plus, 11 Mo pour l'Île-de-France) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
             "GitHub, qui les héberge, voit alors quelle région est téléchargée, jamais votre position ni votre trajet." +
             if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
     )
@@ -159,7 +160,7 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         }
     }
     val checked = if (s.dataCheckedAt > 0) {
-        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.PARIS)
+        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.LOCAL_ZONE)
         "Dernière vérification : " + frenchDate(t.toLocalDate()) + " à " + t.format(java.time.format.DateTimeFormatter.ofPattern("H'h'mm"))
     } else {
         null
@@ -257,7 +258,7 @@ private fun AboutTab(s: PlannerState) {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
     Text("CarboGO", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-    Hint("Vos trajets en Île-de-France et dans les cinq régions voisines, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
+    Hint("Vos trajets en Île-de-France et dans les régions, CO₂ économisé. Version ${io.github.chatcarbo.carbogo.BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
     Button(onClick = { open(GITHUB_ISSUES) }, colors = ButtonDefaults.buttonColors(containerColor = Forest), modifier = Modifier.fillMaxWidth()) {
         Text("M'écrire / signaler un problème")
     }

@@ -22,7 +22,7 @@ data class RegionAdd(
 }
 
 /** Arrêt d'une région pas encore installée, proposé par la recherche. */
-data class RegionStop(val area: String, val name: String, val label: String, val network: String, val region: String, val lat: Double, val lon: Double)
+data class RegionStop(val area: String, val name: String, val city: String, val label: String, val network: String, val region: String, val lat: Double, val lon: Double)
 
 /** Un arrêt à moins de cette distance d'un lieu y « mène » : une bonne vingtaine de minutes à pied. */
 private const val NEAR_M = 2000.0
@@ -31,8 +31,8 @@ private const val NEAR_M = 2000.0
 private const val AUTO_RETRY_MS = 10 * 60_000L
 
 /**
- * Régions ajoutées au premier besoin. L'Île-de-France et les trains sont toujours installés ;
- * les horaires d'une région (quelques Mo) arrivent quand un trajet, un favori ou la position
+ * Régions ajoutées au premier besoin. Les trains sont toujours installés ; les horaires
+ * d'une région, Île-de-France comprise (quelques Mo), arrivent quand un trajet, un favori ou la position
  * y mène, et restent ensuite. La liste des arrêts de toutes les régions, sur le téléphone,
  * dit laquelle : rien n'est demandé en ligne avant le téléchargement lui-même.
  */
@@ -59,6 +59,9 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val points = favouritePoints() + listOfNotNull(state.value.location)
         add(near(points) + (prefs.regions - installed).filter { it in catalogue }, byUser = false)
     }
+
+    /** Faut-il chercher les adresses autour de Paris ? Oui tant que rien ne montre un usage ailleurs. */
+    val aroundParis: Boolean get() = installed.isEmpty() || CarboData.IDFM in installed
 
     private fun names(ids: Collection<String>): List<String> =
         ids.mapNotNull { catalogue[it]?.regionName }.distinct().sorted()
@@ -97,10 +100,16 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Bouton du bandeau : réessayer, ou télécharger sans attendre le Wi-Fi. */
     fun retry() = add(asked.keys.toSet(), byUser = true)
 
+    /** Carte d'une région choisie en entier : ses horaires viennent avec, en Wi-Fi sauf si le réseau mobile est permis. */
+    fun addChosen(ids: Set<String>) {
+        lastAutoTry = 0
+        add(ids.filter { it in catalogue }.toSet() - installed, byUser = false)
+    }
+
     /** APK d'essai : toutes les régions, pour mesurer le pire cas. */
     fun addAll() = add(catalogue.keys - installed, byUser = true)
 
-    /** APK d'essai : retour à l'Île-de-France et aux trains (les régions des favoris et de la position reviennent). */
+    /** APK d'essai : retour aux trains seuls (les régions des favoris et de la position reviennent). */
     fun clear() {
         prefs.regions = emptySet()
         asked.clear()
@@ -122,7 +131,7 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun search(text: String): List<RegionStop> {
         val i = index ?: return emptyList()
         return i.search(text, installed.toList(), 6u).mapNotNull { s ->
-            catalogue[s.pack]?.let { RegionStop(s.area, s.name, s.label, s.network, it.regionName, s.lat, s.lon) }
+            catalogue[s.pack]?.let { RegionStop(s.area, s.name, s.city, s.label, s.network, it.regionName, s.lat, s.lon) }
         }
     }
 
@@ -150,7 +159,7 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(regionAdd = RegionAdd(names, RegionAdd.Status.BUSY)) }
         prefs.regions += ids
         val outcome = withContext(Dispatchers.IO) {
-            if (CarboData.usable(app, ids, LocalDate.now(PARIS))) DataUpdater.Outcome.Ready
+            if (CarboData.usable(app, ids, LocalDate.now(LOCAL_ZONE))) DataUpdater.Outcome.Ready
             else updater.fetchRegions(ids, byUser || prefs.dataMobile)
         }
         val next = when (outcome) {

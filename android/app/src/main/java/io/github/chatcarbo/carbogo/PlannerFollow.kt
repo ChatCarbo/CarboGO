@@ -205,7 +205,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         guideFired.clear()
         guideVisits.clear()
         guideShown = null
-        guideEpoch = LocalDate.now(PARIS).toEpochDay() + state.value.dayOffset
+        guideEpoch = LocalDate.now(LOCAL_ZONE).toEpochDay() + state.value.dayOffset
         val g = computeGuide()
         GuideService.start(app, g?.title ?: "Trajet en cours", g?.text.orEmpty())
         guideJob?.cancel()
@@ -229,7 +229,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private fun computeGuide(): GuideState? {
         val s = state.value
         val plan = s.guidedPlan ?: return null
-        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val now = ((LocalDate.now(LOCAL_ZONE).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
         val pos = s.location?.takeIf { System.currentTimeMillis() - lastFixAt < 60_000 }
         return Guidance.compute(
             plan,
@@ -251,13 +251,13 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private fun liveVisit(leg: LegInfo, s: PlannerState): Visit? {
         val station = leg.fromStation ?: return null
         val lineId = leg.line?.let { s.lines[it] }?.id ?: return null
-        val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(PARIS).toEpochSecond() + leg.depart.toLong() * 60
+        val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(LOCAL_ZONE).toEpochSecond() + leg.depart.toLong() * 60
         return LiveMatch.match(s.live[station]?.visits.orEmpty(), lineId, planned, this.station(leg.direction)?.name, leg.tripId)
     }
 
     private fun nextRideSoon(): Boolean {
         val plan = state.value.guidedPlan ?: return false
-        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val now = ((LocalDate.now(LOCAL_ZONE).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
         val next = plan.legs.firstOrNull { it.kind == LegType.RIDE && it.depart.toInt() >= now } ?: return false
         return next.depart.toInt() - now <= 20
     }
@@ -281,8 +281,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val path = leg.path.map { GeoPoint(it.lat, it.lon) }
         val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
             when {
-                leg.kind == LegType.BIKE -> "station Vélib ${v.to.name}"
-                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station Vélib ${v.from.name}"
+                leg.kind == LegType.BIKE -> "station ${v.service.label} ${v.to.name}"
+                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station ${v.service.label} ${v.from.name}"
                 else -> null
             }
         }
@@ -361,7 +361,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val leg = plan.legs.getOrNull(g.leg) ?: return false
         if (leg.kind != LegType.RIDE) return false
         if (!alightSoon) return true
-        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val now = ((LocalDate.now(LOCAL_ZONE).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
         return now >= leg.depart.toInt() && leg.arrive.toInt() - now > 2 && (g.stopsLeft ?: 2) > 1
     }
 
@@ -533,8 +533,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés, le bilan du soir est programmé. */
     private fun arrived(plan: PlanInfo) {
         val s = state.value
-        val now = LocalTime.now(PARIS)
-        val today = LocalDate.now(PARIS)
+        val now = LocalTime.now(LOCAL_ZONE)
+        val today = LocalDate.now(LOCAL_ZONE)
         val saved = plan.savedCo2G.toInt()
         val active = plan.legs.none { it.kind == LegType.RIDE }
         val worst = !active && s.plans.size > 1 && plan.co2G >= (s.plans.maxOfOrNull { it.co2G } ?: 0u) &&
@@ -601,7 +601,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 }
                 // Nouveau trajet : nouvelles alertes, partant d'aujourd'hui.
                 guideFired.clear()
-                guideEpoch = LocalDate.now(PARIS).toEpochDay()
+                guideEpoch = LocalDate.now(LOCAL_ZONE).toEpochDay()
                 updateGuide()
                 loadStreetPaths()
             } catch (e: CarboException) {

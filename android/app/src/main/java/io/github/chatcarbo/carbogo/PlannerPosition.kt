@@ -143,6 +143,7 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 fromText = if (untouched) HERE_LABEL else it.fromText,
             )
         }
+        if (state.value.from.let { it == null || it == Endpoint.Here }) departFrom(p)
         refreshNearby(p)
         regions.onPosition(p)
     }

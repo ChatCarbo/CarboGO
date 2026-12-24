@@ -28,23 +28,21 @@ data class PackInfo(
     val raw: String,
     val id: String,
     val name: String,
-    /** Le socle : toujours installé. */
-    val required: Boolean,
     val datasetId: String,
     val generatedAt: String,
     val firstDay: LocalDate,
     val lastDay: LocalDate,
     val network: DataFile,
     val timetable: DataFile,
-    /** Arrêts d'une région installée au besoin ; null pour un paquet toujours installé. */
+    /** Arrêts d'une région installée au besoin ; null pour le socle, ou un paquet d'avant la V2.5. */
     val stops: DataFile?,
     val attribution: List<String>,
 ) {
     val files: List<DataFile> get() = listOf(network, timetable)
     val downloadSize: Long get() = files.sumOf { it.compressedSize }
 
-    /** Région que l'app n'installe qu'au premier besoin ([RegionsPart]). */
-    val onDemand: Boolean get() = stops != null
+    /** Région que l'app n'installe qu'au premier besoin ([RegionsPart]) : tout sauf les trains. */
+    val onDemand: Boolean get() = id != CarboData.BASE
 
     /** Région sans le détail du paquet : « Hauts-de-France, cars interurbains » → « Hauts-de-France ». */
     val regionName: String get() = name.substringBefore(" (").substringBefore(",")
@@ -58,8 +56,7 @@ data class PackInfo(
         fun parse(o: JSONObject, generatedAt: String): PackInfo {
             if (!o.has("generated_at")) o.put("generated_at", generatedAt)
             val files = o.getJSONObject("files")
-            val file = { key: String ->
-                val f = files.getJSONObject(key)
+            val file = { f: JSONObject ->
                 val name = f.getString("compressed_name")
                 // Ces noms deviennent des chemins : rien d'autre qu'un nom de fichier.
                 require(SAFE_NAME.matches(name)) { "nom de fichier : $name" }
@@ -71,14 +68,14 @@ data class PackInfo(
                 raw = o.toString(),
                 id = id,
                 name = o.getString("name"),
-                required = o.optBoolean("required"),
                 datasetId = o.getString("dataset_id"),
                 generatedAt = o.getString("generated_at"),
                 firstDay = LocalDate.parse(o.getString("valid_from")),
                 lastDay = LocalDate.parse(o.getString("valid_until")),
-                network = file("network"),
-                timetable = file("timetable"),
-                stops = if (files.has("stops")) file("stops") else null,
+                network = file(files.getJSONObject("network")),
+                timetable = file(files.getJSONObject("timetable")),
+                // L'Île-de-France range sa liste à part, pour rester lisible par l'app V2.
+                stops = (files.optJSONObject("stops") ?: o.optJSONObject("stops"))?.let { file(it) },
                 attribution = strings(o.optJSONArray("attribution")),
             )
         }
@@ -91,8 +88,11 @@ data class PackInfo(
 
 /** Manifeste : les paquets proposés, ou ceux qui sont installés. */
 data class DataManifest(val packs: List<PackInfo>) {
-    /** Le paquet toujours installé, dont les jours font foi. */
-    val base: PackInfo? get() = packs.firstOrNull { it.required }
+    /** Le socle, toujours installé. */
+    val base: PackInfo? get() = pack(CarboData.BASE)
+
+    /** Le premier paquet fusionné, dont les jours sont ceux du réseau installé. */
+    val calendar: PackInfo? get() = packs.firstOrNull()
 
     fun pack(id: String): PackInfo? = packs.firstOrNull { it.id == id }
 
@@ -128,7 +128,7 @@ data class DataManifest(val packs: List<PackInfo>) {
  * - l'APK (assets/data, .zst) ;
  * - les téléchargements de [DataUpdater] (files/packs/<id>, .zst vérifiés).
  *
- * L'Île-de-France, les trains et les régions déjà utiles ([Prefs.regions]) sont
+ * Les trains et les régions déjà utiles ([Prefs.regions]), Île-de-France comprise, sont
  * décompressés, fusionnés par le cœur Rust et rangés dans files/data, seul endroit que
  * l'app lit ensuite. manifest.json y décrit les paquets du résultat. Les autres régions
  * n'ont sur le téléphone que la liste de leurs arrêts ([regionIndex]).
@@ -141,6 +141,12 @@ data class DataManifest(val packs: List<PackInfo>) {
 object CarboData {
     /** Format de paquet lu par cette version de l'app (PACK_FORMAT du builder). */
     const val FORMAT = 3
+
+    /** Le socle, toujours installé : les trains de toute la France. */
+    const val BASE = "fr-trains"
+
+    /** L'Île-de-France : une région comme les autres, mais toujours la première à fusionner. */
+    const val IDFM = "fr-idfm"
     private const val NETWORK = "network.sqlite"
     private const val TIMETABLE = "timetable.bin"
 
@@ -191,17 +197,20 @@ object CarboData {
         }
     }
 
-    /** Paquets à installer, le socle d'abord ; vide sans socle. */
+    /** Paquets à installer, dans l'ordre de la fusion ; vide sans socle. */
     private fun wanted(context: Context): List<PackInfo> = wanted(available(context), Prefs(context).regions)
 
     /**
-     * Le socle, les paquets toujours installés, et les régions de [regions]. Un paquet qui
+     * Le socle et les régions de [regions]. L'Île-de-France passe devant : ses noms de gares,
+     * ses forfaits et ses durées de correspondance l'emportent (merge.rs). Un paquet qui
      * n'est plus publié finit par ne plus couvrir aucun jour du socle : on le laisse de côté
      * plutôt que de montrer des gares sans passage.
      */
     fun wanted(here: List<PackInfo>, regions: Set<String>): List<PackInfo> {
-        val base = here.firstOrNull { it.required } ?: return emptyList()
-        return listOf(base) + here.filter { !it.required && (!it.onDemand || it.id in regions) && !it.lastDay.isBefore(base.firstDay) && !it.firstDay.isAfter(base.lastDay) }
+        val base = here.firstOrNull { it.id == BASE } ?: return emptyList()
+        val used = here.filter { it.onDemand && it.id in regions && !it.lastDay.isBefore(base.firstDay) && !it.firstDay.isAfter(base.lastDay) }
+        val (idfm, others) = used.partition { it.id == IDFM }
+        return idfm + base + others
     }
 
     /** Les régions [ids] peuvent-elles être installées sans rien télécharger, avec des horaires encore valables ? */
@@ -231,13 +240,13 @@ object CarboData {
         build(context, wanted)
     } catch (e: Exception) {
         // Un paquet téléchargé est peut-être illisible : on les oublie et on revient à ceux
-        // de l'APK. Sinon (plus de place ?), on garde le réseau installé, ou l'Île-de-France seule.
+        // de l'APK. Sinon (plus de place ?), on garde le réseau installé, ou les trains seuls.
         packsDir(context).deleteRecursively()
         val again = wanted(context)
         try {
             build(context, again.ifEmpty { throw e })
         } catch (e: Exception) {
-            if (installed(context) != null) null else build(context, again.take(1).ifEmpty { throw e })
+            if (installed(context) != null) null else build(context, again.filter { !it.onDemand }.ifEmpty { throw e })
         }
     }
 
@@ -250,6 +259,7 @@ object CarboData {
     fun open(context: Context, previous: CarboGo? = null, prepared: Prepared? = null): CarboGo? {
         val d = dir(context).apply { mkdirs() }
         val current = installed(context)
+        keepIdfm(context, complete(d) && (current == null || current.pack(IDFM) != null))
         var wanted = prepared?.packs ?: wanted(context)
         if (wanted.isEmpty() && current == null) return null
         if (prepared == null && current != null && (wanted.isEmpty() || same(current, wanted))) {
@@ -285,6 +295,14 @@ object CarboData {
         val core = install(context, ready)
         keys?.applyTo(core, prefs)
         return core
+    }
+
+    /** Un réseau installé par la V1 (sans manifeste lisible) ou la V2 contient l'Île-de-France : elle reste. */
+    private fun keepIdfm(context: Context, had: Boolean) {
+        val prefs = Prefs(context)
+        if (prefs.idfmChecked) return
+        if (had) prefs.regions += IDFM
+        prefs.idfmChecked = true
     }
 
     private fun openIn(d: File): CarboGo {
@@ -368,7 +386,8 @@ object CarboData {
         return (published?.packs.orEmpty() + bundled(context)?.packs.orEmpty())
             .filter { it.onDemand }
             .groupBy { it.id }
-            .map { (_, same) -> same.maxWith(PackInfo.ORDER) }
+            // Un manifeste d'avant la V2.5 ne donne pas les arrêts d'Île-de-France.
+            .map { (_, same) -> (same.filter { it.stops != null }.ifEmpty { same }).maxWith(PackInfo.ORDER) }
     }
 
     /** Arrêts des régions que [remote] décrit mais dont la liste n'est pas encore sur le téléphone. */
