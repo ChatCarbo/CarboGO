@@ -67,8 +67,8 @@ sleep 45 # tuiles de Paris : 1 Mo pièce, lentes sans carte graphique
 "$adb" exec-out screencap -p | convert - -crop +0+130 +repage "$out/paris-7-plus-tard-c.png"
 # DIAGNOSTIC PROVISOIRE
 lscpu | grep -E 'Model name|^CPU\(s\)'
-grep CarboDiag "$out/paris-6-sans-reseau.txt" | cut -c1-200 | head -250 | sed 's/^/P6 /'
-grep CarboDiag "$out/paris-5-retour-du-reseau.txt" | cut -c1-200 | head -250 | sed 's/^/P5 /'
+grep CarboDiag "$out/paris-6-sans-reseau.txt" | cut -c1-200 | head -600 | sed 's/^/P6 /'
+grep CarboDiag "$out/paris-5-retour-du-reseau.txt" | cut -c1-200 | head -600 | sed 's/^/P5 /'
 "$adb" logcat -c
 "$adb" shell input swipe 500 700 500 600 400
 sleep 15

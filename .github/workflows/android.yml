@@ -53,6 +53,10 @@ jobs:
   # Carte automatique : téléchargement autour de la position, puis affichage sans réseau.
   carte:
     needs: apk
+    # DIAGNOSTIC PROVISOIRE
+    strategy:
+      fail-fast: false
+      matrix: { essai: [1, 2, 3, 4, 5, 6, 7, 8] }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -63,4 +67,4 @@ jobs:
       - run: bash .github/scripts/essayer-carte.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures io.github.chatcarbo.carbogo
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: captures-carte, path: captures }
+        with: { name: "captures-carte-${{ matrix.essai }}", path: captures }
