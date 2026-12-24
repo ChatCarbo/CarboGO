@@ -52,6 +52,10 @@ plus mise à jour.
 Options : `--start AAAA-MM-JJ` (premier jour, aujourd'hui par défaut), `--days 14`,
 `--validations <dossier>`.
 
+La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche devant son nom
+(« Paris · Nation », règles dans `carbogo-core/src/cities.rs`). Les contours viennent de
+`communes.bin.zst`, le même fichier que dans la branche `v2`, où se trouve l'outil pour le refaire.
+
 Le workflow **Carte** (premier lundi du mois, ou à la demande) construit la carte
 hors ligne ([`.github/scripts/construire-carte.sh`](../.github/scripts/construire-carte.sh) :
 Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et

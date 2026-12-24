@@ -809,7 +809,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(tempAvoidLines = emptySet(), tempAvoidStations = emptySet()) }
         val label = when (e) {
             Endpoint.Here -> HERE_LABEL
-            is Endpoint.At -> e.station.name
+            is Endpoint.At -> e.station.label
             is Endpoint.Place -> e.address.label
         }
         _state.update {
@@ -847,7 +847,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun goTo(s: StationInfo) {
         _state.update {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
-            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.name)
+            it.copy(from = from, fromText = if (from == Endpoint.Here) HERE_LABEL else it.fromText, to = Endpoint.At(s), toText = s.label)
         }
         if (_state.value.from == null) startSearch(Field.FROM) else plan()
     }
@@ -858,9 +858,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 from = from?.let { s -> Endpoint.At(s) } ?: Endpoint.Here,
-                fromText = from?.name ?: HERE_LABEL,
+                fromText = from?.label ?: HERE_LABEL,
                 to = Endpoint.At(to),
-                toText = to.name,
+                toText = to.label,
             )
         }
         plan()
@@ -903,9 +903,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 LegType.RIDE -> {
                     val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) } ?: "?"
                     val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
-                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.name ?: "?"} à ${station(leg.toStation)?.name ?: "?"}"
+                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}"
                 }
-                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.name?.let { " jusqu'à $it" } ?: "")
+                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "")
                 LegType.TRANSFER -> {}
                 LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
             }
@@ -1912,9 +1912,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun endpointLabel(e: Endpoint?, station: UInt?): String = when (e) {
-        is Endpoint.At -> e.station.name
+        is Endpoint.At -> e.station.label
         is Endpoint.Place -> e.address.label
-        else -> station(station)?.name ?: HERE_LABEL
+        else -> station(station)?.label ?: HERE_LABEL
     }
 
     /** Recalcule depuis la position actuelle, même destination, et suit le meilleur trajet. */
@@ -2080,7 +2080,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (byArea.isNotEmpty()) return byArea.toSet()
         line ?: return emptySet()
         return names.mapNotNull { name ->
-            val hits = runCatching { c.search(name, 10u) }.getOrDefault(emptyList())
+            // Large : la recherche donne aussi les arrêts de la ville, et la gare est choisie par sa ligne.
+            val hits = runCatching { c.search(name, 200u) }.getOrDefault(emptyList())
             Closures.matchStation(name, line, hits.map { Triple(it.idx, it.name, it.lines) })
         }.toSet()
     }

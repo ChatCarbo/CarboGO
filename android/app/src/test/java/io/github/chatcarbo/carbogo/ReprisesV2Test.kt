@@ -118,7 +118,7 @@ class ReprisesV2Test {
         assertEquals(Screen.SEARCH, s.screen)
         rule.onNodeWithText("Position inconnue : activez la localisation ou choisissez une gare.").assertExists()
         rule.onNodeWithText("Activer la localisation").assertExists()
-        assertEquals("Nation", s.toText)
+        assertEquals("Paris · Nation", s.toText)
     }
 
     @Test
@@ -175,4 +175,24 @@ class ReprisesV2Test {
     private fun line(idx: UInt, name: String) = LineInfo(
         idx = idx, id = "L$idx", shortName = name, longName = "", mode = 2u, color = 0u, textColor = 0xFFFFFFu, replacement = false,
     )
+
+    /** Point 7 : la ville devant l'arrêt, dans la recherche, le titre et le texte partagé. */
+    @Test
+    fun `la ville est ecrite devant le nom de l'arret`() {
+        ouvrir()
+        vm.startSearch(Field.TO)
+        vm.edit(Field.TO, "Place des Fêtes")
+        waitFor("Place des Fêtes") { s.suggestions.isNotEmpty() }
+        assertEquals("Paris · Place des Fêtes", s.suggestions.first().label)
+        rule.waitForIdle()
+        rule.onNodeWithText("Brie-Comte-Robert · Place des Fêtes").assertExists()
+        choose(Field.FROM, "Nation")
+        choose(Field.TO, "La Défense")
+        vm.plan()
+        waitFor("trajets") { s.plans.isNotEmpty() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Paris · Nation → Puteaux · La Défense").assertExists()
+        vm.select(0)
+        assertTrue(vm.shareText()!!.startsWith("Paris · Nation → Puteaux · La Défense"))
+    }
 }
