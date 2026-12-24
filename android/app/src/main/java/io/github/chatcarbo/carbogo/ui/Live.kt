@@ -48,6 +48,7 @@ import io.github.chatcarbo.carbogo.Outage
 import io.github.chatcarbo.carbogo.PARIS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.RegionalLive
 import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.Visit
 import io.github.chatcarbo.carbogo.core.LegInfo
@@ -123,6 +124,8 @@ fun LiveOutage(s: PlannerState) {
 fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
     val live = legLive(leg, s, terminus)
     val station = leg.fromStation
+    val lineId = leg.line?.let { s.lines[it]?.id }
+    val here = station?.let { s.live[it] }
     when {
         live != null -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             live.match?.let { MatchStatus(it) }
@@ -136,12 +139,20 @@ fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
             }
         }
         // La raison est donnée une fois, en haut du trajet ([LiveOutage]).
-        s.dayOffset == 0 && station != null && s.live[station]?.error != null ->
+        s.dayOffset == 0 && here != null && lineId in here.without ->
+            Hint("Pas de temps réel sur ce réseau : horaire prévu.")
+        s.dayOffset == 0 && here != null && (lineId in here.failed || here.error != null && !regional(lineId)) ->
             Hint("Temps réel indisponible : horaire prévu.")
-        s.realtime && s.dayOffset == 0 && station != null && s.live.containsKey(station) ->
-            Hint("Pas de passage en direct pour cette ligne : horaire théorique.")
+        // Course connue du réseau, mais pas encore partie ou véhicule sans suivi.
+        s.realtime && s.dayOffset == 0 && here != null ->
+            Hint(
+                if (regional(lineId)) "Pas encore suivi en direct : horaire prévu."
+                else "Pas de passage en direct pour cette ligne : horaire théorique.",
+            )
     }
 }
+
+private fun regional(lineId: String?): Boolean = lineId != null && RegionalLive.isRegional(lineId)
 
 /** Perturbations en cours d'une ligne, dépliables, avec le message officiel IDFM. */
 @Composable
@@ -263,7 +274,7 @@ fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Temps réel", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     Hint(
         when {
-            s.personalKey -> "Votre clé PRIM est utilisée : l'app appelle PRIM directement, avec votre propre quota."
+            s.personalKey -> "Votre clé PRIM est utilisée : pour l'Île-de-France, l'app appelle PRIM directement, avec votre propre quota."
             s.relayConfigured -> "Prochains passages et info trafic par le relais CarboGO, sans compte."
             else -> "Relais CarboGO pas encore en service : ajoutez votre clé PRIM pour le temps réel."
         },
@@ -281,6 +292,9 @@ fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { vm.setPersonalKey(key); key = "" }, enabled = key.length >= 16) { Text("Enregistrer", color = Navy) }
         if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text("Retirer ma clé", color = Navy) }
+    }
+    if (s.relayConfigured) {
+        Hint("Autres régions : trains et bus en direct par le relais, quand leur réseau publie son temps réel. Sinon, l'app affiche l'horaire prévu.")
     }
     Hint("Compte gratuit sur prim.iledefrance-mobilites.fr. La clé reste chiffrée sur ce téléphone et n'est envoyée qu'à PRIM.")
 }

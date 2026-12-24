@@ -35,7 +35,8 @@ Google.
 - **Guidage** « Y aller » : consignes, alerte « Descends à la prochaine » et recalcul depuis
   la position.
 - **Temps réel** en Île-de-France : prochains passages, perturbations, contournements et
-  gares non desservies.
+  gares non desservies. Dans les autres régions : retards et suppressions des trains, des
+  cars Rémi et de plus de 70 réseaux urbains.
 - **À éviter** : lignes, modes et gares de son choix.
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
@@ -46,7 +47,7 @@ Google.
 |---|---|---|---|---|
 | Zone | Île-de-France, trains, bus et cars des 5 régions voisines, TGV et OUIGO de toute la France | Île-de-France | France et Europe | monde |
 | Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
-| Temps réel | Île-de-France, prévu pour les autres régions | ✅ | ✅ | ✅ |
+| Temps réel | Île-de-France, trains et plus de 70 réseaux des régions | ✅ | ✅ | ✅ |
 | CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |
 | Billets | ❌ | ✅ | ✅ | via Google Wallet (Navigo) |
 | Publicité | aucune | non annoncée | oui | oui |
@@ -96,8 +97,9 @@ Code sous AGPL-3.0-or-later (voir `LICENSE`), GPL-3.0-or-later avant le 16/12/20
 
 Horaires et temps réel d'Île-de-France : Île-de-France Mobilités
 ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)).
-Trains : SNCF (ODbL). Bus et cars des régions : sources et licences dans
-[regions.toml](crates/carbogo-builder/regions.toml).
+Trains : SNCF (ODbL). Bus et cars des régions, horaires et temps réel : sources et licences dans
+[regions.toml](crates/carbogo-builder/regions.toml) ; les paquets tirés de sources ODbL
+restent sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
 Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty

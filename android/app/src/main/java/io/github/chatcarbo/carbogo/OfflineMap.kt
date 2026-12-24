@@ -34,10 +34,10 @@ data class MapManifest(
 enum class OfflineZone(val id: String, val label: String, val covers: String) {
     IDF("idf", "Île-de-France", "Et les gares desservies au-delà : Épernon, Creil, Château-Thierry…"),
     CVL("cvl", "Centre-Val de Loire", "Toute la région"),
-    HDF("hdf", "Hauts-de-France", "Oise, Aisne et Somme"),
+    HDF("hdf", "Hauts-de-France", "Toute la région"),
     NOR("nor", "Normandie", "Toute la région"),
-    BFC("bfc", "Bourgogne-Franche-Comté", "Yonne, Nièvre, Côte-d'Or et Saône-et-Loire"),
-    GES("ges", "Grand Est", "Marne, Aube, Ardennes et Haute-Marne"),
+    BFC("bfc", "Bourgogne-Franche-Comté", "Toute la région"),
+    GES("ges", "Grand Est", "Toute la région"),
 }
 
 /** État d'une zone dans les réglages. */

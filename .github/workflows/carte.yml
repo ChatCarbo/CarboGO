@@ -11,7 +11,7 @@ on:
       cartes:
         description: "Cartes à construire"
         type: choice
-        options: [toutes, regions, idf]
+        options: [toutes, regions, idf, cvl, hdf, nor, bfc, ges]
         default: toutes
       publish:
         description: "Publier pour les téléphones"
@@ -23,10 +23,6 @@ on:
       - ".github/scripts/construire-carte.sh"
       - ".github/scripts/publier-carte.sh"
 
-concurrency:
-  group: carte
-  cancel-in-progress: false
-
 permissions:
   contents: write
 
@@ -35,8 +31,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: ${{ fromJSON(inputs.cartes == 'idf' && '["idf"]' || inputs.cartes == 'regions' && '["cvl","hdf","nor","bfc","ges"]' || '["idf","cvl","hdf","nor","bfc","ges"]') }}
+        id: ${{ fromJSON(inputs.cartes == 'regions' && '["cvl","hdf","nor","bfc","ges"]' || contains(fromJSON('["idf","cvl","hdf","nor","bfc","ges"]'), inputs.cartes) && format('["{0}"]', inputs.cartes) || '["idf","cvl","hdf","nor","bfc","ges"]') }}
     name: carte ${{ matrix.id }}
+    # Une même carte n'est jamais construite deux fois en même temps.
+    concurrency:
+      group: carte-${{ matrix.id }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

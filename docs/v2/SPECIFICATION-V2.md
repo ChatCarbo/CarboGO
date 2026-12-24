@@ -48,7 +48,7 @@ Flux écartés :
 * Les Intercités de jour sont gardés, mais Paris – Clermont et Paris – Limoges – Toulouse sont à réservation obligatoire ([SNCF Connect](https://www.sncf-connect.com/intercites)) : leurs lignes portent `reservation = 1`, que l'app devra afficher.
 
 Points à surveiller (23/12/2026) :
-* **Licence des cars des Hauts-de-France** : non précisée sur transport.data.gouv.fr pour les cinq départements. À éclaircir auprès de la Région avant de publier `fr-hdfcars`. Le paquet est séparé pour ne pas bloquer celui des villes.
+* **Licence des cars des Hauts-de-France** : ✅ **ODbL**, vérifié le 24/12/2026 sur les fiches Géo2France de la Région ([Oise](https://www.geo2france.fr/geonetwork/srv/api/records/bb2704d2-4bc9-491b-9fce-84d1be4ed05c), [Aisne](https://www.geo2france.fr/geonetwork/srv/api/records/e3ac67b5-75db-4990-9076-d59bd5c4aa26), [Nord](https://www.geo2france.fr/geonetwork/srv/api/records/86792931-6b81-4a05-b2a5-7b41695aeadd), [Pas-de-Calais](https://www.geo2france.fr/geonetwork/srv/api/records/1ad26741-322b-4906-9869-a7f21dd14375), [Somme](https://www.geo2france.fr/geonetwork/srv/api/records/b01a1325-2863-4727-9ca7-c86e121bf412)). transport.data.gouv.fr affiche « non spécifiée ». `fr-hdfcars` cite la Région Hauts-de-France et reste sous ODbL.
 * **Fins de validité proches** : une vingtaine de réseaux n'ont pas encore publié leurs horaires au-delà du 31/12/2026 au 03/01/2027 (Dunkerque, Lens-Béthune, Compiègne, Nevers, Auxerre, Chalon, Sens…). Ces flux sont facultatifs : le paquet se construit sans eux, avec une alerte.
 
 > **Ordre de déploiement recommandé** : valider d'abord toute la chaîne technique sur `fr-trains` + `fr-cvl` en pilote (Chartres → Paris-Montparnasse), puis activer les 4 autres régions par configuration.
@@ -95,7 +95,7 @@ Un seul paquet est montré ; les autres ont la même forme. Chaque fichier garde
 }
 ```
 
-Le flux d'Île-de-France Mobilités est sous **Licence Mobilités** : `fr-idfm` cite la source et reste sous cette licence. Les flux SNCF, Rémi et Linéad sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
+Le flux d'Île-de-France Mobilités est sous **Licence Mobilités** : `fr-idfm` cite la source et reste sous cette licence. Les flux SNCF, Rémi, Linéad et les cars des Hauts-de-France sont sous **ODbL** : les paquets qui en dérivent doivent citer la source et rester sous cette licence. L'app affiche `attribution`.
 
 ### Poids
 * Mesuré : chaque paquet régional de cars pèse entre **0,02 et 1,2 Mo** compressé. `fr-trains` pèse moins de 1 Mo.
@@ -149,8 +149,11 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 * **Île-de-France (`fr-idfm`)** : conserve le relais Cloudflare existant vers **PRIM / SIRI Lite**.
 * **Trains (`fr-trains`)** : GTFS-RT national SNCF (trip updates, alertes). Le flux couvre toute la France et se met à jour toutes les 2 minutes : il passe par le **relais**, qui le filtre au Bassin avant de l'envoyer au téléphone.
 * **Cars régionaux** : GTFS-RT disponible pour Rémi, l'agrégat normand et plusieurs réseaux de l'Oise (Corolis, AXO, TIC). Rien pour Mobigo et Fluo sur ces départements.
-* Adaptateur **GTFS-RT** via `prost` en Rust ou un parseur léger.
-* En V2.0, tous les nouveaux paquets fonctionnent en **horaires théoriques 100 % hors ligne**. Le GTFS-RT est activé en V2.1.
+* **Réseaux urbains** (relevé du 24/12/2026) : 72 réseaux des cinq régions répondent avec des identifiants de course identiques à ceux des horaires. Liste, et réseaux écartés avec leur raison, dans `relay/src/flux.js`. Licences : celles des horaires (Licence Ouverte 2.0 ou ODbL), les flux étant sur les mêmes fiches.
+* **Lecture** : parseur GTFS-RT léger dans le relais (`relay/src/gtfsrt.js`), qui ne décode que les courses demandées pour tenir dans les 10 ms de l'offre gratuite de Cloudflare.
+* **Rapprochement** : par `trip_id` exact ; par numéro de train et jour pour la SNCF, dont les identifiants changent à chaque version des horaires.
+* En V2.0, tous les nouveaux paquets fonctionnent en **horaires théoriques 100 % hors ligne**. Le GTFS-RT est activé en V2.1. Sans temps réel, l'app le dit et garde l'horaire prévu.
+* **Pas encore repris** : info trafic des régions (alertes GTFS-RT), réseaux en SIRI seulement (Strasbourg, Besançon, Dunkerque, Montbéliard, Chartres).
 
 ### 5.3. Application Android (`android/`)
 * **Régions** : aucun réglage, tout est installé. La liste à cocher des premiers essais a été retirée le 24/12/2026.
@@ -169,4 +172,4 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 5. **Fusion sur le téléphone** (✅ écrite le 23/12/2026, moins d'une seconde sur ordinateur) : fusion des paquets actifs en un `timetable.bin` local. Le socle garde ses numéros, ceux des autres paquets sont décalés : la table `packs` de `network.sqlite` garde ces décalages.
 6. **Interface Android** (✅ première version le 23/12/2026) : nom du réseau et réservation sur chaque étape, facteurs CO₂. Cartes hors ligne par région à cocher dans les réglages. Depuis le 24/12/2026 : plus de choix, toutes les régions sont toujours installées. L'APK les embarque toutes, la version F-Droid les télécharge au premier lancement.
 7. **Déploiement progressif** : `fr-trains` + `fr-cvl` dans le premier APK de test, puis `fr-hdf`, `fr-nor`, `fr-bfc` et `fr-ges` (✅ paquets écrits le 23/12/2026, en test interne).
-8. **V2.1** : temps réel GTFS-RT via le relais.
+8. **V2.1** (✅ écrite le 24/12/2026, en test) : temps réel GTFS-RT via le relais.

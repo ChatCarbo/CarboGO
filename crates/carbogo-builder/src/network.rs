@@ -40,6 +40,12 @@ CREATE TABLE station_areas (          -- zones d'arrêt IDFM d'une gare regroup�
     station_idx INTEGER NOT NULL
 ) WITHOUT ROWID;
 
+CREATE TABLE stop_points (            -- quais et poteaux d'une gare, hors Île-de-France (temps réel)
+    station_idx INTEGER NOT NULL,
+    stop_id TEXT NOT NULL,            -- ex. "StopPoint:OCETrain TER-87394007"
+    PRIMARY KEY (station_idx, stop_id)
+) WITHOUT ROWID;
+
 CREATE VIRTUAL TABLE stations_fts USING fts5(
     name, content='stations', content_rowid='station_idx',
     tokenize='unicode61 remove_diacritics 2'
@@ -160,10 +166,14 @@ pub fn write(
         let mut sl = tx.prepare("INSERT INTO station_lines VALUES (?1, ?2)")?;
         // Une zone d'arrêt appartient à une seule gare : une collision est une erreur.
         let mut sa = tx.prepare("INSERT INTO station_areas VALUES (?1, ?2)")?;
+        let mut sp = tx.prepare("INSERT INTO stop_points VALUES (?1, ?2)")?;
         for (i, s) in m.stations.iter().enumerate() {
             st.execute(params![i as i64, s.stop_id, s.name, s.lat, s.lon, s.navigo])?;
             for a in &s.areas {
                 sa.execute(params![a, i as i64])?;
+            }
+            for p in &s.stop_points {
+                sp.execute(params![i as i64, p])?;
             }
             for &l in &s.lines {
                 sl.execute(params![i as i64, l])?;
@@ -238,6 +248,10 @@ pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
         (
             "SELECT COUNT(*) FROM station_areas WHERE station_idx NOT IN (SELECT station_idx FROM stations)",
             "station_areas",
+        ),
+        (
+            "SELECT COUNT(*) FROM stop_points WHERE station_idx NOT IN (SELECT station_idx FROM stations)",
+            "stop_points",
         ),
         (
             "SELECT COUNT(*) FROM quays WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR line_idx NOT IN (SELECT line_idx FROM lines)",
@@ -449,6 +463,7 @@ mod tests {
         let st = |id: &str, areas: &[&str]| Station {
             stop_id: id.into(),
             areas: areas.iter().map(|a| a.to_string()).collect(),
+            stop_points: vec![],
             name: id.into(),
             lat: 48.8,
             lon: 2.3,

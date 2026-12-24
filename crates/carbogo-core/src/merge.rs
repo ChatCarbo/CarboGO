@@ -11,7 +11,10 @@
 //! - Un TER présent dans le socle et dans un autre paquet (même numéro, même jour) ne
 //!   circule plus dans le socle, où il est coupé en bordure de région.
 
-use crate::{Error, Result, distance_m, network::words};
+use crate::{
+    Error, Result, distance_m,
+    network::{has_table, words},
+};
 use carbogo_raptor::format::{MAX_DAYS, StopRoute, Transfer};
 use carbogo_raptor::{Mode, Timetable, TimetableData};
 use memmap2::Mmap;
@@ -691,7 +694,12 @@ fn write_network(
          CREATE TABLE packs (             -- décalage des numéros de chaque paquet ajouté
              pack_id TEXT PRIMARY KEY, dataset_id TEXT NOT NULL,
              first_line INTEGER NOT NULL, first_trip INTEGER NOT NULL, first_stop INTEGER NOT NULL
-         );",
+         );
+         -- Absente d'un socle construit avant la V2.1.
+         CREATE TABLE IF NOT EXISTS stop_points (
+             station_idx INTEGER NOT NULL, stop_id TEXT NOT NULL,
+             PRIMARY KEY (station_idx, stop_id)
+         ) WITHOUT ROWID;",
     )?;
     let tx = db.transaction()?;
     for l in idle_lines {
@@ -770,6 +778,12 @@ fn write_network(
             station(&mut v[1]);
             true
         })?;
+        if has_table(src, "stop_points")? {
+            copy("stop_points", "station_idx, stop_id", &|v| {
+                station(&mut v[0]);
+                true
+            })?;
+        }
         copy("station_lines", "station_idx, line_idx", &|v| {
             station(&mut v[0]);
             add(&mut v[1], o.line);
