@@ -133,6 +133,7 @@ data class PlannerState(
     val hasLocationPermission: Boolean = false,
     val location: GeoPoint? = null,
     val locating: Boolean = false,
+    val locationIssue: LocationIssue? = null,
     /** Incrémenté à chaque appui sur « Me localiser » : la carte se recentre tout de suite. */
     val recenter: Int = 0,
     val nearby: List<NearbyDeparture> = emptyList(),

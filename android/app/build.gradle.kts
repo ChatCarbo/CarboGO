@@ -8,7 +8,7 @@ plugins {
 val repoRoot = rootProject.projectDir.parentFile
 val abis = (findProperty("carbogo.abis") as String).split(",").map { it.trim() }.filter { it.isNotEmpty() }
 val dataDir = File(rootProject.projectDir, findProperty("carbogo.dataDir") as String)
-// Google Play : ./gradlew bundlePlay -Pcarbogo.play → un seul AAB, que Google découpe par ABI.
+// Google Play : ./gradlew bundlePlay -Pcarbogo.play → un AAB.
 val play = hasProperty("carbogo.play")
 val jniLibsDir = layout.buildDirectory.dir("rust/jniLibs")
 val uniffiDir = layout.buildDirectory.dir("generated/uniffi/kotlin")
@@ -74,7 +74,7 @@ android {
         }
     }
 
-    // Un APK par ABI : plus petit à télécharger (F-Droid et GitHub Releases).
+    // Un APK par ABI : celui des téléphones, et celui des émulateurs de la CI à part.
     splits {
         abi {
             isEnable = !play
@@ -133,6 +133,7 @@ android {
 
 // F-Droid veut un code de version différent par APK ; Android refuse ensuite tout code plus
 // petit : ces rangs ne doivent plus changer après la première version publiée.
+// armeabi-v7a (rang 1) n'est plus distribué ; x86_64 ne sert qu'aux émulateurs de la CI.
 // L'AAB de Google Play (et son APK d'essai) a son propre rang, 4 : un code différent pour chaque fichier publié.
 val abiRank = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
 val playRank = 4
@@ -234,7 +235,9 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
-    implementation("org.maplibre.gl:android-sdk:13.8.0")
+    // Vulkan, ou OpenGL ES quand le téléphone n'a pas Vulkan (choisi par MapLibre au lancement) :
+    // « android-sdk » seul exige Vulkan et plante sur un téléphone ancien (OnePlus One, Adreno 330).
+    implementation("org.maplibre.gl:android-sdk-vulkan-opengl:13.8.0")
     // UniFFI passe par JNA (format aar pour embarquer libjnidispatch.so).
     implementation("net.java.dev.jna:jna:5.19.1@aar")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")

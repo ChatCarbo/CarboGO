@@ -1,9 +1,11 @@
 package io.github.chatcarbo.carbogo
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -14,10 +16,13 @@ class MainActivity : ComponentActivity() {
     private val vm: PlannerViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Écran de démarrage (logo) affiché jusqu'à l'ouverture des données.
-        installSplashScreen().setKeepOnScreenCondition { vm.state.value.loading }
+        // Le logo du système laisse la place dès la première image, sans attendre les horaires : tant
+        // qu'il reste, la fenêtre ne se dessine pas, et Android propose de fermer l'app au bout de 5 s.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // L'app est toujours claire : heure et batterie en sombre, même si le téléphone est en thème sombre.
+        val clear = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
         setContent {
             CarboGoTheme {
                 CarboApp(vm)

@@ -15,7 +15,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - run: cargo install cargo-ndk --locked
       - name: NDK
@@ -42,10 +42,11 @@ jobs:
           cd android
           set +e
           # carbogo.essai : app « CarboGO v2 », installable à côté de la V1.
+          # x86_64 : pour l'émulateur du job « carte » seulement.
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
           ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts \
             -Pcarbogo.robolectricRepo=https://maven-central.storage-download.googleapis.com/maven2 \
-            -Pcarbogo.essai=v2 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+            -Pcarbogo.essai=v2 -Pcarbogo.abis=arm64-v8a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.
@@ -56,7 +57,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: android/app/build/outputs/apk/**/*.apk
+          path: android/app/build/outputs/apk/debug/*arm64-v8a*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-emulateur
+          path: android/app/build/outputs/apk/debug/*x86_64*.apk
+          if-no-files-found: error
 
   # Carte automatique : téléchargement autour de la position, puis affichage sans réseau.
   carte:
@@ -66,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apk, path: apk }
+        with: { name: apk-emulateur, path: apk }
       - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick
       - run: bash .github/scripts/essayer-carte.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures
       - uses: actions/upload-artifact@v4
