@@ -1,28 +1,20 @@
 #!/usr/bin/env bash
-# Construit une carte hors ligne dans le dossier $1. $2 = la carte : « idf » (par
-# défaut : l'Île-de-France et les gares desservies au-delà) ou une région voisine
-# (cvl, hdf, nor, bfc, ges). Chaque carte contient :
-# - tuiles vectorielles au schéma OpenMapTiles (Planetiler, extrait OpenStreetMap
-#   Geofabrik), en un seul fichier PMTiles ;
-# - style « Liberty » d'OpenFreeMap (celui de la carte en ligne), sources, polices
-#   et pictogrammes remplacés par des fichiers locaux ({CARTE} = dossier sur le téléphone) ;
-# - le tout dans carte-<id>.zip, décrit par carte.json (carte-<id>.json pour une
-#   région) : taille, empreinte SHA-256.
-# L'app réunit elle-même les cartes installées (OfflineMap.kt).
+# Construit une carte hors ligne dans le dossier $1. $2 = la carte :
+# - « idf » (par défaut) : l'Île-de-France et les gares desservies au-delà, en une
+#   archive carte-idf.zip décrite par carte.json. C'est la carte de la V1.
+# - « auto » : l'Île-de-France et les cinq régions voisines, découpées en morceaux que
+#   l'app (V2) prend toute seule autour de la position et des trajets (decouper-carte.py).
+# Tuiles vectorielles au schéma OpenMapTiles (Planetiler, extraits OpenStreetMap de
+# Geofabrik), style « Liberty » d'OpenFreeMap (celui de la carte en ligne), polices et
+# pictogrammes en fichiers locaux ({CARTE} = dossier sur le téléphone).
 set -euo pipefail
 out=${1:-carte}
 id=${2:-idf}
-# Extraits de Geofabrik (anciennes régions, plus petites). Les régions voisines sont
-# prises entières ; l'Île-de-France est découpée à l'emprise des gares.
+# Extraits de Geofabrik (anciennes régions, plus petites).
 case "$id" in
   idf) regions="ile-de-france centre picardie haute-normandie champagne-ardenne bourgogne" ;;
-  cvl) regions="centre" ;;
-  hdf) regions="picardie" ;;
-  nor) regions="haute-normandie basse-normandie" ;;
-  bfc) regions="bourgogne" ;;
-  ges) regions="champagne-ardenne" ;;
-  # Essai de carte allégée : même territoire que « ges », en tuiles MLT.
-  cha) regions="champagne-ardenne" ;;
+  auto) regions="ile-de-france centre picardie nord-pas-de-calais haute-normandie basse-normandie
+    bourgogne franche-comte champagne-ardenne lorraine alsace" ;;
   *) echo "::error::carte inconnue : $id"; exit 1 ;;
 esac
 work=$(mktemp -d)
@@ -60,15 +52,15 @@ if [ "$id" = idf ]; then
   mv "$work/decoupe.osm.pbf" "$work/zone.osm.pbf"
 fi
 
-# Carte allégée : format MLT, sans les données que le style n'affiche jamais (identifiants,
-# noms en d'autres langues, numéros de maison, sommets), polices compressées dans l'archive.
-options=() niveau=-0
-if [ "$id" = cha ]; then
+# Carte automatique : format compact MLT, sans les données que le style n'affiche jamais
+# (identifiants, noms en d'autres langues, numéros de maison, sommets).
+options=() nodes=ram
+if [ "$id" = auto ]; then
   options=(--tile-format=mlt --exclude-ids --languages=en --exclude-layers=housenumber,mountain_peak)
-  niveau=-9
+  nodes=mmap
 fi
 (cd "$work" && java -Xmx6g -jar planetiler.jar --osm-path=zone.osm.pbf --download \
-  --output="pack/$id.pmtiles" --maxzoom=14 "${options[@]}" --force --nodemap-type=sparsearray --nodemap-storage=ram 2>&1 | tail -20)
+  --output="pack/$id.pmtiles" --maxzoom=14 "${options[@]}" --force --nodemap-type=sparsearray --nodemap-storage=$nodes 2>&1 | tail -20)
 
 # Style : la source vectorielle pointe vers le fichier local ; les autres sources
 # (relief en raster) et leurs couches sont retirées.
@@ -108,11 +100,16 @@ jq -r '[.. | objects | ."text-font"? // empty | .. | strings | select(test("^[A-
   echo "Police $font : $(ls "$work/pack/fonts/$font" | wc -l) plages"
 done
 
-manifest=carte.json
-[ "$id" = idf ] || manifest="carte-$id.json"
 version=$(date -u +%Y%m%d)
+if [ "$id" = auto ]; then
+  rm -f "$work/zone.osm.pbf"
+  python3 "$(dirname "$0")/decouper-carte.py" "$work/pack" "$out" "$version"
+  exit
+fi
+
+manifest=carte.json
 name="carte-$id.$version.zip"
-(cd "$work/pack" && zip -q -r "$niveau" "$OLDPWD/$out/$name" .)
+(cd "$work/pack" && zip -q -r -0 "$OLDPWD/$out/$name" .)
 size=$(stat -c %s "$out/$name")
 sum=$(sha256sum "$out/$name" | cut -d' ' -f1)
 tiles=$(stat -c %s "$work/pack/$id.pmtiles")

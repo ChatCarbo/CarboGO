@@ -1,7 +1,6 @@
-# Cartes hors ligne (option de l'app) : l'Île-de-France sur la release « carte-v1 »,
-# les régions voisines sur « cartes-regions-v1 ». Construites le premier lundi de
-# chaque mois à partir d'OpenStreetMap. L'app télécharge seulement celles que
-# l'utilisateur choisit.
+# Cartes hors ligne, construites le premier lundi de chaque mois à partir d'OpenStreetMap :
+# « idf » pour la V1 (release « carte-v1 »), « auto » pour la V2 (« carte-auto-v1 »),
+# dont l'app prend seulement les morceaux autour de l'utilisateur et de ses trajets.
 name: Carte
 on:
   schedule:
@@ -11,7 +10,7 @@ on:
       cartes:
         description: "Cartes à construire"
         type: choice
-        options: [toutes, regions, idf]
+        options: [toutes, auto, idf]
         default: toutes
       publish:
         description: "Publier pour les téléphones"
@@ -21,6 +20,7 @@ on:
     paths:
       - ".github/workflows/carte.yml"
       - ".github/scripts/construire-carte.sh"
+      - ".github/scripts/decouper-carte.py"
       - ".github/scripts/publier-carte.sh"
 
 concurrency:
@@ -35,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: ${{ fromJSON(inputs.cartes == 'idf' && '["idf"]' || inputs.cartes == 'regions' && '["cvl","hdf","nor","bfc","ges"]' || '["idf","cvl","hdf","nor","bfc","ges"]') }}
+        id: ${{ fromJSON(inputs.cartes == 'idf' && '["idf"]' || inputs.cartes == 'auto' && '["auto"]' || '["idf","auto"]') }}
     name: carte ${{ matrix.id }}
     runs-on: ubuntu-latest
     steps:
@@ -44,6 +44,9 @@ jobs:
         with: { distribution: temurin, java-version: '25' }
       - name: Outils OpenStreetMap
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool sqlite3 zstd
+      - name: Découpage de la carte automatique
+        if: matrix.id == 'auto'
+        run: pip install pmtiles==3.8.2 zstandard==0.26.0
       - name: Construire la carte
         env:
           GH_TOKEN: ${{ github.token }}

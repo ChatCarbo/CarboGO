@@ -97,7 +97,7 @@ android {
 
     androidResources {
         // Les paquets sont déjà compressés en zstd.
-        noCompress += listOf("zst", "zip")
+        noCompress += "zst"
     }
 
     testOptions {
