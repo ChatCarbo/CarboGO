@@ -36,7 +36,8 @@ photo() { # nom lon lat : ouvre l'app à cet endroit et garde l'écran et le jou
   convert "$out/$1.png" -crop +0+130 +repage "$out/$1-c.png"
   echo "::notice title=$1::$(grep -E 'Mbgl|MapLibre' "$out/$1.txt" | grep -cE ' [EW] ' || true) alerte(s) MapLibre, $(grep -c 'FATAL EXCEPTION' "$out/$1.txt" || true) plantage(s), $(identify -format '%k' "$out/$1-c.png") couleurs"
   grep -o 'fond de carte : .*' "$out/$1.txt" || true
-  if grep -qE 'parse failed|FATAL EXCEPTION' "$out/$1.txt"; then echo "::error title=$1::carte illisible ou plantage"; rate=1; fi
+  # Seulement les plantages de l'app : uiautomator, qui lit l'écran, plante parfois quand il change.
+  if grep -qE "parse failed|AndroidRuntime: Process: $pkg," "$out/$1.txt"; then echo "::error title=$1::carte illisible ou plantage"; rate=1; fi
   grep -E 'Mbgl|MapLibre|FATAL EXCEPTION|AndroidRuntime' "$out/$1.txt" | grep -E ' [EW] ' | cut -c1-300 | sort | uniq -c | sort -rn | head -8 || true
 }
 etat() { "$adb" shell "run-as $pkg cat files/carte-auto/etat.json" 2> /dev/null; }
