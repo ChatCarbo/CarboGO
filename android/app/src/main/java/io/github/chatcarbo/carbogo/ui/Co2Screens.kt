@@ -110,7 +110,13 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             }
             // Accès au compteur du jour et aux succès.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LinkTile("Compteur de prout", "Bilan du jour", Modifier.weight(1f), { CowIcon(30.dp) }, vm::openPets)
+                LinkTile(
+                    if (s.cowUnit) "Compteur de prout" else "Bilan du jour",
+                    if (s.cowUnit) "Bilan du jour" else "CO₂ évité",
+                    Modifier.weight(1f),
+                    { UnitIcon(s.cowUnit, 30.dp) },
+                    vm::openPets,
+                )
                 LinkTile(
                     "Succès",
                     "${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}",
@@ -333,7 +339,7 @@ fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
         ) {
             ScreenHeader("Succès", vm)
             Text("${list.count { it.unlocked != null }} sur ${list.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-            list.forEach { AchievementRow(it) }
+            list.forEach { AchievementRow(it, s.cowUnit) }
             Hint("Les succès sont calculés et gardés sur ce téléphone, sans classement entre utilisateurs. Les seuils sont des choix de jeu.")
             Spacer(Modifier.height(24.dp))
         }
@@ -341,7 +347,7 @@ fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun AchievementRow(a: AchievementState) {
+private fun AchievementRow(a: AchievementState, cowUnit: Boolean) {
     val done = a.unlocked != null
     val today = LocalDate.now(PARIS)
     Row(
@@ -355,7 +361,7 @@ private fun AchievementRow(a: AchievementState) {
             Modifier.size(40.dp).background(if (done) Co2Soft else Color(0xFFE4E7E4), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) CowIcon(32.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
+            if (done) UnitIcon(cowUnit, 32.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
