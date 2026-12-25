@@ -341,12 +341,6 @@ fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean =
     }
 }
 
-/** La vache qui pète avec l'unité ludique, sinon le nuage vert « CO₂ » (retour du 25/12). */
-@Composable
-fun UnitIcon(cowUnit: Boolean, size: Dp, modifier: Modifier = Modifier) {
-    if (cowUnit) CowIcon(size, modifier) else Co2Icon(size, modifier)
-}
-
 /** Le nuage vert de la vache, sans la vache : « CO₂ » écrit dedans. */
 @Composable
 fun Co2Icon(size: Dp, modifier: Modifier = Modifier) {

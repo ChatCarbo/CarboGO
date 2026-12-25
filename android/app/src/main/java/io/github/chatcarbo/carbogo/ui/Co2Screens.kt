@@ -108,22 +108,18 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                 IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
                 Text("Mon CO₂", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
             }
-            // Accès au compteur du jour et aux succès.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LinkTile(
-                    if (s.cowUnit) "Compteur de prout" else "Bilan du jour",
-                    if (s.cowUnit) "Bilan du jour" else "CO₂ évité",
-                    Modifier.weight(1f),
-                    { UnitIcon(s.cowUnit, 30.dp) },
-                    vm::openPets,
-                )
-                LinkTile(
-                    "Succès",
-                    "${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}",
-                    Modifier.weight(1f),
-                    { Icon(CarboIcons.Trophy, null, tint = Forest, modifier = Modifier.size(22.dp)) },
-                    vm::openAchievements,
-                )
+            // Compteur du jour et succès : seulement avec l'unité ludique (retour du 25/12).
+            if (s.cowUnit) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LinkTile("Compteur de prout", "Bilan du jour", Modifier.weight(1f), { CowIcon(30.dp) }, vm::openPets)
+                    LinkTile(
+                        "Succès",
+                        "${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}",
+                        Modifier.weight(1f),
+                        { Icon(CarboIcons.Trophy, null, tint = Forest, modifier = Modifier.size(22.dp)) },
+                        vm::openAchievements,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !s.co2YearView, onClick = { vm.setCo2YearView(false) }, label = { Text("Mois") })
@@ -134,16 +130,16 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             } else if (!s.co2YearView) {
                 Column {
                     Text("${monthName(today.monthValue).replaceFirstChar { it.uppercase() }} ${today.year}", fontSize = 13.sp, color = Muted)
-                    Text(formatCo2(st.month), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                    Co2Total(st.month, s)
                     if (st.month > 0) Text("soit ${Co2Equivalent.forTotal(st.month)}", fontSize = 13.sp, color = Muted)
                     if (s.cowUnit && st.month > 0) CowLine(st.month, s)
                 }
                 MonthChart(st.last12.map { it.grams }, st.last12.map { monthShort(it.month) })
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (s.cowUnit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile("Meilleur mois", st.bestMonth?.let { "${monthName(it.month).replaceFirstChar { c -> c.uppercase() }} · ${formatCo2(it.grams)}" } ?: "—", Modifier.weight(1f))
                     StatTile("Régularité", "${st.streakWeeks} semaine${if (st.streakWeeks > 1) "s" else ""}", Modifier.weight(1f))
                 }
-                if (st.ranking.isNotEmpty()) {
+                if (s.cowUnit && st.ranking.isNotEmpty()) {
                     SectionTitle("Classement des mois")
                     st.ranking.forEachIndexed { i, m ->
                         Row {
@@ -157,7 +153,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                 val previous = st.years.firstOrNull { it.first == today.year - 1 }?.second
                 Column {
                     Text("Année ${today.year}", fontSize = 13.sp, color = Muted)
-                    Text(formatCo2(current), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                    Co2Total(current, s)
                     if (current > 0) Text("soit ${Co2Equivalent.forTotal(current)}", fontSize = 13.sp, color = Muted)
                     if (s.cowUnit && current > 0) CowLine(current, s)
                     if (previous != null && previous > 0) {
@@ -166,7 +162,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                     }
                 }
                 MonthChart(st.years.map { it.second }, st.years.map { it.first.toString() })
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (s.cowUnit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile("Depuis le début", formatCo2(st.total), Modifier.weight(1f))
                     StatTile("Équivalent", Co2Equivalent.forTrip(st.total), Modifier.weight(1f))
                 }
@@ -263,7 +259,7 @@ private fun ScreenHeader(title: String, vm: PlannerViewModel) {
     }
 }
 
-/** Écran « Compteur de prout » : le bilan du jour, en litres de prout ou en kg selon le réglage. */
+/** Écran « Compteur de prout » : le bilan du jour, ouvert seulement avec l'unité ludique. */
 @Composable
 fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
     val day = s.today
@@ -272,8 +268,8 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
             Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ScreenHeader(if (s.cowUnit) "Compteur de prout" else "Bilan du jour", vm)
-            if (s.cowUnit) ProutHero(day?.savedG ?: 0, s)
+            ScreenHeader("Compteur de prout", vm)
+            ProutHero(day?.savedG ?: 0, s)
             if (day == null || day.trips.isEmpty()) {
                 Hint("Aucun trajet suivi aujourd'hui. Choisissez un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.")
             } else {
@@ -285,17 +281,12 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
                     val max = maxOf(day.tripG, day.carG)
                     Co2Bar("Vous", day.tripG, max, Forest, s)
                     Co2Bar("En voiture", day.carG, max, Muted, s)
-                    if (s.cowUnit) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CowIcon(22.dp)
-                            Spacer(Modifier.width(6.dp))
-                            Text("${formatPets(day.savedG, s.fartLitre)} évités aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-                        }
-                        Text("soit environ ${formatCo2(day.savedG)} de CO₂ · ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
-                    } else {
-                        Text("${formatCo2(day.savedG)} de CO₂ évités aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-                        Text("soit ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CowIcon(22.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text("${formatPets(day.savedG, s.fartLitre)} évités aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
                     }
+                    Text("soit environ ${formatCo2(day.savedG)} de CO₂ · ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
                 }
                 SectionTitle("Trajets du jour")
                 day.trips.forEach { t ->
@@ -308,21 +299,13 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
                             Text(t.label, fontSize = 13.sp, color = Ink, maxLines = 1)
                         }
                         Spacer(Modifier.width(8.dp))
-                        if (s.cowUnit) {
-                            Text("− ${formatLitres(t.savedG, s.fartLitre)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-                            Spacer(Modifier.width(4.dp))
-                            CowIcon(16.dp)
-                        } else {
-                            Text("− ${formatCo2(t.savedG)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-                        }
+                        Text("− ${formatLitres(t.savedG, s.fartLitre)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                        Spacer(Modifier.width(4.dp))
+                        CowIcon(16.dp)
                     }
                 }
             }
             s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
-            Hint(
-                if (s.evening) "Le bilan s'affiche aussi le soir à ${s.eveningHour} h, dans une notification (désactivable dans les réglages)."
-                else "Bilan du soir désactivé (réglages).",
-            )
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -339,7 +322,7 @@ fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
         ) {
             ScreenHeader("Succès", vm)
             Text("${list.count { it.unlocked != null }} sur ${list.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-            list.forEach { AchievementRow(it, s.cowUnit) }
+            list.forEach { AchievementRow(it) }
             Hint("Les succès sont calculés et gardés sur ce téléphone, sans classement entre utilisateurs. Les seuils sont des choix de jeu.")
             Spacer(Modifier.height(24.dp))
         }
@@ -347,7 +330,7 @@ fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun AchievementRow(a: AchievementState, cowUnit: Boolean) {
+private fun AchievementRow(a: AchievementState) {
     val done = a.unlocked != null
     val today = LocalDate.now(PARIS)
     Row(
@@ -361,7 +344,7 @@ private fun AchievementRow(a: AchievementState, cowUnit: Boolean) {
             Modifier.size(40.dp).background(if (done) Co2Soft else Color(0xFFE4E7E4), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) UnitIcon(cowUnit, 32.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
+            if (done) CowIcon(32.dp) else Icon(CarboIcons.Trophy, null, tint = Muted, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -385,6 +368,18 @@ private fun AchievementRow(a: AchievementState, cowUnit: Boolean) {
                 Text(a.progressText, fontSize = 12.sp, color = Muted)
             }
         }
+    }
+}
+
+/** Le total en grand ; le nuage « CO₂ » à côté, sauf avec l'unité ludique (qui a sa vache). */
+@Composable
+private fun Co2Total(grams: Int, s: PlannerState) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!s.cowUnit) {
+            Co2Icon(44.dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(formatCo2(grams), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Co2Green)
     }
 }
 

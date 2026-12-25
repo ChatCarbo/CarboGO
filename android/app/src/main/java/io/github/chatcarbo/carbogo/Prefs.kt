@@ -62,15 +62,6 @@ class Prefs(context: Context) {
         sp.edit().putBoolean("cow_unit", false).putInt("eco_slack", maxOf(20, sp.getInt("eco_slack", 20))).putInt("defaults_version", 2).apply()
     }
 
-    /** Bilan du soir en notification (désactivé par défaut), et son heure. */
-    var evening: Boolean
-        get() = sp.getBoolean("evening", false)
-        set(v) = sp.edit().putBoolean("evening", v).apply()
-
-    var eveningHour: Int
-        get() = sp.getInt("evening_hour", 21)
-        set(v) = sp.edit().putInt("evening_hour", v).apply()
-
     /** Dernière vérification des horaires de la semaine (ms depuis 1970). */
     var dataCheckedAt: Long
         get() = sp.getLong("data_checked_at", 0L)

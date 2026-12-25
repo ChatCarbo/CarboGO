@@ -707,7 +707,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         }
     } else if (s.arrivedSavedG == null) {
         val context = LocalContext.current
-        // Bilan du soir et succès : la permission est demandée au premier « Y aller » (Android 13 et plus).
+        // Guidage et succès : la permission est demandée au premier « Y aller » (Android 13 et plus).
         // Puis, une seule fois, l'exclusion de l'optimisation de batterie (guidage écran éteint).
         val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             vm.startFollowing()
@@ -897,9 +897,13 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
         } else {
             Text("Trajet terminé.", fontSize = 14.sp, color = Co2Green)
         }
-        s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
+        if (s.cowUnit) s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
         Row {
-            TextButton(onClick = vm::openPets) { Text("Compteur du jour", color = Co2Green) }
+            if (s.cowUnit) {
+                TextButton(onClick = vm::openPets) { Text("Compteur du jour", color = Co2Green) }
+            } else {
+                TextButton(onClick = vm::openCo2) { Text("Mon CO₂", color = Co2Green) }
+            }
             TextButton(onClick = vm::dismissArrival) { Text("OK", color = Co2Green) }
         }
     }
@@ -1495,17 +1499,10 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
     BackupPrefs(s, vm)
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    Text("CO₂ et succès", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Text("CO₂", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     SwitchRow("Compter en litres de prout (unité ludique)", s.cowUnit, vm::setCowUnit)
-    SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
-    SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
-    if (s.evening) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(19, 20, 21, 22).forEach { h ->
-                FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
-            }
-        }
-    }
+    // Les succès vont avec l'unité ludique.
+    if (s.cowUnit) SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
 }
 
 /** Onglet « À propos » : contact par GitHub, version, sources et licences. */
