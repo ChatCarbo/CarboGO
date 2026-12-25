@@ -21,6 +21,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/version.yml"
+      - ".github/scripts/carte-embarquee.py"
       - ".github/scripts/signer-apk.sh"
       - ".github/scripts/signer-aab.sh"
       - ".github/scripts/essayer-apk.sh"
@@ -72,6 +73,10 @@ jobs:
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
           cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
+      - name: Carte de l'Île-de-France, mise dans l'app
+        run: |
+          pip install -q pmtiles==3.8.2 zstandard==0.26.0
+          python3 .github/scripts/carte-embarquee.py carte
       - name: APK, AAB et APK d'essai, non signés
         env:
           CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
@@ -80,14 +85,14 @@ jobs:
           cd android
           set +e
           # x86_64 sert seulement à l'émulateur : ni la release ni l'AAB ne la contiennent.
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 2>&1 | tee ../build.log
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pcarbogo.carte=carte -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -eq 0 ]; then
-            ./gradlew --no-daemon assemblePlay -Pcarbogo.play -Pcarbogo.abis=x86_64 2>&1 | tee ../build.log
+            ./gradlew --no-daemon assemblePlay -Pcarbogo.carte=carte -Pcarbogo.play -Pcarbogo.abis=x86_64 2>&1 | tee ../build.log
             status=${PIPESTATUS[0]}
           fi
           if [ "$status" -eq 0 ]; then
-            ./gradlew --no-daemon bundlePlay -Pcarbogo.play 2>&1 | tee ../build.log
+            ./gradlew --no-daemon bundlePlay -Pcarbogo.carte=carte -Pcarbogo.play 2>&1 | tee ../build.log
             status=${PIPESTATUS[0]}
           fi
           if [ "$status" -eq 0 ]; then

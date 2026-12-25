@@ -100,11 +100,16 @@ fun MapPane(
     var paused by remember { mutableStateOf(false) }
     var recenterTick by remember { mutableStateOf(0) }
     val following by rememberUpdatedState(follow)
+    /** Augmente quand la carte a fini de s'afficher et à chaque retour dans l'app : le trajet est alors redessiné. */
+    var redraw by remember { mutableStateOf(0) }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_START -> {
+                    mapView.onStart()
+                    redraw++
+                }
                 Lifecycle.Event.ON_RESUME -> mapView.onResume()
                 Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                 Lifecycle.Event.ON_STOP -> mapView.onStop()
@@ -119,6 +124,7 @@ fun MapPane(
     }
 
     LaunchedEffect(mapView) {
+        mapView.addOnDidFinishLoadingMapListener { redraw++ }
         mapView.getMapAsync { m ->
             m.cameraPosition = CameraPosition.Builder().target(LatLng(48.8566, 2.3522)).zoom(10.5).build()
             val builder = if (styleJson != null) Style.Builder().fromJson(styleJson) else Style.Builder().fromUri(STYLE_URL)
@@ -347,7 +353,7 @@ fun MapPane(
 
     // Cadrage seulement quand le trajet change, pas quand un chemin piéton arrive.
     val fitKey = plan?.let { p -> listOf(p.depart, p.arrive, p.legs.size, p.legs.firstOrNull()?.path?.firstOrNull()) }
-    LaunchedEffect(map, plan) {
+    LaunchedEffect(map, redraw, follow, plan) {
         val m = map ?: return@LaunchedEffect
         val style = m.style ?: return@LaunchedEffect
         val features = plan?.legs.orEmpty().filter { it.path.size >= 2 }.map { leg ->

@@ -1,0 +1,5 @@
+* Carte de l'Île-de-France livrée dans l'app : elle s'affiche sans réseau, sans rien télécharger.
+* Carte à plat et plus légère, comme une carte routière.
+* La ville apparaît devant le nom des arrêts.
+* « Arriver à » bien plus rapide.
+* L'app s'ouvre aussi sur les téléphones sans Vulkan.

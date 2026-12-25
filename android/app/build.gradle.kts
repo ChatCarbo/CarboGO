@@ -35,8 +35,8 @@ android {
         // À augmenter tous les deux à chaque version publiée, avec version dans Cargo.toml
         // (et Cargo.lock). Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
         fun conf(env: String, prop: String): String =
@@ -97,8 +97,8 @@ android {
     }
 
     androidResources {
-        // Les paquets sont déjà compressés en zstd.
-        noCompress += "zst"
+        // Déjà compressés ; la carte est lue directement à sa place dans l'APK.
+        noCompress += listOf("zst", "pmtiles")
     }
 
     testOptions {
@@ -173,12 +173,19 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
 
 // ---- Paquets de données ------------------------------------------------------
 
-val copyData = tasks.register<Copy>("copyData") {
-    description = "Embarque les paquets de données compressés (carbogo-builder)"
+val copyData = tasks.register<Sync>("copyData") {
+    description = "Embarque les paquets de données compressés (carbogo-builder) et la carte"
     from(dataDir) {
         include("network.sqlite.zst", "timetable.bin.zst", "manifest.json")
+        into("data")
     }
-    into(dataAssetsDir.map { it.dir("data") })
+    // Carte de l'Île-de-France : -Pcarbogo.carte=<dossier de carte-embarquee.py>. Sans elle, l'app propose de la télécharger.
+    (findProperty("carbogo.carte") as String?)?.let { dossier ->
+        val carte = File(repoRoot, dossier)
+        check(File(carte, "carte.pmtiles").exists()) { "carte absente de ${carte.path}" }
+        from(carte) { into("carte") }
+    }
+    into(dataAssetsDir)
     doFirst {
         if (!File(dataDir, "manifest.json").exists()) {
             logger.warn("CarboGo : aucun paquet de données dans ${dataDir.path} ; l'app proposera de les télécharger au premier lancement.")

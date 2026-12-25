@@ -29,6 +29,10 @@ jobs:
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
           cargo run --release -p carbogo-builder -- --gtfs IDFM-gtfs.zip --out out $opt
           sed -n '/## Affluence estimée/,$p' out/rapport.md | head -20 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=Affluence::$l"; done
+      - name: Carte de l'Île-de-France, mise dans l'app
+        run: |
+          pip install -q pmtiles==3.8.2 zstandard==0.26.0
+          python3 .github/scripts/carte-embarquee.py carte
       - name: Build
         env:
           # Adresse publique du relais (relay/README.md) ; vide = horaires théoriques.
@@ -40,7 +44,7 @@ jobs:
           # Tests unitaires Kotlin (onglets, CO₂, temps réel) avant l'APK.
           # x86_64 : pour le job « carte » seulement.
           # carbogo.essai : app « CarboGO v1 », installable à côté de la version publiée.
-          ./gradlew --no-daemon -Pcarbogo.essai=v1 -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
+          ./gradlew --no-daemon -Pcarbogo.essai=v1 -Pcarbogo.carte=carte -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 testDebugUnitTest assembleDebug 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Résumé des erreurs en annotation, lisible sans ouvrir les journaux.
@@ -59,7 +63,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/*x86_64*.apk
           if-no-files-found: error
 
-  # Carte hors ligne : téléchargement de l'Île-de-France, puis affichage sans réseau.
+  # Carte livrée dans l'app : ouverture, affichage et suivi d'un trajet sans réseau.
   carte:
     needs: apk
     runs-on: ubuntu-latest
@@ -68,7 +72,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apk-emulateur, path: apk }
-      - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick
+      - run: sudo apt-get update -q && sudo apt-get install -y -q imagemagick bc
       - run: bash .github/scripts/essayer-carte.sh "$(find apk -name '*x86_64*.apk' | head -1)" captures
       - uses: actions/upload-artifact@v4
         if: always()

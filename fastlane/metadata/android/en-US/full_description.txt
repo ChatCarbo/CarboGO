@@ -7,12 +7,12 @@ CarboGO plans trips across the whole Paris region (Île-de-France), directly on 
 * Real time: next departures, disruptions and detours.
 * Lines, modes and stations to avoid.
 * Estimated crowding and advice on where to board the train.
-* Optional offline map.
+* Map of the Paris region included, works offline.
 
 On first launch the app offers to download the timetables (about 12 MB). Trip planning then works offline, and timetables are updated every week.
 
-The online map, address search, walking routes, Vélib and real time need an Internet connection.
+Address search, walking routes, Vélib and real time need an Internet connection.
 
-Recommended phone: 64-bit processor, Android 14 or later, 6 GB of RAM, 1.5 GB free. Minimum: 32-bit processor (slower), Android 10, 3 GB of RAM, 300 MB free without the offline map.
+Recommended phone: 64-bit processor, Android 14 or later, 6 GB of RAM, 1.5 GB free. Minimum: 32-bit processor (slower), Android 10, 3 GB of RAM, 500 MB free.
 
 Independent app, not affiliated with Île-de-France Mobilités or the transport operators. Timetables, real time and disruptions: open data from Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), under the "Licence Mobilités".
