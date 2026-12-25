@@ -276,15 +276,40 @@ struct Latest {
 }
 
 impl Engine {
+    /// Ouvre un paquet en vérifiant tout son contenu.
     pub fn open(network_path: &Path, timetable_path: &Path) -> Result<Engine> {
-        let network = Network::open(network_path)?;
+        Self::open_with(network_path, timetable_path, true)
+    }
+
+    /// Ouvre un paquet que [`Engine::open`] a déjà accepté, sans relire tous les horaires :
+    /// à chaque lancement, cette relecture prendrait l'essentiel du temps d'ouverture. Les
+    /// tailles, la génération et le contenu de la base réseau (sauf les courses GTFS) restent
+    /// contrôlés.
+    pub fn open_verified(network_path: &Path, timetable_path: &Path) -> Result<Engine> {
+        Self::open_with(network_path, timetable_path, false)
+    }
+
+    /// Relit tout, pages de la base réseau comprises : pour savoir si une recherche qui échoue
+    /// vient de fichiers abîmés sur le téléphone.
+    pub fn check_files(network_path: &Path, timetable_path: &Path) -> Result<()> {
+        Self::open(network_path, timetable_path)?
+            .network
+            .quick_check()
+    }
+
+    fn open_with(network_path: &Path, timetable_path: &Path, full: bool) -> Result<Engine> {
+        let network = Network::open_with(network_path, full)?;
         let file = File::open(timetable_path)?;
         // SAFETY : le fichier est remplacé de façon atomique (renommage) lors des
         // mises à jour et jamais modifié en place, donc la projection reste valide.
         let mmap = unsafe { Mmap::map(&file)? };
         // Vérification complète une fois par génération (C17) ; les requêtes
         // relisent ensuite l'en-tête et les tailles en temps constant.
-        let tt = Timetable::from_bytes_checked(&mmap)?;
+        let tt = if full {
+            Timetable::from_bytes_checked(&mmap)?
+        } else {
+            Timetable::from_bytes(&mmap)?
+        };
         // Les deux fichiers doivent venir de la même génération (C05).
         let meta_id = network.meta("dataset_id");
         if tt.header.version >= 2 || meta_id.is_some() {
