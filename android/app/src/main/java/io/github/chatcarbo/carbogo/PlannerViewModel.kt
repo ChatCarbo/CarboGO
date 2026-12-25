@@ -180,7 +180,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmReroute() = follow.confirmReroute()
     fun dismissArrival() = follow.dismissArrival()
     fun dismissOffRoute() = follow.dismissOffRoute()
-    fun distanceToArrival(): Int? = follow.distanceToArrival()
+    fun alreadyThere(): Int? = follow.alreadyThere()
     fun setGuideExpanded(expanded: Boolean?) = follow.setGuideExpanded(expanded)
     fun shouldAskBattery(): Boolean = follow.shouldAskBattery()
     fun startFollowing() = follow.startFollowing()
@@ -220,8 +220,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setAchievementNotif(on: Boolean) = records.setAchievementNotif(on)
     fun setCo2YearView(year: Boolean) = records.setCo2YearView(year)
     fun setCowUnit(on: Boolean) = records.setCowUnit(on)
-    fun setEvening(on: Boolean) = records.setEvening(on)
-    fun setEveningHour(hour: Int) = records.setEveningHour(hour)
 
     companion object {
         const val HERE_LABEL = "Ma position"
@@ -230,8 +228,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         /** Message du suivi tant qu'aucune position n'est arrivée depuis « Y aller ». */
         const val WAITING_GPS = "En attente du GPS…"
 
-        /** Rayon d'arrivée (m) pendant le suivi. */
-        const val ARRIVAL_M = 150.0
         const val BIKE_SELECTED = -2
         const val VELIB_SELECTED = -3
         /** Trajets mixtes de Sobre : -100 pour le premier, -101 pour le deuxième… */

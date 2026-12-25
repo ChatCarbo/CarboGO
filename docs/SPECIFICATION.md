@@ -237,8 +237,11 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
   part de préférence devant soi ; jamais de demi-tour imposé.
 - **Loin du trajet** (plus de 250 m) : « Tu t'es écarté du trajet », avec « Recalculer »
   ou « Ignorer ».
-- **Arrivée** : à moins de 60 m de la gare de l'étape suivante, la marche est terminée. À
-  moins de 150 m de la destination au départ, l'app prévient « Tu es déjà à X m de … ».
+- **Arrivée** : à moins de 60 m de la gare de l'étape suivante, la marche est terminée. Un
+  trajet qui finit à pied ou à vélo s'arrête à moins de 10 m de l'arrivée ; si le GPS est décalé,
+  après 2 min à moins de 30 m (60 m pour une gare), ou 10 min à moins de 150 m. Un trajet qui
+  finit en véhicule s'arrête à moins de 150 m de la gare. Déjà arrivé au départ, l'app prévient
+  « Tu es déjà à X m de … ».
 - **Navigation à pied** : carte centrée sur l'utilisateur et orientée dans son sens de
   marche (cap GPS, boussole à l'arrêt), bouton « Recentrer », bandeau vert avec la flèche
   de la prochaine manœuvre, sa distance, la rue et le reste du chemin. Double tap sur la
@@ -329,7 +332,11 @@ pur : 0,668 g de méthane par litre à 20 °C × PRG100 27,0 (GIEC AR6, GHG Prot
 ≈ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache. Écran « Compteur de
 prout » : le CO₂ évité du jour face à la voiture.
 
-**Succès**, calculés et gardés sur le téléphone :
+**Sans l'unité ludique**, « Mon CO₂ » montre seulement le CO₂ économisé et un graphe, par mois ou
+par an : ni vache (un nuage vert « CO₂ » à la place), ni compteur du jour, ni succès, ni leurs
+notifications.
+
+**Succès**, montrés avec l'unité ludique, calculés et gardés sur le téléphone :
 
 | Succès | Condition |
 |---|---|

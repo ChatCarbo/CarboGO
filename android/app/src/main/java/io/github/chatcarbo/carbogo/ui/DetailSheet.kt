@@ -133,7 +133,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         }
     } else if (s.arrivedSavedG == null) {
         val context = LocalContext.current
-        // Bilan du soir et succès : la permission est demandée au premier « Y aller » (Android 13 et plus).
+        // Guidage et succès : la permission est demandée au premier « Y aller » (Android 13 et plus).
         // Puis, une seule fois, l'exclusion de l'optimisation de batterie (guidage écran éteint).
         val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             vm.startFollowing()
@@ -147,16 +147,16 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
                 if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
             }
         }
-        // Déjà à moins de 150 m de l'arrivée : on demande d'abord (choix de ChatCarbo du 20/12).
+        // Déjà arrivé (10 m à pied, 150 m en véhicule) : on demande d'abord (choix de ChatCarbo du 20/12).
         var already by remember { mutableStateOf<Int?>(null) }
         GoButton(s.hasLocationPermission, vm::locationAllowed, askLocation) {
-            val d = vm.distanceToArrival()
-            if (d != null && d < io.github.chatcarbo.carbogo.PlannerViewModel.ARRIVAL_M) already = d else go()
+            val d = vm.alreadyThere()
+            if (d != null) already = d else go()
         }
         already?.let { d ->
             AlertDialog(
                 onDismissRequest = { already = null },
-                title = { Text("Tu es déjà à ${(d / 10) * 10} m de ${vm.arrivalName()}") },
+                title = { Text("Tu es déjà à ${if (d < 10) "moins de 10" else "${(d / 10) * 10}"} m de ${vm.arrivalName()}") },
                 text = { Text("Le guidage dira « Arrivée » dès la première position GPS.") },
                 confirmButton = { TextButton(onClick = { already = null; go() }) { Text("Y aller quand même") } },
                 dismissButton = { TextButton(onClick = { already = null }) { Text("Fermer") } },
@@ -288,9 +288,13 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
         } else {
             Text("Trajet terminé.", fontSize = 14.sp, color = Co2Green)
         }
-        s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
+        if (s.cowUnit) s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
         Row {
-            TextButton(onClick = vm::openPets) { Text("Compteur du jour", color = Co2Green) }
+            if (s.cowUnit) {
+                TextButton(onClick = vm::openPets) { Text("Compteur du jour", color = Co2Green) }
+            } else {
+                TextButton(onClick = vm::openCo2) { Text("Mon CO₂", color = Co2Green) }
+            }
             TextButton(onClick = vm::dismissArrival) { Text("OK", color = Co2Green) }
         }
     }

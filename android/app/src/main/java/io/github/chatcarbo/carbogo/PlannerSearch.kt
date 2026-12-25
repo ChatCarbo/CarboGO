@@ -106,7 +106,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /** Arrêt d'une région pas encore installée : un simple lieu, qui devient une gare une fois la région ajoutée. */
     fun chooseRegionStop(s: RegionStop) {
-        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.label, s.network.ifBlank { s.region }, s.lat, s.lon, s.area)))
+        set(state.value.editing ?: Field.TO, Endpoint.Place(Address(s.label, s.network.ifBlank { s.region }, s.lat, s.lon, s.area, s.city)))
         regions.onTrip(listOf(GeoPoint(s.lat, s.lon)))
     }
 

@@ -59,8 +59,11 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -267,8 +270,39 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Hint(text: String, modifier: Modifier = Modifier) {
+fun Hint(text: String, modifier: Modifier = Modifier) = Hint(AnnotatedString(text), modifier)
+
+@Composable
+fun Hint(text: AnnotatedString, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Le nuage vert de la vache, sans la vache : « CO₂ » écrit dedans. */
+@Composable
+fun Co2Icon(size: Dp, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    Canvas(modifier.size(size).semantics { contentDescription = "CO₂" }) {
+        val u = this.size.minDimension / 24f
+        val cloud = androidx.compose.ui.graphics.Path()
+        fun add(left: Float, top: Float, right: Float, bottom: Float, radius: Float) {
+            val part = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(
+                    androidx.compose.ui.geometry.RoundRect(
+                        left * u, top * u, right * u, bottom * u, androidx.compose.ui.geometry.CornerRadius(radius * u),
+                    ),
+                )
+            }
+            cloud.op(cloud, part, androidx.compose.ui.graphics.PathOperation.Union)
+        }
+        add(1f, 9.6f, 23f, 20f, 5.2f)
+        add(4.4f, 5.4f, 13.6f, 14.6f, 4.6f)
+        add(11.4f, 6.8f, 19.4f, 14.8f, 4f)
+        drawPath(cloud, Color(0xFFCDE8C2))
+        drawPath(cloud, Color(0xFF5E9E52), style = Stroke(1.1f * u))
+        // Taille liée à l'icône, pas au réglage de police du téléphone.
+        val text = measurer.measure("CO₂", TextStyle(color = Forest, fontSize = (8.2f * u).toSp(), fontWeight = FontWeight.Bold), softWrap = false)
+        drawText(text, topLeft = Offset((this.size.width - text.size.width) / 2f, 13.6f * u - text.size.height / 2f))
+    }
 }
 
 /**

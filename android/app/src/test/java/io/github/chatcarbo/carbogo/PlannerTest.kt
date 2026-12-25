@@ -336,6 +336,35 @@ class PlannerTest {
     }
 
     @Test
+    fun `à pied, le guidage continue à 30 m et finit à moins de 10 m`() {
+        gps()
+        vm.onLocationPermission(true)
+        fix(GeoPoint(address.lat, address.lon))
+        waitFor("position") { s.location != null }
+        vm.chooseHere(Field.FROM)
+        choose(Field.TO, "Nation")
+        vm.plan()
+        waitFor("tuiles") { s.tiles != null && !s.searching }
+        vm.selectWalk()
+        rule.onNodeWithText("Y aller").performClick()
+        waitFor("suivi") { s.following && s.guide != null }
+
+        fun fromEnd(m: Double) = s.guidedPlan!!.legs.last().path.let { path ->
+            val end = GeoPoint(path.last().lat, path.last().lon)
+            val before = path.last { distanceM(GeoPoint(it.lat, it.lon), end) > 1 }
+            WalkNavigator.offset(end, WalkNavigator.bearing(end, GeoPoint(before.lat, before.lon)), m)
+        }
+        listOf(140.0, 60.0, 30.0, 15.0).forEach { m ->
+            fix(fromEnd(m))
+            assertTrue("encore guidé à $m m", s.following)
+            assertNull(s.arrivedSavedG)
+        }
+        fix(fromEnd(5.0))
+        assertFalse("arrivé", s.following)
+        assertEquals(1, s.today!!.trips.size)
+    }
+
+    @Test
     fun `un trajet qui part d'une adresse ne devient pas un favori depuis ma position`() {
         vm.startSearch(Field.FROM)
         vm.chooseAddress(address)

@@ -215,8 +215,6 @@ data class PlannerState(
     /** Panneau des résultats agrandi (carte masquée), retour INS-09 du 18/12. */
     val resultsExpanded: Boolean = false,
     val achievementNotif: Boolean = false,
-    val evening: Boolean = false,
-    val eveningHour: Int = 21,
     val today: DayTotals? = null,
     val achievements: List<AchievementState> = emptyList(),
     /** Chemins piétons dans les rues (IGN), par marche : clé = [walkKey] du tracé d'origine. */

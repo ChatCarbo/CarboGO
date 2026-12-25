@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Proposer d'exclure CarboGO de l'optimisation de batterie pour le guidage écran éteint. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Guidage, bilan du soir et succès, demandée au premier « Y aller » (Android 13 et plus). -->
+    <!-- Guidage et succès, demandée au premier « Y aller » (Android 13 et plus). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
@@ -37,10 +37,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Bilan du soir : alarme locale posée le jour d'un trajet suivi. -->
-        <receiver
-            android:name=".EveningReceiver"
-            android:exported="false" />
         <!-- Guidage pendant « Y aller » : consigne permanente et alertes. -->
         <service
             android:name=".GuideService"

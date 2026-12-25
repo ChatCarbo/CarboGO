@@ -242,15 +242,8 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
     BackupPrefs(s, vm)
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    Text("CO₂ et succès", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Text("CO₂", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     SwitchRow("Compter en litres de prout (unité ludique)", s.cowUnit, vm::setCowUnit)
-    SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
-    SwitchRow("Bilan du soir en notification", s.evening, vm::setEvening)
-    if (s.evening) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(19, 20, 21, 22).forEach { h ->
-                FilterChip(selected = s.eveningHour == h, onClick = { vm.setEveningHour(h) }, label = { Text("$h h") })
-            }
-        }
-    }
+    // Les succès vont avec l'unité ludique.
+    if (s.cowUnit) SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
 }
