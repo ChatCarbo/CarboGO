@@ -289,6 +289,30 @@ conversation, ni dans un ticket.
 5. Dans la page de l'exécution, télécharger `aab-google-play`, le dézipper et l'envoyer dans la
    Play Console, en test interne d'abord.
 
+### Préversion publique de la V2
+
+« CarboGO beta » (`io.github.chatcarbo.carbogo.beta`) s'installe à côté de la V1. Elle embarque 28 jours
+d'horaires, sans mise à jour, et utilise le relais de production. Sa clé est à part : la perdre ne touche pas la V1.
+
+Une seule fois :
+
+1. Créer la clé `carbogo-preversion.jks` comme plus haut, avec un autre fichier et un autre mot de passe :
+
+   ```powershell
+   keytool -genkeypair -v -keystore "$HOME\carbogo-preversion.jks" -alias carbogo -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=ChatCarbo beta"
+   ```
+
+2. Sur GitHub, Settings > Environments > New environment, nom exact `preversion`. Cocher « Required reviewers »,
+   s'y ajouter. Dans « Deployment branches and tags », n'autoriser que `v2`.
+3. Y ajouter les secrets `KEYSTORE_BASE64` et `KEYSTORE_PASSWORD`, comme pour `signature`, avec cette clé-ci.
+
+À chaque préversion :
+
+1. Augmenter `beta` dans `android/app/build.gradle.kts` (déjà bon pour la première), relire `.github/preversion.md`,
+   fusionner dans `v2`.
+2. Actions > **Version signée** > Run workflow, en choisissant la branche **`v2`**, puis approuver `preversion`.
+3. Page Releases : essayer l'APK du brouillon, puis « Publish release », en laissant « Set as a pre-release » coché.
+
 ## Google Play
 
 `./gradlew bundlePlay -Pcarbogo.play` produit l'AAB (`app/build/outputs/bundle/play/`), et
