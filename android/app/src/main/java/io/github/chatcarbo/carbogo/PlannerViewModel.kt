@@ -220,8 +220,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setAchievementNotif(on: Boolean) = records.setAchievementNotif(on)
     fun setCo2YearView(year: Boolean) = records.setCo2YearView(year)
     fun setCowUnit(on: Boolean) = records.setCowUnit(on)
-    fun setEvening(on: Boolean) = records.setEvening(on)
-    fun setEveningHour(hour: Int) = records.setEveningHour(hour)
 
     companion object {
         const val HERE_LABEL = "Ma position"

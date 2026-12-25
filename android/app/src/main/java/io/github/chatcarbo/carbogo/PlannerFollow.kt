@@ -530,7 +530,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
     }
 
-    /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés, le bilan du soir est programmé. */
+    /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés. */
     private fun arrived(plan: PlanInfo) {
         val s = state.value
         val now = LocalTime.now(LOCAL_ZONE)
@@ -556,8 +556,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         stopFollowing()
         // Les chemins de ce trajet ne servent plus (ils restent dans le cache local).
         state.update { it.copy(streetPaths = emptyMap(), streetSteps = emptyMap()) }
-        if (prefs.achievementNotif) unlocked.forEach { Notifier.achievement(app, it) }
-        Notifier.scheduleEvening(app)
+        if (prefs.cowUnit && prefs.achievementNotif) unlocked.forEach { Notifier.achievement(app, it) }
         state.update {
             it.copy(
                 arrivedSavedG = saved,
