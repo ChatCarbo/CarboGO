@@ -425,7 +425,7 @@ impl Engine {
         let kept = prune(journeys);
         Ok(kept
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to))
+            .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed))
             .collect())
     }
 
@@ -579,12 +579,15 @@ impl Engine {
         // Dédoublonnage : une même signature commerciale (ligne, gare de montée,
         // gare de descente de chaque étape) garde au plus deux départs ; deux
         // branches ou gares de montée différentes d'une même ligne restent (C04).
+        // Tout à pied, un seul départ : partir une minute plus tard n'est pas un autre trajet.
         found.sort_by_key(|j| (j.arrive, j.transfers, std::cmp::Reverse(j.depart)));
         let mut per_seq: std::collections::HashMap<Vec<(u32, u32, u32)>, Vec<u32>> =
             Default::default();
         found.retain(|j| {
-            let deps = per_seq.entry(commercial_signature(&tt, j)).or_default();
-            if deps.contains(&j.depart) || deps.len() >= 2 {
+            let signature = commercial_signature(&tt, j);
+            let most = if signature.is_empty() { 1 } else { 2 };
+            let deps = per_seq.entry(signature).or_default();
+            if deps.contains(&j.depart) || deps.len() >= most {
                 return false;
             }
             deps.push(j.depart);
@@ -610,14 +613,13 @@ impl Engine {
                     || on_time.contains(&lines_of(j))
             });
         }
-        let has_bus = |j: &carbogo_raptor::Journey| {
-            j.rides().any(|l| matches!(l, Leg::Ride { route, .. } if tt.route_mode(*route as usize) == Some(Mode::Bus)))
-        };
-        found.sort_by_key(|j| (has_bus(j), j.arrive, j.transfers, walk_of(j)));
-        let plans: Vec<JourneyPlan> = found
+        found.sort_by_key(|j| (j.arrive, j.transfers, walk_of(j)));
+        let mut plans: Vec<JourneyPlan> = found
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to))
+            .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed))
             .collect();
+        // Tri après `describe`, qui avance l'arrivée d'un trajet tout à pied.
+        plans.sort_by_key(|p| (self.has_bus(p), p.arrive));
         Ok(self.drop_dominated(plans))
     }
 
@@ -752,7 +754,8 @@ impl Engine {
                     if soft > SOFT_MAX || !j.rides().any(|_| true) {
                         continue;
                     }
-                    let mut plan = self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to);
+                    let mut plan =
+                        self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to, speed);
                     if bike {
                         // Le premier trajet à pied devient le vélo ; sans lui (gare au point de
                         // départ), ce n'est pas un trajet mixte.
@@ -939,7 +942,7 @@ impl Engine {
             found.extend(
                 prune(journeys.unwrap_or_default())
                     .iter()
-                    .map(|j| self.describe(&tt, day, j, &from, &to)),
+                    .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed)),
             );
         }
         let bound = Bound {
@@ -955,16 +958,22 @@ impl Engine {
             )?);
         }
         found.retain(|p| p.arrive <= deadline);
+        // Marche directe, plus courte que celle de la recherche : partir juste à temps.
+        for p in &mut found {
+            if let [leg] = p.legs.as_mut_slice()
+                && leg.kind == LegKind::Walk
+            {
+                let later = deadline - p.arrive;
+                leg.depart += later;
+                leg.arrive += later;
+                p.depart += later;
+                p.arrive += later;
+            }
+        }
         found.sort_by_key(|p| (std::cmp::Reverse(p.depart), p.arrive, p.transfers));
         let mut seen = std::collections::HashSet::new();
         found.retain(|p| seen.insert(plan_signature(p)));
-        let has_bus = |p: &JourneyPlan| {
-            p.legs
-                .iter()
-                .filter_map(|l| l.line)
-                .any(|l| self.network.line(l).is_some_and(|x| x.mode == 4))
-        };
-        found.sort_by_key(|p| (has_bus(p), std::cmp::Reverse(p.depart), p.transfers));
+        found.sort_by_key(|p| (self.has_bus(p), std::cmp::Reverse(p.depart), p.transfers));
         Ok(found)
     }
 
@@ -1261,6 +1270,59 @@ impl Engine {
         }
     }
 
+    fn has_bus(&self, p: &JourneyPlan) -> bool {
+        p.legs
+            .iter()
+            .filter_map(|l| l.line)
+            .any(|l| self.network.line(l).is_some_and(|x| x.mode == 4))
+    }
+
+    /// Marche directe d'un bout à l'autre, à la place d'un trajet sans véhicule. La
+    /// recherche ne relie que des arrêts : pour une adresse proche, elle passe par l'un
+    /// d'eux et met deux marches bout à bout (retour du 25/12 : détour par la gare).
+    /// `None` si le trajet n'a qu'une étape ou dure moins que la marche directe
+    /// (correspondance entre deux gares).
+    fn direct_walk(
+        &self,
+        j: &carbogo_raptor::Journey,
+        legs: &[JourneyLeg],
+        from: &Place,
+        to: &Place,
+        speed: f64,
+    ) -> Option<JourneyPlan> {
+        if legs.len() < 2 || j.rides().next().is_some() {
+            return None;
+        }
+        let end = |p: &Place| match *p {
+            Place::Station(s) => (Some(s), self.station_pos(s)),
+            Place::Point { lat, lon } | Place::Stations { lat, lon, .. } => (None, (lat, lon)),
+        };
+        let ((from_station, a), (to_station, b)) = (end(from), end(to));
+        let arrive = j
+            .depart
+            .saturating_add(walk_minutes(crate::distance_m(a, b), speed));
+        (arrive <= j.arrive).then(|| JourneyPlan {
+            depart: j.depart,
+            arrive,
+            transfers: 0,
+            legs: vec![JourneyLeg {
+                kind: LegKind::Walk,
+                line: None,
+                from_station,
+                to_station,
+                direction: None,
+                depart: j.depart,
+                arrive,
+                stops: 0,
+                path: vec![a, b],
+                stations: Vec::new(),
+                times: Vec::new(),
+                trip_id: None,
+                service_day: None,
+            }],
+        })
+    }
+
     fn describe(
         &self,
         tt: &Timetable,
@@ -1268,6 +1330,7 @@ impl Engine {
         j: &carbogo_raptor::Journey,
         from: &Place,
         to: &Place,
+        walk_speed: f64,
     ) -> JourneyPlan {
         let station = |stop: u32| tt.stop_station[stop as usize];
         let mut legs = Vec::new();
@@ -1404,6 +1467,9 @@ impl Engine {
                     t += minutes;
                 }
             }
+        }
+        if let Some(plan) = self.direct_walk(j, &legs, from, to, walk_speed) {
+            return plan;
         }
         JourneyPlan {
             depart: j.depart,
