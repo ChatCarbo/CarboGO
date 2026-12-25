@@ -1,8 +1,9 @@
-* Carte hors ligne en option : 105 Mo à télécharger au lieu de 276, et une app qui s'ouvre bien plus vite avec elle.
-* Carte à plat et plus légère, comme une carte routière.
+* Carte hors ligne en option : 105 Mo à télécharger au lieu de 276, et une app qui s'ouvre bien plus vite.
+* Carte à plat, comme une carte routière.
+* Guidage à pied jusqu'à l'arrivée.
 * La ville apparaît devant le nom des arrêts.
-* « Arriver à » bien plus rapide.
+* « Arriver à » plus rapide.
 * L'app s'ouvre aussi sur les téléphones sans Vulkan.
 * Bilan CO₂ plus simple : le total et un graphique ; vache et succès seulement avec l'unité ludique.
-* Le rappel du soir est supprimé.
+* Rappel du soir supprimé.
 * Sources et licences mieux rangées.
