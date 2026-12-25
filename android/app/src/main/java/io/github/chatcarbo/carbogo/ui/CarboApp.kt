@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -156,7 +157,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     BackHandler(enabled = s.screen != Screen.HOME) { vm.back() }
 
     when {
-        s.loading -> Splash {
+        s.loading && !(s.opensFast && (s.screen == Screen.HOME || s.screen == Screen.SEARCH)) -> Splash {
             CircularProgressIndicator(color = Forest)
             // Une ouverture ordinaire est finie avant : le message ne concerne que la préparation.
             var slow by remember { mutableStateOf(false) }
@@ -205,28 +206,36 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 else -> null
             }
             val picking = s.screen == Screen.PICK
-            MapPane(
-                mapPlan,
-                s.lines,
-                if (s.following) s.navPoint ?: s.location else s.location,
-                sheetPx,
-                Modifier.fillMaxSize(),
-                markers = if (picking) s.pickNearby else emptyList(),
-                selected = if (s.pickField == Field.FROM) s.fromStations else s.toStations,
-                shapes = if (picking) s.pickShapes else emptyList(),
-                focus = if (picking) s.pickCenter else null,
-                onMarkerTap = vm::togglePickStation,
-                onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
-                // Pendant « Y aller » : double tapotement = carte en grand ou trajet en grand.
-                onDoubleTap = if (s.screen == Screen.DETAIL && s.following) ({ vm.setGuideExpanded(null) }) else null,
-                recenterKey = s.recenter,
-                follow = s.following,
-                heading = s.heading,
-                vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
-                topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
-                offline = s.offlineView,
-                online = s.online,
-            )
+            // Créer la carte occupe l'app un moment : l'accueil s'affiche d'abord, la carte juste après.
+            var showMap by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                repeat(2) { withFrameNanos { } }
+                showMap = true
+            }
+            if (showMap) {
+                MapPane(
+                    mapPlan,
+                    s.lines,
+                    if (s.following) s.navPoint ?: s.location else s.location,
+                    sheetPx,
+                    Modifier.fillMaxSize(),
+                    markers = if (picking) s.pickNearby else emptyList(),
+                    selected = if (s.pickField == Field.FROM) s.fromStations else s.toStations,
+                    shapes = if (picking) s.pickShapes else emptyList(),
+                    focus = if (picking) s.pickCenter else null,
+                    onMarkerTap = vm::togglePickStation,
+                    onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
+                    // Pendant « Y aller » : double tapotement = carte en grand ou trajet en grand.
+                    onDoubleTap = if (s.screen == Screen.DETAIL && s.following) ({ vm.setGuideExpanded(null) }) else null,
+                    recenterKey = s.recenter,
+                    follow = s.following,
+                    heading = s.heading,
+                    vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
+                    topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
+                    offline = s.offlineView,
+                    online = s.online,
+                )
+            }
 
             when (s.screen) {
                 Screen.HOME -> {
@@ -467,7 +476,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 s.places.take(4).forEach { p ->
                     Surface(
-                        onClick = { vm.station(p.station)?.let(vm::goTo) },
+                        onClick = { vm.goTo(p) },
                         shape = RoundedCornerShape(18.dp),
                         color = Color.White,
                         shadowElevation = 3.dp,
@@ -499,7 +508,8 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             DataWarning(s, vm)
             RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(bottom = 10.dp))
         }
-        if (s.trips.isNotEmpty()) {
+        // Leurs gares n'ont pas de nom tant que les horaires ne sont pas ouverts.
+        if (s.trips.isNotEmpty() && !s.loading) {
             item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }
             items(s.trips) { t -> TripRow(t, vm) }
             item { Spacer(Modifier.height(14.dp)) }
@@ -512,6 +522,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             Spacer(Modifier.height(6.dp))
         }
         when {
+            s.loading -> item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
             !s.hasLocationPermission -> item {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text("Activez la localisation pour voir les prochains départs autour de vous. Elle sert app ouverte et pendant « Y aller ».", fontSize = 14.sp, color = Ink)
@@ -669,7 +680,9 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                         HorizontalDivider(color = Mist)
                     }
                 }
-                if (s.suggestions.isEmpty()) {
+                if (s.loading) {
+                    item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
+                } else if (s.suggestions.isEmpty()) {
                     items(s.places) { p -> PlaceRow(p, vm) }
                 }
                 if (s.regionStopsFirst) {

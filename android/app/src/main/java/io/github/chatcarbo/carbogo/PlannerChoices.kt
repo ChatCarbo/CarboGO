@@ -144,7 +144,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     .sortedWith(compareBy({ it.mode == 4u }, { !it.shortName.equals(q, true) }, { it.mode }, { it.shortName }))
                     .take(6)
                     .map { AvoidCandidate.Line(it) }
-                val stations = try { c.search(q, 6u) } catch (e: CarboException) { emptyList() }
+                val stations = search.findStations(c, q, 6u)
                 lines + stations.map { AvoidCandidate.Station(it) }
             }
             state.update { it.copy(avoidCandidates = candidates) }
@@ -162,8 +162,10 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
             state.update { it.copy(error = "Position inconnue : activez la localisation ou tapez une adresse.") }
             return
         }
-        state.update { it.copy(screen = Screen.PICK, pickField = field, pickCenter = center, editing = null) }
-        loadPickNearby(center)
+        search.whenOpen {
+            state.update { it.copy(screen = Screen.PICK, pickField = field, pickCenter = center, editing = null) }
+            loadPickNearby(center)
+        }
     }
 
     /** Appui long sur la carte : ce point devient l'arrivée, puis choix des stations. */

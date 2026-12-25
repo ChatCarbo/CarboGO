@@ -283,6 +283,61 @@ fn generations_melangees_refusees() {
     assert!(Engine::open(&a.path().join("network.sqlite"), &cut).is_err());
 }
 
+/// Réouverture d'un paquet déjà vérifié : mêmes trajets, et les fichiers tronqués ou de
+/// générations différentes sont toujours refusés.
+#[test]
+fn reouverture_sans_tout_relire() {
+    let a = build(mini(), start(0), true);
+    let b = build(mini(), start(1), true);
+    let (net, tt) = (
+        a.path().join("network.sqlite"),
+        a.path().join("timetable.bin"),
+    );
+    let full = Engine::open(&net, &tt).unwrap();
+    let fast = Engine::open_verified(&net, &tt).unwrap();
+    assert_eq!(full.dataset_id(), fast.dataset_id());
+    let opts = PlanOptions {
+        epoch_day: day0(),
+        minutes: 480,
+        ..Default::default()
+    };
+    let n = full.network.stations().len() as u32;
+    let plans = |e: &Engine| {
+        (1..n)
+            .map(|to| format!("{:?}", e.plan(Place::Station(0), Place::Station(to), &opts)))
+            .collect::<Vec<_>>()
+    };
+    let expected = plans(&full);
+    assert!(expected.iter().any(|p| p.contains("legs")));
+    assert_eq!(expected, plans(&fast));
+    assert!(Engine::open_verified(&net, &b.path().join("timetable.bin")).is_err());
+    let bytes = std::fs::read(&tt).unwrap();
+    let cut = a.path().join("tronque.bin");
+    std::fs::write(&cut, &bytes[..bytes.len() - 8]).unwrap();
+    assert!(Engine::open_verified(&net, &cut).is_err());
+}
+
+/// Fichiers abîmés sans changer de taille : retrouvés par la relecture complète.
+#[test]
+fn fichiers_abimes_retrouves() {
+    let a = build(mini(), start(0), true);
+    let (net, tt) = (
+        a.path().join("network.sqlite"),
+        a.path().join("timetable.bin"),
+    );
+    Engine::check_files(&net, &tt).unwrap();
+    for file in [&net, &tt] {
+        let good = std::fs::read(file).unwrap();
+        let mut bad = good.clone();
+        let half = bad.len() / 2;
+        bad[half..].fill(0xff);
+        std::fs::write(file, &bad).unwrap();
+        assert!(Engine::check_files(&net, &tt).is_err(), "{file:?}");
+        std::fs::write(file, &good).unwrap();
+    }
+    Engine::check_files(&net, &tt).unwrap();
+}
+
 fn tamper(dir: &Path, sql: &str) -> carbogo_core::Result<Engine> {
     let copy = tempfile::tempdir().unwrap();
     for f in ["network.sqlite", "timetable.bin"] {
