@@ -61,7 +61,8 @@ ouvrir() { # nom lon lat : l'accueil doit apparaître en moins d'une minute, pui
 }
 journal() {
   "$adb" logcat -d > "$out/$1.txt"
-  if grep -qE 'parse failed|FATAL EXCEPTION' "$out/$1.txt"; then echo "::error title=$1::carte illisible ou plantage"; rate=1; fi
+  # Seulement les plantages de l'app : uiautomator, qui lit l'écran, plante parfois quand il change.
+  if grep -qE "parse failed|AndroidRuntime: Process: $pkg," "$out/$1.txt"; then echo "::error title=$1::carte illisible ou plantage"; rate=1; fi
   grep -E 'Mbgl|MapLibre|FATAL EXCEPTION|AndroidRuntime' "$out/$1.txt" | grep -E ' [EW] ' | cut -c1-300 | sort | uniq -c | sort -rn | head -8 || true
 }
 toucher() { # texte à l'écran, attendu 15 s
