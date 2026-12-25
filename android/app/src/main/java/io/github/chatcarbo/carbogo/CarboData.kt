@@ -310,7 +310,25 @@ object CarboData {
 
     private fun openIn(d: File): CarboGo {
         val start = System.nanoTime()
-        return paths(d).let { (n, t) -> CarboGo.open(n, t) }.also { Measures.openMs = (System.nanoTime() - start) / 1_000_000 }
+        return openChecked(d).also { Measures.openMs = (System.nanoTime() - start) / 1_000_000 }
+    }
+
+    /**
+     * Ouvre le réseau de [d]. Tout son contenu est vérifié à la première ouverture, puis quand
+     * les fichiers ou la version de l'app changent. Sinon il est rouvert sans tout relire :
+     * cette vérification prenait l'essentiel du temps d'ouverture.
+     */
+    private fun openChecked(d: File): CarboGo {
+        val mark = File(d, "verifie")
+        val files = listOf(File(d, NETWORK), File(d, TIMETABLE))
+        val now = "${BuildConfig.VERSION_CODE} " + files.joinToString(" ") { "${it.length()}/${it.lastModified()}" }
+        val (network, timetable) = files.map { it.path }
+        if (runCatching { mark.readText() }.getOrNull() == now) {
+            runCatching { CarboGo.openVerified(network, timetable) }.onSuccess { return it }
+        }
+        mark.delete()
+        // Sans la marque (plus de place ?), le prochain lancement vérifie de nouveau.
+        return CarboGo.open(network, timetable).also { runCatching { mark.writeText(now) } }
     }
 
     /** Décompresse et fusionne [packs] dans [workDir]. */

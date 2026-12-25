@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -205,28 +206,36 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 else -> null
             }
             val picking = s.screen == Screen.PICK
-            MapPane(
-                mapPlan,
-                s.lines,
-                if (s.following) s.navPoint ?: s.location else s.location,
-                sheetPx,
-                Modifier.fillMaxSize(),
-                markers = if (picking) s.pickNearby else emptyList(),
-                selected = if (s.pickField == Field.FROM) s.fromStations else s.toStations,
-                shapes = if (picking) s.pickShapes else emptyList(),
-                focus = if (picking) s.pickCenter else null,
-                onMarkerTap = vm::togglePickStation,
-                onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
-                // Pendant « Y aller » : double tapotement = carte en grand ou trajet en grand.
-                onDoubleTap = if (s.screen == Screen.DETAIL && s.following) ({ vm.setGuideExpanded(null) }) else null,
-                recenterKey = s.recenter,
-                follow = s.following,
-                heading = s.heading,
-                vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
-                topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
-                offline = s.offlineView,
-                online = s.online,
-            )
+            // Créer la carte occupe l'app un moment : l'accueil s'affiche d'abord, la carte juste après.
+            var showMap by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                repeat(2) { withFrameNanos { } }
+                showMap = true
+            }
+            if (showMap) {
+                MapPane(
+                    mapPlan,
+                    s.lines,
+                    if (s.following) s.navPoint ?: s.location else s.location,
+                    sheetPx,
+                    Modifier.fillMaxSize(),
+                    markers = if (picking) s.pickNearby else emptyList(),
+                    selected = if (s.pickField == Field.FROM) s.fromStations else s.toStations,
+                    shapes = if (picking) s.pickShapes else emptyList(),
+                    focus = if (picking) s.pickCenter else null,
+                    onMarkerTap = vm::togglePickStation,
+                    onLongPress = if (s.screen == Screen.HOME) vm::pickPoint else null,
+                    // Pendant « Y aller » : double tapotement = carte en grand ou trajet en grand.
+                    onDoubleTap = if (s.screen == Screen.DETAIL && s.following) ({ vm.setGuideExpanded(null) }) else null,
+                    recenterKey = s.recenter,
+                    follow = s.following,
+                    heading = s.heading,
+                    vehicle = s.guide?.let { g -> s.guidedPlan?.legs?.getOrNull(g.leg)?.kind } == io.github.chatcarbo.carbogo.core.LegType.RIDE,
+                    topPaddingPx = with(density) { (if (navShown) 200.dp else 72.dp).roundToPx() },
+                    offline = s.offlineView,
+                    online = s.online,
+                )
+            }
 
             when (s.screen) {
                 Screen.HOME -> {

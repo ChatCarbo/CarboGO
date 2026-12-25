@@ -637,6 +637,16 @@ impl CarboGo {
         Ok(Arc::new(CarboGo { engine }))
     }
 
+    /// Rouvre plus vite des fichiers que `open` a déjà acceptés et qui n'ont pas changé depuis.
+    #[uniffi::constructor]
+    pub fn open_verified(
+        network_path: String,
+        timetable_path: String,
+    ) -> Result<Arc<Self>, CarboError> {
+        let engine = Engine::open_verified(Path::new(&network_path), Path::new(&timetable_path))?;
+        Ok(Arc::new(CarboGo { engine }))
+    }
+
     pub fn data_version(&self) -> Option<String> {
         self.engine.network.meta("version")
     }
