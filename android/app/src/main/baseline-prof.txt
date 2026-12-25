@@ -1,0 +1,7 @@
+# Code compilé dès l'installation (Google Play) ou peu après (ailleurs), au lieu d'être
+# interprété aux premières ouvertures. Les bibliothèques Compose apportent leur propre liste.
+HSPLio/github/chatcarbo/carbogo/**->**(**)**
+Lio/github/chatcarbo/carbogo/**;
+# Pont entre Kotlin et le cœur Rust.
+HSPLcom/sun/jna/**->**(**)**
+Lcom/sun/jna/**;
