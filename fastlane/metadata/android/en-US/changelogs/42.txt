@@ -3,3 +3,6 @@
 * The town is shown before stop names.
 * Much faster "Arrive by" searches.
 * The app now also opens on phones without Vulkan.
+* Simpler CO₂ summary: the total and a chart; cow and achievements only with the playful unit.
+* The evening reminder is gone.
+* Sources and licences are better organised.

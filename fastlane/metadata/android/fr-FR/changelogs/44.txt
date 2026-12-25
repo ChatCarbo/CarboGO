@@ -3,3 +3,6 @@
 * La ville apparaît devant le nom des arrêts.
 * « Arriver à » bien plus rapide.
 * L'app s'ouvre aussi sur les téléphones sans Vulkan.
+* Bilan CO₂ plus simple : le total et un graphique ; vache et succès seulement avec l'unité ludique.
+* Le rappel du soir est supprimé.
+* Sources et licences mieux rangées.
