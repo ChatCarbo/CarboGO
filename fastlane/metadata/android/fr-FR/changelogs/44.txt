@@ -1,4 +1,4 @@
-* Carte de l'Île-de-France livrée dans l'app : elle s'affiche sans réseau, sans rien télécharger.
+* Carte hors ligne en option : 105 Mo à télécharger au lieu de 276, et une app qui s'ouvre bien plus vite avec elle.
 * Carte à plat et plus légère, comme une carte routière.
 * La ville apparaît devant le nom des arrêts.
 * « Arriver à » bien plus rapide.

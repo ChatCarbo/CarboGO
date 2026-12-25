@@ -35,7 +35,7 @@ services Google.
   desservies.
 - **À éviter** : lignes, modes et gares de son choix.
 - **Affluence estimée** et conseil de placement dans la rame.
-- **Hors ligne** : carte livrée dans l'app, horaires mis à jour chaque semaine.
+- **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
 
 ## Téléphone
 
@@ -46,7 +46,7 @@ services Google.
 | Processeur | 32 bits (`armeabi-v7a`), plus lent | 64 bits (`arm64-v8a`) récent |
 | Android | 10 | 14 ou plus |
 | Mémoire | 3 Go | 6 Go ou plus |
-| Espace libre | 500 Mo | 1,5 Go |
+| Espace libre | 300 Mo, sans la carte hors ligne | 1,5 Go, avec la carte hors ligne |
 
 <sub>D'après nos essais de décembre 2026 sur un OnePlus One, un Zenfone de 2018, un Meizu Note 21 et
 un Nothing Phone. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
@@ -54,18 +54,19 @@ essayées. L'espace libre est une estimation ; il comprend la place nécessaire 
 
 ## Carte plus légère
 
-À partir de la 1.0.3, la carte de l'Île-de-France est livrée dans l'app : elle s'affiche sans réseau dès
-l'installation. Elle passe de 276 à 114 Mo (59 % de moins), pour le même territoire.
+À partir de la 1.0.3, la carte hors ligne de l'Île-de-France passe de 276 à
+105 Mo à télécharger (62 % de moins), pour le même territoire.
 
 | | Avant | Maintenant |
 |---|---|---|
 | Format des tuiles | MVT (Mapbox Vector Tile) | [MLT](https://github.com/maplibre/maplibre-tile-spec) (MapLibre Tile) |
-| Installation | téléchargement en option | dans l'app, lue sur place sans être copiée |
-| Compression | gzip, tuile par tuile | gzip, tuile par tuile : MapLibre les lit directement |
+| Compression du téléchargement | gzip, tuile par tuile | Zstandard (niveau 19), par morceau de carte |
+| Lecture sur le téléphone | gzip | gzip : MapLibre lit les tuiles directement |
 | Zooms des rues | 13 et 14, enregistrés deux fois | 13 seulement, agrandi au-delà |
 | Bâtiments | un par un, en 3D | réunis en blocs, à plat |
 
-<sub>Mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en langues étrangères,
+<sub>Chaque morceau est décompressé une seule fois, à son arrivée : la compression forte ne ralentit pas
+l'affichage. Mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en langues étrangères,
 absents de la carte affichée, sont retirés.</sub>
 
 ## Comparatif
