@@ -716,3 +716,49 @@ fn trajets_domines_ecartes() {
     ]);
     assert_eq!(kept, vec![fast.clone(), metro, fast]);
 }
+
+/// Retour du 25/12 : une adresse à quelques minutes à pied était proposée « par la gare »,
+/// deux marches bout à bout, faute de véhicule plus rapide.
+#[test]
+fn adresse_proche_a_pied_sans_detour_par_une_gare() {
+    let (_d, e) = engine();
+    // Au sud de Châtelet, l'arrivée entre le départ et la gare.
+    let from = (48.8530, 2.3470);
+    let to = (48.8565, 2.3470);
+    let point = |(lat, lon): (f64, f64)| Place::Point { lat, lon };
+    let opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes: 20 * 60,
+        ..Default::default()
+    };
+    let direct = carbogo_core::walk_minutes(carbogo_core::distance_m(from, to), opts.walk_speed);
+    let on_foot = |plans: &[JourneyPlan]| -> JourneyPlan {
+        let mut found = plans
+            .iter()
+            .filter(|p| p.legs.iter().all(|l| l.kind != LegKind::Ride));
+        let plan = found.next().expect("trajet à pied").clone();
+        // Marcher une minute plus tard n'est pas un autre trajet (« Aussi à 20:01 »).
+        assert!(found.next().is_none(), "{plans:?}");
+        assert_eq!(plan.legs.len(), 1, "{plan:?}");
+        assert_eq!(plan.legs[0].kind, LegKind::Walk);
+        assert_eq!(plan.legs[0].path, [from, to]);
+        assert_eq!(plan.arrive - plan.depart, direct);
+        assert_eq!(
+            (plan.legs[0].depart, plan.legs[0].arrive),
+            (plan.depart, plan.arrive)
+        );
+        plan
+    };
+    let plans = e.suggest(point(from), point(to), &opts).unwrap();
+    assert_eq!(on_foot(&plans).depart, opts.minutes);
+    // « Arriver à » : partir juste à temps.
+    let plans = e.suggest_arrive_by(point(from), point(to), &opts).unwrap();
+    assert_eq!(on_foot(&plans).arrive, opts.minutes);
+    // Une gare choisie sur la carte n'impose pas le détour non plus.
+    let chosen = Place::Stations {
+        lat: to.0,
+        lon: to.1,
+        stations: vec![station(&e, "Châtelet")],
+    };
+    on_foot(&e.suggest(point(from), chosen, &opts).unwrap());
+}
