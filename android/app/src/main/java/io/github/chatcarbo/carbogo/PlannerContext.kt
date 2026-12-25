@@ -29,8 +29,6 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
             trips = prefs.trips,
             sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
             cowUnit = prefs.cowUnit,
-            evening = prefs.evening,
-            eveningHour = prefs.eveningHour,
             achievementNotif = prefs.achievementNotif,
         ),
     )

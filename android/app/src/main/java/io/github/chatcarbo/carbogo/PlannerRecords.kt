@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** CO₂ économisé, succès, bilan du soir et sauvegarde. */
+/** CO₂ économisé, succès et sauvegarde. */
 internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun openCo2() {
         val today = LocalDate.now(LOCAL_ZONE)
@@ -21,7 +21,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
-    /** Écran « Compteur de prout » : bilan du jour. */
+    /** Écran « Compteur de prout » : bilan du jour, avec l'unité ludique seulement. */
     fun openPets() {
         val today = LocalDate.now(LOCAL_ZONE)
         state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }
@@ -33,11 +33,10 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(screen = Screen.ACHIEVEMENTS, achievements = ledger.achievements(today)) }
     }
 
-    /** Ouverture depuis une notification (bilan du soir ou succès). */
+    /** Ouverture depuis une notification de succès ; sans l'unité ludique, « Mon CO₂ » seulement. */
     fun openFromNotification(target: String?) {
-        when (target) {
-            Notifier.OPEN_PETS -> openPets()
-            Notifier.OPEN_ACHIEVEMENTS -> openAchievements()
+        if (target == Notifier.OPEN_ACHIEVEMENTS) {
+            if (prefs.cowUnit) openAchievements() else openCo2()
         }
     }
 
@@ -100,8 +99,6 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     avoidStations = prefs.avoidStations,
                     sort = sortModeOf(prefs.sort) ?: it.sort,
                     cowUnit = prefs.cowUnit,
-                    evening = prefs.evening,
-                    eveningHour = prefs.eveningHour,
                     achievementNotif = prefs.achievementNotif,
                     dataMobile = prefs.dataMobile,
                     co2 = ledger.stats(today),
@@ -109,7 +106,6 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     achievements = ledger.achievements(today),
                 )
             }
-            Notifier.scheduleEvening(app)
         }
     }
 
@@ -121,17 +117,5 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun setAchievementNotif(on: Boolean) {
         prefs.achievementNotif = on
         state.update { it.copy(achievementNotif = on) }
-    }
-
-    fun setEvening(on: Boolean) {
-        prefs.evening = on
-        state.update { it.copy(evening = on) }
-        Notifier.scheduleEvening(app)
-    }
-
-    fun setEveningHour(hour: Int) {
-        prefs.eveningHour = hour
-        state.update { it.copy(eveningHour = hour) }
-        if (ledger.day(LocalDate.now(LOCAL_ZONE)).trips.isNotEmpty()) Notifier.scheduleEvening(app)
     }
 }
