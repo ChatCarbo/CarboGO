@@ -211,8 +211,6 @@ data class PlannerState(
     /** Carte hors ligne : option activée, style local (null = carte en ligne), version, état. */
     val offlineMap: Boolean = false,
     val offlineStyle: String? = null,
-    /** La carte est livrée dans l'app : rien à télécharger ni à régler. */
-    val mapEmbedded: Boolean = false,
     val offlineVersion: String? = null,
     val offlineBusy: Boolean = false,
     /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
@@ -401,10 +399,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         watchNetwork()
         viewModelScope.launch {
-            val style = withContext(Dispatchers.IO) { if (offlineMap.embedded || prefs.offlineMap) offlineMap.style() else null }
+            val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
             _state.update {
                 it.copy(
-                    mapEmbedded = offlineMap.embedded,
                     offlineMap = prefs.offlineMap,
                     offlineStyle = style,
                     offlineVersion = if (style != null) offlineMap.version() else null,
@@ -413,8 +410,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             load(null)
             checkData(force = false)
             checkOfflineMap(force = false)
-            // Carte téléchargée par une version précédente : celle de l'app la remplace.
-            if (offlineMap.embedded) withContext(Dispatchers.IO) { offlineMap.remove() }
         }
         // « Arrêter » dans la notification de guidage.
         viewModelScope.launch {
@@ -588,7 +583,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
      * fois tous les 7 jours, en Wi-Fi ou si le réseau mobile est autorisé pour les horaires.
      */
     fun checkOfflineMap(force: Boolean) {
-        if (offlineMap.embedded || !prefs.offlineMap || mapJob?.isActive == true) return
+        if (!prefs.offlineMap || mapJob?.isActive == true) return
         if (!force && System.currentTimeMillis() - prefs.offlineMapCheckedAt < 7 * 24 * 3_600_000L) return
         mapJob = viewModelScope.launch {
             _state.update { it.copy(offlineBusy = true, offlineNote = if (force) "Téléchargement de la carte…" else it.offlineNote) }
