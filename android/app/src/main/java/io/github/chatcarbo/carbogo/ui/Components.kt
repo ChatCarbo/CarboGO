@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -269,7 +270,10 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Hint(text: String, modifier: Modifier = Modifier) {
+fun Hint(text: String, modifier: Modifier = Modifier) = Hint(AnnotatedString(text), modifier)
+
+@Composable
+fun Hint(text: AnnotatedString, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

@@ -13,6 +13,7 @@ data class Address(
     val lon: Double,
     /** Zone d'arrêt, pour une gare d'une région en cours d'ajout : elle redevient une gare après. */
     val area: String? = null,
+    val city: String = "",
 )
 
 /**
@@ -45,6 +46,7 @@ object Geocoder {
                         context = listOf(p.optString("postcode"), p.optString("city")).filter { it.isNotBlank() }.joinToString(" "),
                         lat = coords.getDouble(1),
                         lon = coords.getDouble(0),
+                        city = p.optString("city"),
                     )
                 }
             }
