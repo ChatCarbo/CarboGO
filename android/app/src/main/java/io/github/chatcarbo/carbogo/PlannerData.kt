@@ -10,6 +10,21 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Ce que l'accueil tire du moteur et du compteur de CO₂, lu hors du fil principal pour ne pas retarder l'affichage. */
+private class Loaded(c: CarboGo, val manifest: DataManifest?, ledger: Co2Ledger) {
+    val lines = c.lines().associateBy { it.idx }
+    val version = c.dataVersion()
+    val factors = c.co2Factors()
+    val navigoKnown = c.navigoKnown()
+    val crowdPeriod = c.crowdPeriod()
+
+    // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
+    val co2 = LocalDate.now(LOCAL_ZONE).let { today ->
+        ledger.unlockNew(today)
+        ledger.stats(today)
+    }
+}
+
 /** Horaires de la semaine : chargement, téléchargement, installation. */
 internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val dataUpdater = DataUpdater(app)
@@ -33,21 +48,18 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 state.update { it.copy(loading = false, noData = true) }
                 return
             }
-            val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-            val manifest = withContext(Dispatchers.IO) { CarboData.installed(app) }
-            val factors = c.co2Factors()
-            search.co2Factors = factors
-            // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
-            ledger.unlockNew(LocalDate.now(LOCAL_ZONE))
+            val d = withContext(Dispatchers.IO) { Loaded(c, CarboData.installed(app), ledger) }
+            val manifest = d.manifest
+            search.co2Factors = d.factors
             state.update {
                 it.copy(
                     loading = false,
                     noData = false,
-                    lines = lines,
-                    dataVersion = version,
+                    lines = d.lines,
+                    dataVersion = d.version,
                     // Sans l'Île-de-France, le forfait Navigo ne concerne aucun trajet.
-                    navigoKnown = c.navigoKnown() && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
-                    crowdPeriod = c.crowdPeriod(),
+                    navigoKnown = d.navigoKnown && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
+                    crowdPeriod = d.crowdPeriod,
                     dataStart = manifest?.calendar?.firstDay,
                     dataLast = manifest?.calendar?.lastDay,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
@@ -60,8 +72,8 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     avoidStations = prefs.avoidStations,
                     places = prefs.places,
                     trips = prefs.trips,
-                    co2 = ledger.stats(LocalDate.now(LOCAL_ZONE)),
-                    fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
+                    co2 = d.co2,
+                    fartLitre = d.factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
                 )
             }
             state.value.location?.let { position.refreshNearby(it) }
