@@ -254,7 +254,7 @@ fun Hint(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Texte de la Licence Mobilités (version du 03/02/2021). */
-private const val LICENCE_MOBILITES = "https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf"
+internal const val LICENCE_MOBILITES = "https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf"
 
 /** Jeu de données des horaires d'Île-de-France Mobilités, sur le point d'accès national. */
 const val IDFM_TIMETABLES = "https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites"
