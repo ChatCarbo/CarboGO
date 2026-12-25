@@ -66,7 +66,11 @@ object Guidance {
             }
         }
 
-        val i = current(legs, now, position, delay)
+        var i = current(legs, now, position, delay)
+        // À pied ou à vélo, seule la position dit l'arrivée ([ArrivalWatch]) : plus lent que prévu,
+        // le voyageur est encore en chemin à l'heure d'arrivée.
+        val overdue = i >= legs.size && ArrivalWatch.endsOnFoot(plan)
+        if (overdue) i = legs.lastIndex
         if (i >= legs.size) {
             return GuideState(legs.lastIndex, "Arrivée", "Vous êtes arrivé à ${formatTime(plan.arrive)}.", alerts = alerts)
         }
@@ -113,7 +117,7 @@ object Guidance {
             LegType.BIKE -> GuideState(
                 i,
                 "À vélo",
-                "Environ ${(leg.arrive.toInt() - now).coerceAtLeast(1)} min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
+                if (overdue) "Arrivée prévue à ${formatTime(plan.arrive)}" else "Environ ${(leg.arrive.toInt() - now).coerceAtLeast(1)} min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
                 alerts = alerts,
             )
             LegType.WALK -> {
@@ -122,7 +126,7 @@ object Guidance {
                 GuideState(
                     i,
                     "À pied jusqu'à $dest",
-                    "Environ $minutes min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
+                    if (overdue) "Arrivée prévue à ${formatTime(plan.arrive)}" else "Environ $minutes min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
                     alerts = alerts,
                 )
             }

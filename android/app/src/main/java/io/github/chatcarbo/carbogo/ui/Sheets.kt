@@ -721,16 +721,16 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
                 if (vm.shouldAskBattery()) io.github.chatcarbo.carbogo.Battery.request(context)
             }
         }
-        // Déjà à moins de 150 m de l'arrivée : on demande d'abord (choix de ChatCarbo du 20/12).
+        // Déjà arrivé (10 m à pied, 150 m en véhicule) : on demande d'abord (choix de ChatCarbo du 20/12).
         var already by remember { mutableStateOf<Int?>(null) }
         GoButton(s.hasLocationPermission, vm::locationAllowed, askLocation) {
-            val d = vm.distanceToArrival()
-            if (d != null && d < io.github.chatcarbo.carbogo.PlannerViewModel.ARRIVAL_M) already = d else go()
+            val d = vm.alreadyThere()
+            if (d != null) already = d else go()
         }
         already?.let { d ->
             AlertDialog(
                 onDismissRequest = { already = null },
-                title = { Text("Tu es déjà à ${(d / 10) * 10} m de ${vm.arrivalName()}") },
+                title = { Text("Tu es déjà à ${if (d < 10) "moins de 10" else "${(d / 10) * 10}"} m de ${vm.arrivalName()}") },
                 text = { Text("Le guidage dira « Arrivée » dès la première position GPS.") },
                 confirmButton = { TextButton(onClick = { already = null; go() }) { Text("Y aller quand même") } },
                 dismissButton = { TextButton(onClick = { already = null }) { Text("Fermer") } },

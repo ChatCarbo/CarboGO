@@ -1493,16 +1493,17 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Début du suivi : l'arrivée n'est constatée que sur une position reçue depuis. */
     private var followStartedAt = 0L
+    private val arrival = ArrivalWatch()
 
     /**
      * Distance (m) entre la position connue et l'arrivée du trajet choisi, à
-     * « Y aller » : à moins de 150 m, l'app demande d'abord (« Tu es déjà à … »).
+     * « Y aller », s'il est déjà arrivé : l'app demande d'abord (« Tu es déjà à … »).
      */
-    fun distanceToArrival(): Int? {
+    fun alreadyThere(): Int? {
         val s = _state.value
         val here = s.location ?: return null
-        val end = s.guidedPlan?.legs?.flatMap { it.path }?.lastOrNull() ?: return null
-        return distanceM(here, GeoPoint(end.lat, end.lon)).toInt()
+        val plan = s.guidedPlan ?: return null
+        return ArrivalWatch.distanceToEnd(plan, here)?.takeIf { it < ArrivalWatch.radiusM(plan) }?.toInt()
     }
 
     /** Nom de l'arrivée du trajet choisi, pour « Tu es déjà à 80 m de … ». */
@@ -1540,6 +1541,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         headingAnchor = null
         followListener = FixListener { onFollowFix(it) }
         followStartedAt = System.currentTimeMillis()
+        arrival.reset()
         lastGpsAt = 0L
         gpsHeadingAt = 0L
         _state.update { it.copy(following = true, followNote = WAITING_GPS, offRoute = false, arrivedSavedG = null, error = null, guideExpanded = false) }
@@ -1565,6 +1567,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 // Une erreur ponctuelle ne doit pas arrêter le guidage (la boucle s'arrêtait sans bruit).
                 try {
                     updateGuide()
+                    // À l'arrêt, aucune position n'arrive : l'attente près de l'arrivée est relue ici.
+                    val plan = _state.value.guidedPlan
+                    if (plan != null && arrival.stayed(System.currentTimeMillis())) {
+                        arrived(plan)
+                        break
+                    }
                     // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
                     if (tick % 4 == 0 && nextRideSoon()) refreshLive()
                 } catch (e: Exception) {
@@ -1834,9 +1842,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val plan = s.guidedPlan ?: return
         val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
         if (points.isEmpty()) return
-        // Arrivée : à moins de 150 m du point final, sur une position reçue depuis « Y aller »
-        // (pas sur la dernière position connue avant le départ du suivi).
-        if (lastFixAt >= followStartedAt && arrivedNear(p, points.last())) {
+        // Arrivée, sur une position reçue depuis « Y aller » (pas sur la dernière position
+        // connue avant le départ du suivi).
+        val lastLeg = s.guide?.leg == plan.legs.lastIndex
+        if (lastFixAt >= followStartedAt && arrival.onFix(plan, p, accuracy, lastLeg, System.currentTimeMillis())) {
             arrived(plan)
             return
         }
@@ -1971,8 +1980,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
-
-    private fun arrivedNear(p: GeoPoint, end: GeoPoint) = distanceM(p, end) < ARRIVAL_M
 
     /** Distance (m) d'un point au tracé, en projection locale équirectangulaire. */
     private fun distanceToPath(p: GeoPoint, path: List<GeoPoint>): Double {
@@ -2442,8 +2449,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         /** Message du suivi tant qu'aucune position n'est arrivée depuis « Y aller ». */
         const val WAITING_GPS = "En attente du GPS…"
 
-        /** Rayon d'arrivée (m) pendant le suivi. */
-        const val ARRIVAL_M = 150.0
         const val BIKE_SELECTED = -2
         const val VELIB_SELECTED = -3
         /** Trajets mixtes de Sobre : -100 pour le premier, -101 pour le deuxième… */
