@@ -1,5 +1,22 @@
 package io.github.chatcarbo.carbogo.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
@@ -8,7 +25,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +37,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -50,7 +65,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.chatcarbo.carbogo.monthName
-import io.github.chatcarbo.carbogo.monthShort
 import java.time.LocalDate
 
 /** Carte de l'accueil : semaine, mois, depuis le début ; un appui ouvre « Mon CO₂ ». */
@@ -121,20 +135,12 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !s.co2YearView, onClick = { vm.setCo2YearView(false) }, label = { Text("Mois") })
-                FilterChip(selected = s.co2YearView, onClick = { vm.setCo2YearView(true) }, label = { Text("Année") })
-            }
+            PeriodToggle(s.co2YearView, vm::setCo2YearView)
             if (st == null || st.isEmpty) {
                 Hint("Aucun trajet suivi pour l'instant. Choisissez un trajet puis « Y aller » : à l'arrivée, le CO₂ économisé par rapport à la voiture s'ajoute ici.")
             } else if (!s.co2YearView) {
-                Column {
-                    Text("${monthName(today.monthValue).replaceFirstChar { it.uppercase() }} ${today.year}", fontSize = 13.sp, color = Muted)
-                    Co2Total(st.month, s)
-                    if (st.month > 0) Text("soit ${Co2Equivalent.forTotal(st.month)}", fontSize = 13.sp, color = Muted)
-                    if (s.cowUnit && st.month > 0) CowLine(st.month, s)
-                }
-                MonthChart(st.last12.map { it.grams }, st.last12.map { monthShort(it.month) })
+                Co2Total("Économisé en ${monthName(today.monthValue)} ${today.year}", st.month, s)
+                SavedChart("par mois", st.last12.map { it.grams }, st.last12.map { monthName(it.month).take(1).uppercase() }, st.last12.map { "${monthName(it.month)} ${it.year}" })
                 if (s.cowUnit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile("Meilleur mois", st.bestMonth?.let { "${monthName(it.month).replaceFirstChar { c -> c.uppercase() }} · ${formatCo2(it.grams)}" } ?: "—", Modifier.weight(1f))
                     StatTile("Régularité", "${st.streakWeeks} semaine${if (st.streakWeeks > 1) "s" else ""}", Modifier.weight(1f))
@@ -151,17 +157,14 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             } else {
                 val current = st.years.firstOrNull { it.first == today.year }?.second ?: 0
                 val previous = st.years.firstOrNull { it.first == today.year - 1 }?.second
-                Column {
-                    Text("Année ${today.year}", fontSize = 13.sp, color = Muted)
-                    Co2Total(current, s)
-                    if (current > 0) Text("soit ${Co2Equivalent.forTotal(current)}", fontSize = 13.sp, color = Muted)
-                    if (s.cowUnit && current > 0) CowLine(current, s)
+                Co2Total("Économisé en ${today.year}", current, s) {
                     if (previous != null && previous > 0) {
                         val pct = ((current - previous) * 100.0 / previous).toInt()
                         Text("${if (pct >= 0) "+" else "−"} ${kotlin.math.abs(pct)} % par rapport à ${today.year - 1}", fontSize = 13.sp, color = Ink)
                     }
                 }
-                MonthChart(st.years.map { it.second }, st.years.map { it.first.toString() })
+                val years = st.years.takeLast(8)
+                SavedChart("par an", years.map { it.second }, years.map { it.first.toString() }, years.map { it.first.toString() })
                 if (s.cowUnit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StatTile("Depuis le début", formatCo2(st.total), Modifier.weight(1f))
                     StatTile("Équivalent", Co2Equivalent.forTrip(st.total), Modifier.weight(1f))
@@ -185,40 +188,98 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
-/** Histogramme simple : la dernière barre (période en cours) est mise en avant. */
+/** Choix « Mois » ou « Année », en une seule barre. */
 @Composable
-private fun MonthChart(values: List<Int>, labels: List<String>) {
-    val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)
-    Column {
-        Row(
-            Modifier.fillMaxWidth().height(150.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            values.forEachIndexed { i, v ->
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                    val f = (v.toFloat() / max).coerceAtLeast(if (v > 0) 0.03f else 0f)
-                    if (f > 0f) {
-                        Box(
-                            Modifier.fillMaxWidth().fillMaxHeight(f)
-                                .background(if (i == values.lastIndex) Co2Green else Color(0xFFB9DEC0), RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
-                        )
-                    }
-                }
+private fun PeriodToggle(year: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(Mist, RoundedCornerShape(12.dp)).padding(4.dp).selectableGroup()) {
+        listOf("Mois" to false, "Année" to true).forEach { (label, value) ->
+            val on = year == value
+            Box(
+                Modifier.weight(1f)
+                    .background(if (on) Color.White else Color.Transparent, RoundedCornerShape(9.dp))
+                    .selectable(selected = on, role = Role.Tab) { onChange(value) }
+                    .heightIn(min = 40.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Co2Green else Muted)
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            labels.forEachIndexed { i, l ->
-                // Une étiquette sur deux quand il y a beaucoup de barres.
-                Text(
-                    if (labels.size > 6 && i % 2 == 1) "" else l,
-                    fontSize = 10.sp,
-                    color = Muted,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
+    }
+}
+
+/** Haut de l'échelle du graphe : 1, 2 ou 5 fois une puissance de dix, au-dessus de la plus grande valeur. */
+internal fun chartTop(max: Int): Int {
+    var unit = 10
+    while (true) {
+        for (k in listOf(1, 2, 5)) if (k * unit >= max) return k * unit
+        unit *= 10
+    }
+}
+
+/**
+ * CO₂ économisé par période : une barre chacune, la période en cours en vert foncé. Seules la
+ * période en cours et la meilleure portent leur valeur ; l'échelle donne les autres.
+ */
+@Composable
+private fun SavedChart(per: String, values: List<Int>, labels: List<String>, names: List<String>) {
+    val measurer = rememberTextMeasurer()
+    val top = chartTop(values.maxOrNull() ?: 0)
+    val kg = top >= 1000
+    fun num(g: Int): String {
+        val v = if (kg) g / 1000.0 else g.toDouble()
+        return (if (kg && v < 100) "%.1f".format(java.util.Locale.FRANCE, v).removeSuffix(",0") else "%.0f".format(java.util.Locale.FRANCE, v))
+    }
+    val read = names.indices.filter { values[it] > 0 }.joinToString(", ") { "${names[it]} ${formatCo2(values[it])}" }
+    Column(
+        Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).border(1.dp, Hairline, RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("CO₂ économisé $per, en ${if (kg) "kg" else "g"}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Canvas(Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = "Graphique : $read" }) {
+            fun text(t: String, strong: Boolean = false) = measurer.measure(
+                t,
+                TextStyle(fontSize = 12.sp, color = if (strong) Ink else Muted, fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal),
+                softWrap = false,
+                maxLines = 1,
+            )
+            val ticks = listOf(0, top / 2, top).map { it to text(num(it)) }
+            val left = ticks.maxOf { it.second.size.width } + 8.dp.toPx()
+            val line = ticks[0].second.size.height.toFloat()
+            val high = line + 6.dp.toPx()
+            val base = size.height - line - 6.dp.toPx()
+            fun y(g: Int) = base - (base - high) * g / top
+            ticks.forEach { (g, t) ->
+                drawLine(Hairline, Offset(left, y(g)), Offset(size.width, y(g)), strokeWidth = 1.dp.toPx())
+                drawText(t, topLeft = Offset(left - 8.dp.toPx() - t.size.width, y(g) - t.size.height / 2f))
             }
+            val slot = (size.width - left) / values.size
+            val w = minOf(18.dp.toPx(), slot * 0.66f)
+            val last = values.lastIndex
+            val best = values.indices.maxByOrNull { values[it] } ?: last
+            values.forEachIndexed { i, v ->
+                val x = left + slot * i + (slot - w) / 2f
+                if (v > 0) {
+                    val h = maxOf(base - y(v), 3.dp.toPx())
+                    val r = CornerRadius(minOf(4.dp.toPx(), h))
+                    val bar = Path().apply {
+                        addRoundRect(RoundRect(Rect(x, base - h, x + w, base), topLeft = r, topRight = r))
+                    }
+                    drawPath(bar, if (i == last) Co2Green else Color(0xFFA9D3B1))
+                }
+                val name = text(labels[i], i == last)
+                drawText(name, topLeft = Offset(x + w / 2f - name.size.width / 2f, base + 6.dp.toPx()))
+            }
+            val now = text(num(values[last]), true)
+            val record = text(num(values[best]), true)
+            fun tag(i: Int, t: TextLayoutResult) {
+                val cx = left + slot * i + slot / 2f
+                val at = Offset((cx - t.size.width / 2f).coerceAtMost(size.width - t.size.width), y(values[i]) - t.size.height - 3.dp.toPx())
+                drawRect(Color.White, at, Size(t.size.width.toFloat(), t.size.height.toFloat()))
+                drawText(t, topLeft = at)
+            }
+            // La meilleure période se tait si les deux valeurs se toucheraient.
+            if (best != last && (last - best) * slot > (now.size.width + record.size.width) / 2f + 4.dp.toPx()) tag(best, record)
+            if (values[last] > 0) tag(last, now)
         }
     }
 }
@@ -371,15 +432,28 @@ private fun AchievementRow(a: AchievementState) {
     }
 }
 
-/** Le total en grand ; le nuage « CO₂ » à côté, sauf avec l'unité ludique (qui a sa vache). */
+/**
+ * Le total en grand. Sans l'unité ludique : le nuage « CO₂ » et « par rapport à la voiture » ;
+ * avec : l'équivalence et les litres de prout.
+ */
 @Composable
-private fun Co2Total(grams: Int, s: PlannerState) {
+private fun Co2Total(label: String, grams: Int, s: PlannerState, more: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!s.cowUnit) {
-            Co2Icon(44.dp)
-            Spacer(Modifier.width(10.dp))
+            Co2Icon(64.dp)
+            Spacer(Modifier.width(14.dp))
         }
-        Text(formatCo2(grams), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+        Column {
+            Text(label, fontSize = 14.sp, color = Muted)
+            Text(formatCo2(grams), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+            if (!s.cowUnit) {
+                Text("par rapport à la voiture", fontSize = 14.sp, color = Muted)
+            } else if (grams > 0) {
+                Text("soit ${Co2Equivalent.forTotal(grams)}", fontSize = 13.sp, color = Muted)
+                CowLine(grams, s)
+            }
+            more()
+        }
     }
 }
 

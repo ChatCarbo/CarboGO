@@ -329,7 +329,11 @@ pur : 0,668 g de méthane par litre à 20 °C × PRG100 27,0 (GIEC AR6, GHG Prot
 ≈ 18 g de CO₂e. Aucune source ne mesure le volume d'un pet de vache. Écran « Compteur de
 prout » : le CO₂ évité du jour face à la voiture.
 
-**Succès**, calculés et gardés sur le téléphone :
+**Sans l'unité ludique**, « Mon CO₂ » montre seulement le CO₂ économisé et un graphe, par mois ou
+par an : ni vache (un nuage vert « CO₂ » à la place), ni compteur du jour, ni succès, ni leurs
+notifications.
+
+**Succès**, montrés avec l'unité ludique, calculés et gardés sur le téléphone :
 
 | Succès | Condition |
 |---|---|
