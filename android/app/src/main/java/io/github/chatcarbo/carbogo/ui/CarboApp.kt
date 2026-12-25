@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -596,9 +597,9 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        EndpointField("Départ", s.fromText, s.from?.let(::endpointName), s.editing == Field.FROM, { vm.focus(Field.FROM) }) { vm.edit(Field.FROM, it) }
+                        EndpointField("Départ", s.fromText, s.from?.let(::endpointName), endpointCity(s.from), s.editing == Field.FROM, { vm.focus(Field.FROM) }) { vm.edit(Field.FROM, it) }
                         HorizontalDivider(color = Mist)
-                        EndpointField("Arrivée", s.toText, s.to?.let(::endpointName), s.editing == Field.TO, { vm.focus(Field.TO) }) { vm.edit(Field.TO, it) }
+                        EndpointField("Arrivée", s.toText, s.to?.let(::endpointName), endpointCity(s.to), s.editing == Field.TO, { vm.focus(Field.TO) }) { vm.edit(Field.TO, it) }
                     }
                     IconButton(onClick = vm::swap) { Icon(CarboIcons.Swap, "Inverser départ et arrivée", tint = Navy) }
                 }
@@ -679,7 +680,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(a.label, fontWeight = FontWeight.SemiBold, color = Ink)
-                                Hint(a.context)
+                                Hint(cityContext(a))
                             }
                         }
                         HorizontalDivider(color = Mist)
@@ -702,7 +703,7 @@ private fun pickLabel(base: String, n: Int) = when (n) {
  * Texte qui ne correspond à rien : champ neutre et « Choisis dans la liste ».
  */
 @Composable
-private fun EndpointField(label: String, text: String, chosenName: String?, focused: Boolean, onFocus: () -> Unit, onChange: (String) -> Unit) {
+private fun EndpointField(label: String, text: String, chosenName: String?, city: String, focused: Boolean, onFocus: () -> Unit, onChange: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(focused) { if (focused) focus.requestFocus() }
     val status = fieldStatus(text, chosenName)
@@ -721,6 +722,7 @@ private fun EndpointField(label: String, text: String, chosenName: String?, focu
                 singleLine = true,
                 textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (recognized) Forest else Ink),
                 cursorBrush = SolidColor(Forest),
+                visualTransformation = if (recognized) cityTransformation(city) else VisualTransformation.None,
                 decorationBox = { inner ->
                     if (text.isEmpty() && !recognized) Text("Gare, station, adresse…", fontSize = 16.sp, color = Muted)
                     inner()
@@ -743,7 +745,7 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.label, fontWeight = FontWeight.SemiBold, color = Ink)
-            vm.station(p.station)?.let { Hint(it.label) }
+            vm.station(p.station)?.let { Hint(cityLabel(it)) }
         }
         TextButton(onClick = { vm.removePlace(p) }) { Text("Retirer", color = Muted, fontSize = 13.sp) }
     }
@@ -756,7 +758,7 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean,
         Icon(Icons.Filled.LocationOn, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(st.label, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(cityLabel(st), fontWeight = FontWeight.SemiBold, color = Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                 st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }.take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
