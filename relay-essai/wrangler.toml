@@ -1,0 +1,4 @@
+# Relais d'essai de la V2, à part du relais de production « carbogo-relais » (relay/wrangler.toml).
+name = "carbogo-relais-essai"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
