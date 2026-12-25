@@ -152,7 +152,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     BackHandler(enabled = s.screen != Screen.HOME) { vm.back() }
 
     when {
-        s.loading -> Splash {
+        s.loading && !(s.opensFast && (s.screen == Screen.HOME || s.screen == Screen.SEARCH)) -> Splash {
             CircularProgressIndicator(color = Forest)
             // Une ouverture ordinaire est finie avant : le message ne concerne que la préparation.
             var slow by remember { mutableStateOf(false) }
@@ -207,7 +207,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 showMap = true
             }
             // Nouveau style (carte hors ligne activée, mise à jour ou supprimée) : nouvelle carte.
-            if (showMap) androidx.compose.runtime.key(s.offlineStyle) { MapPane(
+            if (showMap && s.mapChosen) androidx.compose.runtime.key(s.offlineStyle) { MapPane(
                 mapPlan,
                 s.lines,
                 if (s.following) s.navPoint ?: s.location else s.location,
@@ -468,7 +468,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 s.places.take(4).forEach { p ->
                     Surface(
-                        onClick = { vm.station(p.station)?.let(vm::goTo) },
+                        onClick = { vm.goTo(p) },
                         shape = RoundedCornerShape(18.dp),
                         color = Color.White,
                         shadowElevation = 3.dp,
@@ -499,7 +499,8 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             Spacer(Modifier.height(10.dp))
             DataWarning(s, vm)
         }
-        if (s.trips.isNotEmpty()) {
+        // Leurs gares n'ont pas de nom tant que les horaires ne sont pas ouverts.
+        if (s.trips.isNotEmpty() && !s.loading) {
             item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }
             items(s.trips) { t -> TripRow(t, vm) }
             item { Spacer(Modifier.height(14.dp)) }
@@ -512,6 +513,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             Spacer(Modifier.height(6.dp))
         }
         when {
+            s.loading -> item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
             !s.hasLocationPermission -> item {
                 Column(Modifier.padding(vertical = 8.dp)) {
                     Text("Activez la localisation pour voir les prochains départs autour de vous. Elle sert app ouverte et pendant « Y aller ».", fontSize = 14.sp, color = Ink)
@@ -669,7 +671,9 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                         HorizontalDivider(color = Mist)
                     }
                 }
-                if (s.suggestions.isEmpty()) {
+                if (s.loading) {
+                    item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
+                } else if (s.suggestions.isEmpty()) {
                     items(s.places) { p -> PlaceRow(p, vm) }
                 }
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->

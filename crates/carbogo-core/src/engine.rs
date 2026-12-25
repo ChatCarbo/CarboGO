@@ -289,6 +289,14 @@ impl Engine {
         Self::open_with(network_path, timetable_path, false)
     }
 
+    /// Relit tout, pages de la base réseau comprises : pour savoir si une recherche qui échoue
+    /// vient de fichiers abîmés sur le téléphone.
+    pub fn check_files(network_path: &Path, timetable_path: &Path) -> Result<()> {
+        Self::open(network_path, timetable_path)?
+            .network
+            .quick_check()
+    }
+
     fn open_with(network_path: &Path, timetable_path: &Path, full: bool) -> Result<Engine> {
         let network = Network::open_with(network_path, full)?;
         let file = File::open(timetable_path)?;

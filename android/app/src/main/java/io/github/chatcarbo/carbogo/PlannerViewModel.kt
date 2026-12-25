@@ -15,6 +15,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.chatcarbo.carbogo.core.CarboException
 import io.github.chatcarbo.carbogo.core.CarboGo
+import io.github.chatcarbo.carbogo.core.InternalException
 import io.github.chatcarbo.carbogo.core.LatLon
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
@@ -191,6 +192,8 @@ private const val NEXT_TRIP_DAYS = 3
 
 data class PlannerState(
     val loading: Boolean = true,
+    /** Horaires déjà vérifiés : l'accueil et la recherche s'affichent sans attendre leur ouverture. */
+    val opensFast: Boolean = false,
     val error: String? = null,
     val noData: Boolean = false,
     val dataVersion: String? = null,
@@ -211,6 +214,8 @@ data class PlannerState(
     /** Carte hors ligne : option activée, style local (null = carte en ligne), version, état. */
     val offlineMap: Boolean = false,
     val offlineStyle: String? = null,
+    /** Style lu : on sait quelle carte afficher. */
+    val mapChosen: Boolean = false,
     val offlineVersion: String? = null,
     val offlineBusy: Boolean = false,
     /** Avancement du téléchargement (0 à 100) ; null hors téléchargement. */
@@ -396,6 +401,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
             cowUnit = prefs.cowUnit,
             achievementNotif = prefs.achievementNotif,
+            opensFast = CarboData.opensFast(app),
         ),
     )
     val state: StateFlow<PlannerState> = _state
@@ -412,6 +418,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var mapJob: Job? = null
 
     init {
+        CarboData.watchCrashes(app)
         watchNetwork()
         viewModelScope.launch {
             // Tout de suite et à part : sinon les horaires attendraient la première image.
@@ -422,6 +429,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     offlineMap = prefs.offlineMap,
                     offlineStyle = style,
                     offlineVersion = if (style != null) offlineMap.version() else null,
+                    mapChosen = true,
+                    realtime = rt.available,
                 )
             }
             opening.join()
@@ -478,6 +487,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             _state.value.location?.let { refreshNearby(it) }
+            if (previous == null) onOpened()
             _state.update { it.copy(realtime = rt.available, relayConfigured = rt.relayConfigured, personalKey = rt.hasPersonalKey) }
             val cached = withContext(Dispatchers.IO) { rt.cachedTraffic() }
             applyTraffic(cached)
@@ -537,6 +547,43 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Fichiers relus depuis le lancement : une autre recherche sans résultat n'y changerait rien. */
+    private var reread = false
+
+    /**
+     * Une recherche échoue ou ne trouve rien : les horaires sont peut-être abîmés sur le téléphone.
+     * Ils sont relus en entier, une fois par lancement, et reconstruits au besoin ; la recherche
+     * affichée est alors relancée.
+     */
+    fun checkIntact() {
+        viewModelScope.launch {
+            if (reread) return@launch
+            reread = true
+            if (!withContext(Dispatchers.IO) { CarboData.forgetIfDamaged(getApplication()) }) return@launch
+            _state.update { it.copy(error = "Horaires abîmés sur le téléphone : reconstruction en cours…") }
+            prefs.dataCheckedAt = 0
+            if (withContext(Dispatchers.IO) { CarboData.canReinstall(getApplication()) }) {
+                try {
+                    installNow()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    // L'ancien moteur ne répond plus : on repart de zéro.
+                    load(null)
+                }
+                _state.update { it.copy(error = null) }
+                when (_state.value.screen) {
+                    Screen.RESULTS, Screen.DETAIL -> plan()
+                    Screen.SEARCH -> refreshSuggestions()
+                    else -> {}
+                }
+            } else {
+                _state.update { it.copy(error = "Horaires abîmés sur le téléphone : ils seront téléchargés de nouveau, puis installés au retour à l'accueil.") }
+            }
+            // L'APK contient peut-être des horaires plus anciens que ceux de la semaine.
+            checkData(force = false)
+        }
+    }
+
     /** Installe tout de suite si rien n'est en cours, sinon au prochain retour à l'accueil. */
     private fun onDataReady() {
         val s = _state.value
@@ -545,34 +592,36 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applyDataUpdate() {
+        viewModelScope.launch { installNow() }
+    }
+
+    private suspend fun installNow() {
         val previous = core ?: return
-        viewModelScope.launch {
-            liveJob?.cancel()
-            liveJob = null
-            // Départ et arrivée gardés à travers le changement de numéros des gares.
-            val areas = { e: Endpoint? -> (e as? Endpoint.At)?.let { previous.stationAreas(it.station.idx) } }
-            val fromAreas = areas(_state.value.from)
-            val toAreas = areas(_state.value.to)
-            load(previous)
-            val c = core ?: return@launch
-            val remap = { e: Endpoint?, a: List<String>? ->
-                if (a == null) e else c.stationsForAreas(a).firstOrNull()?.let { station(it) }?.let { Endpoint.At(it) }
-            }
-            _state.update {
-                val from = remap(it.from, fromAreas)
-                val to = remap(it.to, toAreas)
-                it.copy(
-                    from = from, to = to,
-                    fromText = if (from == null) "" else it.fromText,
-                    toText = if (to == null) "" else it.toText,
-                    fromStations = emptySet(), toStations = emptySet(),
-                    tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
-                    plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
-                    dataNote = "Nouveaux horaires installés",
-                )
-            }
-            _state.value.location?.let { refreshNearby(it) }
+        liveJob?.cancel()
+        liveJob = null
+        // Départ et arrivée gardés à travers le changement de numéros des gares.
+        val areas = { e: Endpoint? -> (e as? Endpoint.At)?.let { previous.stationAreas(it.station.idx) } }
+        val fromAreas = areas(_state.value.from)
+        val toAreas = areas(_state.value.to)
+        load(previous)
+        val c = core ?: return
+        val remap = { e: Endpoint?, a: List<String>? ->
+            if (a == null) e else c.stationsForAreas(a).firstOrNull()?.let { station(it) }?.let { Endpoint.At(it) }
         }
+        _state.update {
+            val from = remap(it.from, fromAreas)
+            val to = remap(it.to, toAreas)
+            it.copy(
+                from = from, to = to,
+                fromText = if (from == null) "" else it.fromText,
+                toText = if (to == null) "" else it.toText,
+                fromStations = emptySet(), toStations = emptySet(),
+                tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
+                plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
+                dataNote = "Nouveaux horaires installés",
+            )
+        }
+        _state.value.location?.let { refreshNearby(it) }
     }
 
     /** Active la carte hors ligne (téléchargement immédiat) ou la supprime du téléphone. */
@@ -803,11 +852,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (field == Field.FROM) it.copy(fromText = text, from = null, fromStations = emptySet(), editing = field)
             else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
         }
+        afterOpen = null
         val c = core ?: return
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             val hits = withContext(Dispatchers.IO) {
-                try { c.search(text, 8u) } catch (e: CarboException) { emptyList() }
+                findStations(c, text, 8u)
             }
             _state.update { it.copy(suggestions = hits, addresses = if (text.trim().length < 4) emptyList() else it.addresses) }
             // Adresses : seulement après une courte pause de frappe, pour limiter les requêtes.
@@ -864,6 +914,39 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
     }
+
+    /** Gares dont le nom correspond ; aucune si la base est illisible, ce qui est alors vérifié. */
+    private fun findStations(c: CarboGo, text: String, limit: UInt): List<StationInfo> = try {
+        c.search(text, limit)
+    } catch (e: Exception) {
+        checkIntact()
+        emptyList()
+    }
+
+    /** Geste fait avant l'ouverture des horaires : refait dès qu'ils sont là, sauf si l'on tape autre chose. */
+    private var afterOpen: (() -> Unit)? = null
+
+    private fun whenOpen(action: () -> Unit) {
+        if (core != null) action() else afterOpen = action
+    }
+
+    /** Horaires ouverts : reprend le geste ou la frappe qui les attendait. */
+    private fun onOpened() {
+        val action = afterOpen
+        afterOpen = null
+        if (action != null) return action()
+        refreshSuggestions()
+    }
+
+    private fun refreshSuggestions() {
+        val s = _state.value
+        val text = if (s.editing == Field.FROM) s.fromText else s.toText
+        val chosen = if (s.editing == Field.FROM) s.from else s.to
+        if (s.editing != null && chosen == null && text.isNotBlank()) edit(s.editing, text)
+    }
+
+    /** Lieu favori touché à l'accueil. */
+    fun goTo(p: FavPlace) = whenOpen { station(p.station)?.let(::goTo) }
 
     /** Aller vers une gare depuis la position actuelle (ou le départ déjà choisi). */
     fun goTo(s: StationInfo) {
@@ -1008,7 +1091,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun plan() {
         val s = _state.value
-        val c = core ?: return
+        val c = core ?: return whenOpen(::plan)
         val from = s.from?.let { place(it, s.fromStations) }
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
@@ -1042,19 +1125,24 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 if (plans.isEmpty()) {
                     val next = nextTrip(c, from, to, s)
                     _state.update { it.copy(nextTrip = next, searchingNext = false) }
+                    if (next == null) checkIntact()
                 }
                 touch()
                 addSober(c, from, to, minutes, s, plans)
                 addDetours(c, from, to, minutes, s, plans)
                 refreshLive()
-            } catch (e: CarboException) {
-                val msg = e.message.orEmpty()
-                val text = if ("horaires couvrent" in msg) {
+            } catch (e: Exception) {
+                // InternalException : le cœur s'est arrêté net, sur des horaires abîmés par exemple.
+                if (e !is CarboException && e !is InternalException) throw e
+                val msg = if (e is CarboException) e.message.orEmpty() else "La recherche a échoué."
+                val expired = "horaires couvrent" in msg
+                val text = if (expired) {
                     "Horaires expirés pour cette date : les données couvrent 14 jours. Mettez à jour les données ou choisissez une date plus proche."
                 } else {
                     msg
                 }
                 _state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, searchingNext = false, error = text) }
+                if (!expired) checkIntact()
             }
         }
     }
@@ -1459,7 +1547,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     .sortedWith(compareBy({ it.mode == 4u }, { !it.shortName.equals(q, true) }, { it.mode }, { it.shortName }))
                     .take(6)
                     .map { AvoidCandidate.Line(it) }
-                val stations = try { c.search(q, 6u) } catch (e: CarboException) { emptyList() }
+                val stations = findStations(c, q, 6u)
                 lines + stations.map { AvoidCandidate.Station(it) }
             }
             _state.update { it.copy(avoidCandidates = candidates) }
@@ -2364,8 +2452,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(error = "Position inconnue : activez la localisation ou tapez une adresse.") }
             return
         }
-        _state.update { it.copy(screen = Screen.PICK, pickField = field, pickCenter = center, editing = null) }
-        loadPickNearby(center)
+        whenOpen {
+            _state.update { it.copy(screen = Screen.PICK, pickField = field, pickCenter = center, editing = null) }
+            loadPickNearby(center)
+        }
     }
 
     /** Appui long sur la carte : ce point devient l'arrivée, puis choix des stations. */

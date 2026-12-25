@@ -77,7 +77,9 @@ fun Co2HomeCard(s: PlannerState, vm: PlannerViewModel) {
                 Text("CO₂ économisé", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green, modifier = Modifier.weight(1f))
                 Text("Voir le bilan ›", fontSize = 13.sp, color = Co2Green)
             }
-            if (st == null || st.isEmpty) {
+            if (st == null && s.loading) {
+                Text("", fontSize = 13.sp, minLines = 2)
+            } else if (st == null || st.isEmpty) {
                 Text("Suivez un trajet avec « Y aller » : le CO₂ économisé par rapport à la voiture s'ajoutera ici.", fontSize = 13.sp, color = Co2Green)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
