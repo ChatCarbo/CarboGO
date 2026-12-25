@@ -66,10 +66,9 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
         )
         Hint(MAP_SIZE)
         Hint(MAP_NOTICE)
-    } else {
-        if (s.mapChosen.isEmpty()) Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
     }
-    MapRegionPrefs(s, vm)
+    MapRegionPrefs(s, vm::addMapRegion, vm::removeMapRegion)
+    if (!s.offlineOn && s.mapChosen.isEmpty()) Hint("Sans réseau, la carte ne s'affiche pas. Le calcul des trajets fonctionne toujours.")
     listOfNotNull(
         s.offlineBytes.takeIf { it > 0 }?.let { "${(it + 500_000) / 1_000_000} Mo sur le téléphone" },
         s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
