@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,7 +40,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.chatcarbo.carbogo.MapRegion
 import io.github.chatcarbo.carbogo.PlannerState
-import io.github.chatcarbo.carbogo.PlannerViewModel
 
 /** Premier lancement, plein écran : rien n'est téléchargé avant ce choix. */
 @Composable
@@ -106,41 +106,46 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
 private const val REGION_NOTICE =
     "Ses horaires de bus et de cars viennent avec. Les trains de toute la France sont toujours là."
 
-/** Réglages : régions entières gardées, puis celles qu'on peut ajouter. */
+/**
+ * Réglages : régions entières gardées ; liste ouverte, toutes les régions, chacune à sa place.
+ * Une région ajoutée ou retirée ne bouge pas : sinon le bouton touché passe sous une autre.
+ */
 @Composable
-internal fun MapRegionPrefs(s: PlannerState, vm: PlannerViewModel) {
+internal fun MapRegionPrefs(s: PlannerState, onAdd: (String) -> Unit, onRemove: (String) -> Unit) {
     if (s.mapRegions.isEmpty()) return
     var open by rememberSaveable { mutableStateOf(false) }
-    val (chosen, others) = s.mapRegions.partition { it.id in s.mapChosen }
-    for (r in chosen) {
-        val cover = s.mapCover[r.id]
-        val busy = s.offlineProgress != null && cover?.complete != true
-        RegionRow(
-            r.name,
-            when {
-                cover?.complete == true -> "Sur le téléphone"
-                cover?.available == false -> "Carte pas encore disponible ; ses horaires, eux, s'ajoutent"
-                busy -> "${r.sizeLabel}, en cours"
-                cover != null && cover.held > 0.01 -> "${(cover.held * 100).toInt()} % sur le téléphone, la suite en Wi-Fi"
-                else -> "${r.sizeLabel}, au prochain Wi-Fi"
-            },
-            if (busy) "Arrêter" else "Retirer",
-        ) { vm.removeMapRegion(r.id) }
+    if (open) Hint(REGION_NOTICE)
+    for (r in s.mapRegions) {
+        val kept = r.id in s.mapChosen
+        if (!kept && !open) continue
+        key(r.id) {
+            val cover = s.mapCover[r.id]
+            val busy = kept && s.offlineProgress != null && cover?.complete != true
+            RegionRow(
+                r.name,
+                when {
+                    !kept -> r.sizeLabel
+                    cover?.complete == true -> "Sur le téléphone"
+                    cover?.available == false -> "Carte pas encore disponible ; ses horaires, eux, s'ajoutent"
+                    busy -> "${r.sizeLabel}, en cours"
+                    cover != null && cover.held > 0.01 -> "${(cover.held * 100).toInt()} % sur le téléphone, la suite en Wi-Fi"
+                    else -> "${r.sizeLabel}, au prochain Wi-Fi"
+                },
+                if (!kept) "Ajouter" else if (busy) "Arrêter" else "Retirer",
+                kept,
+            ) { if (kept) onRemove(r.id) else onAdd(r.id) }
+        }
     }
-    if (others.isNotEmpty()) {
+    if (open || s.mapRegions.any { it.id !in s.mapChosen }) {
         TextButton(onClick = { open = !open }) { Text(if (open) "Masquer les autres régions" else "Garder une région entière…", color = Forest) }
-    }
-    if (open) {
-        Hint(REGION_NOTICE)
-        others.forEach { r -> RegionRow(r.name, r.sizeLabel, "Ajouter") { vm.addMapRegion(r.id) } }
     }
 }
 
 @Composable
-private fun RegionRow(name: String, note: String, action: String, onClick: () -> Unit) {
+private fun RegionRow(name: String, note: String, action: String, kept: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(name, fontSize = 15.sp, color = Ink)
+            Text(name, fontSize = 15.sp, color = Ink, fontWeight = if (kept) FontWeight.Bold else FontWeight.Normal)
             Hint(note)
         }
         TextButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = "$action $name" }) { Text(action, color = Forest) }
