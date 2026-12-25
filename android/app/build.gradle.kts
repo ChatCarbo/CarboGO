@@ -97,8 +97,8 @@ android {
     }
 
     androidResources {
-        // Déjà compressés ; la carte est lue directement à sa place dans l'APK.
-        noCompress += listOf("zst", "pmtiles")
+        // Les paquets sont déjà compressés en zstd.
+        noCompress += "zst"
     }
 
     testOptions {
@@ -173,19 +173,12 @@ val uniffiBindings = tasks.register<Exec>("uniffiBindings") {
 
 // ---- Paquets de données ------------------------------------------------------
 
-val copyData = tasks.register<Sync>("copyData") {
-    description = "Embarque les paquets de données compressés (carbogo-builder) et la carte"
+val copyData = tasks.register<Copy>("copyData") {
+    description = "Embarque les paquets de données compressés (carbogo-builder)"
     from(dataDir) {
         include("network.sqlite.zst", "timetable.bin.zst", "manifest.json")
-        into("data")
     }
-    // Carte de l'Île-de-France : -Pcarbogo.carte=<dossier de carte-embarquee.py>. Sans elle, l'app propose de la télécharger.
-    (findProperty("carbogo.carte") as String?)?.let { dossier ->
-        val carte = File(repoRoot, dossier)
-        check(File(carte, "carte.pmtiles").exists()) { "carte absente de ${carte.path}" }
-        from(carte) { into("carte") }
-    }
-    into(dataAssetsDir)
+    into(dataAssetsDir.map { it.dir("data") })
     doFirst {
         if (!File(dataDir, "manifest.json").exists()) {
             logger.warn("CarboGo : aucun paquet de données dans ${dataDir.path} ; l'app proposera de les télécharger au premier lancement.")

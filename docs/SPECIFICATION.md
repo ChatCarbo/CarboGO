@@ -72,7 +72,7 @@ Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de t
 | Couche | Choix |
 |---|---|
 | Interface | Kotlin + Jetpack Compose (Material 3), une seule activité |
-| Carte | MapLibre Native Android ; carte de l'Île-de-France livrée dans l'app ; sans elle (F-Droid), fond OpenFreeMap en ligne ou carte à télécharger |
+| Carte | MapLibre Native Android ; fond OpenFreeMap (style Liberty) en ligne, ou carte hors ligne en option |
 | Cœur | Rust : RAPTOR, recherche de gares, réseau SQLite, CO₂, affluence |
 | Pont | UniFFI (liaisons Kotlin générées, via JNA) |
 | Temps réel, guidage, Vélib, export | Kotlin, côté app |
@@ -420,11 +420,6 @@ précédent n'est pas publié.
 
 ## Carte
 
-- **Dans l'app** (dès la 1.0.3, GitHub et Google Play) : `carte-embarquee.py` reprend dans la release
-  `carte-auto-v2` l'Île-de-France et les gares desservies au-delà, et range les tuiles dans un fichier
-  PMTiles (114 Mo le 24/12/2026) que MapLibre lit directement dans l'APK. Rien n'est téléchargé ni
-  copié ; une carte téléchargée par une version précédente est supprimée. La carte suit les versions de l'app.
-- Sans carte dans l'app (F-Droid), les deux choix suivants restent.
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
 - **Hors ligne** (option, Réglages → Carte hors ligne) : la carte de l'Île-de-France et des
   gares desservies au-delà, plus environ 5 km. La routine **Carte** (le 1er du mois)

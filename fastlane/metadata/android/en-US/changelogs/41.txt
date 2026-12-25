@@ -1,4 +1,4 @@
-* Map of the Paris region included in the app: it works offline, with nothing to download.
+* Optional offline map: 105 MB to download instead of 276, and the app opens much faster with it.
 * Lighter, flat map, like a road map.
 * The town is shown before stop names.
 * Much faster "Arrive by" searches.

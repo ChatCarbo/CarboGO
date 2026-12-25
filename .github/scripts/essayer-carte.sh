@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Essai de la carte livrée dans l'app sur un émulateur, sans réseau dès le premier lancement :
-# l'app doit s'ouvrir, montrer la carte à Paris, Épernon et Creil, puis un trajet suivi avec « Y aller ».
+# Essai de la carte hors ligne sur un émulateur : la carte de l'Île-de-France se télécharge à la demande,
+# l'app doit s'ouvrir juste après, puis sans réseau montrer Paris, Épernon et Creil et suivre un trajet.
 # essayer-carte.sh <apk x86_64> <dossier de sortie>
 set -euo pipefail
 apk=$1 out=$2
@@ -26,7 +26,6 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
 done
 # Sans cela, « Y aller » ouvre d'abord la demande d'Android sur la batterie.
 "$adb" shell dumpsys deviceidle whitelist "+$pkg" > /dev/null
-"$adb" shell cmd connectivity airplane-mode enable
 
 rate=0 n=0
 ecran() { "$adb" shell uiautomator dump /sdcard/ecran.xml > /dev/null 2>&1 || true; "$adb" shell cat /sdcard/ecran.xml 2> /dev/null || true; }
@@ -89,8 +88,31 @@ suivre() { # trajet à pied puis en métro ; la nuit, il peut ne pas y en avoir
   photo suivi
 }
 
+etat() { "$adb" shell "run-as $pkg cat files/carte-auto/etat.json" 2> /dev/null || true; }
+telecharger() { # option activée comme dans les réglages (fichier de préférences de l'app de test)
+  "$adb" shell am force-stop "$pkg"
+  local prefs debut; prefs=$("$adb" shell "run-as $pkg cat shared_prefs/carbogo.xml" 2> /dev/null | sed 's#</map>##; s#<map />#<map>#' || true)
+  printf '%s\n<boolean name="offline_map" value="true" />\n</map>\n' "${prefs:-<map>}" | "$adb" shell "run-as $pkg sh -c 'mkdir -p shared_prefs && cat > shared_prefs/carbogo.xml'"
+  "$adb" logcat -c
+  "$adb" shell am start -W -n "$pkg/io.github.chatcarbo.carbogo.MainActivity" > /dev/null
+  debut=$(date +%s)
+  for _ in $(seq 200); do grep -q '"cells"' <<< "$(etat)" && break; sleep 3; done
+  grep -q '"cells"' <<< "$(etat)" || { echo "::error title=Carte absente::rien n'a été installé en 10 minutes"; exit 1; }
+  etat | jq -r --arg t "$(($(date +%s) - debut))" '"::notice title=Carte installée::\(.cells | length) morceaux en \($t) s, \([.cells[][4]] | add / 1000000 | floor) Mo de tuiles, version \(.version)"'
+  "$adb" shell "run-as $pkg du -sk files/carte-auto" || true
+  # La carte remplace celle en ligne sans quitter l'app.
+  sleep 10
+  photo telechargee
+  journal telechargee
+}
+
+sleep 20 # le temps que le Wi-Fi de l'émulateur réponde
+ouvrir en-ligne 2.3522 48.8566
+[ -z "$(etat)" ] || { echo "::error title=Option ignorée::carte téléchargée sans être demandée"; exit 1; }
+telecharger
+ouvrir juste-apres 2.3522 48.8566
+"$adb" shell cmd connectivity airplane-mode enable
 ouvrir paris 2.3522 48.8566
-"$adb" shell "run-as $pkg du -sk files" || true
 ouvrir epernon 1.6760 48.6100
 ouvrir creil 2.4690 49.2640
 ouvrir paris-trajet 2.3535 48.8590

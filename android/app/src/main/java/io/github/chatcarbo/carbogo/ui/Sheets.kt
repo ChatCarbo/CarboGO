@@ -1357,15 +1357,6 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    if (s.mapEmbedded) {
-        Hint(
-            "La carte de l'Île-de-France est livrée avec l'app : elle s'affiche sans réseau et rien n'est téléchargé. " +
-                "Elle couvre aussi les gares desservies au-delà (Épernon, Creil, Château-Thierry…), avec une marge d'environ 5 km, " +
-                "et se met à jour avec les nouvelles versions de l'app.",
-        )
-        s.offlineVersion?.let { MapDate(it) }
-        return
-    }
     SwitchRow("Télécharger la carte de l'Île-de-France (environ 105 Mo à télécharger, 135 Mo sur le téléphone)", s.offlineMap, vm::setOfflineMap)
     Hint(
         "La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. " +
@@ -1379,13 +1370,10 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     if (s.offlineMap && !s.offlineBusy) {
         OutlinedButton(onClick = { vm.checkOfflineMap(force = true) }) { Text("Vérifier maintenant", color = Navy) }
     }
-    s.offlineVersion?.let { MapDate(it) }
-    s.offlineNote?.let { Hint(it) }
-}
-
-@Composable
-private fun MapDate(version: String) {
-    if (version.length == 8) Hint("Carte du ${version.substring(6, 8)}/${version.substring(4, 6)}/${version.substring(0, 4)}")
+    listOfNotNull(
+        s.offlineVersion?.takeIf { it.length == 8 }?.let { v -> "Carte du ${v.substring(6, 8)}/${v.substring(4, 6)}/${v.substring(0, 4)}" },
+        s.offlineNote,
+    ).forEach { Hint(it) }
 }
 
 /** Réglages : guidage écran éteint (optimisation de batterie). */

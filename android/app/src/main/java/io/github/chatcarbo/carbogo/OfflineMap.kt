@@ -50,16 +50,11 @@ private data class Held(val sha256: String, val bytes: Long, val seen: Long)
  * une fois, à l'arrivée, et ses tuiles sont gardées en gzip. L'affichage n'attend rien.
  *
  * La base affichée n'est jamais modifiée : une copie complétée la remplace.
- *
- * Quand l'app contient déjà sa carte ([embedded]), MapLibre la lit dans l'APK : rien n'est
- * téléchargé ni copié, et une carte téléchargée par une version précédente est supprimée.
  */
 class OfflineMap(
     private val context: Context,
     private val dataUrl: String = BuildConfig.DATA_URL,
     zone: MapBox = MapBox.IDF,
-    /** Carte livrée dans l'app (assets, .github/scripts/carte-embarquee.py). */
-    val embedded: Boolean = context.assets.list(EMBEDDED).orEmpty().contains("carte.pmtiles"),
 ) {
     sealed interface Outcome {
         data object UpToDate : Outcome
@@ -119,7 +114,7 @@ class OfflineMap(
     private fun whole(s: State): Boolean = readIndex()?.let { index -> wanted.all { it in s.cells || it !in index } } ?: false
 
     /** Style MapLibre de la carte installée, chemins locaux compris ; null sans carte. */
-    fun style(): String? = if (embedded) embeddedStyle(asset("style.json")) else try {
+    fun style(): String? = try {
         val s = state()?.takeIf(::whole)
         if (s != null) {
             val assets = File(dir, s.assets)
@@ -134,11 +129,9 @@ class OfflineMap(
         null
     }
 
-    private fun asset(name: String): String = context.assets.open("$EMBEDDED/$name").use { it.readBytes().toString(Charsets.UTF_8) }
-
     /** Version (AAAAMMJJ) de la carte affichée. */
     fun version(): String? = try {
-        if (embedded) asset("version.txt").trim() else state()?.takeIf(::whole)?.version ?: JSONObject(File(legacy, "carte.json").readText()).getString("version")
+        state()?.takeIf(::whole)?.version ?: JSONObject(File(legacy, "carte.json").readText()).getString("version")
     } catch (e: Exception) {
         null
     }
@@ -152,7 +145,6 @@ class OfflineMap(
      * [progress] : de 0 à 100.
      */
     fun update(allowMetered: Boolean, keep: () -> Boolean = { true }, progress: (Int) -> Unit = {}): Outcome = synchronized(lock) {
-        if (embedded) return Outcome.UpToDate
         if (dataUrl.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
         try {
             val manifest = MapManifest.parse(fetch("carte-auto.json").toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
@@ -455,20 +447,6 @@ class OfflineMap(
         const val FORMAT = 2
 
         private const val INDEX = "index.bin"
-        private const val EMBEDDED = "carte"
         private const val DIGITS = "0123456789abcdef"
-
-        /** Style de la carte livrée dans l'app, tuiles lues dans l'APK : seule l'adresse de la source change. */
-        fun embeddedStyle(template: String): String {
-            val style = JSONObject(template.replace("{CARTE}", "asset://$EMBEDDED"))
-            val sources = style.getJSONObject("sources")
-            sources.keys().forEach { key ->
-                sources.getJSONObject(key).takeIf { it.has("tiles") }?.apply {
-                    remove("tiles")
-                    put("url", "pmtiles://asset://$EMBEDDED/carte.pmtiles")
-                }
-            }
-            return style.toString()
-        }
     }
 }

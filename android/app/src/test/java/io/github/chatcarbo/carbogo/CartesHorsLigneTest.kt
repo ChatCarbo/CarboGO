@@ -52,7 +52,7 @@ class CartesHorsLigneTest {
     }
     /** Une zone réduite à deux carrés de rues, à Paris. */
     private val zone = MapBox(48.85, 2.33, 48.86, 2.40)
-    private val carte = OfflineMap(app, "http://127.0.0.1:${server.address.port}", zone, embedded = false)
+    private val carte = OfflineMap(app, "http://127.0.0.1:${server.address.port}", zone)
     private val dossier = File(app.filesDir, "carte-auto")
 
     private val area = MapCell.inside(zone, MapCell.AREA).single()
@@ -124,24 +124,6 @@ class CartesHorsLigneTest {
         fun rues(lat: Double, lon: Double) = MapCell.inside(MapBox(lat, lon, lat, lon), MapCell.STREETS).single()
         assertTrue(rues(48.8566, 2.3522) in cells && rues(48.61, 1.676) in cells && rues(49.264, 2.469) in cells)
         assertFalse(rues(49.2575, 4.0335) in cells)
-    }
-
-    /** Carte livrée dans l'app : lue dans l'APK, à la place des tuiles téléchargées. */
-    @Test
-    fun carte_livree_dans_l_app() {
-        val style = JSONObject(
-            OfflineMap.embeddedStyle(
-                """{"sprite":"{CARTE}/sprites/ofm","glyphs":"{CARTE}/fonts/{fontstack}/{range}.pbf",
-                "sources":{"osm":{"type":"vector","tiles":["{TUILES}"],"encoding":"mlt","maxzoom":13}},"layers":[]}""",
-            ),
-        )
-        val source = style.getJSONObject("sources").getJSONObject("osm")
-        assertEquals("pmtiles://asset://carte/carte.pmtiles", source.getString("url"))
-        assertFalse(source.has("tiles"))
-        assertEquals("mlt", source.getString("encoding"))
-        assertEquals("asset://carte/sprites/ofm", style.getString("sprite"))
-        // Rien n'est demandé au réseau.
-        assertEquals(OfflineMap.Outcome.UpToDate, OfflineMap(app, "http://127.0.0.1:9", zone, embedded = true).update(allowMetered = true))
     }
 
     @Test
