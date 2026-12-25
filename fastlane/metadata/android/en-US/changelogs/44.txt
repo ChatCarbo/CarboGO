@@ -1,6 +1,7 @@
-* Optional offline map: 105 MB to download instead of 276, and the app opens much faster with it.
+* Faster start.
+* Optional offline map: 105 MB to download instead of 276.
 * Lighter, flat map, like a road map.
-* Walking guidance continues up to the arrival.
+* Walking guidance continues up to the arrival, with no detour via a station.
 * The town is shown before stop names.
 * Much faster "Arrive by" searches.
 * The app now also opens on phones without Vulkan.
