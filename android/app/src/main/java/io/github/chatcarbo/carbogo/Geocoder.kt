@@ -6,7 +6,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Adresse trouvée par le service de géocodage. */
-data class Address(val label: String, val context: String, val lat: Double, val lon: Double)
+data class Address(val label: String, val context: String, val lat: Double, val lon: Double, val city: String = "")
 
 /**
  * Recherche d'adresses avec le service de géocodage de la Géoplateforme
@@ -38,6 +38,7 @@ object Geocoder {
                         context = listOf(p.optString("postcode"), p.optString("city")).filter { it.isNotBlank() }.joinToString(" "),
                         lat = coords.getDouble(1),
                         lon = coords.getDouble(0),
+                        city = p.optString("city"),
                     )
                 }
             }

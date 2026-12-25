@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -251,7 +252,10 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Hint(text: String, modifier: Modifier = Modifier) {
+fun Hint(text: String, modifier: Modifier = Modifier) = Hint(AnnotatedString(text), modifier)
+
+@Composable
+fun Hint(text: AnnotatedString, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
