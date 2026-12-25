@@ -20,6 +20,11 @@ fun minuteOfDay(): Int = LocalTime.now(LOCAL_ZONE).let { it.hour * 60 + it.minut
 internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
     val prefs = Prefs(app).also { it.migrateDefaults() }
     val ledger = Co2Ledger(app)
+
+    init {
+        CarboData.watchCrashes(app)
+    }
+
     val state = MutableStateFlow(
         PlannerState(
             avoidModes = prefs.avoidModes,
@@ -30,6 +35,7 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
             sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
             cowUnit = prefs.cowUnit,
             achievementNotif = prefs.achievementNotif,
+            opensFast = CarboData.opensFast(app),
         ),
     )
 

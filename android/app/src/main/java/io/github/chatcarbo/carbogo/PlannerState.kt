@@ -91,6 +91,8 @@ data class NextTrip(val dayOffset: Int, val depart: Int, val arriveDayOffset: In
 
 data class PlannerState(
     val loading: Boolean = true,
+    /** Horaires déjà vérifiés : l'accueil et la recherche s'affichent sans attendre leur ouverture. */
+    val opensFast: Boolean = false,
     val error: String? = null,
     val noData: Boolean = false,
     val dataVersion: String? = null,

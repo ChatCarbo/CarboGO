@@ -8,6 +8,7 @@ import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.VELIB_SELECTED
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.WALK_SELECTED
 import io.github.chatcarbo.carbogo.core.CarboException
 import io.github.chatcarbo.carbogo.core.CarboGo
+import io.github.chatcarbo.carbogo.core.InternalException
 import io.github.chatcarbo.carbogo.core.Co2FactorsInfo
 import io.github.chatcarbo.carbogo.core.LatLon
 import io.github.chatcarbo.carbogo.core.LegInfo
@@ -67,6 +68,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             if (field == Field.FROM) it.copy(fromText = text, from = null, fromStations = emptySet(), editing = field)
             else it.copy(toText = text, to = null, toStations = emptySet(), editing = field)
         }
+        afterOpen = null
         val c = core ?: return
         suggest(c, text)
     }
@@ -84,7 +86,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         searchJob?.cancel()
         searchJob = scope.launch {
             val hits = withContext(Dispatchers.IO) {
-                try { c.search(text, 8u) } catch (e: CarboException) { emptyList() }
+                findStations(c, text, 8u)
             }
             // Un arrêt déjà proposé par le réseau installé (une gare, le plus souvent) n'est pas répété.
             val others = if (text.trim().length < 3) emptyList() else withContext(Dispatchers.Default) {
@@ -154,6 +156,32 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             )
         }
     }
+
+    /** Gares dont le nom correspond ; aucune si la base est illisible, ce qui est alors vérifié. */
+    fun findStations(c: CarboGo, text: String, limit: UInt): List<StationInfo> = try {
+        c.search(text, limit)
+    } catch (e: Exception) {
+        data.checkIntact()
+        emptyList()
+    }
+
+    /** Geste fait avant l'ouverture des horaires : refait dès qu'ils sont là, sauf si l'on tape autre chose. */
+    private var afterOpen: (() -> Unit)? = null
+
+    fun whenOpen(action: () -> Unit) {
+        if (core != null) action() else afterOpen = action
+    }
+
+    /** Horaires ouverts : reprend le geste ou la frappe qui les attendait. */
+    fun onOpened() {
+        val action = afterOpen
+        afterOpen = null
+        if (action != null) return action()
+        refreshSuggestions()
+    }
+
+    /** Lieu favori touché à l'accueil. */
+    fun goTo(p: FavPlace) = whenOpen { station(p.station)?.let(::goTo) }
 
     /** Aller vers une gare depuis la position actuelle (ou le départ déjà choisi). */
     fun goTo(s: StationInfo) {
@@ -293,7 +321,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     fun plan() {
         val s = state.value
-        val c = core ?: return
+        val c = core ?: return whenOpen(::plan)
         val from = s.from?.let { place(it, s.fromStations) }
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
@@ -329,20 +357,25 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 if (plans.isEmpty()) {
                     val next = nextTrip(c, from, to, s)
                     state.update { it.copy(nextTrip = next, searchingNext = false) }
+                    if (next == null) data.checkIntact()
                 }
                 plans = addFree(c, from, to, minutes, s, plans)
                 live.touch()
                 addSober(c, from, to, minutes, s, plans)
                 live.addDetours(c, from, to, minutes, s, plans)
                 live.refreshLive()
-            } catch (e: CarboException) {
-                val msg = e.message.orEmpty()
-                val text = if ("horaires couvrent" in msg) {
+            } catch (e: Exception) {
+                // InternalException : le cœur s'est arrêté net, sur des horaires abîmés par exemple.
+                if (e !is CarboException && e !is InternalException) throw e
+                val msg = if (e is CarboException) e.message.orEmpty() else "La recherche a échoué."
+                val expired = "horaires couvrent" in msg
+                val text = if (expired) {
                     "Horaires expirés pour cette date : les données couvrent 14 jours. Mettez à jour les données ou choisissez une date plus proche."
                 } else {
                     msg
                 }
                 state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, searchingNext = false, error = text) }
+                if (!expired) data.checkIntact()
             }
         }
     }
