@@ -136,6 +136,11 @@ fn cell(lat: f64, lon: f64) -> (i32, i32) {
 
 impl Network {
     pub fn open(path: &Path) -> Result<Network> {
+        Self::open_with(path, true)
+    }
+
+    /// `full` : contrôle aussi toutes les courses GTFS (voir `Engine::open_verified`).
+    pub(crate) fn open_with(path: &Path, full: bool) -> Result<Network> {
         let db = Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -318,9 +323,9 @@ impl Network {
                 quays.insert((s, l), (lat, lon));
             }
         }
-        // Courses GTFS d'origine (C16) : lues à la demande, contrôlées ici.
+        // Courses GTFS d'origine (C16) : lues à la demande, contrôlées à la première ouverture.
         let trip_ids = has_table(&db, "trip_ids")?;
-        if trip_ids {
+        if trip_ids && full {
             let bad: i64 = db.query_row(
                 "SELECT COUNT(*) FROM trip_ids WHERE typeof(trip) != 'integer' OR trip < 0 \
                  OR typeof(days) != 'integer' OR days <= 0 OR days > 4294967295 \

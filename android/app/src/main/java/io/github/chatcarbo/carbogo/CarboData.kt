@@ -129,13 +129,13 @@ object CarboData {
         if (current != null && best.raw == current.raw) {
             if (staged != null && !staged.newerThan(current)) stagingDir(context).deleteRecursively()
             try {
-                return CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+                return openIn(d)
             } catch (e: Exception) {
                 // Paquet installé illisible ou fichiers de générations différentes (C05) :
                 // on revient à celui de l'APK.
                 if (bundled == null) throw e
                 installBundled(context)
-                return CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+                return openIn(d)
             }
         }
 
@@ -144,24 +144,42 @@ object CarboData {
             current == null -> null
             previous != null -> PrefKeys.of(previous, Prefs(context))
             else -> try {
-                CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path).use { PrefKeys.of(it, Prefs(context)) }
+                openIn(d).use { PrefKeys.of(it, Prefs(context)) }
             } catch (e: Exception) {
                 null
             }
         }
         val core = try {
             if (best === staged) installStaged(context, staged) else installBundled(context)
-            CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+            openIn(d)
         } catch (e: Exception) {
             // Paquet téléchargé illisible : on l'oublie et on revient à celui de l'APK.
             if (best !== staged || bundled == null) throw e
             stagingDir(context).deleteRecursively()
             installBundled(context)
-            CarboGo.open(File(d, "network.sqlite").path, File(d, "timetable.bin").path)
+            openIn(d)
         }
         keys?.applyTo(core, Prefs(context))
         if (staged != null && best !== staged) stagingDir(context).deleteRecursively()
         return core
+    }
+
+    /**
+     * Ouvre le réseau de [d]. Tout son contenu est vérifié à la première ouverture, puis quand
+     * les fichiers ou la version de l'app changent. Sinon il est rouvert sans tout relire :
+     * cette vérification prenait l'essentiel du temps d'ouverture.
+     */
+    private fun openIn(d: File): CarboGo {
+        val mark = File(d, "verifie")
+        val files = listOf(File(d, "network.sqlite"), File(d, "timetable.bin"))
+        val now = "${BuildConfig.VERSION_CODE} " + files.joinToString(" ") { "${it.length()}/${it.lastModified()}" }
+        val (network, timetable) = files.map { it.path }
+        if (runCatching { mark.readText() }.getOrNull() == now) {
+            runCatching { CarboGo.openVerified(network, timetable) }.onSuccess { return it }
+        }
+        mark.delete()
+        // Sans la marque (plus de place ?), le prochain lancement vérifie de nouveau.
+        return CarboGo.open(network, timetable).also { runCatching { mark.writeText(now) } }
     }
 
     private fun installStaged(context: Context, m: DataManifest) {
