@@ -30,7 +30,7 @@ if ! gh release view "$tag" > /dev/null 2>&1; then
 Données : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles, style Liberty d'OpenFreeMap."
 fi
 old=$(mktemp)
-gh release download "$tag" -p "$manifest" -O "$old" 2> /dev/null || echo '{}' > "$old"
+gh release download "$tag" -p "$manifest" -O "$old" --clobber 2> /dev/null || echo '{}' > "$old"
 prev=$(jq -r '(.name, .index.name, .assets.name, (.suite[]? | .name, .index.name)) | strings' "$old")
 before=$(jq -r '.size // 0' "$old")
 now=$(jq -r .size "$out/$manifest")
