@@ -78,6 +78,8 @@ absents de la carte affichée, sont retirés.</sub>
 | Affluence | estimée | trains et RER | non annoncé | non annoncé | estimée |
 | Placement dans la rame | ✅ | non annoncé | ✅ | ✅ | non annoncé |
 | CO₂ économisé | ✅ | non annoncé | non annoncé | en arbres | non annoncé |
+| Mémoire vive utilisée\*\* | 210 Mo | 360 Mo | 320 Mo | 360 Mo | non mesuré |
+| Taille installée\*\* | 57 Mo | 96 Mo | 100 Mo | 104 Mo | non mesuré |
 | Billets et Navigo | ❌ | ✅ | ✅ | non annoncé | via Google Wallet |
 | Publicité | aucune | non annoncée | oui | oui, sauf abonnement | oui |
 | Données collectées par l'éditeur | aucune* | oui | oui | oui | oui |
@@ -86,7 +88,11 @@ absents de la carte affichée, sont retirés.</sub>
 
 <sub>D'après les pages des éditeurs et la presse, consultées en décembre 2026. « Non annoncé » : pas
 trouvé dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
-parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).</sub>
+parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).
+\*\* Mesuré le 25/12/2026 sur un Zenfone Max Pro M1 (Android 10), avec un APK d'essai de la 1.0.3 pour
+CarboGO. Mémoire : `adb shell dumpsys meminfo` (total PSS) sur un trajet Nation – La Défense, une seule
+mesure par app concurrente. Taille : app installée, données effacées ; la carte hors ligne de
+CarboGO, en option, ajoute 105 Mo à télécharger.</sub>
 
 ## Avancement
 
