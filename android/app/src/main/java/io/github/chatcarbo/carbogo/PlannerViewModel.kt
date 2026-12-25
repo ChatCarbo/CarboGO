@@ -360,6 +360,21 @@ fun withStreetPaths(plan: PlanInfo, paths: Map<String, List<GeoPoint>>): PlanInf
 
 val PARIS: ZoneId = ZoneId.of("Europe/Paris")
 
+/** Ce que l'accueil tire du moteur et du compteur de CO₂, lu hors du fil principal pour ne pas retarder l'affichage. */
+private class Loaded(c: CarboGo, val manifest: DataManifest?, ledger: Co2Ledger) {
+    val lines = c.lines().associateBy { it.idx }
+    val version = c.dataVersion()
+    val factors = c.co2Factors()
+    val navigoKnown = c.navigoKnown()
+    val crowdPeriod = c.crowdPeriod()
+
+    // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
+    val co2 = LocalDate.now(PARIS).let { today ->
+        ledger.unlockNew(today)
+        ledger.stats(today)
+    }
+}
+
 class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app).also { it.migrateDefaults() }
     private val ledger = Co2Ledger(app)
@@ -399,6 +414,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         watchNetwork()
         viewModelScope.launch {
+            // Tout de suite et à part : sinon les horaires attendraient la première image.
+            val opening = launch { load(null) }
             val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
             _state.update {
                 it.copy(
@@ -407,7 +424,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     offlineVersion = if (style != null) offlineMap.version() else null,
                 )
             }
-            load(null)
+            opening.join()
             checkData(force = false)
             checkOfflineMap(force = false)
         }
@@ -436,23 +453,18 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(loading = false, noData = true) }
                 return
             }
-            val app = getApplication<Application>()
-            val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-            val manifest = withContext(Dispatchers.IO) { CarboData.installed(app) }
-            val factors = c.co2Factors()
-            co2Factors = factors
-            // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
-            ledger.unlockNew(LocalDate.now(PARIS))
+            val d = withContext(Dispatchers.IO) { Loaded(c, CarboData.installed(getApplication()), ledger) }
+            co2Factors = d.factors
             _state.update {
                 it.copy(
                     loading = false,
                     noData = false,
-                    lines = lines,
-                    dataVersion = version,
-                    navigoKnown = c.navigoKnown(),
-                    crowdPeriod = c.crowdPeriod(),
-                    dataStart = manifest?.serviceStart,
-                    dataLast = manifest?.lastDay,
+                    lines = d.lines,
+                    dataVersion = d.version,
+                    navigoKnown = d.navigoKnown,
+                    crowdPeriod = d.crowdPeriod,
+                    dataStart = d.manifest?.serviceStart,
+                    dataLast = d.manifest?.lastDay,
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     dataPending = false,
@@ -461,8 +473,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     avoidStations = prefs.avoidStations,
                     places = prefs.places,
                     trips = prefs.trips,
-                    co2 = ledger.stats(LocalDate.now(PARIS)),
-                    fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
+                    co2 = d.co2,
+                    fartLitre = d.factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
                 )
             }
             _state.value.location?.let { refreshNearby(it) }
