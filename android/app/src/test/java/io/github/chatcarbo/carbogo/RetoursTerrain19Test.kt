@@ -6,7 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Retours terrain du 19/12 : guidage hors trajet, bilan du soir, champs départ/arrivée, Écolo sans position. */
+/** Retours terrain du 19/12 : guidage hors trajet, champs départ/arrivée, Écolo sans position. */
 class RetoursTerrain19Test {
     // Rue tout droit vers l'est sur 300 m, avec un virage à droite à 210 m.
     private val lat = 48.93
@@ -91,11 +91,6 @@ class RetoursTerrain19Test {
         assertEquals(-90, WalkNavigator.relative(90.0, 0.0))
         assertEquals(170, WalkNavigator.relative(350.0, 160.0))
         assertEquals(-170, WalkNavigator.relative(10.0, 200.0))
-    }
-
-    @Test
-    fun bilanDuSoirDecocheParDefaut() {
-        assertFalse(PlannerState().evening)
     }
 
     @Test

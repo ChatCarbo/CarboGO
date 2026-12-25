@@ -295,8 +295,6 @@ data class PlannerState(
     /** Panneau des résultats agrandi (carte masquée), retour INS-09 du 18/12. */
     val resultsExpanded: Boolean = false,
     val achievementNotif: Boolean = false,
-    val evening: Boolean = false,
-    val eveningHour: Int = 21,
     val today: DayTotals? = null,
     val achievements: List<AchievementState> = emptyList(),
     /** Chemins piétons dans les rues (IGN), par marche : clé = [walkKey] du tracé d'origine. */
@@ -384,8 +382,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             trips = prefs.trips,
             sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
             cowUnit = prefs.cowUnit,
-            evening = prefs.evening,
-            eveningHour = prefs.eveningHour,
             achievementNotif = prefs.achievementNotif,
         ),
     )
@@ -1890,7 +1886,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés, le bilan du soir est programmé. */
+    /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés. */
     private fun arrived(plan: PlanInfo) {
         val s = _state.value
         val app = getApplication<Application>()
@@ -1917,8 +1913,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         stopFollowing()
         // Les chemins de ce trajet ne servent plus (ils restent dans le cache local).
         _state.update { it.copy(streetPaths = emptyMap(), streetSteps = emptyMap()) }
-        if (prefs.achievementNotif) unlocked.forEach { Notifier.achievement(app, it) }
-        Notifier.scheduleEvening(app)
+        if (prefs.cowUnit && prefs.achievementNotif) unlocked.forEach { Notifier.achievement(app, it) }
         _state.update {
             it.copy(
                 arrivedSavedG = saved,
@@ -2228,7 +2223,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
     }
 
-    /** Écran « Compteur de prout » : bilan du jour. */
+    /** Écran « Compteur de prout » : bilan du jour, avec l'unité ludique seulement. */
     fun openPets() {
         val today = LocalDate.now(PARIS)
         _state.update { it.copy(screen = Screen.PETS, today = ledger.day(today), achievements = ledger.achievements(today)) }
@@ -2240,11 +2235,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(screen = Screen.ACHIEVEMENTS, achievements = ledger.achievements(today)) }
     }
 
-    /** Ouverture depuis une notification (bilan du soir ou succès). */
+    /** Ouverture depuis une notification de succès ; sans l'unité ludique, « Mon CO₂ » seulement. */
     fun openFromNotification(target: String?) {
-        when (target) {
-            Notifier.OPEN_PETS -> openPets()
-            Notifier.OPEN_ACHIEVEMENTS -> openAchievements()
+        if (target == Notifier.OPEN_ACHIEVEMENTS) {
+            if (prefs.cowUnit) openAchievements() else openCo2()
         }
     }
 
@@ -2301,8 +2295,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     avoidStations = prefs.avoidStations,
                     sort = sortModeOf(prefs.sort) ?: it.sort,
                     cowUnit = prefs.cowUnit,
-                    evening = prefs.evening,
-                    eveningHour = prefs.eveningHour,
                     achievementNotif = prefs.achievementNotif,
                     dataMobile = prefs.dataMobile,
                     co2 = ledger.stats(today),
@@ -2310,7 +2302,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     achievements = ledger.achievements(today),
                 )
             }
-            Notifier.scheduleEvening(getApplication())
         }
     }
 
@@ -2338,18 +2329,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Panneau des résultats : true agrandi, false réduit, null bascule. */
     fun setResultsExpanded(expanded: Boolean?) = _state.update { it.copy(resultsExpanded = expanded ?: !it.resultsExpanded) }
-
-    fun setEvening(on: Boolean) {
-        prefs.evening = on
-        _state.update { it.copy(evening = on) }
-        Notifier.scheduleEvening(getApplication())
-    }
-
-    fun setEveningHour(hour: Int) {
-        prefs.eveningHour = hour
-        _state.update { it.copy(eveningHour = hour) }
-        if (ledger.day(LocalDate.now(PARIS)).trips.isNotEmpty()) Notifier.scheduleEvening(getApplication())
-    }
 
     override fun onCleared() {
         networkCallback?.let { getApplication<Application>().getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }

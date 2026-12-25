@@ -70,9 +70,7 @@ object Backup {
         val settings = JSONObject()
             .put("cow_unit", prefs.cowUnit)
             .put("eco_slack", prefs.ecoSlack)
-            .put("evening", prefs.evening)
             .put("achievement_notif", prefs.achievementNotif)
-            .put("evening_hour", prefs.eveningHour)
             .put("data_mobile", prefs.dataMobile)
         prefs.sort?.let { settings.put("sort", it) }
         return JSONObject()
@@ -165,9 +163,7 @@ object Backup {
         root.optJSONObject("settings")?.let { s ->
             if (s.has("cow_unit")) prefs.cowUnit = s.optBoolean("cow_unit")
             s.optInt("eco_slack", 0).takeIf { it in listOf(20, 25, 30) }?.let { prefs.ecoSlack = it }
-            if (s.has("evening")) prefs.evening = s.optBoolean("evening")
             if (s.has("achievement_notif")) prefs.achievementNotif = s.optBoolean("achievement_notif")
-            s.optInt("evening_hour", 0).takeIf { it in 19..22 }?.let { prefs.eveningHour = it }
             if (s.has("data_mobile")) prefs.dataMobile = s.optBoolean("data_mobile")
             s.optString("sort").takeIf { it.isNotEmpty() }?.let { prefs.sort = it }
         }
