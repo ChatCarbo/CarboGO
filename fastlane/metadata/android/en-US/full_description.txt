@@ -9,7 +9,7 @@ CarboGO plans trips across the whole Paris region (Île-de-France), directly on 
 * Estimated crowding and advice on where to board the train.
 * Optional offline map.
 
-On first launch the app offers to download the timetables (about 12 MB). Trip planning then works offline, and timetables are updated every week.
+Trip planning works offline: timetables are kept on the phone and updated every week.
 
 The online map, address search, walking routes, Vélib and real time need an Internet connection.
 

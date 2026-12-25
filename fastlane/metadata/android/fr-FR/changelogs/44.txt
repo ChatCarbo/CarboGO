@@ -1,6 +1,7 @@
-* Carte hors ligne en option : 105 Mo à télécharger au lieu de 276, et une app qui s'ouvre bien plus vite.
+* Ouverture plus rapide.
+* Carte hors ligne en option : 105 Mo à télécharger au lieu de 276.
 * Carte à plat, comme une carte routière.
-* Guidage à pied jusqu'à l'arrivée.
+* Guidage à pied jusqu'à l'arrivée, sans détour par une gare.
 * La ville apparaît devant le nom des arrêts.
 * « Arriver à » plus rapide.
 * L'app s'ouvre aussi sur les téléphones sans Vulkan.
