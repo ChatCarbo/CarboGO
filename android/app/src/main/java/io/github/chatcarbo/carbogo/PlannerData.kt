@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import io.github.chatcarbo.carbogo.core.CarboGo
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
@@ -9,6 +10,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Ce que l'accueil tire du moteur et du compteur de CO₂, lu hors du fil principal pour ne pas retarder l'affichage. */
+private class Loaded(c: CarboGo, val manifest: DataManifest?, ledger: Co2Ledger) {
+    val lines = c.lines().associateBy { it.idx }
+    val version = c.dataVersion()
+    val factors = c.co2Factors()
+    val navigoKnown = c.navigoKnown()
+    val crowdPeriod = c.crowdPeriod()
+
+    // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
+    val co2 = LocalDate.now(LOCAL_ZONE).let { today ->
+        ledger.unlockNew(today)
+        ledger.stats(today)
+    }
+}
 
 /** Horaires de la semaine : chargement, téléchargement, installation. */
 internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
@@ -33,21 +49,18 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 state.update { it.copy(loading = false, noData = true) }
                 return
             }
-            val (lines, version) = withContext(Dispatchers.IO) { c.lines().associateBy { it.idx } to c.dataVersion() }
-            val manifest = withContext(Dispatchers.IO) { CarboData.installed(app) }
-            val factors = c.co2Factors()
-            search.co2Factors = factors
-            // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
-            ledger.unlockNew(LocalDate.now(LOCAL_ZONE))
+            val d = withContext(Dispatchers.IO) { Loaded(c, CarboData.installed(app), ledger) }
+            val manifest = d.manifest
+            search.co2Factors = d.factors
             state.update {
                 it.copy(
                     loading = false,
                     noData = false,
-                    lines = lines,
-                    dataVersion = version,
+                    lines = d.lines,
+                    dataVersion = d.version,
                     // Sans l'Île-de-France, le forfait Navigo ne concerne aucun trajet.
-                    navigoKnown = c.navigoKnown() && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
-                    crowdPeriod = c.crowdPeriod(),
+                    navigoKnown = d.navigoKnown && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
+                    crowdPeriod = d.crowdPeriod,
                     dataStart = manifest?.calendar?.firstDay,
                     dataLast = manifest?.calendar?.lastDay,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),
@@ -60,13 +73,16 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     avoidStations = prefs.avoidStations,
                     places = prefs.places,
                     trips = prefs.trips,
-                    co2 = ledger.stats(LocalDate.now(LOCAL_ZONE)),
-                    fartLitre = factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
+                    co2 = d.co2,
+                    fartLitre = d.factors.fartLitre.takeIf { h -> h > 0 } ?: FART_LITRE_G,
                 )
             }
             state.value.location?.let { position.refreshNearby(it) }
+            if (previous == null) search.onOpened()
             live.onDataLoaded()
             regions.onDataLoaded(manifest?.packs.orEmpty())
+            // Les arrêts des régions pas encore installées se cherchent seulement maintenant.
+            if (previous == null) search.refreshSuggestions()
         } catch (e: Exception) {
             state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
         }
@@ -122,6 +138,32 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: "aucun paquet pour cette version"
                 state.update { it.copy(dataBusy = false, dataNote = "Téléchargement impossible : $why") }
             }
+        }
+    }
+
+    /** Fichiers relus depuis le lancement : une autre recherche sans résultat n'y changerait rien. */
+    private var reread = false
+
+    /**
+     * Une recherche échoue ou ne trouve rien : les horaires sont peut-être abîmés sur le téléphone.
+     * Ils sont relus en entier, une fois par lancement, et reconstruits au besoin ; la recherche
+     * affichée est alors relancée.
+     */
+    fun checkIntact() {
+        scope.launch {
+            if (reread) return@launch
+            reread = true
+            if (!withContext(Dispatchers.IO) { CarboData.forgetIfDamaged(app) }) return@launch
+            state.update { it.copy(error = "Horaires abîmés sur le téléphone : reconstruction en cours…") }
+            try {
+                installNow()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // L'ancien moteur ne répond plus : on repart de zéro.
+                load(null)
+            }
+            // Sans effet si la recherche relancée a déjà le sien.
+            state.update { if (it.error?.startsWith("Horaires abîmés") == true) it.copy(error = null) else it }
         }
     }
 
