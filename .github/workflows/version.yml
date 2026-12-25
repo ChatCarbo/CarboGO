@@ -17,7 +17,11 @@
 #                  l'app installée avec la sienne
 #
 # Sur une pull request qui touche à la construction : construire et essayer seulement.
-# La clé n'est lue que par « signer », qui ne lance ni Gradle, ni Cargo, ni action tierce.
+# Lancée sur `v2` au lieu de `main` : la préversion publique (jobs « beta » et « signer-beta »),
+# une app à part, avec sa propre clé (environnement « preversion »), dans un BROUILLON de
+# préversion. La V1, ses horaires et Google Play n'en dépendent pas (docs/DEVELOPPEMENT.md).
+#
+# Les clés ne sont lues que par « signer » et « signer-beta », qui ne lancent ni Gradle, ni Cargo, ni action tierce.
 name: Version signée
 on:
   workflow_dispatch:
@@ -41,6 +45,7 @@ permissions:
 
 jobs:
   construire:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: 30.0.16248370
@@ -279,3 +284,124 @@ jobs:
           gh release create "v$VERSION" signes/*.apk signes/SHA256SUMS.txt --draft \
             --target "$GITHUB_SHA" --title "CarboGO $VERSION" --notes-file notes.md
           echo "APK signés : dans le brouillon de release, à essayer puis à publier (crée le tag v$VERSION). AAB signé : fichier « aab-google-play » de cette exécution, à envoyer dans la Play Console." >> "$GITHUB_STEP_SUMMARY"
+
+  # ---- Préversion publique de la V2 ----
+  beta:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/v2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: 30.0.16248370
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      fin: ${{ steps.paquets.outputs.fin }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Numéro de préversion
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(sed -n 's/^ *val beta = \([0-9]*\)$/\1/p' android/app/build.gradle.kts)
+          [ -n "$n" ] || { echo "::error::numéro de préversion illisible"; exit 1; }
+          version="2.0.0-beta.$n"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" > /dev/null 2>&1; then
+            echo "::error title=Préversion déjà publiée::v$version existe : augmenter « beta » dans android/app/build.gradle.kts."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - run: cargo install cargo-ndk --locked
+      - name: NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: Derniers horaires TCL reçus, si le Grand Lyon ne répond pas
+        uses: actions/cache@v4
+        with:
+          path: crates/carbogo-builder/tcl/gtfs.zip
+          key: tcl-${{ github.run_id }}-${{ github.job }}
+          restore-keys: tcl-
+      - name: Paquets de toute la France, 28 jours
+        id: paquets
+        env:
+          GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}
+          GRANDLYON_PASSWORD: ${{ secrets.GRANDLYON_PASSWORD }}
+        run: |
+          mkdir -p crates/carbogo-builder/tcl
+          bash .github/scripts/telecharger-tcl.sh crates/carbogo-builder/tcl/gtfs.zip ||
+            echo "::warning::Horaires TCL non téléchargés"
+          bash .github/scripts/telecharger-validations.sh validations
+          opt=""
+          ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
+          # « donnees-v3 » n'est pas publiée : l'app garde ces horaires jusqu'au bout.
+          cargo run --release -p carbogo-builder -- packs --out out --days 28 $opt
+          while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
+          echo "fin=$(TZ=Europe/Paris date -d '+27 days' +%d/%m/%Y)" >> "$GITHUB_OUTPUT"
+      - name: APK non signés
+        env:
+          # Relais de production : le temps réel de la V1 et de la préversion ont le même quota.
+          CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cd android
+          ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts \
+            -Pcarbogo.essai=beta -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 assembleRelease
+      - name: Signer avec une clé jetable, pour l'émulateur
+        env:
+          CLE_JETABLE: 1
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir emulateur-apk
+          cp android/app/build/outputs/apk/release/*x86_64*-unsigned.apk emulateur-apk/
+          bash .github/scripts/signer-apk.sh emulateur-apk essai "$VERSION-essai"
+      - name: Ouvrir l'app sur un émulateur
+        timeout-minutes: 20
+        env:
+          PAQUET: io.github.chatcarbo.carbogo.beta
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash .github/scripts/essayer-apk.sh "essai/CarboGO-$VERSION-essai-x86_64.apk" emulateur
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-emulateur-beta
+          path: emulateur
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beta-non-signes
+          path: |
+            android/app/build/outputs/apk/release/*arm64-v8a*-unsigned.apk
+            android/app/build/outputs/apk/release/*armeabi-v7a*-unsigned.apk
+          if-no-files-found: error
+
+  signer-beta:
+    needs: beta
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v2'
+    runs-on: ubuntu-latest
+    environment: preversion
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: beta-non-signes, path: non-signes }
+      - name: Signer les APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.beta.outputs.version }}
+        run: bash .github/scripts/signer-apk.sh non-signes signes "$VERSION"
+      - name: Brouillon de préversion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.beta.outputs.version }}
+          FIN: ${{ needs.beta.outputs.fin }}
+        run: |
+          sed -e "s|@VERSION@|$VERSION|g" -e "s|@FIN@|$FIN|g" -e "s|@DEPOT@|$GITHUB_REPOSITORY|g" \
+            -e "s|@EMPREINTE@|$(cat signes/empreinte-certificat.txt)|g" .github/preversion.md > notes.md
+          # Préversion : la dernière version stable reste celle de la V1.
+          gh release create "v$VERSION" signes/*.apk signes/SHA256SUMS.txt --draft --prerelease \
+            --target "$GITHUB_SHA" --title "CarboGO $VERSION (préversion)" --notes-file notes.md
+          echo "APK signés : dans le brouillon de préversion, à essayer puis à publier (crée le tag v$VERSION)." >> "$GITHUB_STEP_SUMMARY"

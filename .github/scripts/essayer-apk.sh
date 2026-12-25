@@ -8,7 +8,8 @@
 # remplace pas un vrai téléphone.
 set -euo pipefail
 apk=$1 out=$2 mode=${3:-}
-pkg=io.github.chatcarbo.carbogo
+classe=io.github.chatcarbo.carbogo.MainActivity
+pkg=${PAQUET:-io.github.chatcarbo.carbogo} # la préversion a le sien
 image="system-images;android-34;default;x86_64"
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
 export ANDROID_AVD_HOME="$HOME/.android/avd"
@@ -25,7 +26,7 @@ timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 "$adb" install "$apk"
 "$adb" logcat -c
-"$adb" shell am start -n "$pkg/.MainActivity"
+"$adb" shell am start -n "$pkg/$classe"
 # Pendant que les horaires se préparent, l'app doit répondre : une touche sans effet, et Android
 # signale une app bloquée au bout de 5 s.
 for _ in $(seq 10); do sleep 1; "$adb" shell input keyevent KEYCODE_SHIFT_LEFT; done
@@ -87,7 +88,7 @@ releve() {
   echo "$1 : $((pss / 1000)) Mo maintenant, $((pic / 1000)) Mo au plus haut" | tee -a "$out/memoire.txt"
 }
 noter() { echo "::notice title=Mémoire sur émulateur de 2 Go (ordre de grandeur)::$(paste -sd'|' "$out/memoire.txt" | sed 's/|/%0A/g')"; }
-ouvrir() { "$adb" shell am force-stop "$pkg"; "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null; sleep 20; }
+ouvrir() { "$adb" shell am force-stop "$pkg"; "$adb" shell am start -W -n "$pkg/$classe" > /dev/null; sleep 20; }
 [ "$(paquets)" = "fr-trains" ] || { echo "::error title=Premier lancement::Paquets installés : $(paquets)"; exit 1; }
 ouvrir
 releve "Trains seuls"
@@ -99,7 +100,7 @@ while read -r id lat lon <&3; do
   # Android rend telle quelle une position de moins de 30 s : sans attendre, l'app se croirait
   # encore dans la région d'avant.
   sleep 35
-  "$adb" shell am start -W -n "$pkg/.MainActivity" > /dev/null
+  "$adb" shell am start -W -n "$pkg/$classe" > /dev/null
   for _ in $(seq 30); do
     # L'émulateur ne donne sa position qu'au moment où on la fixe.
     "$adb" emu geo fix "$lon" "$lat" > /dev/null
