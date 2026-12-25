@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import android.content.Context
 import io.github.chatcarbo.carbogo.core.CarboGo
+import io.github.chatcarbo.carbogo.core.checkFiles
 import io.github.chatcarbo.carbogo.core.PackPaths
 import io.github.chatcarbo.carbogo.core.StopFile
 import io.github.chatcarbo.carbogo.core.StopIndex
@@ -278,7 +279,7 @@ object CarboData {
         // y compris depuis un paquet d'une version plus ancienne de l'app.
         val prefs = Prefs(context)
         val keys = when {
-            previous != null -> PrefKeys.of(previous, prefs)
+            previous != null -> runCatching { PrefKeys.of(previous, prefs) }.getOrNull()
             !complete(d) -> null
             else -> try {
                 openIn(d).use { PrefKeys.of(it, prefs) }
@@ -319,17 +320,54 @@ object CarboData {
      * cette vérification prenait l'essentiel du temps d'ouverture.
      */
     private fun openChecked(d: File): CarboGo {
-        val mark = File(d, "verifie")
-        val files = listOf(File(d, NETWORK), File(d, TIMETABLE))
-        val now = "${BuildConfig.VERSION_CODE} " + files.joinToString(" ") { "${it.length()}/${it.lastModified()}" }
-        val (network, timetable) = files.map { it.path }
-        if (runCatching { mark.readText() }.getOrNull() == now) {
-            runCatching { CarboGo.openVerified(network, timetable) }.onSuccess { return it }
-        }
-        mark.delete()
+        val network = File(d, NETWORK).path
+        val timetable = File(d, TIMETABLE).path
+        if (verified(d)) runCatching { CarboGo.openVerified(network, timetable) }.onSuccess { return it }
+        mark(d).delete()
         // Sans la marque (plus de place ?), le prochain lancement vérifie de nouveau.
-        return CarboGo.open(network, timetable).also { runCatching { mark.writeText(now) } }
+        return CarboGo.open(network, timetable).also { runCatching { mark(d).writeText(state(d)) } }
     }
+
+    /**
+     * Relit en entier les horaires installés, après une recherche qui échoue. Abîmés, ils sont
+     * oubliés : la prochaine installation les refait. Vrai s'ils étaient abîmés.
+     */
+    @Synchronized
+    fun forgetIfDamaged(context: Context): Boolean {
+        val d = dir(context)
+        if (runCatching { checkFiles(File(d, NETWORK).path, File(d, TIMETABLE).path) }.isSuccess) return false
+        mark(d).delete()
+        File(d, "manifest.json").delete()
+        return true
+    }
+
+    private var watching = false
+
+    /** Après un arrêt brutal, peut-être dû à des horaires abîmés, le lancement suivant vérifie tout. */
+    fun watchCrashes(context: Context) {
+        if (watching) return
+        watching = true
+        val d = dir(context)
+        val next = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            mark(d).delete()
+            next?.uncaughtException(thread, e)
+        }
+    }
+
+    private fun mark(d: File) = File(d, "verifie")
+
+    /** Version de l'app, taille et date des fichiers : ce qui était vrai à la dernière vérification complète. */
+    private fun state(d: File): String =
+        "${BuildConfig.VERSION_CODE} " + listOf(File(d, NETWORK), File(d, TIMETABLE)).joinToString(" ") { "${it.length()}/${it.lastModified()}" }
+
+    private fun verified(d: File): Boolean = runCatching { mark(d).readText() }.getOrNull() == state(d)
+
+    /**
+     * Les horaires s'ouvriront-ils en quelques instants, sans rien vérifier ni préparer ? Faux s'il
+     * faut refaire le réseau (nouveaux horaires, région ajoutée).
+     */
+    fun opensFast(context: Context): Boolean = verified(dir(context)) && !hasUpdate(context)
 
     /** Décompresse et fusionne [packs] dans [workDir]. */
     private fun build(context: Context, packs: List<PackInfo>): Prepared {

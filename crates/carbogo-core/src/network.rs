@@ -205,6 +205,22 @@ impl Network {
     }
 
     /// `full` : contrôle aussi toutes les courses GTFS (voir `Engine::open_verified`).
+    /// Contrôle de SQLite sur toutes les pages de la base.
+    pub(crate) fn quick_check(&self) -> Result<()> {
+        let found: String = self
+            .db
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
+        if found == "ok" {
+            Ok(())
+        } else {
+            Err(crate::Error::Invalid(format!(
+                "base réseau abîmée : {found}"
+            )))
+        }
+    }
+
     pub(crate) fn open_with(path: &Path, full: bool) -> Result<Network> {
         let db = Connection::open_with_flags(
             path,

@@ -36,6 +36,10 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         liveJob = null
     }
 
+    init {
+        state.update { it.copy(realtime = rt.available) }
+    }
+
     /** Moteur ouvert : dernière info trafic connue, puis passages en direct. */
     suspend fun onDataLoaded() {
         state.update { it.copy(realtime = rt.available, relayConfigured = rt.relayConfigured, personalKey = rt.hasPersonalKey) }

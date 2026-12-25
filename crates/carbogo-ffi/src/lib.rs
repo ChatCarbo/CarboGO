@@ -628,6 +628,15 @@ fn place(p: PlaceArg) -> Place {
     }
 }
 
+/// Relit tout le contenu des deux fichiers ; erreur s'ils sont abîmés.
+#[uniffi::export]
+pub fn check_files(network_path: String, timetable_path: String) -> Result<(), CarboError> {
+    Ok(Engine::check_files(
+        Path::new(&network_path),
+        Path::new(&timetable_path),
+    )?)
+}
+
 #[uniffi::export]
 impl CarboGo {
     /// Ouvre `network.sqlite` et `timetable.bin` (déjà décompressés).

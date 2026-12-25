@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import io.github.chatcarbo.carbogo.core.CarboGo
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
@@ -77,8 +78,11 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 )
             }
             state.value.location?.let { position.refreshNearby(it) }
+            if (previous == null) search.onOpened()
             live.onDataLoaded()
             regions.onDataLoaded(manifest?.packs.orEmpty())
+            // Les arrêts des régions pas encore installées se cherchent seulement maintenant.
+            if (previous == null) search.refreshSuggestions()
         } catch (e: Exception) {
             state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
         }
@@ -134,6 +138,32 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: "aucun paquet pour cette version"
                 state.update { it.copy(dataBusy = false, dataNote = "Téléchargement impossible : $why") }
             }
+        }
+    }
+
+    /** Fichiers relus depuis le lancement : une autre recherche sans résultat n'y changerait rien. */
+    private var reread = false
+
+    /**
+     * Une recherche échoue ou ne trouve rien : les horaires sont peut-être abîmés sur le téléphone.
+     * Ils sont relus en entier, une fois par lancement, et reconstruits au besoin ; la recherche
+     * affichée est alors relancée.
+     */
+    fun checkIntact() {
+        scope.launch {
+            if (reread) return@launch
+            reread = true
+            if (!withContext(Dispatchers.IO) { CarboData.forgetIfDamaged(app) }) return@launch
+            state.update { it.copy(error = "Horaires abîmés sur le téléphone : reconstruction en cours…") }
+            try {
+                installNow()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                // L'ancien moteur ne répond plus : on repart de zéro.
+                load(null)
+            }
+            // Sans effet si la recherche relancée a déjà le sien.
+            state.update { if (it.error?.startsWith("Horaires abîmés") == true) it.copy(error = null) else it }
         }
     }
 

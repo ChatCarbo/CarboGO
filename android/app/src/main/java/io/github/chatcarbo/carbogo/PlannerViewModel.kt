@@ -130,6 +130,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun edit(field: Field, text: String) = search.edit(field, text)
     fun focus(field: Field) = search.focus(field)
     fun goTo(s: StationInfo) = search.goTo(s)
+    fun goTo(p: FavPlace) = search.goTo(p)
     fun isBlocked(plan: PlanInfo): Boolean = search.isBlocked(plan)
     suspend fun nextRides(leg: LegInfo): List<NextRideInfo> = search.nextRides(leg)
     fun openTrip(t: FavTrip) = search.openTrip(t)
