@@ -237,8 +237,11 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
   part de préférence devant soi ; jamais de demi-tour imposé.
 - **Loin du trajet** (plus de 250 m) : « Tu t'es écarté du trajet », avec « Recalculer »
   ou « Ignorer ».
-- **Arrivée** : à moins de 60 m de la gare de l'étape suivante, la marche est terminée. À
-  moins de 150 m de la destination au départ, l'app prévient « Tu es déjà à X m de … ».
+- **Arrivée** : à moins de 60 m de la gare de l'étape suivante, la marche est terminée. Un
+  trajet qui finit à pied ou à vélo s'arrête à moins de 10 m de l'arrivée ; si le GPS est décalé,
+  après 2 min à moins de 30 m (60 m pour une gare), ou 10 min à moins de 150 m. Un trajet qui
+  finit en véhicule s'arrête à moins de 150 m de la gare. Déjà arrivé au départ, l'app prévient
+  « Tu es déjà à X m de … ».
 - **Navigation à pied** : carte centrée sur l'utilisateur et orientée dans son sens de
   marche (cap GPS, boussole à l'arrêt), bouton « Recentrer », bandeau vert avec la flèche
   de la prochaine manœuvre, sa distance, la rue et le reste du chemin. Double tap sur la

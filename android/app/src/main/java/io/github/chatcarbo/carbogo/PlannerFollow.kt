@@ -5,7 +5,6 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
-import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.ARRIVAL_M
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.VELIB_SELECTED
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.WAITING_GPS
@@ -144,16 +143,17 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /** Début du suivi : l'arrivée n'est constatée que sur une position reçue depuis. */
     private var followStartedAt = 0L
+    private val arrival = ArrivalWatch()
 
     /**
      * Distance (m) entre la position connue et l'arrivée du trajet choisi, à
-     * « Y aller » : à moins de 150 m, l'app demande d'abord (« Tu es déjà à … »).
+     * « Y aller », s'il est déjà arrivé : l'app demande d'abord (« Tu es déjà à … »).
      */
-    fun distanceToArrival(): Int? {
+    fun alreadyThere(): Int? {
         val s = state.value
         val here = s.location ?: return null
-        val end = s.guidedPlan?.legs?.flatMap { it.path }?.lastOrNull() ?: return null
-        return distanceM(here, GeoPoint(end.lat, end.lon)).toInt()
+        val plan = s.guidedPlan ?: return null
+        return ArrivalWatch.distanceToEnd(plan, here)?.takeIf { it < ArrivalWatch.radiusM(plan) }?.toInt()
     }
 
     /** Nom de l'arrivée du trajet choisi, pour « Tu es déjà à 80 m de … ». */
@@ -191,6 +191,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         headingAnchor = null
         followListener = FixListener { onFollowFix(it) }
         followStartedAt = System.currentTimeMillis()
+        arrival.reset()
         lastGpsAt = 0L
         gpsHeadingAt = 0L
         state.update { it.copy(following = true, followNote = WAITING_GPS, offRoute = false, arrivedSavedG = null, error = null, guideExpanded = false) }
@@ -215,6 +216,12 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 // Une erreur ponctuelle ne doit pas arrêter le guidage (la boucle s'arrêtait sans bruit).
                 try {
                     updateGuide()
+                    // À l'arrêt, aucune position n'arrive : l'attente près de l'arrivée est relue ici.
+                    val plan = state.value.guidedPlan
+                    if (plan != null && arrival.stayed(System.currentTimeMillis())) {
+                        arrived(plan)
+                        break
+                    }
                     // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
                     if (tick % 4 == 0 && nextRideSoon()) live.refreshLive()
                 } catch (e: Exception) {
@@ -478,9 +485,10 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val plan = s.guidedPlan ?: return
         val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
         if (points.isEmpty()) return
-        // Arrivée : à moins de 150 m du point final, sur une position reçue depuis « Y aller »
-        // (pas sur la dernière position connue avant le départ du suivi).
-        if (lastFixAt >= followStartedAt && arrivedNear(p, points.last())) {
+        // Arrivée, sur une position reçue depuis « Y aller » (pas sur la dernière position
+        // connue avant le départ du suivi).
+        val lastLeg = s.guide?.leg == plan.legs.lastIndex
+        if (lastFixAt >= followStartedAt && arrival.onFix(plan, p, accuracy, lastLeg, System.currentTimeMillis())) {
             arrived(plan)
             return
         }
@@ -611,8 +619,6 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
         }
     }
-
-    private fun arrivedNear(p: GeoPoint, end: GeoPoint) = distanceM(p, end) < ARRIVAL_M
 
     /** Au premier « Y aller » : proposer d'exclure l'app de l'optimisation de batterie (une seule fois). */
     fun shouldAskBattery(): Boolean {
