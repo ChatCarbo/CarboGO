@@ -83,6 +83,9 @@ pub struct PackEntry {
     /// Réseaux dont des trajets ont été comparés au calculateur officiel, et jour de la comparaison.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub compared: BTreeMap<String, NaiveDate>,
+    /// Lignes prises à bord : identifiant, et jour ou mois du trajet.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verified_lines: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -402,6 +405,7 @@ fn build_pack(
     let mut attribution: Vec<String> = Vec::new();
     let mut verified = BTreeMap::new();
     let mut compared = BTreeMap::new();
+    let mut verified_lines = BTreeMap::new();
     for feed in &pack.feeds {
         let l = match load_feed(feed, opts, alerts) {
             Ok(l) => l,
@@ -430,6 +434,7 @@ fn build_pack(
         }
         verified.extend(feed.verified.clone());
         compared.extend(feed.compared.clone());
+        verified_lines.extend(feed.verified_lines.clone());
         if !attribution.contains(&feed.attribution) {
             attribution.push(feed.attribution.clone());
         }
@@ -451,6 +456,12 @@ fn build_pack(
         "aucune course retenue"
     );
     let dataset_id = crate::dataset_id(&model);
+    // Un producteur peut renuméroter ses lignes : l'app perdrait la mention sans rien dire.
+    for id in verified_lines.keys() {
+        if !model.lines.iter().any(|l| &l.line_id == id) {
+            alerts.push(format!("{} : ligne vérifiée introuvable : {id}", pack.id));
+        }
+    }
     model.timetable.dataset_id = dataset_id;
     let crowd = match (&opts.validations, pack.validations) {
         (Some(dir), true) => Some(validations::load(dir)?),
@@ -481,6 +492,7 @@ fn build_pack(
     let mut entry = result?;
     entry.verified = verified;
     entry.compared = compared;
+    entry.verified_lines = verified_lines;
 
     let files = [entry.files.network.clone(), entry.files.timetable.clone()];
     let mut text = format!("\n---\n\n# {} : {}\n\n{feeds}\n", pack.id, pack.name);
@@ -615,5 +627,6 @@ fn finish_pack(
         attribution: attribution.to_vec(),
         verified: BTreeMap::new(),
         compared: BTreeMap::new(),
+        verified_lines: BTreeMap::new(),
     })
 }

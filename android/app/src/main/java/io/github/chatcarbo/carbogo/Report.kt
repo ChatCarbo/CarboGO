@@ -7,7 +7,9 @@ import io.github.chatcarbo.carbogo.ui.terRoute
 import io.github.chatcarbo.carbogo.ui.tgvRoute
 import java.net.URLEncoder
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Nom donné à l'Île-de-France, dont les lignes n'ont pas de réseau (regions.rs, IDFM_NETWORK). */
 private const val IDFM_NETWORK = "Île-de-France"
@@ -15,38 +17,54 @@ private const val IDFM_NETWORK = "Île-de-France"
 fun networkName(l: LineInfo): String = l.network.ifBlank { IDFM_NETWORK }
 
 /**
- * Réseaux d'un trajet : [verified] par un vrai trajet, avec sa date ; sinon [compared] au calculateur
- * officiel, avec la date de la comparaison ; sinon « au mieux » ([bestEffort]), c'est-à-dire repris
- * des horaires publiés sans contrôle. Les listes viennent de regions.toml.
+ * Confiance dans les horaires d'un trajet, dates prêtes à afficher : [verified], réseaux ou lignes pris
+ * à bord ; sinon [compared], réseaux comparés au calculateur officiel ; sinon « au mieux » ([bestEffort]),
+ * c'est-à-dire repris des horaires publiés sans contrôle. Les listes viennent de regions.toml.
  */
-data class NetworkTrust(val verified: Map<String, LocalDate>, val compared: Map<String, LocalDate>, val bestEffort: List<String>) {
+data class NetworkTrust(val verified: Map<String, String>, val compared: Map<String, String>, val bestEffort: List<String>) {
     companion object {
         private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+        private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH)
 
-        fun of(
-            plan: PlanInfo,
-            lines: Map<UInt, LineInfo>,
-            verified: Map<String, LocalDate>,
-            compared: Map<String, LocalDate>,
-        ): NetworkTrust {
-            val used = plan.legs.mapNotNull { leg -> leg.line?.let(lines::get) }.map(::networkName).distinct()
-            val (known, others) = used.partition { it in verified }
-            val (checked, rest) = others.partition { it in compared }
-            return NetworkTrust(known.associateWith(verified::getValue), checked.associateWith(compared::getValue), rest)
+        fun of(plan: PlanInfo, s: PlannerState): NetworkTrust {
+            val verified = linkedMapOf<String, String>()
+            val compared = linkedMapOf<String, String>()
+            val others = linkedSetOf<String>()
+            plan.legs.mapNotNull { leg -> leg.line?.let(s.lines::get) }.forEach { l ->
+                val network = networkName(l)
+                when {
+                    network in s.verified -> verified[network] = s.verified.getValue(network).format(DAY)
+                    l.id in s.verifiedLines -> verified[lineName(l)] = s.verifiedLines.getValue(l.id)
+                    network in s.compared -> compared[network] = s.compared.getValue(network).format(DAY)
+                    else -> others += network
+                }
+            }
+            return NetworkTrust(verified, compared, others.toList())
         }
 
-        /** Mention d'un seul réseau, pour un signalement. */
-        fun label(network: String, verified: Map<String, LocalDate>, compared: Map<String, LocalDate>): String = when (network) {
-            in verified -> "vérifié"
-            in compared -> "comparé"
+        /** Mention d'une seule ligne, pour un signalement. */
+        fun label(l: LineInfo, s: PlannerState): String = when {
+            networkName(l) in s.verified || l.id in s.verifiedLines -> "vérifié"
+            networkName(l) in s.compared -> "comparé"
             else -> "au mieux"
         }
 
-        /** « Île-de-France (20/12/2026), TER (21/12/2026) ». */
-        fun names(networks: Map<String, LocalDate>): String =
-            networks.entries.joinToString(", ") { (name, day) -> "$name (${day.format(DAY)})" }
+        /** Tout ce qui est vérifié dans les horaires installés : réseaux, puis lignes. */
+        fun allVerified(s: PlannerState): Map<String, String> =
+            days(s.verified) + s.lines.values.filter { it.id in s.verifiedLines }.associate { lineName(it) to s.verifiedLines.getValue(it.id) }
+
+        fun days(networks: Map<String, LocalDate>): Map<String, String> = networks.mapValues { it.value.format(DAY) }
+
+        /** « 2026-12-20 » → « 20/12/2026 » ; « 2026-12 », sans jour connu → « décembre 2026 ». */
+        fun date(s: String): String = if (s.length == 7) YearMonth.parse(s).format(MONTH) else LocalDate.parse(s).format(DAY)
+
+        /** « Île-de-France (20/12/2026), RER C (décembre 2026) ». */
+        fun names(dated: Map<String, String>): String = dated.entries.joinToString(", ") { (name, day) -> "$name ($day)" }
     }
 }
+
+/** « RER C », « TER Paris - Chartres ». */
+private fun lineName(l: LineInfo): String = listOfNotNull(lineLabel(l), terRoute(l) ?: tgvRoute(l)).joinToString(" ")
 
 enum class ReportKind(val label: String) {
     TIME("Horaire faux"),
@@ -70,7 +88,7 @@ data class Report(val title: String, val text: String) {
 
         /** [ride] : arrêts, date et heure, seulement si le voyageur a choisi de les joindre. */
         fun of(kind: ReportKind, line: LineInfo, trust: String, appVersion: String, dataVersion: String?, ride: String?): Report {
-            val name = listOfNotNull(lineLabel(line), terRoute(line) ?: tgvRoute(line)).joinToString(" ")
+            val name = lineName(line)
             val network = networkName(line)
             val text = listOfNotNull(
                 "Erreur : ${kind.label}",

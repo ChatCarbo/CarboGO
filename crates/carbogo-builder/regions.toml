@@ -10,6 +10,9 @@
 #
 # `compared`, de même forme, marque un réseau dont des trajets tirés au hasard ont été comparés
 # au calculateur officiel (.github/workflows/comparaison.yml), avec la date de la comparaison.
+#
+# `verified_lines` marque les seules lignes prises à bord, quand le réseau entier ne l'a pas été :
+# identifiant de la ligne dans le paquet, et jour ou mois du trajet.
 
 [[pack]]
 id = "fr-idfm"
@@ -24,6 +27,14 @@ dataset = "6449c52caeceb71273a42dd3"
 resource = 80921
 attribution = "Île-de-France Mobilités, Licence Mobilités"
 compared = { "Île-de-France" = "2026-12-26" }
+
+[pack.feed.verified_lines]
+"IDFM:C01376" = "2026-12" # métro 6
+"IDFM:C01382" = "2026-12" # métro 12
+"IDFM:C01383" = "2026-12" # métro 13
+"IDFM:C01679" = "2026-12" # tram T3b
+"IDFM:C01727" = "2026-12" # RER C
+"IDFM:C01736" = "2026-12" # Transilien N
 
 # Tous les trains de France, de bout en bout : TER, Intercités, trams-trains, TGV INOUI et
 # OUIGO. Les trains de nuit et les cars à réservation sont écartés par le builder
@@ -42,6 +53,9 @@ resource = 83582
 # Intercités Paris - Clermont et Paris - Limoges - Toulouse, avec leurs branches.
 reservation = ["722?", "560?", "555?"]
 attribution = "SNCF, ODbL"
+
+[pack.feed.verified_lines]
+"FR:Line::F7BB4338-AE0A-457B-A5D3-F1F80F115201:" = "2026-12" # TER Paris - Chartres
 
 [[pack]]
 id = "fr-cvl"

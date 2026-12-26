@@ -336,7 +336,7 @@ jobs:
           bash .github/scripts/telecharger-validations.sh validations
           opt=""
           ls validations/*.csv > /dev/null 2>&1 && opt="--validations validations"
-          # « donnees-v3 » n'est pas publiée : l'app garde ces horaires jusqu'au bout.
+          # Horaires de départ : l'app prend ensuite ceux de « donnees-v3 », publiés chaque semaine.
           cargo run --release -p carbogo-builder -- packs --out out --days 28 $opt
           while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
           echo "fin=$(TZ=Europe/Paris date -d '+27 days' +%d/%m/%Y)" >> "$GITHUB_OUTPUT"

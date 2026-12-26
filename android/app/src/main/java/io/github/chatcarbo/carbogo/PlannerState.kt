@@ -122,6 +122,8 @@ data class PlannerState(
     val verified: Map<String, LocalDate> = emptyMap(),
     /** Réseaux installés comparés au calculateur officiel, et jour de la comparaison. */
     val compared: Map<String, LocalDate> = emptyMap(),
+    /** Lignes prises à bord, par identifiant, et jour ou mois de ce trajet. */
+    val verifiedLines: Map<String, String> = emptyMap(),
     /** Carte gardée sur le téléphone autour de la position et des trajets ; null si rien n'est encore installé. */
     val offlineView: OfflineView? = null,
     val offlineOn: Boolean = false,
