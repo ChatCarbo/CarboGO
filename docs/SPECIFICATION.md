@@ -145,6 +145,8 @@ suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
   dans le rapport du builder.
 - Correspondances à pied : `transfers.txt` du GTFS d'abord ; en repli, ligne droite × 1,3
   à 4,5 km/h entre gares proches.
+- Changer de véhicule **au même arrêt** (même quai) prend au moins **2 min** ; rien n'est
+  ajouté pour le premier véhicule, ni après une correspondance à pied.
 - Une **gare évitée** n'accepte ni montée, ni descente, ni correspondance, et une course
   qui la traverse y est coupée.
 
