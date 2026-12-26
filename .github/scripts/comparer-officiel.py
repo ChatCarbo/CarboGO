@@ -11,6 +11,7 @@ Le rapport détaille les écarts ; un écart ne fait pas échouer la tâche.
 - sncf : API SNCF, clé dans SNCF_KEY ;
 - grenoble : Mobilités M, sans clé.
 """
+import collections
 import datetime as dt
 import http.client
 import json
@@ -229,6 +230,13 @@ def rapport(titre, resultats, erreurs, lignes):
     ecarts = [r["nous"]["arrivee"] - r["eux"]["arrivee"] for r in resultats if r["nous"] and r["eux"]]
     if ecarts:
         md += ["", f"Écart d'arrivée médian : {statistics.median(ecarts):+.0f} min."]
+    # De quoi remplir `compared` dans regions.toml : la ligne du calculateur n'a pas ce nom de réseau.
+    couverts = collections.Counter(
+        reseau for r in resultats if r["verdict"] == "egal"
+        for reseau in {e.get("reseau") or "Île-de-France" for e in r["nous"]["etapes"]})
+    if couverts:
+        md += ["", "Réseaux de nos trajets de même arrivée : "
+               + ", ".join(f"{nom} ({c})" for nom, c in couverts.most_common()) + "."]
     for k in ("absent", "tard", "tot", "seul"):
         cas = [r for r in resultats if r["verdict"] == k]
         if not cas:

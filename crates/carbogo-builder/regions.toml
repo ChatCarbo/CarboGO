@@ -7,6 +7,9 @@
 # `verified` marque un réseau vérifié, avec la date d'un vrai trajet fait à bord :
 # verified = { "TER" = "2026-12-20" }. Un essai de recherche ne suffit pas. Sans cette
 # ligne, l'app annonce le réseau « au mieux ».
+#
+# `compared`, de même forme, marque un réseau dont des trajets tirés au hasard ont été comparés
+# au calculateur officiel (.github/workflows/comparaison.yml), avec la date de la comparaison.
 
 [[pack]]
 id = "fr-idfm"
@@ -20,6 +23,7 @@ source = "idfm"
 dataset = "6449c52caeceb71273a42dd3"
 resource = 80921
 attribution = "Île-de-France Mobilités, Licence Mobilités"
+compared = { "Île-de-France" = "2026-12-26" }
 
 # Tous les trains de France, de bout en bout : TER, Intercités, trams-trains, TGV INOUI et
 # OUIGO. Les trains de nuit et les cars à réservation sont écartés par le builder
@@ -2980,6 +2984,7 @@ dataset = "5af03701b595081c1880a8a4"
 resource = 83459
 prefix = "tag:"
 attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (TAG), ODbL"
+compared = { "TAG" = "2026-12-26" }
 
 # Lignes de l'agglomération gérées à part (C11, C12, C13, 80 à 90…), absentes du flux TAG et de
 # transport.data.gouv.fr. Le producteur publie toutes ses données sous ODbL (data.mobilites-m.fr).
@@ -2991,6 +2996,7 @@ url = "https://data.mobilites-m.fr/api/gtfs/SE2"
 prefix = "se2:"
 optional = true
 attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (M Réso), ODbL"
+compared = { "M Réso" = "2026-12-26" }
 
 [[pack.feed]]
 name = "Cars Région Express"

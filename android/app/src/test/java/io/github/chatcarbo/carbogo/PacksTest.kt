@@ -55,10 +55,12 @@ class PacksTest {
     @Test
     fun `seuls les reseaux du manifeste sont verifies`() {
         assertEquals(emptyMap<String, LocalDate>(), all.base!!.verified)
-        val m = manifest(pack("fr-trains").replace("\"size_bytes\"", "\"verified\":{\"TER\":\"2026-12-20\"},\"size_bytes\""))!!
+        val m = manifest(pack("fr-trains").replace("\"size_bytes\"", "\"verified\":{\"TER\":\"2026-12-20\"},\"compared\":{\"OUIGO\":\"2026-12-26\"},\"size_bytes\""))!!
         val ter = mapOf("TER" to LocalDate.of(2026, 12, 20))
         assertEquals(ter, m.base!!.verified)
         assertEquals(ter, DataManifest.parse(m.toJson())!!.base!!.verified)
+        assertEquals(emptyMap<String, LocalDate>(), all.base!!.compared)
+        assertEquals(mapOf("OUIGO" to LocalDate.of(2026, 12, 26)), DataManifest.parse(m.toJson())!!.base!!.compared)
     }
 
     @Test

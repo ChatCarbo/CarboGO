@@ -55,15 +55,28 @@ class SignalementTest {
     @Test
     fun `sans vrai trajet confirme, un reseau est au mieux`() {
         val p = plan(null, 1u, 2u, 2u, 3u)
-        assertEquals(NetworkTrust(emptyMap(), listOf("TER", "TBM", "Île-de-France")), NetworkTrust.of(p, lines, emptyMap()))
-        val t = NetworkTrust.of(p, lines, mapOf("TER" to jour, "Île-de-France" to jour, "Rémi" to jour))
+        assertEquals(NetworkTrust(emptyMap(), emptyMap(), listOf("TER", "TBM", "Île-de-France")), NetworkTrust.of(p, lines, emptyMap(), emptyMap()))
+        val t = NetworkTrust.of(p, lines, mapOf("TER" to jour, "Île-de-France" to jour, "Rémi" to jour), emptyMap())
         assertEquals(listOf("TBM"), t.bestEffort)
         assertEquals("TER (20/12/2026), Île-de-France (20/12/2026)", NetworkTrust.names(t.verified))
     }
 
     @Test
+    fun `un reseau compare reste a part d'un reseau verifie`() {
+        val verified = mapOf("TER" to jour)
+        val compared = mapOf("TER" to jour, "Île-de-France" to jour)
+        val t = NetworkTrust.of(plan(1u, 2u, 3u), lines, verified, compared)
+        assertEquals(NetworkTrust(verified, mapOf("Île-de-France" to jour), listOf("TBM")), t)
+        val labels = listOf("TER", "Île-de-France", "TBM").map { NetworkTrust.label(it, verified, compared) }
+        assertEquals(listOf("vérifié", "comparé", "au mieux"), labels)
+        rule.setContent { CarboGoTheme { NetworkTrustNote(t) } }
+        rule.onNodeWithText("Vérifié par un vrai trajet : TER (20/12/2026)").assertIsDisplayed()
+        rule.onNodeWithText("Comparé au calculateur officiel : Île-de-France (20/12/2026). Pas encore contrôlé à bord.").assertIsDisplayed()
+    }
+
+    @Test
     fun `le ticket ne contient que le texte montre`() {
-        val r = Report.of(ReportKind.TIME, ter, false, "2.0", "20261221-14", null)
+        val r = Report.of(ReportKind.TIME, ter, "au mieux", "2.0", "20261221-14", null)
         assertEquals("TER, TER Paris - Chartres : horaire faux", r.title)
         assertEquals("Erreur : Horaire faux\nRéseau : TER (au mieux)\nLigne : TER Paris - Chartres\nCarboGO 2.0, horaires 20261221-14", r.text)
         val uri = android.net.Uri.parse(r.url)
@@ -83,7 +96,7 @@ class SignalementTest {
         rule.setContent {
             CarboGoTheme {
                 Column {
-                    NetworkTrustNote(NetworkTrust.of(plan(1u, 2u), lines, mapOf("TER" to jour)))
+                    NetworkTrustNote(NetworkTrust.of(plan(1u, 2u), lines, mapOf("TER" to jour), emptyMap()))
                     ReportDialog(plan(1u, 2u), s, { if (it == 10u) "Bordeaux · Gare" else "Pessac · Hôpital" }) {}
                 }
             }

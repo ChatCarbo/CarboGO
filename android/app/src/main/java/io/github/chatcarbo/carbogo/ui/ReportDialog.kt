@@ -44,11 +44,14 @@ import io.github.chatcarbo.carbogo.networkName
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** Réseaux du trajet : vérifiés par un vrai trajet, ou « au mieux ». */
+/** Réseaux du trajet : vérifiés par un vrai trajet, comparés au calculateur officiel, ou « au mieux ». */
 @Composable
 internal fun NetworkTrustNote(trust: NetworkTrust) {
     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (trust.verified.isNotEmpty()) Hint("Vérifié par un vrai trajet : ${NetworkTrust.names(trust.verified)}")
+        if (trust.compared.isNotEmpty()) {
+            Hint("Comparé au calculateur officiel : ${NetworkTrust.names(trust.compared)}. Pas encore contrôlé à bord.")
+        }
         if (trust.bestEffort.isNotEmpty()) {
             Hint("Au mieux : ${trust.bestEffort.joinToString(", ")}. Horaires publiés par le réseau, pas encore contrôlés à bord.")
         }
@@ -70,7 +73,7 @@ internal fun ReportDialog(plan: PlanInfo, s: PlannerState, stop: (UInt?) -> Stri
     val day = today.plusDays(s.dayOffset.toLong()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
     val ride = "${stop(leg.fromStation) ?: "?"} → ${stop(leg.toStation) ?: "?"}, " +
         "le $day, départ prévu ${formatTime(leg.depart)}, arrivée prévue ${formatTime(leg.arrive)}"
-    val report = Report.of(kind, line, networkName(line) in s.verified, BuildConfig.VERSION_NAME, s.dataVersion, ride.takeIf { withRide })
+    val report = Report.of(kind, line, NetworkTrust.label(networkName(line), s.verified, s.compared), BuildConfig.VERSION_NAME, s.dataVersion, ride.takeIf { withRide })
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Signaler une erreur") },
