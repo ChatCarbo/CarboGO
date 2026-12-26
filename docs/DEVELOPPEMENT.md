@@ -105,7 +105,22 @@ bash .github/scripts/reprendre-horaires-v2.sh origin/v2
 
 puis une pull request vers `main`, qui construit tous les paquets sans rien publier. Quand la V2 passera
 dans `main`, supprimer `horaires-v2/` et ce script, et remettre les chemins `crates/` dans `paquets.yml`,
-`publier-paquets.sh` et `.gitignore`.
+`publier-paquets.sh`, `reseaux.yml`, `controler-reseaux.py` et `.gitignore`.
+
+**Contrôle des réseaux de la V2.** Chaque mardi à 15 h UTC, ou à la main, le workflow **Contrôle des réseaux**
+([`reseaux.yml`](../.github/workflows/reseaux.yml)) passe en revue chaque fichier de `horaires-v2/`, sans clé et
+sans rien publier. Le résultat est dans le résumé de la tâche :
+
+- sur transport.data.gouv.fr, le point d'accès national : fichier encore proposé, dernier jour couvert
+  (avertissement sous 14 jours), erreurs graves relevées par le validateur du site ;
+- dans le temps réel du réseau, quand il existe : ses courses du moment sont-elles dans les horaires, à la même heure ?
+
+La fiche officielle ne prouve pas que les heures sont justes : c'est le même fichier.
+
+```sh
+python3 .github/scripts/controler-reseaux.py rapport.md            # tous, environ 3 minutes
+python3 .github/scripts/controler-reseaux.py rapport.md Twisto     # un seul
+```
 
 ## Calcul d'itinéraire
 
