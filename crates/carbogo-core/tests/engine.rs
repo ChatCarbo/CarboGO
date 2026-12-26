@@ -447,6 +447,8 @@ fn recherche_de_gares_tolerante() {
     assert_eq!(first("vélizy-villacoublay"), "Vélizy 2");
     assert_eq!(first("versailles chateau"), "Versailles Château");
     assert!(e.network.search("zzz", 5).unwrap().is_empty());
+    // Un lieu connu par la grande ville voisine, et non par sa commune.
+    assert_eq!(first("vélizy 2 de versailles"), "Vélizy 2");
 }
 
 #[test]

@@ -130,9 +130,9 @@ class RegionalFeedsTest {
         val c = client()
         val t = now * 1000
         c.trips(listOf("tao:A"), t)
-        c.trips(listOf("tao:AA"), t + 29_000)
+        c.trips(listOf("tao:AA"), t + 24_000)
         assertEquals(1, demandes.size)
-        c.trips(listOf("tao:A"), t + 30_000)
+        c.trips(listOf("tao:A"), t + 29_900) // Demande des 30 s, tombée un peu tôt.
         assertEquals(2, demandes.size)
     }
 
@@ -168,10 +168,16 @@ class RegionalFeedsTest {
             val c = client()
             val t = now * 1000
             assertEquals(courseA, c.trips(listOf("tao:A"), t).getValue("tao:A").runs)
-            c.trips(listOf("tao:A"), t + 119_000)
+            c.trips(listOf("tao:A"), t + 114_000)
             return demandes.size
         }
         assertEquals(1, demandes(gros))
+        // Demande des 2 min, tombée un peu tôt : le fichier est bien relu.
+        val c = client()
+        demandes.clear()
+        c.trips(listOf("tao:A"), now * 1000)
+        c.trips(listOf("tao:A"), now * 1000 + 119_900)
+        assertEquals(2, demandes.size)
         val gz = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(gros) } }.toByteArray()
         assertEquals(2, demandes(gz))
     }

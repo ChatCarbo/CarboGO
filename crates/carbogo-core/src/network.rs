@@ -121,6 +121,115 @@ impl Query {
         let start = self.words.iter().position(|w| !filler(w)).unwrap_or(0);
         !city.is_empty() && (self.words.starts_with(city) || self.words[start..].starts_with(city))
     }
+
+    /// Cette ville est-elle nommée dans la saisie, où que ce soit ? Son dernier mot peut être
+    /// en cours de frappe (« aéroport de borde »).
+    fn names_city(&self, city: &[String]) -> bool {
+        let Some((last, start)) = city.split_last() else {
+            return false;
+        };
+        let n = self.words.len();
+        (0..(n + 1).saturating_sub(city.len())).any(|i| {
+            let end = i + start.len();
+            let typed = &self.words[end];
+            self.words[i..end] == *start
+                && (typed == last
+                    || (end + 1 == n
+                        && typed.chars().count() >= 4
+                        && last.starts_with(typed.as_str())))
+        })
+    }
+}
+
+/// Un lieu porte souvent le nom de la grande ville voisine et non celui de sa commune :
+/// l'aéroport de Bordeaux est à Mérignac, celui de Nantes à Bouguenais.
+const NEAR_CITY_M: f64 = 20_000.0;
+
+/// Mots d'une ville, et positions de ses arrêts.
+type CityStops<'a> = (&'a [String], Vec<(f64, f64)>);
+
+/// Villes nommées dans la saisie.
+pub(crate) struct NamedCities<'a> {
+    found: Vec<CityStops<'a>>,
+    /// Mots de la saisie qu'aucune de ces villes n'explique : le nom de l'arrêt doit les avoir.
+    others: Vec<String>,
+}
+
+impl<'a> NamedCities<'a> {
+    /// `cities` : mots de chaque commune ; `stops` : commune et position de chaque arrêt.
+    pub fn new(
+        q: &Query,
+        cities: impl Iterator<Item = &'a [String]>,
+        stops: impl Iterator<Item = (usize, (f64, f64))>,
+    ) -> Self {
+        let mut found = Vec::new();
+        let slot: Vec<Option<usize>> = cities
+            .map(|c| {
+                q.names_city(c).then(|| {
+                    found.push((c, Vec::new()));
+                    found.len() - 1
+                })
+            })
+            .collect();
+        if !found.is_empty() {
+            for (city, at) in stops {
+                if let Some(i) = slot[city] {
+                    found[i].1.push(at);
+                }
+            }
+        }
+        let explained =
+            |w: &String| (found.iter()).any(|(c, _)| c.iter().any(|n| n.starts_with(w.as_str())));
+        let others = (q.words.iter())
+            .filter(|w| !FILLER.contains(&w.as_str()) && !explained(w))
+            .cloned()
+            .collect();
+        NamedCities { found, others }
+    }
+
+    /// Arrêt qui répond à la saisie une fois retiré le nom d'une ville voisine : nombre de mots
+    /// de son nom qui ne sont pas dans la saisie (« Aéroport » passe avant « Rue de l'Aéroport »).
+    pub fn beside<'n>(
+        &self,
+        q: &Query,
+        name: impl Iterator<Item = &'n str> + Clone,
+        city: impl Iterator<Item = &'n str> + Clone,
+        at: (f64, f64),
+    ) -> Option<usize> {
+        let has = |w: &String| {
+            name.clone()
+                .chain(city.clone())
+                .any(|n| n.starts_with(w.as_str()))
+        };
+        // Écarte presque tous les arrêts dès le premier mot.
+        if self.found.is_empty() || !self.others.iter().all(has) {
+            return None;
+        }
+        let mut named = false;
+        let mut missing: Vec<&String> = Vec::new();
+        for w in q.words.iter().filter(|w| !FILLER.contains(&w.as_str())) {
+            if name.clone().any(|n| n.starts_with(w.as_str())) {
+                named = true;
+            } else if !city.clone().any(|n| n.starts_with(w.as_str())) {
+                missing.push(w);
+            }
+        }
+        // Sans un mot du nom, toute la banlieue répondrait à « gare de Bordeaux ».
+        if !named || missing.is_empty() {
+            return None;
+        }
+        let near = self.found.iter().any(|(c, stops)| {
+            missing
+                .iter()
+                .all(|w| c.iter().any(|n| n.starts_with(w.as_str())))
+                && stops
+                    .iter()
+                    .any(|&s| crate::distance_m(at, s) <= NEAR_CITY_M)
+        });
+        let extra =
+            |n: &&str| !FILLER.contains(n) && !q.words.iter().any(|w| n.starts_with(w.as_str()));
+        near.then(|| name.filter(extra).count())
+    }
 }
 
 /// Découpe un nom en mots sans accents, en minuscules ; « st » devient « saint ».
@@ -530,15 +639,20 @@ impl Network {
             return Ok(Vec::new());
         }
         let named: Vec<bool> = self.cities.iter().map(|c| q.starts_with_city(c)).collect();
+        let positions = (self.stations.iter().zip(&self.station_city))
+            .map(|(s, &c)| (c as usize, (s.lat, s.lon)));
+        let around = NamedCities::new(&q, self.cities.iter().map(Vec::as_slice), positions);
         let mut hits: Vec<(u32, SearchRank)> = Vec::new();
         for (i, name) in self.search_names.iter().enumerate() {
             let c = self.station_city[i] as usize;
             let name_words = name.iter().map(String::as_str);
             let city = self.cities[c].iter().map(String::as_str);
-            let Some(missing_filler) = q.missing_filler(name_words.clone().chain(city)) else {
+            let st = &self.stations[i];
+            let own = q.missing_filler(name_words.clone().chain(city.clone()));
+            let beside = || around.beside(&q, name_words.clone(), city, (st.lat, st.lon));
+            let Some(missing_filler) = own.or_else(beside) else {
                 continue;
             };
-            let st = &self.stations[i];
             let flat = name.join(" ");
             // À nom égal, une gare ferrée passe avant un arrêt de bus : « Chartres » est la
             // gare, pas l'arrêt francilien du même nom.
@@ -550,6 +664,8 @@ impl Network {
                 i as u32,
                 (
                     match (flat == q.joined, rail, named[c]) {
+                        // Près de la ville demandée, mais dans une autre commune.
+                        _ if own.is_none() => 5,
                         (true, true, _) => 0,
                         (_, true, true) | (true, false, true) => 1,
                         (_, false, true) => 2,
