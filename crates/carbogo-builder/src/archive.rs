@@ -44,7 +44,14 @@ pub fn versions(dataset: &Value, resource: u64) -> Vec<Version> {
 fn curl(url: &str, out: &Path) -> Result<()> {
     let status = Command::new("curl")
         .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https"])
-        .args(["--retry", "3", "--connect-timeout", "30"])
+        // Certains serveurs coupent une partie des connexions : on reprend dans tous les cas.
+        .args([
+            "--retry",
+            "6",
+            "--retry-all-errors",
+            "--connect-timeout",
+            "30",
+        ])
         // Un transfert qui se traîne à moins de 1 ko/s pendant une minute est coupé.
         .args(["--speed-limit", "1000", "--speed-time", "60"])
         .arg("-o")
@@ -96,6 +103,22 @@ pub fn fetch(v: &Version, cache: &Path) -> Result<PathBuf> {
         curl(&v.url, &part)?;
         std::fs::rename(&part, &path)?;
     }
+    Ok(path)
+}
+
+/// Télécharge un GTFS chez son producteur. Toujours à neuf : l'adresse ne change pas
+/// d'une version à l'autre.
+pub fn fetch_url(url: &str, cache: &Path) -> Result<PathBuf> {
+    std::fs::create_dir_all(cache)?;
+    let name: String = url
+        .trim_start_matches("https://")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let path = cache.join(format!("{name}.zip"));
+    let part = cache.join(format!("{name}.part"));
+    curl(url, &part)?;
+    std::fs::rename(&part, &path)?;
     Ok(path)
 }
 

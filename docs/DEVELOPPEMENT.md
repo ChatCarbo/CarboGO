@@ -59,7 +59,8 @@ cargo run --release -p carbogo-builder -- packs --only fr-trains,fr-cvl --out ou
 ```
 
 [`regions.toml`](../crates/carbogo-builder/regions.toml) décrit les paquets et leurs flux,
-téléchargés dans `gtfs-cache/` depuis l'archive de transport.data.gouv.fr. `out/` reçoit
+téléchargés dans `gtfs-cache/` depuis l'archive de transport.data.gouv.fr (ou chez leur
+producteur, champ `url`, quand ils n'y sont pas). `out/` reçoit
 `network-<id>.sqlite`, `timetable-<id>.bin`, un manifeste commun, `rapport.md` et
 `alertes.txt` (vide si tout va bien). `--previous manifest.json` donne le manifeste
 publié : un paquet qui échoue y est repris tant qu'il est valable. Le workflow

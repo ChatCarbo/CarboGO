@@ -239,6 +239,10 @@ fn load_feed(feed: &Feed, opts: &PackOptions, alerts: &mut Vec<String>) -> Resul
     if let Some(f) = &feed.file {
         return read_feed(feed, f, "fichier local".into(), opts);
     }
+    if !feed.url.is_empty() {
+        let p = archive::fetch_url(&feed.url, &opts.cache)?;
+        return read_feed(feed, &p, "fichier du producteur".into(), opts);
+    }
     let versions = archive::list(&feed.dataset, feed.resource, &opts.cache)?;
     let mut last = None;
     for (i, v) in versions.iter().take(MAX_VERSIONS).enumerate() {
