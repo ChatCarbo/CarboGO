@@ -1,12 +1,15 @@
-# Spécification CarboGO
+# Spécification CarboGO V2 : ce que fait l'app
 
-**Vos trajets en Île-de-France, CO₂ économisé.**
+**Vos trajets dans toute la France, CO₂ économisé.**
 
-État au 21/12/2026, après les corrections des essais terrain (PR 41, 42 et 44).
-Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la branche
-`main`. Il remplace la « Spécification technique v0.2 » rédigée pendant la conception :
-les fonctions encore à l'étude n'y figurent pas, elles sont dans la
-[feuille de route](#feuille-de-route).
+État au 26/12/2026. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
+branche `v2`, un peu en avance sur la préversion publique 2.0.0-beta.1. Deux pages le complètent :
+
+- [Spécification V2 : données, régions et moteur](v2/SPECIFICATION-V2.md) ;
+- [Temps réel hors Île-de-France](v2/temps-reel-regions.md).
+
+La version stable, limitée à l'Île-de-France, a sa
+[propre spécification](https://github.com/ChatCarbo/CarboGO/blob/main/docs/SPECIFICATION.md), dans `main`.
 
 Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
@@ -19,7 +22,7 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 5. [Écran de résultats et onglets](#écran-de-résultats-et-onglets)
 6. [Détail d'un trajet](#détail-dun-trajet)
 7. [Marche, vélo et Vélib](#marche-vélo-et-vélib)
-8. [« Y aller » : guidage et notifications](#y-aller--guidage-et-notifications)
+8. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
 9. [Temps réel et perturbations](#temps-réel-et-perturbations)
 10. [CO₂ économisé](#co₂-économisé)
 11. [Litres de prout et succès](#litres-de-prout-et-succès)
@@ -37,11 +40,13 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
 ## Principes
 
-- **Gratuite, sans publicité, sans statistiques, sans services Google.** Distribution
-  prévue sur GitHub Releases puis F-Droid ; pas de Play Store.
+- **Gratuite, sans publicité, sans statistiques, sans services Google.** Préversions sur GitHub, à
+  côté de la V1 ; Google Play et F-Droid ensuite.
 - **Hors ligne d'abord.** Les itinéraires sont calculés sur le téléphone, sans réseau.
   Le réseau ne sert qu'au temps réel, aux adresses, au chemin piéton dans les rues, au
   Vélib, au fond de carte en ligne et à la mise à jour hebdomadaire des horaires.
+- **Seulement ce qui sert.** Les trains de toute la France sont toujours là ; les horaires d'une région
+  et les morceaux de carte arrivent au premier besoin.
 - **Sobre.** Aucune activité en arrière-plan hors mise à jour des horaires et trajet
   lancé par l'utilisateur ; le GPS ne tourne que l'app ouverte ou pendant « Y aller ».
 - **Rien ne quitte le téléphone** : favoris, compteur de CO₂ et succès restent en local
@@ -49,20 +54,20 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
 ## Périmètre
 
-Toute la zone Navigo (Île-de-France, zones 1 à 5), d'après le GTFS d'Île-de-France
-Mobilités :
+Les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion et
+Mayotte. La liste des paquets et des réseaux est dans la
+[spécification V2](v2/SPECIFICATION-V2.md#2-périmètre).
 
 | Mode | Contenu |
 |---|---|
-| Métro | lignes 1 à 14, 3bis, 7bis |
-| Ferré | RER A à E, Transilien H, J, K, L, N, P, R, U, TER dans le GTFS IDFM |
-| Tramway et tram-train | toutes les lignes de tram et de tram-train |
-| Câble | C1, funiculaire de Montmartre |
-| Bus | tous les bus (RATP, Optile, Noctilien) |
+| Métro, tramway, câble | tous les réseaux des paquets, dont métro d'Île-de-France 1 à 14, 3bis, 7bis, C1 et funiculaire de Montmartre |
+| RER, Transilien | RER A à E, Transilien H, J, K, L, N, P, R, U, V |
+| TER, Intercités de jour, trams-trains | toute la France, d'un bout à l'autre |
+| TGV INOUI, OUIGO | toute la France, avec réservation obligatoire signalée |
+| Bus et autocars | Île-de-France et plus de 350 réseaux des régions |
 
-Les gares Transilien hors Île-de-France restent desservies et portent la mention
-« hors forfait Navigo ». Le paquet horaires complet, bus compris, pèse environ 12 Mo
-compressé.
+Absents : trains de Corse (fichier périmé), trains de nuit, OUIGO Train Classique, ICE, Lyria, circuits
+scolaires, transport à la demande par zone, la plupart des bateaux.
 
 Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de taxis
 (choix du projet). Pas de prix des billets.
@@ -76,18 +81,23 @@ Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de t
 | Cœur | Rust : RAPTOR, recherche de gares, réseau SQLite, CO₂, affluence |
 | Pont | UniFFI (liaisons Kotlin générées, via JNA) |
 | Temps réel, guidage, Vélib, export | Kotlin, côté app |
-| Localisation | `LocationManager` d'Android, sans Google Play Services |
+| Localisation | `LocationManager` d'Android, sans Google Play Services ; GPS seul s'il le faut, cherché jusqu'à 3 min |
+
+**Téléphones** : Android 8 au moins pour installer l'app, Android 10 et 3 Go de mémoire au moins
+d'après les essais (Android 8 et 9 pas essayés). APK en `arm64-v8a` et `armeabi-v7a` (32 bits, plus
+lent). La carte se dessine avec Vulkan, ou OpenGL si le téléphone n'a pas Vulkan
+(`android-sdk-vulkan-opengl`).
 
 ```
 Cargo.toml                 workspace Rust
 crates/
   carbogo-raptor/         format du paquet horaires et algorithme RAPTOR, sans I/O
-  carbogo-builder/        CLI : GTFS IDFM -> paquets de données
-  carbogo-core/           réseau (SQLite), recherche de gares, itinéraires, CO₂
+  carbogo-builder/        CLI : GTFS de tous les réseaux -> paquets de données (regions.toml)
+  carbogo-core/           réseau (SQLite), fusion des régions, recherche de gares, itinéraires, CO₂
   carbogo-ffi/            façade UniFFI appelée par l'app
 android/                   app Kotlin/Compose + MapLibre Native
 relay/                     Worker Cloudflare + bucket R2 privé : relais PRIM
-.github/workflows/         rust, android, relais (tests) ; donnees, carte (publication) ; mesures
+.github/workflows/         tests, contrôles des horaires et des réseaux, versions signées
 ```
 
 ## Recherche d'itinéraires
@@ -97,6 +107,15 @@ relay/                     Worker Cloudflare + bucket R2 privé : relais PRIM
 - Saisie d'une gare (recherche en mémoire, sans accents), d'une adresse (géocodage en
   ligne de la Géoplateforme IGN, après une courte pause de frappe), de « Ma position »
   ou d'un favori.
+- La **ville** s'affiche devant le nom d'un arrêt (« Paris · Nation »), en italique dans les
+  recherches, sauf si le nom la dit déjà (« Versailles Rive Droite »). Elle se cherche aussi : taper
+  une ville donne d'abord ses gares.
+- Un départ choisi n'est jamais remplacé par « Ma position » quand la localisation arrive après.
+- Un lieu se trouve aussi par la grande ville voisine, à moins de 20 km : « aéroport de Bordeaux »
+  donne l'arrêt Aéroport de Mérignac.
+- Les arrêts des régions pas encore installées sont proposés sous « Dans d'autres régions ». En
+  choisir un installe la région.
+- Outre-mer, le jour et l'heure sont ceux du lieu de départ.
 - Appui long sur la carte : le point devient la destination.
 - **Choix des stations sur la carte** : autour d'un point, l'app montre les gares et
   arrêts proches avec le tracé de leurs lignes ; l'utilisateur en touche une ou
@@ -131,10 +150,16 @@ Puis :
 - un trajet plus lent que le plus rapide de **10 à 30 min** selon la durée du trajet,
   sans moins de correspondances, est écarté ;
 - un trajet **battu sur tous les plans** (départ, arrivée, correspondances, marche,
-  CO₂) par un autre n'est pas proposé.
+  CO₂) par un autre n'est pas proposé ;
+- un trajet sans véhicule, vers une adresse proche, devient une **marche directe**, proposée une seule
+  fois, au lieu de deux marches bout à bout par une gare.
 
 « Arriver à » cherche le départ le plus tardif qui arrive à l'heure (`suggest_arrive_by`),
 par une recherche inversée depuis l'heure voulue, sans remonter à la veille de la date demandée.
+
+**TGV et trains à réservation** : si tous les trajets trouvés demandent une réservation, l'app ajoute
+jusqu'à 3 trajets « Sans réservation ». Pendant « Y aller », un recalcul ne propose pas de train à
+réserver qui n'était pas dans le trajet.
 
 Sans aucun trajet à l'heure demandée (le soir, par exemple), l'app cherche dans les trois jours
 suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
@@ -186,7 +211,7 @@ marche, le CO₂ économisé et l'affluence estimée.
 ## Détail d'un trajet
 
 - Durée, horaires, correspondances, CO₂ du trajet comparé à la voiture (deux barres).
-- Badge **« Couvert par le forfait Navigo »**, ou badge orange qui nomme la première
+- En Île-de-France, badge **« Couvert par le forfait Navigo »**, ou badge orange qui nomme la première
   gare hors forfait (montée, gares desservies ou descente), d'après les zones tarifaires
   du GTFS. Ce n'est pas la grille tarifaire officielle.
 - Pour chaque étape en véhicule : ligne, direction, nombre d'arrêts, durée, distance,
@@ -198,6 +223,15 @@ marche, le CO₂ économisé et l'affluence estimée.
 - **Prochains passages** (ou appui sur la ligne de l'étape) : les départs suivants de
   cette ligne depuis la gare de montée (sur 2 h), avec leur heure d'arrivée à la gare de
   descente.
+- **Réservation** : « Réservation obligatoire » sur les TGV, les OUIGO et les Intercités concernés.
+  « Réserver sur SNCF Connect » copie le trajet et ouvre leur site ou leur app, où il reste à le coller.
+- **Confiance dans les horaires**, réseau par réseau : « Vérifié par un vrai trajet », avec sa date (un
+  réseau, ou seulement les lignes prises) ; comparé au calculateur officiel ; sinon « Au mieux »,
+  c'est-à-dire repris tels que le réseau les publie. Voir la
+  [spécification V2](v2/SPECIFICATION-V2.md#7-qualité-des-horaires).
+- **Signaler une erreur** : horaire faux, arrêt mal placé, ligne manquante ou autre. L'app montre le
+  texte exact, puis ouvre un ticket GitHub prérempli ou le copie. Arrêts, date et heure n'y sont que
+  si l'on coche la case ; jamais la position ni une adresse.
 - Éviter cette ligne ou cette gare et recalculer ; partager le trajet en texte ;
   ajouter le trajet aux favoris (étoile).
 
@@ -213,13 +247,14 @@ Vélib.
 | Vélib | marche jusqu'à une station de départ, vélo à 12 km/h, marche depuis la station d'arrivée |
 | Mixte | vélo ou marche jusqu'à une gare, puis transports ; au plus **30 min** de vélo et de marche en tout (correspondances à pied entre deux gares comprises, pas les changements de quai) ; 2 min comptées pour garer le vélo ; au plus 4 propositions, une par suite de lignes et par mode d'accès |
 
-**Vélib** (et Vélo'v à Lyon, V2.5, seulement si les deux bouts du trajet sont dans la ville) : au plus 8 stations à moins de 800 m de chaque bout ; au départ une station
+**Vélib** autour de Paris et **Vélo'v** autour de Lyon, seulement si les deux bouts du trajet sont dans
+la zone du service : au plus 8 stations à moins de 800 m de chaque bout ; au départ une station
 qui loue et a au moins un vélo (mécanique ou électrique), à l'arrivée une station qui
 accepte les retours et a au moins une place. Conventions annoncées comme telles : 1 min
 pour prendre le vélo, 1 min pour le rendre, 3 min de plus si la station n'a qu'un vélo
-ou qu'une place. Données : flux GBFS public de Vélib Métropole (licence ODbL), lu
-directement par le téléphone ; stations gardées un jour, disponibilités relues au plus
-chaque minute, pas pendant un trajet Vélib suivi. Le CO₂ prend le facteur du vélo
+ou qu'une place. Données : flux GBFS publics de Vélib Métropole (ODbL) et de la Métropole
+de Lyon (Licence Ouverte 2.0), lus directement par le téléphone ; stations gardées un
+jour, disponibilités relues au plus chaque minute, pas pendant un trajet Vélib suivi. Le CO₂ prend le facteur du vélo
 électrique quand il ne reste aucun vélo mécanique au départ.
 
 Les trajets mixtes ne sont pas calculés en « Arriver à ».
@@ -260,20 +295,32 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
 - Le vélo personnel et le Vélib s'ouvrent comme la marche (chemin IGN, guidage).
 - Seuls les trajets suivis jusqu'à l'arrivée comptent dans le compteur de CO₂.
 
+Sans localisation, « Y aller » ne démarre pas : un message l'explique et le bouton « Activer la
+localisation » s'affiche au-dessus.
+
 L'app propose, au premier « Y aller », de l'exclure de l'optimisation de batterie pour
 que le guidage continue écran éteint.
 
 ## Temps réel et perturbations
 
-Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé PRIM
-(Réglages → Temps réel, chiffrée avec Android Keystore, jamais exportée).
+**En Île-de-France** : par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé
+PRIM (Réglages → Temps réel, chiffrée avec Android Keystore, jamais exportée).
+
+**Ailleurs en métropole** : le téléphone télécharge lui-même le fichier public de la SNCF ou du réseau
+et y lit les courses du trajet. Rien ne passe par le relais. Activé d'office, ce temps réel se coupe
+au premier lancement ou dans Réglages, pour un petit forfait. Réseaux couverts, réseaux écartés et
+données consommées : [temps réel des régions](v2/temps-reel-regions.md). Un réseau non couvert garde
+« horaire prévu ». Pas de temps réel outre-mer.
+
+L'info trafic, les gares non desservies et le contournement n'existent qu'en Île-de-France.
 
 - **Prochains départs** : état du départ de chaque étape (« à l'heure », « retardé
   22:50 », « supprimé ») et prochains passages en direct ; voie ou quai, train long ou
   court quand l'exploitant l'indique.
-- **Rapprochement avec les horaires** : par la référence de course SIRI quand elle
+- **Rapprochement avec les horaires**, en Île-de-France : par la référence de course SIRI quand elle
   correspond au `trip_id` GTFS gardé dans le paquet, sinon prudemment (ligne, heure prévue
-  à 90 s près, destination).
+  à 90 s près, destination). Ailleurs : par l'identifiant exact de la course, ou par le numéro et le
+  jour pour un train SNCF.
 - **Info trafic** : pastilles « i » orange (perturbé) ou rouge (interrompu) sur les lignes,
   écran « État du trafic » avec le message officiel IDFM (bus seulement s'ils figurent
   dans les trajets affichés). Dernière info connue affichée sans réseau.
@@ -290,7 +337,9 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
   départ (`LivePace.kt`) : toutes les 30 s dans les 10 minutes qui le précèdent (chaque minute pendant
   « Y aller », écran éteint) ; pour une correspondance, une fois à la moitié du transport précédent, puis
   toutes les 2 min à partir de 10 min avant d'y arriver ; pour le premier départ, toutes les 2 min dans
-  l'heure qui précède, toutes les 10 min avant.
+  l'heure qui précède, toutes les 10 min avant. Info trafic toutes les 5 min. Sans « Y aller », tout
+  s'arrête après 10 min sans toucher l'app. Un fichier de réseau est gardé 30 s, ou 2 min s'il pèse
+  plus de 100 Ko à recevoir.
 - **Panne** (relais injoignable, quota épuisé, clé refusée, pas de réseau) : un message
   au-dessus des trajets et dans « État du trafic » dit que le temps réel est indisponible,
   que les horaires prévus restent valables et, avec le relais, qu'on peut saisir sa propre
@@ -308,13 +357,16 @@ thermique, calculé hors ligne.
 | Bus | 122 (valeur « bus thermique », prudente) |
 | RER, Transilien | 9,78 |
 | TER | 27,69 |
+| Intercités | 8,98 |
+| TGV, OUIGO | 2,93 |
+| Autocar interurbain | 37,56 |
 | Métro | 4,44 |
 | Tramway, tram-train, câble | 4,28 |
 | Vélib électrique | 11 |
 | Vélo personnel, Vélib mécanique | 0,17 |
 | Marche | 0 |
 
-Source : ADEME, Base Empreinte, via Impact CO₂ (relevé du 14/12/2026). Les facteurs sont
+Source : ADEME, Base Empreinte, via Impact CO₂ (relevés des 14 et 23/12/2026). Les facteurs sont
 dans `network.sqlite` et suivent le paquet de données.
 
 - Trajet : somme, par étape, de la distance le long du tracé × facteur du mode.
@@ -366,6 +418,8 @@ une barre de progression pour les autres ; une notification salue chaque nouveau
 
 ## Affluence et placement dans la rame
 
+En Île-de-France seulement.
+
 **Affluence estimée** (étapes en train, métro ou tram) : foule attendue à la gare de
 montée et gare la plus chargée du parcours, de « calme » à « très chargée ».
 
@@ -392,57 +446,57 @@ conseil pour la dernière descente.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
   succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
-  permission). Gares notées par leurs zones d'arrêt IDFM et lignes par leur identifiant
+  permission). Gares notées par leurs zones d'arrêt et lignes par leur identifiant
   GTFS, pour rester valables d'un paquet à l'autre. L'import fusionne sans rien effacer :
   trajets réunis sans doublon, chaque jour garde le plus grand total, chaque succès sa
   date la plus ancienne ; les réglages du fichier sont repris. La clé PRIM n'est jamais
-  exportée.
+  exportée. Si une gare de la sauvegarde est dans une région absente, l'app installe d'abord la région.
 
 ## Données hors ligne
 
-Le réseau n'est pas figé dans l'APK : la routine **Données** (GitHub Actions, chaque
-lundi à 3 h 30 UTC) compile le GTFS IDFM en un paquet publié sur la release
-`donnees-v<format>`. L'APK embarque un paquet pour fonctionner dès l'installation.
+Les horaires sont des **paquets** : les trains de toute la France, l'Île-de-France, et un ou deux
+paquets par région. Leur contenu, leur fabrication et leur fusion sont décrits dans la
+[spécification V2](v2/SPECIFICATION-V2.md#3-paquets-de-données).
 
-| Fichier | Contenu |
-|---|---|
-| `network.sqlite` | lignes, gares regroupées, recherche, tracés, quais, zones tarifaires, affluence, facteurs de CO₂, `trip_id` GTFS, identifiant de génération |
-| `timetable.bin` | horaires de tous les modes sur 14 jours, lus sans copie par RAPTOR |
-| `manifest.json` | format, version, jours couverts, tailles et empreintes SHA-256 |
+**Ce qui est installé**
 
-**Format 2** (depuis l'audit de décembre 2026, release `donnees-v2`) :
+- Les trains, TGV et OUIGO compris, toujours.
+- Une région, Île-de-France comprise, dès qu'un trajet, un favori ou la position mène à moins de
+  **2 km** d'un de ses arrêts, ou si l'on garde sa carte entière. Elle reste ensuite.
+- C'est le téléphone qui reconnaît la région, avec une liste d'arrêts qu'il a déjà. Rien n'est demandé
+  en ligne avant le téléchargement. GitHub voit alors quelle région est téléchargée, pas le trajet.
+- Un trajet, un favori ou un import télécharge aussi sur réseau mobile (5 Mo au plus par paquet,
+  11 Mo pour l'Île-de-France). La position seule, ou une carte choisie, attend le Wi-Fi, sauf réglage
+  contraire.
+- Un bandeau suit l'ajout, qui prend quelques secondes ; la recherche affichée est ensuite relancée.
 
-- un identifiant de génération (`dataset_id`) commun aux deux fichiers : l'app refuse
-  un mélange de deux paquets et revient à celui de l'APK ;
-- restrictions de montée et de descente (`pickup_type`, `drop_off_type`) dans les
-  horaires ;
-- le chiffre de la release est le format : il augmente quand une ancienne app ne sait
-  plus lire le paquet. Les anciennes versions gardent `donnees-v1`, qui n'est plus mise
-  à jour.
+L'APK publié embarque les horaires de l'Île-de-France et des trains, et les listes d'arrêts. La
+version F-Droid les télécharge au premier lancement. La préversion « CarboGO beta » embarque toute la
+France, 28 jours d'horaires.
 
-**Mise à jour dans l'app** : au plus une vérification par 20 h, en Wi-Fi par défaut
-(réseau mobile en option, ou forcé quand les horaires expirent dans moins de 3 jours),
-environ 12 Mo, empreintes vérifiées, installation atomique sans nouvelle version de
-l'APK. Favoris et évitements suivent le changement de paquet. Réglages → Horaires : dates
-couvertes, « Vérifier maintenant », réseau mobile autorisé ou non. L'accueil prévient
-quand les horaires expirent.
+**Mise à jour** : de nouveaux horaires, pour 14 jours, sont publiés chaque lundi sur la release
+`donnees-v3`, première publication attendue le 28/12/2026. L'app vérifie au plus une fois par 20 h et
+ne reprend que les paquets installés, en Wi-Fi par défaut (réseau mobile en option, sur demande, ou
+quand les horaires expirent dans moins de 3 jours). Empreintes vérifiées, installation atomique, sans
+nouvelle version de l'APK. Favoris et évitements suivent. Réglages → Horaires : dates couvertes,
+régions ajoutées, réseaux vérifiés ou comparés, « Vérifier maintenant ».
 
-Garde-fous de publication : fichiers nommés avec leur version, manifeste envoyé en
-dernier, version précédente gardée en ligne, et un paquet deux fois plus petit que le
-précédent n'est pas publié.
+**Fichiers abîmés** : les horaires installés sont vérifiés en entier une seule fois, puis ouverts
+directement aux lancements suivants. Si une recherche échoue ou ne trouve rien, ils sont relus en
+entier, une fois par lancement, et reconstruits au besoin.
 
 ## Carte
 
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
-- **Hors ligne** (V2, Réglages → Carte hors ligne) : aucune zone à choisir. Le
+- **Hors ligne** (Réglages → Carte hors ligne), en métropole seulement : aucune zone à choisir. Le
   premier lancement la présente, avec ce que GitHub en voit et l'interrupteur ; rien n'est
   téléchargé avant ce choix.
   L'app garde la carte autour de la position (3 km), des favoris et du trajet ouvert
   (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
   manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
   la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
-- **Régions entières** (V2.5) : au premier lancement ou dans les réglages, on peut aussi
-  cocher des régions. Leur carte se télécharge en Wi-Fi seulement, hors du plafond de 150 Mo,
+- **Régions entières** : au premier lancement ou dans les réglages, on peut aussi
+  cocher des régions (de 12 Mo pour la Corse à 205 Mo pour Auvergne-Rhône-Alpes). Leur carte se télécharge en Wi-Fi seulement, hors du plafond de 150 Mo,
   et reprend où elle en était après une coupure ; leurs horaires s'ajoutent en même temps.
   Retirer une région rend la place de sa carte et laisse ses horaires. Les carrés de chaque
   région sont dans `assets/regions-carte.json`, écrit par `.github/scripts/regions-carte.py`.
@@ -452,8 +506,8 @@ précédent n'est pas publié.
   d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zoom 13). `ReunirZooms.java` met dans le
   zoom 13 tout le contenu du zoom 14, que MapLibre agrandit, et réunit les bâtiments en blocs
   à plat, sans hauteur ; les rues gardent leur tracé. Release `carte-auto-v2`, en plusieurs
-  fichiers car GitHub les limite à 2 Gio : le premier garde les six régions que lit la V2 ;
-  la construction échoue si une des villes de contrôle manque.
+  fichiers car GitHub les limite à 2 Gio (1,17 Go en deux fichiers le 25/12/2026) ; la publication part
+  de `main`. La construction échoue si une des villes de contrôle manque.
 - **Sur le téléphone** : chaque morceau, demandé par plage d'octets, est vérifié (SHA-256),
   décompressé une fois, et ses tuiles sont rangées en gzip dans une base MBTiles que
   MapLibre lit directement : la compression forte ne ralentit pas l'affichage.
@@ -465,6 +519,9 @@ précédent n'est pas publié.
 
 ## Relais temps réel
 
+Le relais ne sert qu'à l'Île-de-France. Il est commun à la V1 et à la V2 : son code de référence est
+dans `main`, d'où il est déployé, puis reporté ici.
+
 La clé PRIM n'est jamais dans l'APK. Un Worker Cloudflare gratuit et un bucket R2 privé
 la gardent (voir [`relay/README.md`](../relay/README.md)).
 
@@ -474,6 +531,8 @@ la gardent (voir [`relay/README.md`](../relay/README.md)).
   entre 1 h et 5 h) par une tâche planifiée, qui n'écrit rien si elle n'a pas changé ;
   c'est l'app qui la réduit. Cache de 60 s et ETag.
 - `GET /health` : version, clé présente, état de la dernière copie.
+- `GET /trips?t=…` : temps réel des régions pour la 2.0.0-beta.1. L'app ne s'en sert plus depuis le
+  26/12/2026.
 - Limite de 30 requêtes par minute et par IP, en mémoire ; aucun journal d'IP. Au-delà
   du quota gratuit de Cloudflare, l'app affiche les horaires théoriques.
 
@@ -484,7 +543,7 @@ Quotas PRIM obtenus d'IDFM : 1 000 000 d'appels par jour sur « Prochains passag
 
 | Permission | Usage |
 |---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | temps réel, adresses, chemin piéton, Vélib, carte, horaires |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | temps réel, adresses, chemin piéton, Vélib et Vélo'v, carte, horaires |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | demandées au premier usage ; app ouverte et « Y aller » seulement |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `WAKE_LOCK` | guidage « Y aller » (verrou de 3 h au plus) |
 | `POST_NOTIFICATIONS` | guidage et succès, demandée au premier « Y aller » (Android 13+) |
@@ -497,19 +556,26 @@ l'APK (F-Droid).
 
 ## Performances mesurées
 
-Workflow **Mesures** du 16/12/2026 (runner GitHub, pas un téléphone ; paquet de 7 jours) :
+**Sur téléphone**, 2.0.0-beta.1 signée, Zenfone Max Pro M1 (Android 10), moyenne de 5 mesures le
+26/12/2026 : première image en 0,5 s, prêt à chercher un trajet en 1,5 s (1,2 à 2,1), mémoire vive
+244 Mo. L'accueil s'affiche avant la fin du chargement des horaires. Méthode et comparaison avec
+d'autres applications : [README](../README.md#rapide-et-légère).
 
-- RAPTOR seul, 1 000 requêtes au hasard : 14,8 ms en médiane, 23,5 ms au 95e centile,
-  30,1 ms au pire.
-- Recherche complète « Partir à » sur 7 trajets types : de 6 ms à 341 ms ; « Arriver à » :
-  jusqu'à 1,1 s (mesures antérieures à l'audit, à refaire).
+**Selon les régions installées**, app d'essai, 24/12/2026 :
 
-Accélération du 21/12/2026 (étape 8), mesurée sur un PC avec 4 cœurs, moteur compilé comme
-dans l'APK, 40 trajets, horaires du 21/12 : médiane de 680 à 166 ms pour « Partir à », de
-1 824 à 592 ms pour « Arriver à ». Mêmes trajets proposés, vérifiés sur 150 recherches dans
-les deux modes. Gain confirmé à l'usage sur téléphone, non chiffré. Le moteur d'itinéraire est compilé pour la
-vitesse (le reste de la bibliothèque pour la taille), les passes indépendantes sont menées
-de front (4 fils au plus) et « Arriver à » n'explore plus ce qui arrive après l'heure voulue.
+| Téléphone | Contenu | Mémoire (pic) | Ouverture |
+|---|---|---|---|
+| Zenfone Max Pro M1 (3 Go) | Île-de-France, trains, Centre-Val de Loire | 221 Mo (341) | 2,5 s |
+| Zenfone Max Pro M1 (3 Go) | Île-de-France, trains, cinq régions voisines | 214 Mo (360) | 4,1 s |
+| Nothing A059 (8 Go) | trois paquets | 468 Mo (532) | 0,5 s |
+| Nothing A059 (8 Go) | toute la France, outre-mer compris | 619 Mo (661) | 2,1 s |
+
+**Moteur seul**, sur ordinateur (Xeon 2,3 GHz, 4 cœurs), huit paquets fusionnés, médiane de 62
+recherches le 23/12/2026 : « Partir à » 101 ms ; « Arriver à » 96 ms, contre 350 ms avant la recherche
+inversée. Détail : [guide de développement](DEVELOPPEMENT.md#calcul-ditinéraire).
+
+Le moteur d'itinéraire est compilé pour la vitesse (le reste de la bibliothèque pour la taille) et les
+passes indépendantes sont menées de front (4 fils au plus).
 
 ## Build et intégration continue
 
@@ -522,16 +588,18 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | Workflow | Rôle |
 |---|---|
 | `rust.yml` | tests Rust, clippy |
-| `android.yml` | tests unitaires Kotlin et APK de debug à chaque push |
-| `version.yml` | APK signés en brouillon de release et AAB signé pour Google Play, à la demande |
+| `android.yml` | tests unitaires Kotlin et APK d'essai « CarboGO v2 » sur les pull requests |
+| `version.yml` | à la demande : lancé sur `v2`, il signe la préversion publique en brouillon de release |
+| `comparaison.yml` | à la demande : trajets tirés au hasard, comparés aux calculateurs officiels |
+| `reseaux.yml` | contrôle de chaque réseau auprès de sa source officielle, chaque mardi depuis `main` |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires de la V1 chaque lundi (release `donnees-v2`) |
 | `paquets.yml` | paquets régionaux de la V2 : vérifiés ici sur les pull requests, publiés chaque lundi par `main` (release `donnees-v3`) |
 | `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v2` pour la V2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
-La release signée (clé hors du dépôt) et la publication F-Droid sont à l'étape 10 ; le
-dépôt reste compilable sans secret.
+Les tâches planifiées ne tournent que depuis `main`. Les clés de signature sont hors du dépôt, qui
+reste compilable sans secret ; la préversion a la sienne, à part de celle de la V1.
 
 ## Identité visuelle
 
@@ -543,27 +611,14 @@ gardées sur les pastilles.
 
 ## Feuille de route
 
-Dans l'ordre fixé par ChatCarbo : toutes les fonctionnalités d'abord, puis des essais en
-conditions réelles, puis la diffusion.
-
-| Étape | État |
-|---|---|
-| 1. Temps réel PRIM, perturbations et contournements | fait |
-| 2. Horaires hebdomadaires (routine automatique) | fait |
-| 3. Guidage, notifications et navigation à pied | fait |
-| 4. Vélib | fait |
-| 5. Affluence et placement dans la rame | fait |
-| 6. Carte hors ligne | fait |
-| 7. Export / import des données et badge forfait Navigo | fait |
-| 8. Finitions : interface et succès | fait |
-| 8. Finitions : recherche plus rapide | fait |
-| 8. Finitions : écritures du relais | fait |
-| 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026) |
-| 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
+Les fonctions de la V1 (étapes 1 à 9) sont toutes dans la V2. L'avancement propre à la V2 et ce qui
+reste à faire sont dans la [spécification V2](v2/SPECIFICATION-V2.md#9-avancement).
 
 ## Sources
 
+- SNCF : horaires et temps réel des trains (ODbL).
+- Bus et cars des régions : sources et licences dans
+  [regions.toml](../crates/carbogo-builder/regions.toml), affichées dans Réglages → À propos.
 - Île-de-France Mobilités : [GTFS IDFM](https://transport.data.gouv.fr/datasets/reseau-urbain-et-interurbain-dile-de-france-mobilites) et API PRIM
   ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)),
   validations du réseau ferré (ODbL, certains trimestres Etalab).
@@ -571,5 +626,6 @@ conditions réelles, puis la diffusion.
 - Géoplateforme IGN : géocodage et itinéraire piéton.
 - Vélib Métropole : flux GBFS public (ODbL).
 - Vélo'v, Métropole de Lyon et JCDecaux : flux GBFS public (Licence Ouverte 2.0).
+- Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 - OpenStreetMap (ODbL), OpenMapTiles (CC-BY 4.0), OpenFreeMap (style Liberty).
 - GIEC AR6 / GHG Protocol (août 2024) : PRG100 du méthane.
