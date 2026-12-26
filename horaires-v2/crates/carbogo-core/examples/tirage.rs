@@ -63,6 +63,7 @@ fn plan_json(engine: &Engine, p: &JourneyPlan) -> Value {
             let line = l.line.and_then(|i| engine.network.line(i));
             json!({
                 "ligne": line.map(|l| l.short_name.as_str()),
+                "reseau": line.map(|l| l.network.as_str()),
                 "de": name(l.from_station),
                 "a": name(l.to_station),
                 "depart": l.depart,

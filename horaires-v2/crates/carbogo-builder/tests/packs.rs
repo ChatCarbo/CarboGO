@@ -92,6 +92,7 @@ file = "remi"
 coach = true
 attribution = "Rémi"
 verified = { "Rémi" = "2026-12-20" }
+verified_lines = { "R:L1" = "2026-12" }
 [[pack.feed]]
 name = "Filibus"
 network = "Filibus"
@@ -99,6 +100,7 @@ source = "regional"
 file = "filibus"
 prefix = "filibus:"
 optional = true
+compared = { "Filibus" = "2026-12-26" }
 attribution = "Filibus"
 "#;
 
@@ -300,6 +302,9 @@ fn trains_et_cars() {
         .collect();
     assert_eq!(verified, ["Rémi 2026-12-20"]);
     assert!(m.packs[0].verified.is_empty());
+    assert_eq!(cvl.compared.keys().collect::<Vec<_>>(), ["Filibus"]);
+    assert!(m.packs[0].compared.is_empty());
+    assert_eq!(cvl.verified_lines["R:L1"], "2026-12");
     for f in m
         .packs
         .iter()
@@ -322,6 +327,15 @@ fn trains_et_cars() {
         let at = (f[1].parse().unwrap(), f[2].parse().unwrap());
         assert!(!carbogo_builder::zones::in_ile_de_france(at.0, at.1), "{l}");
     }
+}
+
+#[test]
+fn ligne_verifiee_renumerotee() {
+    let d = setup();
+    let regions = REGIONS.replace("\"R:L1\" =", "\"R:L9\" =");
+    std::fs::write(d.path().join("regions.toml"), regions).unwrap();
+    let r = pack(d.path(), day(0), false).unwrap();
+    assert_eq!(r.alerts, ["fr-cvl : ligne vérifiée introuvable : R:L9"]);
 }
 
 #[test]
