@@ -43,25 +43,28 @@ import io.github.chatcarbo.carbogo.PlannerState
 
 /** Premier lancement, plein écran : rien n'est téléchargé avant ce choix. */
 @Composable
-internal fun MapChoiceDialog(regions: List<MapRegion>, onDismiss: () -> Unit, onChoose: (Boolean, Set<String>) -> Unit) {
+internal fun MapChoiceDialog(regions: List<MapRegion>, onDismiss: () -> Unit, onChoose: (Boolean, Set<String>, Boolean) -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         MapChoice(regions, onChoose)
     }
 }
 
-/** Carte automatique autour de soi, et régions entières à cocher. */
+/** Carte automatique autour de soi, temps réel des régions, et régions entières à cocher. */
 @Composable
-internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>) -> Unit) {
+internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>, Boolean) -> Unit) {
     var auto by rememberSaveable { mutableStateOf(true) }
+    var live by rememberSaveable { mutableStateOf(true) }
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
-                Text("Vos cartes hors ligne", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
-                Hint("Pour voir la carte même sans réseau. Modifiable à tout moment dans Réglages.")
+                Text("Cartes et temps réel", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
+                Hint("La carte peut rester sur le téléphone, pour la voir même sans réseau. Modifiable à tout moment dans Réglages.")
                 Spacer(Modifier.height(12.dp))
                 SwitchRow("Garder la carte autour de moi", auto) { auto = it }
                 Hint("Votre quartier, vos favoris et vos trajets. $MAP_SIZE")
+                Spacer(Modifier.height(12.dp))
+                RegionalLiveSwitch(live) { live = it }
                 Spacer(Modifier.height(16.dp))
                 Text("Garder aussi une région entière", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
                 Hint(REGION_NOTICE)
@@ -94,7 +97,7 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
                 if (auto || picked.isNotEmpty()) Hint(MAP_NOTICE)
                 Spacer(Modifier.height(8.dp))
                 Button(
-                    onClick = { onChoose(auto, picked.toSet()) },
+                    onClick = { onChoose(auto, picked.toSet(), live) },
                     colors = ButtonDefaults.buttonColors(containerColor = Forest),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text(if (picked.isEmpty()) "Continuer" else "Télécharger et continuer") }

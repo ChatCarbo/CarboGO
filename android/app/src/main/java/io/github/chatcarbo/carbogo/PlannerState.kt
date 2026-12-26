@@ -110,6 +110,8 @@ data class PlannerState(
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
     val dataMobile: Boolean = false,
+    /** Temps réel hors Île-de-France, que le voyageur peut couper pour ménager son forfait. */
+    val regionalLive: Boolean = true,
     /** Régions installées, en plus des trains. */
     val regions: List<String> = emptyList(),
     /** Région en cours d'ajout, ou qui n'a pas pu l'être. */

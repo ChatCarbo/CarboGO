@@ -21,6 +21,8 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     private var liveJob: Job? = null
     private var foreground = false
     private var lastTouch = 0L
+    /** Dernière demande réussie de chaque gare (ms), pour espacer les suivantes ([LivePace]). */
+    private val asked = HashMap<UInt, Long>()
 
     fun setForeground(on: Boolean) {
         foreground = on
@@ -54,7 +56,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     /**
-     * Rafraîchissement au premier plan : passages toutes les 30 s sur l'écran
+     * Rafraîchissement au premier plan : passages au rythme de [LivePace] sur l'écran
      * des résultats ou du détail, info trafic toutes les 5 min, arrêt après
      * 10 min sans interaction (rien en arrière-plan).
      */
@@ -67,7 +69,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
                 // Info trafic toutes les 5 min au plus (10 × 30 s) ; le client garde le cache.
                 if (tick % 10 == 0) refreshTraffic()
                 val screen = state.value.screen
-                if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive()
+                if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive(onlyDue = true)
                 // Vélib : disponibilités toutes les minutes, sauf pendant un trajet Vélib suivi (stations figées).
                 val st = state.value
                 if (tick > 0 && tick % 2 == 0 && st.tiles != null && (screen == Screen.RESULTS || screen == Screen.DETAIL) &&
@@ -139,21 +141,47 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         }.toSet()
     }
 
-    /** Étapes dont on veut le temps réel : toutes celles du trajet ouvert, ou les premières de la liste. */
-    private fun liveLegs(s: PlannerState): List<LegInfo> {
+    /** Étape suivie en direct, et le transport pris juste avant dans le même trajet. */
+    private class Followed(val leg: LegInfo, val before: LegInfo?)
+
+    /** Étapes dont on veut le temps réel : toutes celles du trajet ouvert ou suivi, ou les premières de la liste. */
+    private fun liveLegs(s: PlannerState): List<Followed> {
         if (s.dayOffset != 0) return emptyList()
-        val plans = if (s.screen == Screen.DETAIL) listOfNotNull(s.selectedPlan) else s.plans.take(10)
-        return if (s.screen == Screen.DETAIL) plans.flatMap { p -> p.legs.filter { it.kind == LegType.RIDE } }
-        else plans.mapNotNull { p -> p.legs.firstOrNull { it.kind == LegType.RIDE } }
+        if (s.screen == Screen.DETAIL || (s.following && s.screen != Screen.RESULTS)) {
+            val rides = s.selectedPlan?.legs.orEmpty().filter { it.kind == LegType.RIDE }
+            return rides.mapIndexed { i, leg -> Followed(leg, rides.getOrNull(i - 1)) }
+        }
+        return s.plans.take(10).mapNotNull { p -> p.legs.firstOrNull { it.kind == LegType.RIDE } }.map { Followed(it, null) }
     }
 
-    fun refreshLive() {
+    /** Est-ce le moment de redemander le départ de cette étape ? */
+    private fun due(f: Followed, s: PlannerState, nowMs: Long): Boolean {
+        val now = nowMs / 1000
+        val midnight = LocalDate.now(LOCAL_ZONE).atStartOfDay(LOCAL_ZONE).toEpochSecond()
+        // Trajet cherché avant minuit et lu après : ses heures se comptent depuis la veille.
+        val planned = midnight + f.leg.depart.toLong() * 60
+        val day = if (planned - now > 12 * 3600) -86_400L else 0L
+        val visit = f.leg.line?.let { s.lines[it]?.id }?.let { line ->
+            LiveMatch.match(s.live[f.leg.fromStation]?.visits.orEmpty(), line, planned, station(f.leg.direction)?.name, f.leg.tripId)
+        }
+        val delay = visit?.takeIf { !it.cancelled }?.let { (it.expectedS - planned).coerceAtLeast(0) } ?: 0
+        val before = f.before?.let { midnight + day + it.depart.toLong() * 60..midnight + day + it.arrive.toLong() * 60 }
+        return LivePace.due(now, asked[f.leg.fromStation]?.div(1000), planned + day + delay, before)
+    }
+
+    /** Passages en direct des étapes affichées ; [onlyDue] : seulement celles dont c'est le moment. */
+    fun refreshLive(onlyDue: Boolean = false) {
         val c = core ?: return
         val s = state.value
-        val (regional, idf) = liveLegs(s).filter { it.fromStation != null }
+        val nowMs = System.currentTimeMillis()
+        val followed = liveLegs(s).filter { it.leg.fromStation != null }
+        val stations = followed.filter { !onlyDue || due(it, s, nowMs) }.mapTo(HashSet()) { it.leg.fromStation!! }
+        // Une gare se demande en entier : la réponse remplace la précédente pour toutes ses lignes.
+        val (regional, idf) = followed.map { it.leg }.filter { it.fromStation in stations }
             .partition { leg -> leg.line?.let { s.lines[it]?.id }?.let(RegionalLive::isRegional) == true }
-            .let { (regional, idf) -> regional to if (rt.available) idf else emptyList() }
+            .let { (regional, idf) -> (if (s.regionalLive) regional else emptyList()) to if (rt.available) idf else emptyList() }
         if (regional.isEmpty() && idf.isEmpty()) return
+        stations.forEach { asked[it] = nowMs }
         scope.launch {
             val (byStation, failure) = withContext(Dispatchers.IO) {
                 val (prim, reason) = primLive(c, idf.mapNotNull { it.fromStation }.distinct())
@@ -167,6 +195,8 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
                 // Sans réseau, le dire une fois en haut, même si le trajet évite l'Île-de-France.
                 all to (reason ?: Outage.OFFLINE.takeIf { idf.isEmpty() && rt.offline && trips.values.any { it.failed.isNotEmpty() } })
             }
+            // En panne : à redemander dès la prochaine fois.
+            byStation.forEach { (st, live) -> if (live.error != null || live.failed.isNotEmpty()) asked -= st }
             state.update { it.copy(live = it.live + byStation, liveError = failure) }
         }
     }
@@ -273,6 +303,13 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         touch()
         startLive()
         refreshTraffic(force = false)
+    }
+
+    /** Temps réel hors Île-de-France, coupé ou remis par le voyageur. */
+    fun setRegionalLive(on: Boolean) {
+        prefs.regionalLive = on
+        state.update { it.copy(regionalLive = on, live = emptyMap(), liveError = null) }
+        refreshLive()
     }
 
     /** Clé PRIM personnelle (Réglages) : vide = retour au relais. */

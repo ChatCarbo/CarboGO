@@ -16,7 +16,7 @@ Cette notice décrit la V2, encore en test. Pour la version stable, limitée à 
 ## Bien démarrer
 
 1. Installez « CarboGO beta » depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases/tag/v2.0.0-beta.1). Prenez le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut vous demander d'autoriser l'installation depuis votre navigateur. L'app s'installe à côté de la V1, sans toucher à ses données.
-2. Au premier démarrage, l'app demande quelles cartes garder (« Vos cartes hors ligne »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Vous pouvez aussi garder une région entière. Rien n'est téléchargé avant votre choix, modifiable ensuite dans Réglages.
+2. Au premier démarrage, l'app demande quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Vous pouvez aussi garder une région entière. Avec un petit forfait, désactivez « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Rien n'est téléchargé avant votre choix, modifiable ensuite dans Réglages.
 3. Touchez « Activer la localisation » pour voir les départs proches et partir de votre position. Vous pouvez aussi vous en passer et saisir votre départ.
 4. Au premier « Y aller », acceptez les notifications : elles portent les alertes du guidage.
 
@@ -131,7 +131,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Réglage | À quoi il sert |
 | --- | --- |
 | Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
-| Temps réel | Saisir votre propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
+| Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir votre propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |
 | Horaires | Voir leurs dates, les régions ajoutées et les réseaux vérifiés ; autoriser le réseau mobile |
 | Carte hors ligne | Garder la carte autour de vous, ajouter ou retirer une région entière |

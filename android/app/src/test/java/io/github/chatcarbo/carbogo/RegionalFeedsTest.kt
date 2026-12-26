@@ -17,6 +17,7 @@ import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.Collections
+import java.util.zip.GZIPOutputStream
 
 /** Temps réel hors Île-de-France : fichiers des réseaux, téléchargés et lus par le téléphone. */
 @RunWith(RobolectricTestRunner::class)
@@ -79,6 +80,7 @@ class RegionalFeedsTest {
             val body = contenus[x.requestURI.path]
             if (body == null) x.sendResponseHeaders(503, -1)
             else {
+                if (body[0] == 0x1f.toByte()) x.responseHeaders.add("Content-Encoding", "gzip")
                 x.sendResponseHeaders(200, body.size.toLong())
                 x.responseBody.write(body)
             }
@@ -158,16 +160,38 @@ class RegionalFeedsTest {
     }
 
     @Test
-    fun liste_livree_avec_l_app() {
+    fun gros_fichier_garde_deux_minutes_sauf_s_il_arrive_compresse() {
+        val gros = fichier + msg(course("B".repeat(300_000)))
+        fun demandes(body: ByteArray): Int {
+            contenus["/tao"] = body
+            demandes.clear()
+            val c = client()
+            val t = now * 1000
+            assertEquals(courseA, c.trips(listOf("tao:A"), t).getValue("tao:A").runs)
+            c.trips(listOf("tao:A"), t + 119_000)
+            return demandes.size
+        }
+        assertEquals(1, demandes(gros))
+        val gz = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(gros) } }.toByteArray()
+        assertEquals(2, demandes(gz))
+    }
+
+    @Test
+    fun liste_du_manifeste_le_plus_recent() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val json = JSONObject(app.assets.open("temps-reel.json").bufferedReader().use { it.readText() })
-        val liste = FeedList(json)
-        val regions = File("../../crates/carbogo-builder/regions.toml").readText()
-        val reseaux = json.getJSONObject("reseaux").keys().asSequence().toList()
-        // Une clé absente des horaires ne servirait à rien.
-        reseaux.forEach { assertTrue(it, regions.contains("prefix = \"$it:\"")) }
-        val courses = reseaux.map { "$it:1" } + listOf("REMI_45:1", "ATOUMOD004:1", "ATOUMOD007:1", "OCESN1F1:TER")
-        courses.forEach { c -> assertTrue(c, liste.locate(c)!!.urls.let { u -> u.isNotEmpty() && u.all { it.startsWith("https://") } }) }
+        val texte = File("../../crates/carbogo-builder/temps-reel.json").readText()
+        val liste = FeedList(JSONObject(texte))
+        listOf("naolib:1", "REMI_45:1", "ATOUMOD004:1", "ATOUMOD007:1", "OCESN1F1:TER").forEach { assertTrue(it, liste.locate(it) != null) }
         assertNull(liste.locate("IDFM:1"))
+
+        // Publié après cette version de l'app : une ville a changé d'adresse.
+        fun publie(realtime: String?) = CarboData.storeCatalogue(app, DataManifest(emptyList(), "2099-01-01T00:00:00Z", realtime))
+        publie(texte.replace("naolib-nantes", "nouvelle-adresse"))
+        assertTrue(CarboData.realtimeFeeds(app)!!.locate("naolib:1")!!.urls.single().contains("nouvelle-adresse"))
+        // Sans liste ou illisible : celle de l'app, s'il y en a une, jamais une erreur.
+        for (r in listOf(null, "{}")) {
+            publie(r)
+            assertTrue(CarboData.realtimeFeeds(app)?.locate("naolib:1")?.urls.orEmpty().none { it.contains("nouvelle-adresse") })
+        }
     }
 }

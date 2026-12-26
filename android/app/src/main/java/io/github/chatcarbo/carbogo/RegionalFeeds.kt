@@ -8,12 +8,15 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.GZIPInputStream
 
 /**
- * Où trouver le temps réel de chaque réseau hors Île-de-France (assets/temps-reel.json).
+ * Où trouver le temps réel de chaque réseau hors Île-de-France (crates/carbogo-builder/temps-reel.json,
+ * que le manifeste des horaires apporte chaque semaine).
  * Clé d'un réseau : le préfixe de ses identifiants dans les horaires de l'app.
  */
 class FeedList(json: JSONObject) {
@@ -54,19 +57,31 @@ class FeedList(json: JSONObject) {
  * courses du trajet. Rien ne passe par un serveur de CarboGO. Appels bloquants, à lancer hors
  * du fil principal.
  */
-class RegionalFeeds(list: () -> FeedList) {
-    constructor(context: Context) : this(
-        { FeedList(JSONObject(context.assets.open("temps-reel.json").bufferedReader().use { it.readText() })) },
-    )
+class RegionalFeeds(private val load: () -> FeedList?) {
+    constructor(context: Context) : this({ CarboData.realtimeFeeds(context) })
 
     private class Kept(val untilMs: Long, val body: ByteArray?, val error: String?)
+    /** Contenu décompressé, et octets vraiment reçus. */
+    private class Received(val body: ByteArray, val wireBytes: Long)
 
     private val kept = HashMap<String, Kept>()
-    private val feeds by lazy(list)
+    private var list: FeedList? = null
+    private var listUntilMs = 0L
+
+    /** Relue chaque heure : un nouveau manifeste a pu arriver. */
+    @Synchronized
+    private fun feeds(nowMs: Long): FeedList? {
+        if (nowMs >= listUntilMs) {
+            list = load()
+            listUntilMs = nowMs + 3600_000
+        }
+        return list
+    }
 
     /** État des courses [ids] (identifiants des horaires de l'app). */
     fun trips(ids: Collection<String>, nowMs: Long = System.currentTimeMillis()): Map<String, TripLive> {
-        val places = ids.distinct().associateWith(feeds::locate)
+        val feeds = feeds(nowMs)
+        val places = ids.distinct().associateWith { feeds?.locate(it) }
         val byUrl = HashMap<String, MutableMap<String, FeedList.Place>>()
         for ((trip, p) in places) p?.urls?.forEach { byUrl.getOrPut(it) { HashMap() }[trip] = p }
         val answers = runBlocking(Dispatchers.IO) {
@@ -97,28 +112,32 @@ class RegionalFeeds(list: () -> FeedList) {
         }
     }
 
-    /** Fichier d'un réseau, gardé 30 s, ou 1 min s'il est gros, pour ménager le forfait mobile. */
+    /** Fichier d'un réseau, gardé 30 s, ou 2 min s'il est lourd à recevoir, pour ménager le forfait mobile. */
     private fun file(url: String, nowMs: Long): Kept {
         synchronized(kept) {
             kept.values.removeAll { it.untilMs <= nowMs }
             kept[url]?.let { return it }
         }
-        val body = download(url)
-        val k = if (body != null) Kept(nowMs + if (body.size > BIG_BYTES) 60_000 else 30_000, body, null)
+        val r = download(url)
+        val k = if (r != null) Kept(nowMs + if (r.wireBytes > BIG_BYTES) 120_000 else 30_000, r.body, null)
         else Kept(nowMs + 10_000, null, Outage.UNREACHABLE)
         synchronized(kept) { kept[url] = k }
         return k
     }
 
-    /** Contenu de l'adresse, décompressé ; null si elle ne répond pas correctement. */
-    private fun download(url: String): ByteArray? = runCatching {
+    /** Fichier à cette adresse ; null si elle ne répond pas correctement. */
+    private fun download(url: String): Received? = runCatching {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 5000
             conn.readTimeout = 8000
             conn.setRequestProperty("User-Agent", "CarboGO")
-            // Compression gzip : demandée et défaite par Android.
-            if (conn.responseCode == 200) conn.inputStream.use(::readAll) else null
+            // Demandée ici et non par Android, qui cacherait la taille reçue.
+            conn.setRequestProperty("Accept-Encoding", "gzip")
+            if (conn.responseCode != 200) return@runCatching null
+            val wire = Counted(conn.inputStream)
+            val gzip = conn.contentEncoding.equals("gzip", ignoreCase = true)
+            (if (gzip) GZIPInputStream(wire) else wire).use(::readAll)?.let { Received(it, wire.bytes) }
         } finally {
             conn.disconnect()
         }
@@ -135,10 +154,16 @@ class RegionalFeeds(list: () -> FeedList) {
         }
     }
 
+    private class Counted(input: InputStream) : FilterInputStream(input) {
+        var bytes = 0L
+        override fun read(): Int = super.read().also { if (it >= 0) bytes++ }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) bytes += it }
+    }
+
     companion object {
         /** Au-delà, les retards annoncés sont périmés. */
         private const val STALE_S = 15 * 60
-        private const val BIG_BYTES = 400_000
+        private const val BIG_BYTES = 100_000
         /** Au-delà, ce n'est plus un fichier de courses. */
         private const val MAX_BYTES = 8 * 1024 * 1024
     }

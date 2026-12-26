@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -175,8 +176,10 @@ class RegionsTest {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
         }
         waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
-        waitFor("choix proposé") { rule.onAllNodes(hasText("Vos cartes hors ligne")).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("choix proposé") { rule.onAllNodes(hasText("Cartes et temps réel")).fetchSemanticsNodes().isNotEmpty() }
         out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-20-choix.png").path) }
+        // Petit forfait : temps réel des régions coupé (deuxième interrupteur, après la carte).
+        rule.onAllNodes(isToggleable())[1].performScrollTo().performClick()
         rule.onNodeWithText("Normandie").performScrollTo().performClick()
         rule.onNodeWithText("1 région entière", substring = true).assertExists()
         out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-21-choix-region.png").path) }
@@ -185,6 +188,7 @@ class RegionsTest {
         assertFalse(s().offlineAsk)
         assertTrue(s().offlineOn)
         assertEquals(setOf("nor"), Prefs(app).mapRegions)
+        assertFalse(s().regionalLive || Prefs(app).regionalLive)
         vm.open(Screen.PREFS)
         rule.waitForIdle()
         rule.onNodeWithText("Garder une région entière…").performScrollTo().performClick()

@@ -222,8 +222,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                         arrived(plan)
                         break
                     }
-                    // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
-                    if (tick % 4 == 0 && nextRideSoon()) live.refreshLive()
+                    // Quai, voie et retard des prochains départs : au plus chaque minute, au rythme de [LivePace].
+                    if (tick % 4 == 0) live.refreshLive(onlyDue = true)
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                 }
@@ -260,13 +260,6 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val lineId = leg.line?.let { s.lines[it] }?.id ?: return null
         val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(LOCAL_ZONE).toEpochSecond() + leg.depart.toLong() * 60
         return LiveMatch.match(s.live[station]?.visits.orEmpty(), lineId, planned, this.station(leg.direction)?.name, leg.tripId)
-    }
-
-    private fun nextRideSoon(): Boolean {
-        val plan = state.value.guidedPlan ?: return false
-        val now = ((LocalDate.now(LOCAL_ZONE).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
-        val next = plan.legs.firstOrNull { it.kind == LegType.RIDE && it.depart.toInt() >= now } ?: return false
-        return next.depart.toInt() - now <= 20
     }
 
     /**

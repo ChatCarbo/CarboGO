@@ -85,6 +85,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("data_mobile", false)
         set(v) = sp.edit().putBoolean("data_mobile", v).apply()
 
+    /** Télécharger les fichiers temps réel des réseaux hors Île-de-France ([RegionalFeeds]). */
+    var regionalLive: Boolean
+        get() = sp.getBoolean("regional_live", true)
+        set(v) = sp.edit().putBoolean("regional_live", v).apply()
+
     /** Fuseau du dernier lieu de départ ([Territory]). */
     var zone: String?
         get() = sp.getString("zone", null)

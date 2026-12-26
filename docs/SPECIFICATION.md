@@ -278,8 +278,11 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
 - **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
   l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
-- Rafraîchissement toutes les 30 s seulement quand l'écran est visible, arrêté en
-  arrière-plan.
+- Rafraîchissement seulement quand l'écran est visible, ou pendant « Y aller ». Son rythme dépend du
+  départ (`LivePace.kt`) : toutes les 30 s dans les 10 minutes qui le précèdent (chaque minute pendant
+  « Y aller », écran éteint) ; pour une correspondance, une fois à la moitié du transport précédent, puis
+  toutes les 2 min à partir de 10 min avant d'y arriver ; pour le premier départ, toutes les 2 min dans
+  l'heure qui précède, toutes les 10 min avant.
 - **Panne** (relais injoignable, quota épuisé, clé refusée, pas de réseau) : un message
   au-dessus des trajets et dans « État du trafic » dit que le temps réel est indisponible,
   que les horaires prévus restent valables et, avec le relais, qu'on peut saisir sa propre

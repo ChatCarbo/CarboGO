@@ -21,6 +21,9 @@ use std::time::Instant;
 pub const PACK_FORMAT: u32 = 3;
 /// Version de la structure de `manifest.json`.
 pub const SCHEMA_VERSION: u32 = 2;
+/// Où l'app trouve le temps réel de chaque réseau hors Île-de-France. Dans le manifeste, pour
+/// suivre un réseau qui change d'adresse sans publier une nouvelle version de l'app.
+const REALTIME: &str = include_str!("../temps-reel.json");
 /// Un paquet repris de la semaine d'avant déclenche une alerte s'il lui reste moins de
 /// jours que cela.
 const ALERT_DAYS: i64 = 7;
@@ -48,6 +51,9 @@ pub struct Manifest {
     pub schema_version: u32,
     pub generated_at: String,
     pub packs: Vec<PackEntry>,
+    /// `temps-reel.json` tel quel ; absent des manifestes d'avant le 26/12/2026.
+    #[serde(default)]
+    pub realtime: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -197,6 +203,7 @@ pub fn run(opts: &PackOptions) -> Result<Outcome> {
         schema_version: SCHEMA_VERSION,
         generated_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
         packs: entries,
+        realtime: serde_json::from_str(REALTIME).context("temps-reel.json")?,
     };
     if !alerts.is_empty() {
         report.push_str("\n## Alertes\n\n");

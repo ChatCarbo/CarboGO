@@ -69,6 +69,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     verifiedLines = manifest?.packs.orEmpty().flatMap { p -> p.verifiedLines.entries }.associate { v -> v.key to v.value },
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
+                    regionalLive = prefs.regionalLive,
                     dataPending = false,
                     // Les numéros de gares et de lignes ont pu changer avec le paquet.
                     avoidLines = prefs.avoidLines,

@@ -72,6 +72,7 @@ object Backup {
             .put("eco_slack", prefs.ecoSlack)
             .put("achievement_notif", prefs.achievementNotif)
             .put("data_mobile", prefs.dataMobile)
+            .put("regional_live", prefs.regionalLive)
         prefs.sort?.let { settings.put("sort", it) }
         return JSONObject()
             .put("app", APP)
@@ -177,6 +178,7 @@ object Backup {
             s.optInt("eco_slack", 0).takeIf { it in listOf(20, 25, 30) }?.let { prefs.ecoSlack = it }
             if (s.has("achievement_notif")) prefs.achievementNotif = s.optBoolean("achievement_notif")
             if (s.has("data_mobile")) prefs.dataMobile = s.optBoolean("data_mobile")
+            if (s.has("regional_live")) prefs.regionalLive = s.optBoolean("regional_live", true)
             s.optString("sort").takeIf { it.isNotEmpty() }?.let { prefs.sort = it }
         }
 
