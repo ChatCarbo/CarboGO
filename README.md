@@ -9,6 +9,9 @@ trains, métros, trams, cars et bus de plus de 350 réseaux. Les itinéraires
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni services
 Google.
 
+**[Notice d'utilisation](docs/NOTICE.md)** : installer l'app, chercher un trajet, se faire guider,
+résoudre un problème.
+
 <p align="center">
   <img src="docs/captures/telephone-rapide.jpg" alt="Onglet Rapide : Gare Montparnasse vers Gare de Lyon en 21 min" width="200">
   <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
@@ -140,7 +143,8 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
 | V2.5 : toute la France, outre-mer compris, choix des cartes au premier lancement, Vélo'v | en développement |
 
-En savoir plus : [spécification](docs/SPECIFICATION.md) ·
+En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
+[spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
 [confidentialité](docs/CONFIDENTIALITE.md).
 
