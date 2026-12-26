@@ -140,8 +140,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
-| [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) : cinq régions, TGV, « Arriver à » plus rapide | en test |
-| V2.5 : toute la France, outre-mer compris, choix des cartes au premier lancement, Vélo'v | en développement |
+| [V2, toute la France](docs/v2/SPECIFICATION-V2.md) : outre-mer compris, TGV et OUIGO, « Arriver à » plus rapide, choix des cartes au premier lancement, Vélo'v | en test, préversion 2.0.0-beta.1 publiée |
 
 En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
 [spécification](docs/SPECIFICATION.md) ·
