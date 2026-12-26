@@ -14,6 +14,9 @@ val Navy = Color(0xFF1E3A66)
 /** Vert forêt : boutons, éléments actifs, CO₂ (texte 7:1 sur blanc). */
 val Forest = Color(0xFF1F6B35)
 val Orange = Color(0xFFE9A23B)
+/** Avertissements : texte et fond (7:1). */
+val WarnText = Color(0xFF7A4200)
+val WarnSoft = Color(0xFFFDF1DD)
 
 /** Encre, texte secondaire, fonds clairs : ambiance écolo mais sobre. */
 val Ink = Color(0xFF14223A)

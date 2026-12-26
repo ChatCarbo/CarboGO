@@ -7,13 +7,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,10 +27,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,97 +47,122 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Co2Equivalent
+import io.github.chatcarbo.carbogo.Crowd
+import io.github.chatcarbo.carbogo.Navigo
 import io.github.chatcarbo.carbogo.NetworkTrust
 import io.github.chatcarbo.carbogo.Notifier
 import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.core.LegInfo
+import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.LineInfo
+import io.github.chatcarbo.carbogo.core.NextRideInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.formatCo2
+import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.walkKey
 
-/** Haut du détail : durée et heures. Fixe ; pendant le suivi, le glisser change la taille du panneau. */
+/** Haut du détail : durée et heures, ou heure d'arrivée pendant « Y aller ». Le reste est dans le menu. */
 @Composable
-fun DetailHeader(s: PlannerState) {
+fun DetailHeader(s: PlannerState, vm: PlannerViewModel) {
     val plan = s.selectedPlan ?: return
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(formatDuration((plan.arrive - plan.depart).toInt()), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Navy)
-        Spacer(Modifier.width(10.dp))
-        Text("${formatTime(plan.depart)} → ${formatTime(plan.arrive)} · ${transfersLabel(plan.transfers).lowercase()}", fontSize = 14.sp, color = Muted, modifier = Modifier.padding(bottom = 4.dp))
+    Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (s.following) {
+            Column(Modifier.weight(1f)) {
+                Text("Arrivée ${formatTime(plan.arrive)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+                val left = plan.arrive.toInt() - vm.nowMinutes()
+                if (s.dayOffset == 0 && left > 0) Text("dans ${formatDuration(left)}", fontSize = 15.sp, color = Muted)
+            }
+            TextButton(onClick = vm::toggleGuideExpanded) {
+                Text(if (s.guideExpanded) "Réduire" else "Tout le trajet", color = Forest, fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(formatDuration((plan.arrive - plan.depart).toInt()), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.alignByBaseline())
+                Text(
+                    "${formatTime(plan.depart)} → ${formatTime(plan.arrive)} · ${transfersLabel(plan.transfers).lowercase()}",
+                    fontSize = 15.sp, color = Muted, modifier = Modifier.alignByBaseline(),
+                )
+            }
+            TripMenu(plan, s, vm)
+        }
     }
-    Spacer(Modifier.height(10.dp))
+}
+
+/** « … » : favori, partage et signalement, rangés hors de l'écran. */
+@Composable
+private fun TripMenu(plan: PlanInfo, s: PlannerState, vm: PlannerViewModel) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) ReportDialog(plan, s, { vm.station(it)?.label }) { reporting = false }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Partager, favori, signaler", tint = Navy) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Partager le trajet") }, onClick = {
+                open = false
+                vm.shareText()?.let { text ->
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    context.startActivity(android.content.Intent.createChooser(send, "Partager le trajet"))
+                }
+            })
+            vm.currentTrip()?.let { trip ->
+                DropdownMenuItem(
+                    text = { Text(if (trip in s.trips) "Retirer des favoris" else "Ajouter aux favoris") },
+                    onClick = { open = false; vm.toggleCurrentTrip() },
+                )
+            }
+            if (plan.legs.any { it.kind == LegType.RIDE }) {
+                DropdownMenuItem(text = { Text("Signaler une erreur") }, onClick = { open = false; reporting = true })
+            }
+        }
+    }
 }
 
 @Composable
 fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit) {
     val plan = s.selectedPlan ?: return
+    val rides = plan.legs.any { it.kind == LegType.RIDE }
     LazyColumn(Modifier.weight(1f)) {
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
-        // Bouton en premier : visible même quand le panneau est réduit.
-        if (s.following) item {
-            TextButton(onClick = vm::toggleGuideExpanded, modifier = Modifier.padding(bottom = 4.dp)) {
-                Text(if (s.guideExpanded) "Réduire pour voir la carte" else "Voir tout le trajet", color = Forest, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        if (s.following) s.guide?.let { g -> item { GuideCard(g) } }
         if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
-        if (plan.carCo2G > 0u) item { Co2Summary(plan, s) }
-        // Sans zones tarifaires dans le paquet, on ne sait pas : ni « couvert » ni « hors forfait » (C32).
-        if (s.navigoKnown && io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
-            Box(Modifier.padding(top = 8.dp)) {
-                val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)
-                if (out != null) NavigoBadge(out.label) else NavigoCoveredBadge()
-            }
+        // « Y aller », panneau réduit : la suite seulement.
+        if (s.following && !s.guideExpanded) {
+            s.guide?.let { g -> item { UpNext(g, plan, s, vm) } }
+            return@LazyColumn
         }
-        item { Spacer(Modifier.height(12.dp)) }
-        if (plan.legs.any { it.kind == LegType.RIDE }) item { LiveOutage(s) }
-        if (plan.legs.any { it.kind == LegType.RIDE }) item { NetworkTrustNote(NetworkTrust.of(plan, s)) }
+        val notices = tripNotices(plan, s, vm::station, s.detours[s.selected]).filterNot { it.inStep }
+        if (notices.isNotEmpty()) item { NoticeBox(notices) }
+        if (rides) item { LiveOutage(s) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
-        item {
-            Hint(
-                "Estimation du CO₂ : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture moyenne sur 1,3 × la distance à vol d'oiseau.",
-                Modifier.padding(bottom = 8.dp),
-            )
+        if (plan.carCo2G > 0u) item { Co2Line(plan, s) }
+        // Sans zones tarifaires dans le paquet, on ne sait pas : ni « couvert » ni « hors forfait » (C32).
+        if (s.navigoKnown && Navigo.usesTransit(plan) && Navigo.exitStation(plan, vm::station) == null) {
+            item { Hint("Couvert par le forfait Navigo", Modifier.padding(bottom = 6.dp)) }
         }
-    }
-    val shareCtx = LocalContext.current
-    var reporting by remember { mutableStateOf(false) }
-    if (reporting) ReportDialog(plan, s, { vm.station(it)?.label }) { reporting = false }
-    FlowRow {
-        TextButton(
-            onClick = {
-                vm.shareText()?.let { text ->
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND)
-                        .setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                    shareCtx.startActivity(android.content.Intent.createChooser(send, "Partager le trajet"))
-                }
-            },
-        ) {
-            Icon(CarboIcons.Share, null, tint = Forest, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Partager le trajet", color = Forest)
-        }
-        if (plan.legs.any { it.kind == LegType.RIDE }) TextButton(onClick = { reporting = true }) { Text("Signaler une erreur", color = Forest) }
+        if (rides) item { NetworkTrustNote(NetworkTrust.of(plan, s)) }
     }
     if (s.following) {
         OutlinedButton(onClick = vm::stopFollowing, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp)) {
-            Text("En route · arrêter le suivi", color = Navy)
+            Text("Arrêter", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Navy)
         }
     } else if (s.arrivedSavedG == null) {
         val context = LocalContext.current
@@ -187,21 +220,6 @@ internal fun GoButton(permitted: Boolean, checkLocation: () -> Boolean, askLocat
     ) { Text("Y aller", fontSize = 16.sp) }
 }
 
-/** Consigne du guidage pendant « Y aller » (la même que dans la notification). */
-@Composable
-private fun GuideCard(g: io.github.chatcarbo.carbogo.GuideState) {
-    val urgent = g.stopsLeft == 1
-    Column(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp)
-            .background(if (urgent) Forest else Co2Soft, RoundedCornerShape(16.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(g.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (urgent) Color.White else Muted)
-        Text(g.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = if (urgent) Color.White else Navy)
-    }
-}
-
 /**
  * Écolo sans point de départ connu : à la place des cartes À pied et À vélo,
  * un message et un bouton qui ouvre le réglage (localisation du téléphone, ou
@@ -245,6 +263,35 @@ private fun OffRouteCard(vm: PlannerViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { vm.confirmReroute() }, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text("Recalculer") }
             OutlinedButton(onClick = { vm.dismissOffRoute() }) { Text("Ignorer", color = Navy) }
+        }
+    }
+}
+
+/** Une ligne de CO₂ ; un appui montre la comparaison avec la voiture. */
+@Composable
+private fun Co2Line(plan: PlanInfo, s: PlannerState) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val saved = plan.savedCo2G.toInt()
+    Column(Modifier.padding(bottom = 6.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            if (s.cowUnit) CowIcon(20.dp) else Icon(CarboIcons.Leaf, null, tint = Forest, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                when {
+                    saved <= 0 -> "Pas d'économie de CO₂ par rapport à la voiture"
+                    s.cowUnit -> "${formatPets(saved, s.fartLitre)} de moins qu'en voiture"
+                    else -> "${formatCo2(saved)} de CO₂ de moins qu'en voiture"
+                },
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (saved > 0) Co2Green else Muted, modifier = Modifier.weight(1f),
+            )
+            Chevron(open)
+        }
+        if (open) {
+            Co2Summary(plan, s)
+            Hint(
+                "Estimation : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture moyenne sur 1,3 × la distance à vol d'oiseau.",
+                Modifier.padding(top = 6.dp),
+            )
         }
     }
 }
@@ -317,68 +364,40 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
             }
         }
         Spacer(Modifier.width(12.dp))
-        // Double tap sur une étape en véhicule : tous les arrêts, avec l'heure de passage (retour du 17/12).
-        var stopsOpen by remember(leg.depart, leg.line) { androidx.compose.runtime.mutableStateOf(false) }
-        var ridesOpen by remember(leg.depart, leg.line) { androidx.compose.runtime.mutableStateOf(false) }
-        val canOpen = leg.kind == LegType.RIDE && leg.stations.size >= 2 && leg.times.size == leg.stations.size
-        Column(
-            Modifier.weight(1f).padding(bottom = 16.dp).then(
-                if (canOpen) Modifier.pointerInput(leg.depart) { detectTapGestures(onDoubleTap = { stopsOpen = !stopsOpen }) } else Modifier,
-            ),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        var open by rememberSaveable(leg.depart.toInt(), leg.line?.toInt()) { mutableStateOf(false) }
+        Column(Modifier.weight(1f).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (leg.kind) {
                 LegType.RIDE -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f, fill = false))
-                        Spacer(Modifier.width(8.dp))
-                        // Un appui sur la ligne : ses prochains passages (retour du 18/12, comme Citymapper).
-                        line?.let { Box(Modifier.clickable { ridesOpen = !ridesOpen }) { LineBadge(it) } }
-                    }
+                    Text(from?.label ?: "", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     val direction = vm.station(leg.direction)?.name
-                    line?.let(::networkLabel)?.let { Hint(it) }
-                    line?.let(::terRoute)?.let { Hint("Ligne $it") }
-                    Hint(
-                        listOfNotNull(
-                            direction?.let { "Direction $it" },
-                            "${leg.stops} arrêt${if (leg.stops > 1u) "s" else ""}",
-                            formatDuration((leg.arrive - leg.depart).toInt()),
-                            leg.distanceM.takeIf { it > 0u }?.let { formatDistance(it.toDouble()) },
-                            leg.distanceM.takeIf { it > 0u }?.let { "${formatCo2(leg.co2G.toInt())} CO₂" },
-                        ).joinToString(" · "),
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (open) "Replier l'étape" else "Déplier l'étape") { open = !open },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        line?.let { LineBadge(it, large = true) }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            direction?.let { Text("vers $it", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink) }
+                            Hint("${leg.stops} arrêt${if (leg.stops > 1u) "s" else ""} · ${formatDuration((leg.arrive - leg.depart).toInt())}")
+                        }
+                        Chevron(open)
+                    }
+                    // Ce qui change le voyage reste visible, étape repliée.
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     if (line?.reservation == true) {
-                        Text("Réservation obligatoire", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8A4B00))
+                        Text("Réservation obligatoire", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = WarnText)
                         // Trains seulement : un car à la demande se réserve auprès de son réseau.
                         if (line.mode == 7u || line.mode == MODE_TGV) SncfBooking(sncfSearch(from?.name, to?.name, s.dayOffset, leg.depart.toInt()))
                     }
-                    LegLiveRow(leg, s, vm.station(leg.direction)?.name)
-                    if (canOpen) {
-                        Text(
-                            if (stopsOpen) "Masquer les arrêts ▴" else "Voir les ${leg.stations.size} arrêts et leurs heures ▾",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Forest,
-                            modifier = Modifier.clickable { stopsOpen = !stopsOpen }.padding(vertical = 2.dp),
-                        )
-                        if (stopsOpen) StopsList(leg, s, vm, line?.let { lineColor(it) } ?: Forest)
-                    }
-                    if (line != null && leg.fromStation != null && leg.toStation != null) {
-                        Text(
-                            if (ridesOpen) "Masquer les prochains passages ▴" else "Prochains passages et heures d'arrivée ▾",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Forest,
-                            modifier = Modifier.clickable { ridesOpen = !ridesOpen }.padding(vertical = 2.dp),
-                        )
-                        if (ridesOpen) NextRides(leg, s, vm)
-                    }
-                    CrowdRow(leg, vm)
-                    line?.let { LineAlerts(it, s) }
-                    if (s.navigoKnown && to != null && !to.navigo) NavigoBadge()
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        line?.let { l -> StepButton(if (isTer(l) || l.mode == MODE_TGV) "Éviter cette ligne" else "Éviter ${badgeText(l)}") { vm.avoidLineAndReplan(l.idx) } }
+                    if (!open) {
+                        legLive(leg, s, direction)?.match?.let { MatchStatus(it) }
+                        if (line != null && s.lineAlerts[line.idx] == Severity.DISTURBED) {
+                            Text("Trafic perturbé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = WarnText)
+                        }
+                    } else {
+                        LegLiveRow(leg, s, direction)
+                        line?.let { LineAlerts(it, s) }
+                        RideDetails(leg, line, s, vm)
                     }
                 }
                 LegType.WALK -> {
@@ -386,11 +405,10 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CarboIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Hint("Marcher ${formatDuration((leg.arrive - leg.depart).toInt())}" + (to?.let { " jusqu'à ${it.name}" } ?: ""))
+                        Hint("${formatDuration((leg.arrive - leg.depart).toInt())} à pied")
                     }
-                    if (leg.distanceM >= 60u) {
-                        val street = walkKey(leg)?.let { s.streetPaths[it] } != null
-                        Hint(if (street) "Chemin dans les rues sur la carte" else "Chemin dans les rues : en attente de réseau (ligne droite)")
+                    if (leg.distanceM >= 60u && !s.online && walkKey(leg)?.let { s.streetPaths[it] } == null) {
+                        Hint("Sans réseau, le chemin est dessiné en ligne droite.")
                     }
                 }
                 LegType.TRANSFER -> {
@@ -403,47 +421,93 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
     }
 }
 
+/** Étape dépliée : une information par ligne, et « Éviter » à la fin. */
+@Composable
+private fun RideDetails(leg: LegInfo, line: LineInfo?, s: PlannerState, vm: PlannerViewModel) {
+    var stopsOpen by rememberSaveable { mutableStateOf(false) }
+    var ridesOpen by rememberSaveable { mutableStateOf(false) }
+    val rides by androidx.compose.runtime.produceState<List<NextRideInfo>?>(null, leg.depart, leg.line, leg.fromStation, leg.toStation) {
+        value = vm.nextRides(leg)
+    }
+    Column {
+        rides?.takeIf { it.isNotEmpty() }?.let { list ->
+            InfoRow("Prochains", list.filter { it.depart >= leg.depart }.ifEmpty { list }.take(3).joinToString(" · ") { formatTime(it.depart) }, ridesOpen) { ridesOpen = !ridesOpen }
+            if (ridesOpen) NextRides(list, leg, s, vm)
+        }
+        Crowd.label(maxOf(leg.crowdBoard, leg.crowdPeak).toInt())?.let { level ->
+            val at = leg.crowdPeakStation?.takeIf { leg.crowdPeak > leg.crowdBoard }?.let { vm.station(it)?.name }
+            InfoRow("Affluence estimée", level + (at?.let { " à $it" } ?: ""))
+        }
+        Crowd.placement(leg)?.let { InfoRow("Où monter", it) }
+        if (leg.stations.size >= 2 && leg.times.size == leg.stations.size) {
+            InfoRow("Arrêts", if (stopsOpen) "Masquer" else "Voir les ${leg.stations.size}", stopsOpen) { stopsOpen = !stopsOpen }
+            if (stopsOpen) StopsList(leg, s, vm, line?.let { lineColor(it) } ?: Forest)
+        }
+        line?.let(::terRoute)?.let { InfoRow("Ligne", it) }
+        line?.let(::networkLabel)?.let { InfoRow("Réseau", it.removePrefix("Réseau ")) }
+        if (leg.distanceM > 0u) InfoRow("Distance et CO₂", "${formatDistance(leg.distanceM.toDouble())} · ${formatCo2(leg.co2G.toInt())}")
+        HorizontalDivider(color = Hairline)
+        line?.let { l ->
+            TextButton(onClick = { vm.avoidLineAndReplan(l.idx) }, contentPadding = PaddingValues(0.dp)) {
+                Text(if (isTer(l) || l.mode == MODE_TGV) "Éviter cette ligne" else "Éviter ${badgeText(l)}", color = Forest, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** « Affluence estimée … normale » ; avec [onClick], la ligne se déplie. */
+@Composable
+private fun InfoRow(label: String, value: String, open: Boolean = false, onClick: (() -> Unit)? = null) {
+    HorizontalDivider(color = Hairline)
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, fontSize = 14.sp, color = Muted)
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        if (onClick != null) Chevron(open)
+    }
+}
+
+@Composable
+private fun Chevron(open: Boolean) {
+    Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = Muted)
+}
+
 /**
  * Prochains passages de la ligne d'une étape, de la gare de montée à celle de
  * descente, avec l'heure d'arrivée (horaires du paquet, hors ligne) ; le départ
  * du trajet est en gras. Comme dans Citymapper (retour du 18/12).
  */
 @Composable
-private fun NextRides(leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
-    val rides by androidx.compose.runtime.produceState<List<io.github.chatcarbo.carbogo.core.NextRideInfo>?>(null, leg.depart, leg.line, leg.fromStation, leg.toStation) {
-        value = vm.nextRides(leg)
-    }
+private fun NextRides(list: List<NextRideInfo>, leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
     val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
-    Column(Modifier.padding(top = 2.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        val list = rides
-        when {
-            list == null -> Hint("Recherche des prochains passages…")
-            list.isEmpty() -> Hint("Aucun autre passage dans les 2 heures.")
-            else -> list.forEach { r ->
-                val mine = r.depart == leg.depart && r.arrive == leg.arrive
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${formatTime(r.depart)} → ${formatTime(r.arrive)}",
-                        fontSize = 13.sp,
-                        fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
-                        color = Ink,
-                        modifier = Modifier.width(110.dp),
-                    )
-                    Text(
-                        listOfNotNull(
-                            formatDuration((r.arrive - r.depart).toInt()),
-                            vm.station(r.direction)?.name?.let { "direction $it" },
-                            if (mine) "ce trajet" else if (now >= 0) (r.depart.toInt() - now).takeIf { it >= 0 }?.let { "dans $it min" } else null,
-                        ).joinToString(" · "),
-                        fontSize = 12.sp,
-                        color = if (mine) Forest else Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+    Column(Modifier.padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        list.forEach { r ->
+            val mine = r.depart == leg.depart && r.arrive == leg.arrive
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${formatTime(r.depart)} → ${formatTime(r.arrive)}",
+                    fontSize = 13.sp,
+                    fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal,
+                    color = Ink,
+                    modifier = Modifier.width(110.dp),
+                )
+                Text(
+                    listOfNotNull(
+                        formatDuration((r.arrive - r.depart).toInt()),
+                        vm.station(r.direction)?.name?.let { "direction $it" },
+                        if (mine) "ce trajet" else if (now >= 0) (r.depart.toInt() - now).takeIf { it >= 0 }?.let { "dans $it min" } else null,
+                    ).joinToString(" · "),
+                    fontSize = 12.sp,
+                    color = if (mine) Forest else Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-        if (!list.isNullOrEmpty()) Hint("Horaires prévus ; le temps réel du prochain départ est affiché plus haut.")
+        Hint("Horaires prévus ; le temps réel du prochain départ est affiché plus haut.")
     }
 }
 
@@ -499,33 +563,6 @@ private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color
                 )
             }
         }
-    }
-}
-
-/**
- * Affluence estimée en gare (validations IDFM) et conseil de placement pour la
- * correspondance suivante.
- */
-@Composable
-private fun CrowdRow(leg: LegInfo, vm: PlannerViewModel) {
-    val board = io.github.chatcarbo.carbogo.Crowd.label(leg.crowdBoard.toInt())
-    val peak = io.github.chatcarbo.carbogo.Crowd.label(leg.crowdPeak.toInt())
-    if (board != null || peak != null) {
-        val peakAt = leg.crowdPeakStation?.takeIf { leg.crowdPeak > leg.crowdBoard }?.let { vm.station(it)?.name }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CrowdDots(maxOf(leg.crowdBoard, leg.crowdPeak).toInt())
-            Spacer(Modifier.width(6.dp))
-            Hint(
-                buildString {
-                    append("Affluence estimée")
-                    board?.let { append(" : $it au départ") }
-                    if (peakAt != null && peak != null) append(if (board != null) ", $peak à $peakAt" else " : $peak à $peakAt")
-                },
-            )
-        }
-    }
-    io.github.chatcarbo.carbogo.Crowd.placement(leg)?.let { where ->
-        Tip("Pour la correspondance, monte plutôt $where")
     }
 }
 

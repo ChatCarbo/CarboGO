@@ -1,0 +1,145 @@
+package io.github.chatcarbo.carbogo.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.chatcarbo.carbogo.Crowd
+import io.github.chatcarbo.carbogo.Navigo
+import io.github.chatcarbo.carbogo.PlannerState
+import io.github.chatcarbo.carbogo.Severity
+import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.core.StationInfo
+import io.github.chatcarbo.carbogo.duration
+
+enum class NoticeTone { ALERT, WARN, GOOD }
+
+/** Un avertissement sur un trajet. [inStep] : le détail le montre déjà à l'étape concernée. */
+data class TripNotice(val text: String, val tone: NoticeTone = NoticeTone.WARN, val inStep: Boolean = false)
+
+/**
+ * Avertissements d'un trajet, le plus important d'abord. La liste n'en montre qu'un, le premier ;
+ * le détail les montre tous. [detour] : « Évite RER B (interrompu) » pour un contournement.
+ */
+fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo?, detour: String? = null): List<TripNotice> = buildList {
+    plan.legs.mapNotNull { it.line }.distinct().filter { s.lineAlerts[it] == Severity.BLOCKING }.mapNotNull { s.lines[it] }
+        .takeIf { it.isNotEmpty() }
+        ?.let { cut -> add(TripNotice("${cut.joinToString(", ") { lineLabel(it) }} : trafic interrompu", NoticeTone.ALERT)) }
+    plan.legs.firstOrNull { it.kind == LegType.RIDE }?.let { legLive(it, s, station(it.direction)?.name) }?.match?.let { v ->
+        val delay = v.delayMin ?: 0
+        if (v.cancelled) {
+            add(TripNotice("Départ supprimé", NoticeTone.ALERT, inStep = true))
+        } else if (delay >= 2) {
+            add(TripNotice("Retardé de $delay min, départ ${clock(v.expectedS)}", NoticeTone.ALERT, inStep = true))
+        }
+    }
+    detour?.let { add(TripNotice(it, NoticeTone.GOOD)) }
+    if (s.needsBooking(plan)) add(TripNotice("Réservation obligatoire", inStep = true))
+    if (s.navigoKnown) Navigo.exitStation(plan, station)?.let { add(TripNotice("Hors forfait Navigo : ${it.name}")) }
+    if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice("Sans réservation", NoticeTone.GOOD, inStep = true))
+    when (Crowd.peak(plan.legs)) {
+        3 -> add(TripNotice("Trajet chargé"))
+        4 -> add(TripNotice("Trajet très chargé"))
+    }
+}
+
+@Composable
+fun NoticeRow(n: TripNotice) {
+    val color = when (n.tone) {
+        NoticeTone.ALERT -> AlertRed
+        NoticeTone.WARN -> WarnText
+        NoticeTone.GOOD -> Forest
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (n.tone != NoticeTone.GOOD) {
+            Icon(Icons.Filled.Warning, null, tint = color, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(n.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color)
+    }
+}
+
+/** Détail : les avertissements du trajet, dans un seul cadre. */
+@Composable
+fun NoticeBox(notices: List<TripNotice>) {
+    val calm = notices.all { it.tone == NoticeTone.GOOD }
+    Column(
+        Modifier.padding(bottom = 14.dp).fillMaxWidth()
+            .background(if (calm) GreenSoft else WarnSoft, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) { notices.forEach { NoticeRow(it) } }
+}
+
+/**
+ * Un trajet de la liste : la durée en grand, les lignes, les heures, et un avertissement au plus.
+ * [main] : le meilleur de l'onglet, en vert.
+ */
+@Composable
+fun TripLine(
+    plan: PlanInfo,
+    main: Boolean,
+    detail: String?,
+    notice: TripNotice?,
+    onClick: () -> Unit,
+    lead: @Composable () -> Unit,
+) {
+    val minutes = duration(plan)
+    val color = if (main) Forest else Ink
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Duration(minutes, color, Modifier.width(76.dp))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) { lead() }
+                Text(
+                    listOfNotNull("${formatTime(plan.depart)} → ${formatTime(plan.arrive)}", detail).joinToString(" · "),
+                    fontSize = 14.sp, color = Muted,
+                )
+                notice?.let { NoticeRow(it) }
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
+        }
+        HorizontalDivider(color = Hairline)
+    }
+}
+
+/** « 25 min » en grand jusqu'à 99 min, « 2 h 05 » au-delà. */
+@Composable
+private fun Duration(minutes: Int, color: Color, modifier: Modifier) {
+    Row(modifier) {
+        if (minutes < 100) {
+            Text("$minutes", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.alignByBaseline())
+            Spacer(Modifier.width(3.dp))
+            Text("min", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color, modifier = Modifier.alignByBaseline())
+        } else {
+            Text(formatDuration(minutes), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        }
+    }
+}

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
@@ -70,6 +72,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -81,6 +84,7 @@ import io.github.chatcarbo.carbogo.FavTrip
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.FieldStatus
 import io.github.chatcarbo.carbogo.LocationIssue
+import io.github.chatcarbo.carbogo.NearbyDeparture
 import io.github.chatcarbo.carbogo.canSearch
 import io.github.chatcarbo.carbogo.fieldStatus
 import io.github.chatcarbo.carbogo.PlannerState
@@ -193,12 +197,12 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides s.lineAlerts) { BoxWithConstraints(Modifier.fillMaxSize()) {
             // Pendant le suivi, le panneau du détail se réduit pour laisser voir la carte centrée.
             val fraction = when {
-                s.screen == Screen.DETAIL && s.following && !s.guideExpanded -> 0.3f
+                s.screen == Screen.DETAIL && s.following && !s.guideExpanded -> 0.36f
                 // Résultats agrandis : la carte s'efface derrière la liste (INS-09).
                 s.screen == Screen.RESULTS && s.resultsExpanded -> 0.94f
                 else -> sheetFraction(s.screen)
             }
-            val navShown = s.screen == Screen.DETAIL && s.following && s.nav != null
+            val navShown = s.screen == Screen.DETAIL && s.following && (s.nav != null || s.guide != null)
             val density = LocalDensity.current
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
             val mapPlan = when (s.screen) {
@@ -244,20 +248,26 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 }
                 Screen.SEARCH -> SearchScreen(s, vm, askLocation)
                 Screen.RESULTS -> {
-                    MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
+                    MapBack(vm, Modifier.align(Alignment.TopStart))
                     Sheet(fraction, onResize = vm::setResultsExpanded) { ResultsSheet(s, vm) }
                 }
                 Screen.DETAIL -> {
-                    MapTopButtons(vm, star = vm.currentTrip() != null, Modifier.align(Alignment.TopCenter), starred = vm.currentTrip() in s.trips)
-                    if (navShown) s.nav?.let { NavBanner(it, Modifier.align(Alignment.TopCenter)) }
-                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s) }) { DetailSheet(s, vm, askLocation) }
+                    // Pendant « Y aller », la consigne prend tout le haut ; « Arrêter » est dans le panneau.
+                    val nav = s.nav
+                    val guide = s.guide
+                    when {
+                        !s.following -> MapBack(vm, Modifier.align(Alignment.TopStart))
+                        nav != null -> NavBanner(nav, Modifier.align(Alignment.TopCenter))
+                        guide != null -> GuideBanner(guide, s, Modifier.align(Alignment.TopCenter))
+                    }
+                    Sheet(fraction, onResize = if (s.following) vm::setGuideExpanded else null, header = { DetailHeader(s, vm) }) { DetailSheet(s, vm, askLocation) }
                 }
                 Screen.PICK -> {
-                    MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
+                    MapBack(vm, Modifier.align(Alignment.TopStart))
                     Sheet(fraction) { PickSheet(s, vm) }
                 }
                 Screen.SETTINGS -> {
-                    MapTopButtons(vm, star = false, Modifier.align(Alignment.TopCenter))
+                    MapBack(vm, Modifier.align(Alignment.TopStart))
                     Sheet(fraction) { SettingsSheet(s, vm) }
                 }
                 Screen.CO2 -> Co2Screen(s, vm)
@@ -308,32 +318,37 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
 fun frenchDate(d: java.time.LocalDate): String =
     d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH))
 
-/** Accueil : état du trafic en une ligne, ouvre l'écran « État du trafic ». */
+/** Titre de l'accueil et état du trafic : deux mots quand tout va bien, les lignes touchées sinon. */
 @Composable
-private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
+private fun NearbyTitle(s: PlannerState, vm: PlannerViewModel) {
     val alerts = s.lineAlerts.filterKeys { s.lines[it]?.mode != 4u }
-    val blocking = alerts.count { it.value == io.github.chatcarbo.carbogo.Severity.BLOCKING }
-    Surface(
-        onClick = vm::openTraffic,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White,
-        modifier = Modifier.fillMaxWidth().border(1.dp, Hairline, RoundedCornerShape(14.dp)),
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            when {
-                // En panne, pas de « Trafic normal » d'après une info ancienne.
-                s.trafficError != null && alerts.isEmpty() ->
-                    Text("Info trafic indisponible", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed, modifier = Modifier.weight(1f))
-                s.traffic == null -> Text("État du trafic", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
-                alerts.isEmpty() -> Text("Trafic normal sur le métro, le RER, le train et le tram", fontSize = 14.sp, color = Forest, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                else -> {
-                    AlertDot(if (blocking > 0) io.github.chatcarbo.carbogo.Severity.BLOCKING else io.github.chatcarbo.carbogo.Severity.DISTURBED)
-                    Spacer(Modifier.width(8.dp))
-                    val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
-                    AlertedLines(lines, alerts.size, Modifier.weight(1f))
-                }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle("Autour de vous")
+        if (s.locating) CircularProgressIndicator(Modifier.padding(start = 10.dp).size(16.dp), strokeWidth = 2.dp, color = Forest)
+        Spacer(Modifier.weight(1f))
+        if (s.realtime && alerts.isEmpty()) {
+            // En panne, pas de « Trafic normal » d'après une info ancienne.
+            val (text, color) = when {
+                s.trafficError != null -> "Info trafic indisponible" to AlertRed
+                s.traffic == null -> "Trafic" to Forest
+                else -> "Trafic normal" to Forest
             }
-            Text("Trafic ›", fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = vm::openTraffic, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color)
+            }
+        }
+    }
+    if (s.realtime && alerts.isNotEmpty()) {
+        val blocking = alerts.any { it.value == io.github.chatcarbo.carbogo.Severity.BLOCKING }
+        val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = vm::openTraffic), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (blocking) "Trafic interrompu" else "Trafic perturbé",
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (blocking) AlertRed else WarnText,
+            )
+            Spacer(Modifier.width(10.dp))
+            AlertedLines(lines, alerts.size, Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Voir le trafic", tint = Muted)
         }
     }
 }
@@ -360,10 +375,10 @@ private fun Splash(content: @Composable () -> Unit) {
 @Composable
 private fun NavBanner(n: io.github.chatcarbo.carbogo.WalkNav, modifier: Modifier) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = Forest,
         shadowElevation = 8.dp,
-        modifier = modifier.fillMaxWidth().statusBarsPadding().padding(start = 76.dp, end = 16.dp, top = 16.dp),
+        modifier = modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp).padding(top = 12.dp),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             TurnArrow(n.turn, Modifier.size(44.dp))
@@ -424,19 +439,11 @@ private fun formatMeters(m: Int): String = when {
     else -> String.format(java.util.Locale.FRENCH, "%.1f km", m / 1000.0)
 }
 
-/** Retour (et étoile du trajet) flottants sur la carte. */
+/** Retour, flottant sur la carte. */
 @Composable
-private fun MapTopButtons(vm: PlannerViewModel, star: Boolean, modifier: Modifier, starred: Boolean = false) {
-    Row(modifier.fillMaxWidth().statusBarsPadding().padding(16.dp)) {
-        FloatingRound("Retour", { vm.back() }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Navy)
-        }
-        Spacer(Modifier.weight(1f))
-        if (star) {
-            FloatingRound(if (starred) "Retirer des favoris" else "Enregistrer en favori", { vm.toggleCurrentTrip() }) {
-                Icon(if (starred) Icons.Filled.Star else CarboIcons.StarOutline, null, tint = Orange)
-            }
-        }
+private fun MapBack(vm: PlannerViewModel, modifier: Modifier) {
+    FloatingRound("Retour", { vm.back() }, modifier.statusBarsPadding().padding(16.dp)) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Navy)
     }
 }
 
@@ -499,27 +506,12 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
 
 @Composable
 private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> Unit) {
-    LazyColumn(Modifier.heightIn(max = 380.dp).padding(bottom = 12.dp)) {
+    var allNearby by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.heightIn(max = 380.dp)) {
         item {
-            Co2HomeCard(s, vm)
-            Spacer(Modifier.height(10.dp))
-            if (s.realtime) TrafficSummary(s, vm)
-            Spacer(Modifier.height(10.dp))
             DataWarning(s, vm)
             RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(bottom = 10.dp))
-        }
-        // Leurs gares n'ont pas de nom tant que les horaires ne sont pas ouverts.
-        if (s.trips.isNotEmpty() && !s.loading) {
-            item { SectionTitle("Trajets favoris", Modifier.padding(bottom = 6.dp)) }
-            items(s.trips) { t -> TripRow(t, vm) }
-            item { Spacer(Modifier.height(14.dp)) }
-        }
-        item {
-            Row(verticalAlignment = Alignment.Bottom) {
-                SectionTitle("Autour de vous", Modifier.weight(1f))
-                if (s.locating) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Forest)
-            }
-            Spacer(Modifier.height(6.dp))
+            NearbyTitle(s, vm)
         }
         when {
             s.loading -> item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
@@ -532,27 +524,53 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             }
             s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
             s.nearby.isEmpty() -> item { Hint("Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp)) }
-            else -> items(s.nearby) { n ->
-                val line = s.lines[n.line]
-                Row(
-                    Modifier.fillMaxWidth().clickable { vm.goTo(n.station) }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    line?.let { LineBadge(it, large = true) }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(n.station.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1)
-                        Text("vers ${vm.station(n.direction)?.name ?: "?"} · ${formatDistance(n.distanceM)}", fontSize = 13.sp, color = Muted, maxLines = 1)
+            else -> {
+                items(if (allNearby) s.nearby else s.nearby.take(NEARBY_ROWS)) { n -> NearbyRow(n, s, vm) }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Hint("Horaires théoriques", Modifier.weight(1f))
+                        if (s.nearby.size > NEARBY_ROWS) {
+                            TextButton(onClick = { allNearby = !allNearby }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                Text(if (allNearby) "Voir moins" else "Voir plus", color = Forest)
+                            }
+                        }
                     }
-                    Text(formatWait(vm.minutesUntil(n.depart), n.depart.toUInt()), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Forest)
                 }
-                HorizontalDivider(color = Mist)
             }
         }
-        if (s.hasLocationPermission && s.nearby.isNotEmpty()) {
-            item { Hint("Horaires théoriques", Modifier.padding(top = 8.dp)) }
+        // Leurs gares n'ont pas de nom tant que les horaires ne sont pas ouverts.
+        if (s.trips.isNotEmpty() && !s.loading) {
+            item { SectionTitle("Trajets favoris", Modifier.padding(top = 10.dp, bottom = 2.dp)) }
+            items(s.trips) { t -> TripRow(t, vm) }
         }
     }
+    // Toujours visible, sous la liste qui défile.
+    Co2HomeLine(s, vm)
+}
+
+/** Départs montrés d'abord ; les autres derrière « Voir plus ». */
+private const val NEARBY_ROWS = 4
+
+/** Un départ proche : ligne, direction et gare, puis l'attente et celle du suivant. */
+@Composable
+private fun NearbyRow(n: NearbyDeparture, s: PlannerState, vm: PlannerViewModel) {
+    Row(
+        Modifier.fillMaxWidth().clickable { vm.goTo(n.station) }.padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        s.lines[n.line]?.let { LineBadge(it, large = true) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("vers ${vm.station(n.direction)?.name ?: "?"}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${n.station.name} · ${formatDistance(n.distanceM)}", fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(formatWait(vm.minutesUntil(n.depart), n.depart.toUInt()), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Forest)
+            n.then?.let { Text(formatWait(vm.minutesUntil(it), it.toUInt()), fontSize = 13.sp, color = Muted) }
+        }
+    }
+    HorizontalDivider(color = Hairline)
 }
 
 /** Position pas encore connue : ce qui se passe, et quoi faire. */
@@ -583,13 +601,13 @@ private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
     val from = t.from?.let { vm.station(it)?.label } ?: PlannerViewModel.HERE_LABEL
     val to = vm.station(t.to)?.label ?: "?"
     Row(
-        Modifier.fillMaxWidth().clickable { vm.openTrip(t) }.padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable { vm.openTrip(t) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Star, null, tint = Orange, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text("$from → $to", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 2)
-        TextButton(onClick = { vm.removeTrip(t) }) { Text("Retirer", color = Muted, fontSize = 13.sp) }
+        IconButton(onClick = { vm.removeTrip(t) }) { Icon(CarboIcons.Clear, "Retirer des favoris", tint = Muted, modifier = Modifier.size(16.dp)) }
     }
 }
 
@@ -633,37 +651,38 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
                 ) { Text("Voir les itinéraires", fontSize = 16.sp) }
             }
-            if (s.from != null || s.to != null) {
-                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (s.from != null) {
-                        AssistChip(
-                            onClick = { vm.startPick(Field.FROM) },
-                            label = { Text(pickLabel("Stations de départ", s.fromStations.size)) },
-                            leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Forest, modifier = Modifier.size(16.dp)) },
-                        )
-                    }
-                    if (s.to != null) {
-                        AssistChip(
-                            onClick = { vm.startPick(Field.TO) },
-                            label = { Text(pickLabel("Stations d'arrivée", s.toStations.size)) },
-                            leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Orange, modifier = Modifier.size(16.dp)) },
-                        )
-                    }
+            var options by remember { mutableStateOf(false) }
+            val chosen = s.avoidCount + s.fromStations.size + s.toStations.size
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                TextButton(onClick = { options = !options }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("Options" + (if (chosen > 0) " ($chosen)" else "") + if (options) " ▴" else " ▾", color = Forest)
+                }
+                Spacer(Modifier.weight(1f))
+                if (s.from != null || s.to != null || s.fromText.isNotEmpty() || s.toText.isNotEmpty()) {
+                    TextButton(onClick = vm::clearAll, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Tout effacer", color = Forest) }
                 }
             }
-            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) "Éviter (${s.avoidCount})" else "Éviter…") })
-                AssistChip(
-                    onClick = { vm.open(Screen.PREFS) },
-                    label = { Text("Réglages") },
-                    leadingIcon = { Icon(CarboIcons.Tune, null, tint = Navy, modifier = Modifier.size(16.dp)) },
-                )
-                if (s.from != null || s.to != null || s.fromText.isNotEmpty() || s.toText.isNotEmpty()) {
-                    AssistChip(
-                        onClick = vm::clearAll,
-                        label = { Text("Tout effacer") },
-                        leadingIcon = { Icon(CarboIcons.Clear, null, tint = Orange, modifier = Modifier.size(16.dp)) },
-                    )
+            if (options) {
+                if (s.from != null || s.to != null) {
+                    Column(Modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (s.from != null) {
+                            AssistChip(
+                                onClick = { vm.startPick(Field.FROM) },
+                                label = { Text(pickLabel("Stations de départ", s.fromStations.size)) },
+                                leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Forest, modifier = Modifier.size(16.dp)) },
+                            )
+                        }
+                        if (s.to != null) {
+                            AssistChip(
+                                onClick = { vm.startPick(Field.TO) },
+                                label = { Text(pickLabel("Stations d'arrivée", s.toStations.size)) },
+                                leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Orange, modifier = Modifier.size(16.dp)) },
+                            )
+                        }
+                    }
+                }
+                Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) "Éviter (${s.avoidCount})" else "Éviter…") })
                 }
             }
             LazyColumn(Modifier.fillMaxWidth()) {

@@ -1,0 +1,161 @@
+package io.github.chatcarbo.carbogo
+
+import android.app.Application
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.chatcarbo.carbogo.core.LegInfo
+import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.LineInfo
+import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.ui.CarboGoTheme
+import io.github.chatcarbo.carbogo.ui.DetailHeader
+import io.github.chatcarbo.carbogo.ui.DetailSheet
+import io.github.chatcarbo.carbogo.ui.GuideBanner
+import io.github.chatcarbo.carbogo.ui.WhenForm
+import io.github.chatcarbo.carbogo.ui.tripNotices
+import io.github.chatcarbo.carbogo.ui.whenLabel
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/** Interface simplifiée de la V2 : une ligne par trajet, un seul avertissement, étapes repliées (26/12). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+class InterfaceTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val metro = LineInfo(1u, "l1", "6", "6", 0u, 0x83DC73u, 0u, false, "", false)
+    private val tgv = LineInfo(2u, "l2", "TGV INOUI", "Paris - Metz", MODE_TGV, 0u, 0xFFFFFFu, false, "", true)
+    private val lines = listOf(metro, tgv).associateBy { it.idx }
+
+    private fun ride(line: UInt, depart: Int, arrive: Int, crowd: Int = 0) = LegInfo(
+        LegType.RIDE, line, 10u, 11u, null, depart.toUInt(), arrive.toUInt(), 3u,
+        emptyList(), listOf(10u, 12u, 13u, 11u), listOf(depart, depart + 2, depart + 4, arrive).map { it.toUInt() }, 0u, 0u,
+    ).copy(crowdPeak = crowd.toUByte())
+
+    private fun plan(vararg legs: LegInfo, transfers: UInt = 0u) =
+        PlanInfo(legs.first().depart, legs.last().arrive, transfers, legs.toList(), 40u, 1000u, 960u)
+
+    private val simple = plan(ride(1u, 521, 546))
+
+    private fun capture(name: String) {
+        System.getProperty("carbogo.captures")?.let { rule.onRoot().captureRoboImage(File(it, "$name.png").path) }
+    }
+
+    @Test
+    fun `l'interruption passe avant les autres avertissements`() {
+        val busy = plan(ride(1u, 521, 546, crowd = 4))
+        val s = PlannerState(lines = lines, plans = listOf(busy), navigoKnown = false)
+        assertEquals(listOf("Trajet très chargé"), tripNotices(busy, s, { null }).map { it.text })
+        val cut = s.copy(lineAlerts = mapOf(1u to Severity.BLOCKING))
+        assertEquals("Métro 6 : trafic interrompu", tripNotices(busy, cut, { null }).first().text)
+        assertEquals(emptyList<String>(), tripNotices(simple, s.copy(plans = listOf(simple)), { null }).map { it.text })
+    }
+
+    @Test
+    fun `la reservation est dite quand un trajet la demande, son absence aussi`() {
+        val train = plan(ride(2u, 480, 565))
+        val s = PlannerState(lines = lines, plans = listOf(train, simple), navigoKnown = false)
+        assertEquals("Réservation obligatoire", tripNotices(train, s, { null }).single().text)
+        assertEquals("Sans réservation", tripNotices(simple, s, { null }).single().text)
+    }
+
+    @Test
+    fun `une ligne par trajet, les meilleurs d'abord, les interrompus a la fin`() {
+        fun at(i: Int, line: UInt, depart: Int) = IndexedValue(i, plan(ride(line, depart, depart + 25)))
+        val a = listOf(at(0, 1u, 521), at(3, 1u, 531), at(2, 1u, 526))
+        val b = listOf(at(1, 2u, 522), at(4, 2u, 528))
+        assertEquals(listOf(0, 1, 2, 4, 3), tripRows(listOf(a, b)).map { it.index })
+        val blocked = { p: PlanInfo -> p.legs.first().line == 1u }
+        assertEquals(listOf(1, 4, 0, 2, 3), tripRows(listOf(a, b), blocked = blocked).map { it.index })
+        assertEquals(listOf(0, 1, 3, 4, 2), tripRows(listOf(a, b), arriveBy = true).map { it.index })
+    }
+
+    @Test
+    fun `l'heure se lit en une phrase`() {
+        val today = LocalDate.of(2026, 12, 26)
+        assertEquals("Partir maintenant", whenLabel(PlannerState(), today))
+        assertEquals("Demain, partir à 8:40", whenLabel(PlannerState(dayOffset = 1, minutes = 520), today))
+        assertEquals("28/12, arriver à 18:00", whenLabel(PlannerState(dayOffset = 2, minutes = 1080, arriveBy = true), today))
+    }
+
+    @Test
+    fun `panneau de l'heure, rien ne change avant de valider`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        var closed = 0
+        rule.setContent { CarboGoTheme { WhenForm(PlannerState(dayOffset = 1, minutes = 520), vm) { closed++ } } }
+        capture("08-heure")
+        rule.onNodeWithContentDescription("15 minutes plus tard").performClick()
+        rule.onNodeWithText("Arriver à").performClick()
+        rule.onNodeWithText("8:55").assertIsDisplayed()
+        assertEquals(null, vm.state.value.minutes)
+        rule.onNodeWithText("Voir les trajets").performClick()
+        assertEquals(Triple(1, 535, true), vm.state.value.let { Triple(it.dayOffset, it.minutes, it.arriveBy) })
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun `une etape est repliee, un appui montre le reste`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val s = PlannerState(lines = lines, plans = listOf(simple), selected = 0, navigoKnown = false, dayOffset = 1)
+        rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { DetailSheet(s, vm) {} } } }
+        rule.onAllNodesWithText("Éviter 6").assertCountEquals(0)
+        rule.onNodeWithText("3 arrêts · 25 min").performClick()
+        rule.onNodeWithText("Éviter 6").assertIsDisplayed()
+        rule.onNodeWithText("Voir les 4").assertIsDisplayed()
+        rule.onNodeWithText("960 g de CO₂ de moins qu'en voiture").performClick()
+        rule.onNodeWithText("En voiture").assertExists()
+        capture("05-etape-depliee")
+    }
+
+    @Test
+    fun `y aller, une consigne en grand et la suite`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val walk = LegInfo(LegType.WALK, null, 11u, null, null, 546u, 550u, 0u, emptyList(), emptyList(), emptyList(), 0u, 0u)
+        val trip = plan(ride(1u, 521, 546), walk)
+        val names = mapOf(10u to "Nation", 11u to "Montparnasse", 12u to "Bel-Air", 13u to "Bercy")
+        val guide = Guidance.compute(trip, 523, null, { names[it] ?: "?" }, { "Métro 6" }, emptySet())
+        assertEquals("Descends dans 2 arrêts" to "Montparnasse", guide.headline to guide.place)
+        val wait = Guidance.compute(trip, 518, null, { names[it] ?: "?" }, { "Métro 6" }, emptySet())
+        assertEquals("Monte dans 3 min" to "Nation", wait.headline to wait.place)
+        val s = PlannerState(lines = lines, plans = listOf(trip), selected = 0, navigoKnown = false, following = true, guide = guide)
+        rule.setContent {
+            CarboGoTheme {
+                Box(Modifier.fillMaxSize()) {
+                    GuideBanner(guide, s)
+                    Column(Modifier.align(Alignment.BottomCenter)) {
+                        DetailHeader(s, vm)
+                        DetailSheet(s, vm) {}
+                    }
+                }
+            }
+        }
+        // Un départ lointain (trajet de demain) : l'heure plutôt que des centaines de minutes.
+        assertEquals("Monte à 8:41", Guidance.compute(trip, -900, null, { "?" }, { "Métro 6" }, emptySet()).headline)
+        rule.onNodeWithText("Descends dans 2 arrêts").assertIsDisplayed()
+        rule.onNodeWithText("4 min à pied").assertExists()
+        rule.onNodeWithText("Arrêter").assertExists()
+    }
+}

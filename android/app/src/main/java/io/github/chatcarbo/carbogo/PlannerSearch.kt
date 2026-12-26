@@ -264,10 +264,11 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         plan()
     }
 
-    /** Heure choisie dans le sélecteur (minutes depuis minuit). */
-    /** Jour et heure choisis ensemble (puce « Aujourd'hui · Maintenant »). */
-    fun setWhen(dayOffset: Int, minutes: Int) {
-        state.update { it.copy(dayOffset = dayOffset.coerceIn(0, MAX_DAYS_AHEAD), minutes = minutes.coerceIn(0, 1439)) }
+    /** Jour, heure et sens choisis ensemble (panneau de l'heure). */
+    fun setWhen(dayOffset: Int, minutes: Int, arriveBy: Boolean = state.value.arriveBy) {
+        state.update {
+            it.copy(dayOffset = dayOffset.coerceIn(0, MAX_DAYS_AHEAD), minutes = minutes.coerceIn(0, 1439), arriveBy = arriveBy)
+        }
         plan()
     }
 
