@@ -28,8 +28,7 @@ applications testées**, face à Google Maps, Citymapper, Bonjour RATP et Île-d
 
 | | Première image | Prêt à chercher un trajet | Mémoire vive |
 |---|---|---|---|
-| **CarboGO V1** (1.0.3) | 0,5 s | 1,8 s (1,0 à 3,9) | 198 Mo (190 à 203) |
-| **CarboGO V2** (2.0.0-beta.1) | 0,5 s | 1,5 s (1,2 à 2,1) | 244 Mo (232 à 273) |
+| **CarboGO** (1.0.3) | 0,5 s | 1,8 s (1,0 à 3,9) | 198 Mo (190 à 203) |
 | Google Maps (26.50.01) | 1,5 s | 3,1 s (2,3 à 4,8) | 325 Mo (289 à 343) |
 | Citymapper (11.64) | 3,9 s | 6,1 s (5,7 à 6,6) | 312 Mo (303 à 326) |
 | Bonjour RATP (9.22.0) | 1,2 s | 6,0 s (4,9 à 7,0) | 300 Mo (280 à 313) |
