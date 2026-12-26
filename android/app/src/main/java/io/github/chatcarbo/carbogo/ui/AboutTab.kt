@@ -150,7 +150,7 @@ internal fun aboutSources(s: PlannerState): List<AboutTheme> {
             listOf(
                 AboutItem(
                     "Facteurs et équivalents",
-                    "ADEME : Base Empreinte et Impact CO₂, données du 14/12/2026.",
+                    "ADEME : Base Empreinte et Impact CO₂, données de décembre 2026.",
                     listOf(Licence.OUVERTE),
                 ),
             ),

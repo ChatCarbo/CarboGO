@@ -191,7 +191,7 @@ pub struct PlanCo2 {
     /// Pour chaque étape : distance parcourue (m) et émissions (g).
     pub legs: Vec<(f64, f64)>,
     pub trip_g: f64,
-    /// Même déplacement en voiture thermique.
+    /// Même déplacement en voiture.
     pub car_g: f64,
     /// Économie arrondie à 10 g, 0 si le trajet n'économise rien.
     pub saved_g: u32,
