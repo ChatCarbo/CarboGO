@@ -8,6 +8,9 @@ Application Android gratuite pour se déplacer dans toute l'Île-de-France. Les 
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni
 services Google.
 
+**[Notice d'utilisation](docs/NOTICE.md)** : installer l'app, chercher un trajet, se faire guider,
+résoudre un problème.
+
 <p align="center">
   <img src="docs/captures/telephone-rapide.jpg" alt="Onglet Rapide : Gare Montparnasse vers Gare de Lyon en 21 min" width="200">
   <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
@@ -126,7 +129,8 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | F-Droid | prêt, demande prévue en juin 2027 |
 | [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) | spécification |
 
-En savoir plus : [spécification](docs/SPECIFICATION.md) ·
+En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
+[spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
 [confidentialité](docs/CONFIDENTIALITE.md).
 
