@@ -1,12 +1,11 @@
-# Spécification CarboGO
+# Spécification CarboGO V1
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 21/12/2026, après les corrections des essais terrain (PR 41, 42 et 44).
-Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la branche
-`main`. Il remplace la « Spécification technique v0.2 » rédigée pendant la conception :
-les fonctions encore à l'étude n'y figurent pas, elles sont dans la
-[feuille de route](#feuille-de-route).
+État au 26/12/2026, version **1.0.3**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
+le code de la branche `main`. La V1 couvre l'Île-de-France et ne reçoit plus que des corrections,
+jusqu'à son acceptation par Google Play. Le développement continue dans la V2, toute la France :
+voir sa [spécification](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md).
 
 Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
@@ -19,7 +18,7 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 5. [Écran de résultats et onglets](#écran-de-résultats-et-onglets)
 6. [Détail d'un trajet](#détail-dun-trajet)
 7. [Marche, vélo et Vélib](#marche-vélo-et-vélib)
-8. [« Y aller » : guidage et notifications](#y-aller--guidage-et-notifications)
+8. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
 9. [Temps réel et perturbations](#temps-réel-et-perturbations)
 10. [CO₂ économisé](#co₂-économisé)
 11. [Litres de prout et succès](#litres-de-prout-et-succès)
@@ -37,8 +36,8 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
 ## Principes
 
-- **Gratuite, sans publicité, sans statistiques, sans services Google.** Distribution
-  prévue sur GitHub Releases puis F-Droid ; pas de Play Store.
+- **Gratuite, sans publicité, sans statistiques, sans services Google.** Distribution sur GitHub
+  Releases et Google Play (test fermé d'abord), puis F-Droid.
 - **Hors ligne d'abord.** Les itinéraires sont calculés sur le téléphone, sans réseau.
   Le réseau ne sert qu'au temps réel, aux adresses, au chemin piéton dans les rues, au
   Vélib, au fond de carte en ligne et à la mise à jour hebdomadaire des horaires.
@@ -76,7 +75,12 @@ Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de t
 | Cœur | Rust : RAPTOR, recherche de gares, réseau SQLite, CO₂, affluence |
 | Pont | UniFFI (liaisons Kotlin générées, via JNA) |
 | Temps réel, guidage, Vélib, export | Kotlin, côté app |
-| Localisation | `LocationManager` d'Android, sans Google Play Services |
+| Localisation | `LocationManager` d'Android, sans Google Play Services ; GPS seul s'il le faut, cherché jusqu'à 3 min |
+
+**Téléphones** : Android 8 au moins pour installer l'app, Android 10 et 3 Go de mémoire au moins
+d'après les essais (Android 8 et 9 pas essayés). APK en `arm64-v8a` et `armeabi-v7a` (32 bits, plus
+lent). La carte se dessine avec Vulkan, ou OpenGL si le téléphone n'a pas Vulkan
+(`android-sdk-vulkan-opengl`).
 
 ```
 Cargo.toml                 workspace Rust
@@ -97,6 +101,10 @@ relay/                     Worker Cloudflare + bucket R2 privé : relais PRIM
 - Saisie d'une gare (recherche en mémoire, sans accents), d'une adresse (géocodage en
   ligne de la Géoplateforme IGN, après une courte pause de frappe), de « Ma position »
   ou d'un favori.
+- La **ville** s'affiche devant le nom d'un arrêt (« Paris · Nation »), en italique dans les
+  recherches, sauf si le nom la dit déjà (« Versailles Rive Droite »). Elle se cherche aussi : taper
+  une ville donne d'abord ses gares.
+- Un départ choisi n'est jamais remplacé par « Ma position » quand la localisation arrive après.
 - Appui long sur la carte : le point devient la destination.
 - **Choix des stations sur la carte** : autour d'un point, l'app montre les gares et
   arrêts proches avec le tracé de leurs lignes ; l'utilisateur en touche une ou
@@ -127,7 +135,9 @@ Puis :
 - un trajet plus lent que le plus rapide de **10 à 30 min** selon la durée du trajet,
   sans moins de correspondances, est écarté ;
 - un trajet **battu sur tous les plans** (départ, arrivée, correspondances, marche,
-  CO₂) par un autre n'est pas proposé.
+  CO₂) par un autre n'est pas proposé ;
+- un trajet sans véhicule, vers une adresse proche, devient une **marche directe**, proposée une seule
+  fois, au lieu de deux marches bout à bout par une gare.
 
 « Arriver à » cherche le départ le plus tardif qui arrive à l'heure (`suggest_arrive_by`),
 par une recherche inversée depuis l'heure voulue, sans remonter à la veille de la date demandée.
@@ -254,6 +264,9 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
 - Le vélo personnel et le Vélib s'ouvrent comme la marche (chemin IGN, guidage).
 - Seuls les trajets suivis jusqu'à l'arrivée comptent dans le compteur de CO₂.
 
+Sans localisation, « Y aller » ne démarre pas : un message l'explique et le bouton « Activer la
+localisation » s'affiche au-dessus.
+
 L'app propose, au premier « Y aller », de l'exclure de l'optimisation de batterie pour
 que le guidage continue écran éteint.
 
@@ -276,8 +289,8 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
 - **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
   l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
-- Rafraîchissement toutes les 30 s seulement quand l'écran est visible, arrêté en
-  arrière-plan.
+- Rafraîchissement seulement quand l'écran est visible : passages toutes les 30 s, info trafic
+  toutes les 5 min, arrêt après 10 min sans toucher l'app. Rien en arrière-plan.
 - **Panne** (relais injoignable, quota épuisé, clé refusée, pas de réseau) : un message
   au-dessus des trajets et dans « État du trafic » dit que le temps réel est indisponible,
   que les horaires prévus restent valables et, avec le relais, qu'on peut saisir sa propre
@@ -389,7 +402,8 @@ conseil pour la dernière descente.
 
 Le réseau n'est pas figé dans l'APK : la routine **Données** (GitHub Actions, chaque
 lundi à 3 h 30 UTC) compile le GTFS IDFM en un paquet publié sur la release
-`donnees-v<format>`. L'APK embarque un paquet pour fonctionner dès l'installation.
+`donnees-v<format>`. L'APK de GitHub et la version Google Play embarquent un paquet pour fonctionner
+dès l'installation ; la version F-Droid le télécharge au premier lancement.
 
 | Fichier | Contenu |
 |---|---|
@@ -413,6 +427,10 @@ environ 12 Mo, empreintes vérifiées, installation atomique sans nouvelle versi
 l'APK. Favoris et évitements suivent le changement de paquet. Réglages → Horaires : dates
 couvertes, « Vérifier maintenant », réseau mobile autorisé ou non. L'accueil prévient
 quand les horaires expirent.
+
+**Fichiers abîmés** : les horaires installés sont vérifiés en entier une seule fois, puis ouverts
+directement aux lancements suivants. Si une recherche échoue ou ne trouve rien, ils sont relus en
+entier, une fois par lancement, et reconstruits au besoin.
 
 Garde-fous de publication : fichiers nommés avec leur version, manifeste envoyé en
 dernier, version précédente gardée en ligne, et un paquet deux fois plus petit que le
@@ -446,8 +464,10 @@ la gardent (voir [`relay/README.md`](../relay/README.md)).
   entre 1 h et 5 h) par une tâche planifiée, qui n'écrit rien si elle n'a pas changé ;
   c'est l'app qui la réduit. Cache de 60 s et ETag.
 - `GET /health` : version, clé présente, état de la dernière copie.
-- `GET /trips?t=…` : temps réel des régions, pour la V2 seulement. Le relais est commun aux
-  deux versions ; son code de référence est ici, dans `main`, d'où il est déployé.
+- `GET /trips?t=…` : temps réel des régions. La V1 ne l'appelle pas. Il ne sert plus qu'à la
+  préversion 2.0.0-beta.1 : depuis le 26/12/2026, la V2 lit elle-même les fichiers des réseaux.
+- Le relais est commun aux deux versions ; son code de référence est ici, dans `main`, d'où il est
+  déployé.
 - Limite de 30 requêtes par minute et par IP, en mémoire ; aucun journal d'IP. Au-delà
   du quota gratuit de Cloudflare, l'app affiche les horaires théoriques.
 
@@ -471,19 +491,22 @@ l'APK (F-Droid).
 
 ## Performances mesurées
 
-Workflow **Mesures** du 16/12/2026 (runner GitHub, pas un téléphone ; paquet de 7 jours) :
+**Sur téléphone**, version 1.0.3 signée, Zenfone Max Pro M1 (Android 10), moyenne de 5 mesures le
+26/12/2026 : première image en 0,5 s, prêt à chercher un trajet en 1,8 s (1,0 à 3,9), mémoire vive
+198 Mo. L'accueil s'affiche avant la fin du chargement des horaires. Méthode et comparaison avec
+d'autres applications : [README](../README.md#rapide-et-légère).
 
-- RAPTOR seul, 1 000 requêtes au hasard : 14,8 ms en médiane, 23,5 ms au 95e centile,
-  30,1 ms au pire.
-- Recherche complète « Partir à » sur 7 trajets types : de 6 ms à 341 ms ; « Arriver à » :
-  jusqu'à 1,1 s (mesures antérieures à l'audit, à refaire).
+**Moteur seul**, sur ordinateur, pas sur un téléphone :
 
-Accélération du 21/12/2026 (étape 8), mesurée sur un PC avec 4 cœurs, moteur compilé comme
-dans l'APK, 40 trajets, horaires du 21/12 : médiane de 680 à 166 ms pour « Partir à », de
-1 824 à 592 ms pour « Arriver à ». Mêmes trajets proposés, vérifiés sur 150 recherches dans
-les deux modes. Gain confirmé à l'usage sur téléphone, non chiffré. Le moteur d'itinéraire est compilé pour la
-vitesse (le reste de la bibliothèque pour la taille), les passes indépendantes sont menées
-de front (4 fils au plus) et « Arriver à » n'explore plus ce qui arrive après l'heure voulue.
+| Mesure | Résultat |
+|---|---|
+| RAPTOR seul, 1 000 requêtes au hasard (16/12, paquet de 7 jours) | 14,8 ms en médiane, 30,1 ms au pire |
+| « Partir à », 40 trajets, avant et après l'accélération du 21/12 (4 cœurs) | médiane de 680 à 166 ms |
+| « Arriver à », 14 trajets types, avant et après la recherche inversée (paquet du 21/12, 4 cœurs) | médiane de 668 à 93 ms |
+
+Le moteur d'itinéraire est compilé pour la vitesse (le reste de la bibliothèque pour la taille) et les
+passes indépendantes sont menées de front (4 fils au plus). Détail des mesures :
+[guide de développement](DEVELOPPEMENT.md#calcul-ditinéraire).
 
 ## Build et intégration continue
 
@@ -501,11 +524,13 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
 | `paquets.yml` | horaires de la V2 chaque lundi, reprise le mardi (release `donnees-v3`) |
+| `reseaux.yml` | contrôle de chaque réseau de la V2 auprès de sa source officielle, chaque mardi |
 | `carte.yml` | carte hors ligne chaque mois (releases `carte-auto-v2`, et `carte-v1` pour les versions 1.0.0 à 1.0.2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
-La release signée (clé hors du dépôt) et la publication F-Droid sont à l'étape 10 ; le
-dépôt reste compilable sans secret.
+La clé de signature est hors du dépôt, qui reste compilable sans secret. Google signe la version du
+Play Store avec sa propre clé : pour passer de GitHub au Play Store, ou l'inverse, il faut exporter
+ses données, désinstaller, réinstaller puis importer.
 
 ## Identité visuelle
 
@@ -518,7 +543,7 @@ gardées sur les pastilles.
 ## Feuille de route
 
 Dans l'ordre fixé par ChatCarbo : toutes les fonctionnalités d'abord, puis des essais en
-conditions réelles, puis la diffusion.
+conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue dans la V1.
 
 | Étape | État |
 |---|---|
@@ -533,8 +558,15 @@ conditions réelles, puis la diffusion.
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026) |
+| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) |
+| 10. Google Play | 1.0.3 installée en test interne ; test fermé en cours d'examen par Google (26/12/2026), puis 12 testeurs pendant 14 jours |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
+
+**Limites connues**, corrigées dans la V2 seulement :
+
+- quand un même bus passe à plusieurs arrêts proches, l'app peut faire marcher en arrière pour le
+  prendre ;
+- un changement de ligne au même arrêt peut être proposé en 0 ou 1 min.
 
 ## Sources
 
@@ -544,5 +576,6 @@ conditions réelles, puis la diffusion.
 - ADEME : Base Empreinte et équivalents, via Impact CO₂ (Licence Ouverte).
 - Géoplateforme IGN : géocodage et itinéraire piéton.
 - Vélib Métropole : flux GBFS public (ODbL).
+- Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
 - OpenStreetMap (ODbL), OpenMapTiles (CC-BY 4.0), OpenFreeMap (style Liberty).
 - GIEC AR6 / GHG Protocol (août 2024) : PRG100 du méthane.
