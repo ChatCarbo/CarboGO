@@ -50,6 +50,8 @@ jobs:
           # Adresse publique du relais (relay/README.md) ; vide = horaires théoriques.
           CARBOGO_RELAY_URL: ${{ vars.CARBOGO_RELAY_URL }}
         run: |
+          # Courses des régions : relais d'essai, même compte Cloudflare (relay-essai/README.md).
+          export CARBOGO_TRIPS_RELAY_URL="${CARBOGO_RELAY_URL/carbogo-relais./carbogo-relais-essai.}"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e

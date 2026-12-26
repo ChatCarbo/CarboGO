@@ -390,7 +390,12 @@ object Outage {
  * l'info trafic (3 min avec la clé personnelle), dernière info trafic gardée
  * sur le téléphone pour l'afficher sans réseau.
  */
-class RealtimeClient(context: Context, private val relayUrl: String = BuildConfig.RELAY_URL) {
+class RealtimeClient(
+    context: Context,
+    private val relayUrl: String = BuildConfig.RELAY_URL,
+    /** Courses des régions : le relais d'essai s'il est donné, sinon le même. */
+    private val tripsUrl: String = BuildConfig.TRIPS_RELAY_URL.ifEmpty { relayUrl },
+) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val vault = KeyVault(context)
     private val trafficFile = File(context.filesDir, "trafic.json")
@@ -497,7 +502,7 @@ class RealtimeClient(context: Context, private val relayUrl: String = BuildConfi
         }
         for (part in todo.chunked(MAX_TRIPS)) {
             val query = part.joinToString("&") { "t=" + URLEncoder.encode(it, "UTF-8") }
-            val fresh = when (val r = get("$relayUrl/trips?$query")) {
+            val fresh = when (val r = get("$tripsUrl/trips?$query")) {
                 is Http.Ok -> runCatching { RegionalLive.parse(JSONObject(r.body), part) }
                     .getOrElse { part.associateWith { TripLive(error = Outage.UNREADABLE) } }
                 is Http.Fail -> part.associateWith { TripLive(error = r.reason) }

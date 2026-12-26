@@ -106,8 +106,9 @@ class RegionalLiveTest {
     @After
     fun arrete() = server.stop(0)
 
+    /** Le relais des courses est donné à part : celui d'Île-de-France, ici fermé, ne doit pas être appelé. */
     private fun client() =
-        RealtimeClient(ApplicationProvider.getApplicationContext<Application>(), "http://127.0.0.1:${server.address.port}")
+        RealtimeClient(ApplicationProvider.getApplicationContext<Application>(), "http://127.0.0.1:1", "http://127.0.0.1:${server.address.port}")
 
     @Test
     fun appels_groupes_et_gardes_trente_secondes() {
@@ -125,7 +126,7 @@ class RegionalLiveTest {
     fun relais_en_panne_ou_absent() {
         status = 503
         assertEquals("erreur 503", client().trips(listOf("tao:1")).getValue("tao:1").error)
-        val sans = RealtimeClient(ApplicationProvider.getApplicationContext<Application>(), "")
+        val sans = RealtimeClient(ApplicationProvider.getApplicationContext<Application>(), "", "")
         assertTrue(sans.trips(listOf("tao:1")).isEmpty())
     }
 }
