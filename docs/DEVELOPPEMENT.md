@@ -237,6 +237,16 @@ python3 .github/scripts/controler-reseaux.py rapport.md            # tous, envir
 python3 .github/scripts/controler-reseaux.py rapport.md Twisto     # un seul
 ```
 
+**Chiffres CO₂ de l'ADEME.** Le 5 de chaque mois, le workflow **Chiffres CO₂** ([`co2.yml`](../.github/workflows/co2.yml))
+compare `CO2_FACTORS` à Impact CO₂, d'où viennent nos valeurs, et à la Base Carbone, sans clé. Si un chiffre
+de l'ADEME change ou ne se lit plus, la tâche échoue et GitHub prévient par e-mail. Rien n'est modifié : après
+examen, corriger la valeur ou noter celle de l'ADEME dans `MODES`, en tête du script. La tâche du mois tourne
+depuis `main` ; une valeur corrigée ici n'atteint les téléphones qu'après la reprise dans `horaires-v2/`.
+
+```sh
+python3 .github/scripts/verifier-co2.py crates/carbogo-builder/src/network.rs rapport.md
+```
+
 **« Arriver à » par recherche inversée** (23/12/2026) : une passe RAPTOR qui remonte le temps depuis
 l'heure voulue (`carbogo-raptor/src/reverse.rs`) donne le départ le plus tardif et l'heure limite à
 chaque arrêt. Les recherches suivantes ignorent les arrêts atteints après cette heure. L'idée vient

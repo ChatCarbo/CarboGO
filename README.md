@@ -128,6 +128,35 @@ région entière.
 l'affichage. Même territoire, mesuré le 24/12/2026 ; les numéros de maison, les sommets et les noms en
 langues étrangères, absents de la carte affichée, sont retirés.</sub>
 
+## Chiffres du CO₂
+
+Chaque trajet est comparé au même déplacement en voiture, avec les chiffres publics de l'ADEME, l'agence de
+la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
+
+| g de CO₂e par voyageur et par km | CarboGO | Impact CO₂ | Base Carbone |
+|---|---|---|---|
+| Voiture thermique (la référence) | 142 | 256 | 160 |
+| Bus | 122 | 122 | 122 |
+| Autocar interurbain | 37,56 | 37,56 | 37,6 |
+| TER | 27,69 | 27,69 | 27,7 |
+| Vélib et Vélo'v électriques | 11 | 10,95 | 11 |
+| RER, Transilien | 9,78 | 9,78 | 9,78 |
+| Intercités | 8,98 | 8,98 | 7,5 |
+| Métro | 4,44 | 4,44 | 4,42 |
+| Tram, tram-train, câble | 4,28 | 4,28 | 4,21 |
+| TGV, OUIGO | 2,93 | 2,93 | 2,93 |
+| Vélo personnel, Vélib et Vélo'v mécaniques | 0,17 | 0,17 | absent |
+| Marche | 0 | 0 | absent |
+
+Une fois par mois, GitHub [compare ces valeurs](.github/scripts/verifier-co2.py) à celles de l'ADEME et prévient si
+l'une d'elles change. Une correction arrive ensuite avec les horaires, sans nouvelle version de l'app.
+
+<sub>Deux sources de l'ADEME, lues le 26/12/2026 : [Impact CO₂](https://impactco2.fr/outils/transport), d'où
+viennent nos valeurs, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
+plus récent. Fabrication du véhicule comprise. Voiture : 142 g est une valeur prudente, sur 1,3 × la distance à vol
+d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une voiture diesel moyenne. La Base Carbone donne 160 g
+par passager pour une voiture moyenne. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
+
 ## Avancement
 
 L'app a été testée en conditions réelles par 3 testeurs.
