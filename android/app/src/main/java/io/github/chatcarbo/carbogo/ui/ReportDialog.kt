@@ -40,7 +40,6 @@ import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.Report
 import io.github.chatcarbo.carbogo.ReportKind
 import io.github.chatcarbo.carbogo.core.PlanInfo
-import io.github.chatcarbo.carbogo.networkName
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -73,7 +72,7 @@ internal fun ReportDialog(plan: PlanInfo, s: PlannerState, stop: (UInt?) -> Stri
     val day = today.plusDays(s.dayOffset.toLong()).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
     val ride = "${stop(leg.fromStation) ?: "?"} → ${stop(leg.toStation) ?: "?"}, " +
         "le $day, départ prévu ${formatTime(leg.depart)}, arrivée prévue ${formatTime(leg.arrive)}"
-    val report = Report.of(kind, line, NetworkTrust.label(networkName(line), s.verified, s.compared), BuildConfig.VERSION_NAME, s.dataVersion, ride.takeIf { withRide })
+    val report = Report.of(kind, line, NetworkTrust.label(line, s), BuildConfig.VERSION_NAME, s.dataVersion, ride.takeIf { withRide })
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Signaler une erreur") },
