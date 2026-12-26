@@ -543,10 +543,10 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         follow.loadStreetPaths()
     }
 
-    /** Voiture thermique : vol d'oiseau × 1,3 × facteur voiture (g). */
+    /** Voiture moyenne : vol d'oiseau × 1,3 × facteur voiture (g). */
     private fun carG(crowM: Double): Double {
         val f = co2Factors
-        return crowM / 1000.0 * (f?.carDetour ?: 1.3) * (f?.car ?: 142.0)
+        return crowM / 1000.0 * (f?.carDetour ?: 1.3) * (f?.car ?: 160.0)
     }
 
     private fun savedG(car: Double, trip: Double): Int = savedCo2G(car, trip)

@@ -135,7 +135,7 @@ la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
 
 | g de CO₂e par voyageur et par km | CarboGO | Impact CO₂ | Base Carbone |
 |---|---|---|---|
-| Voiture thermique (la référence) | 142 | 256 | 160 |
+| Voiture moyenne (la référence) | 160 | 256 | 160 |
 | Bus | 122 | 122 | 122 |
 | Autocar interurbain | 37,56 | 37,56 | 37,6 |
 | TER | 27,69 | 27,69 | 27,7 |
@@ -152,10 +152,9 @@ Une fois par mois, GitHub [compare ces valeurs](.github/scripts/verifier-co2.py)
 l'une d'elles change. Une correction arrive ensuite avec les horaires, sans nouvelle version de l'app.
 
 <sub>Deux sources de l'ADEME, lues le 26/12/2026 : [Impact CO₂](https://impactco2.fr/outils/transport), d'où
-viennent nos valeurs, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
-plus récent. Fabrication du véhicule comprise. Voiture : 142 g est une valeur prudente, sur 1,3 × la distance à vol
-d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une voiture diesel moyenne. La Base Carbone donne 160 g
-par passager pour une voiture moyenne. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
+viennent nos valeurs sauf la voiture, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
+plus récent. Fabrication du véhicule comprise. Voiture : valeur de la Base Carbone, par
+passager, sur 1,3 × la distance à vol d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une diesel moyenne. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
 
 ## Avancement
 

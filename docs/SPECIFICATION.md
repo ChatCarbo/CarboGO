@@ -353,7 +353,7 @@ thermique, calculé hors ligne.
 
 | Mode | g CO₂e par voyageur-km |
 |---|---|
-| Voiture thermique (référence) | 142 |
+| Voiture moyenne, par passager (référence) | 160 |
 | Bus | 122 (valeur « bus thermique », prudente) |
 | RER, Transilien | 9,78 |
 | TER | 27,69 |
@@ -366,11 +366,12 @@ thermique, calculé hors ligne.
 | Vélo personnel, Vélib mécanique | 0,17 |
 | Marche | 0 |
 
-Source : ADEME, Base Empreinte, via Impact CO₂ (relevés des 14 et 23/12/2026). Les facteurs sont
+Source : ADEME, Base Empreinte, via Impact CO₂ (relevés des 14 et 23/12/2026) ; voiture :
+Base Carbone, facteur 43809 (relevé du 26/12/2026). Les facteurs sont
 dans `network.sqlite` et suivent le paquet de données.
 
 - Trajet : somme, par étape, de la distance le long du tracé × facteur du mode.
-- Voiture : vol d'oiseau entre départ et arrivée × 1,3 × 142 g.
+- Voiture : vol d'oiseau entre départ et arrivée × 1,3 × 160 g.
 - **CO₂ économisé = voiture arrondie à 10 g − trajet arrondi à 10 g** ; rien n'est
   affiché si le résultat est nul ou négatif. Ainsi marche, vélo et Vélib affichent la
   même économie pour un même déplacement.
@@ -383,7 +384,7 @@ dans `network.sqlite` et suivent le paquet de données.
   trajet suivi), classement des mois.
 - Chaque ajout ne garde que la date, l'heure d'arrivée, les grammes (trajet, voiture,
   économie) et le libellé du trajet. Bouton « Remettre à zéro ».
-- **Équivalences** choisies pour que le nombre reste lisible : km en voiture (0,142 kg),
+- **Équivalences** choisies pour que le nombre reste lisible : km en voiture (0,16 kg),
   repas avec du bœuf (4,97), repas végétarien (0,85), aller-retour Paris–Marseille en TGV
   (4,4), jean (25,09), smartphone (80,16), aller-retour Paris–New York en avion (2 060).
   Source : équivalents d'Impact CO₂ (ADEME, Licence Ouverte).

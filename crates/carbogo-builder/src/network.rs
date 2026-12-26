@@ -104,7 +104,8 @@ CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base E
 /// 14/12/2026. Ils voyagent avec le paquet de données : les changer ne demande
 /// pas de nouvelle version de l'app.
 pub const CO2_FACTORS: &[(&str, f64)] = &[
-    ("car", 142.0),
+    // Base Carbone, relevé le 26/12/2026 : voiture moyenne, tous trajets, par passager (facteur 43809).
+    ("car", 160.0),
     ("metro", 4.44),
     ("rail", 9.78),
     ("tram", 4.28),

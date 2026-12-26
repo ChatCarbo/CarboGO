@@ -102,7 +102,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         item { ArrivalStep(plan, vm) }
         item {
             Hint(
-                "Estimation du CO₂ : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture thermique sur 1,3 × la distance à vol d'oiseau.",
+                "Estimation du CO₂ : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture moyenne sur 1,3 × la distance à vol d'oiseau.",
                 Modifier.padding(bottom = 8.dp),
             )
         }
