@@ -194,6 +194,18 @@ Ces temps datent d'avant l'accélération du 21/12/2026 : voir les
 [performances mesurées](SPECIFICATION.md#performances-mesurées). Le moteur est compilé en `release` par ces
 commandes ; pour mesurer celui de l'APK, remplacer `--release` par `--profile release-android`.
 
+**Comparaison aux calculateurs officiels.** Le workflow **Comparaison officielle**
+([`comparaison.yml`](../.github/workflows/comparaison.yml)) tire 150 trajets au hasard et compare l'heure
+d'arrivée de CarboGO à celle d'Île-de-France Mobilités (secret `PRIM_KEY`), de la SNCF (secret `SNCF_KEY`)
+et de Mobilités M à Grenoble (sans clé), sur les horaires prévus. Il se lance à chaque changement du moteur
+ou des horaires sur `v2`, et chaque mardi une fois dans `main`. Le résumé de la tâche détaille
+les trajets où CarboGO arrive plus de 5 min après, ne trouve rien, ou semble trop optimiste.
+
+```sh
+cargo run --release -p carbogo-core --example tirage -- fusion/network.sqlite fusion/timetable.bin 150 1 45.188 5.724 9 > trajets.jsonl
+python3 .github/scripts/comparer-officiel.py grenoble trajets.jsonl rapport.md
+```
+
 **« Arriver à » par recherche inversée** (23/12/2026) : une passe RAPTOR qui remonte le temps depuis
 l'heure voulue (`carbogo-raptor/src/reverse.rs`) donne le départ le plus tardif et l'heure limite à
 chaque arrêt. Les recherches suivantes ignorent les arrêts atteints après cette heure. L'idée vient

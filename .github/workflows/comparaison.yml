@@ -1,0 +1,96 @@
+# Compare les trajets de la V2 à ceux des calculateurs officiels, sur des trajets tirés
+# au hasard (crates/carbogo-core/examples/tirage.rs, .github/scripts/comparer-officiel.py).
+# Ne publie rien ; un écart ne fait pas échouer la tâche, il est dans le résumé.
+#
+# Clés gratuites, en secrets du dépôt : PRIM_KEY (Île-de-France Mobilités) et SNCF_KEY.
+# Sans clé, la comparaison concernée est sautée.
+#
+# Le lancement manuel et la tâche du mardi ne marchent qu'une fois ce fichier dans `main`.
+name: Comparaison officielle
+on:
+  workflow_dispatch:
+    inputs:
+      nombre:
+        description: "Trajets par calculateur"
+        default: "150"
+      graine:
+        description: "Graine du tirage (la même redonne les mêmes trajets)"
+        default: ""
+  schedule:
+    - cron: '30 6 * * 2'   # mardi, au lendemain des nouveaux horaires
+  push:
+    branches: [v2]
+    paths: &chemins
+      - 'crates/carbogo-core/src/**'
+      - 'crates/carbogo-raptor/src/**'
+      - 'crates/carbogo-builder/src/**'
+      - 'crates/carbogo-builder/regions.toml'
+      - 'crates/carbogo-core/examples/tirage.rs'
+      - '.github/scripts/comparer-officiel.py'
+      - '.github/workflows/comparaison.yml'
+  pull_request:
+    paths: *chemins
+
+concurrency:
+  group: comparaison-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  comparer:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - calculateur: idfm
+            paquets: fr-idfm
+          - calculateur: sncf
+            paquets: fr-trains
+          - calculateur: grenoble
+            paquets: fr-ara,fr-trains
+            zone: 45.188 5.724 9
+    steps:
+      - name: Clé présente ?
+        id: cle
+        env:
+          CLE: ${{ matrix.calculateur == 'idfm' && secrets.PRIM_KEY || matrix.calculateur == 'sncf' && secrets.SNCF_KEY || matrix.calculateur == 'grenoble' && 'inutile' || '' }}
+        run: |
+          if [ -n "$CLE" ]; then echo "ok=oui" >> "$GITHUB_OUTPUT"
+          else echo "::warning title=Comparaison ${{ matrix.calculateur }}::sautée, clé absente des secrets du dépôt"; fi
+      - uses: actions/checkout@v4
+        if: steps.cle.outputs.ok
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.cle.outputs.ok
+      - uses: Swatinem/rust-cache@v2
+        if: steps.cle.outputs.ok
+      - name: Construire les horaires
+        if: steps.cle.outputs.ok
+        run: |
+          cargo run --release -p carbogo-builder -- packs --only "${{ matrix.paquets }}" --out out --zstd-level 1
+          paquets=()
+          for p in $(tr ',' ' ' <<< "${{ matrix.paquets }}"); do
+            paquets+=("out/network-${p#fr-}.sqlite" "out/timetable-${p#fr-}.bin")
+          done
+          cargo run --release -q -p carbogo-core --example fusion -- fusion "${paquets[@]}"
+      - name: Tirer les trajets
+        if: steps.cle.outputs.ok
+        env:
+          NOMBRE: ${{ inputs.nombre || '150' }}
+          GRAINE: ${{ inputs.graine || github.run_number }}
+        run: |
+          echo "Graine : $GRAINE"
+          cargo run --release -q -p carbogo-core --example tirage -- \
+            fusion/network.sqlite fusion/timetable.bin "$NOMBRE" "$GRAINE" ${{ matrix.zone }} > trajets.jsonl
+      - name: Comparer
+        if: steps.cle.outputs.ok
+        env:
+          PRIM_KEY: ${{ matrix.calculateur == 'idfm' && secrets.PRIM_KEY || '' }}
+          SNCF_KEY: ${{ matrix.calculateur == 'sncf' && secrets.SNCF_KEY || '' }}
+        run: python3 .github/scripts/comparer-officiel.py ${{ matrix.calculateur }} trajets.jsonl rapport.md
+      - name: Résumé
+        if: always() && steps.cle.outputs.ok
+        run: |
+          [ ! -f rapport.md ] || head -c 900000 rapport.md >> "$GITHUB_STEP_SUMMARY"
