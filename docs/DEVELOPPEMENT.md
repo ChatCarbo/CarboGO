@@ -119,13 +119,19 @@ résumé de l'exécution et publie le paquet sur la release `donnees-v<format>` 
 GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans commit :
 un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 
-### Réseaux vérifiés et réseaux « au mieux »
+### Réseaux vérifiés, comparés ou « au mieux »
 
 Un réseau n'est vérifié qu'après un vrai trajet fait à bord, jamais après une simple recherche. On l'écrit
 dans son flux de `regions.toml`, avec la date du trajet : `verified = { "TER" = "2026-12-20" }`. Noms
 acceptés : celui du champ `network` ; `Île-de-France` pour IDFM ; `TER`, `Intercités`, `TGV INOUI` et `OUIGO`
 pour la SNCF. Un nom porté par plusieurs flux est refusé : l'app ne saurait pas lequel a été vérifié. La
-mention part avec le paquet suivant, sans nouvelle version de l'app. Tout le reste est affiché « au mieux ».
+mention part avec le paquet suivant, sans nouvelle version de l'app.
+
+Un réseau couvert par la comparaison au calculateur officiel se note à part, avec les mêmes noms et la date de
+la comparaison : `compared = { "TAG" = "2026-12-26" }`. Le rapport de la comparaison donne les réseaux des
+trajets de même arrivée. Ne pas noter ainsi un réseau de toute une région, comme les cars, pour quelques trajets
+autour d'une ville. L'app affiche « comparé au calculateur officiel », jamais « vérifié ». Tout le reste est
+affiché « au mieux ».
 
 ## Calcul d'itinéraire
 

@@ -40,6 +40,8 @@ data class PackInfo(
     val attribution: List<String>,
     /** Réseaux vérifiés par un vrai trajet, et jour de ce trajet ; les autres sont « au mieux ». */
     val verified: Map<String, LocalDate> = emptyMap(),
+    /** Réseaux dont des trajets ont été comparés au calculateur officiel, et jour de la comparaison. */
+    val compared: Map<String, LocalDate> = emptyMap(),
 ) {
     val files: List<DataFile> get() = listOf(network, timetable)
     val downloadSize: Long get() = files.sumOf { it.compressedSize }
@@ -80,11 +82,16 @@ data class PackInfo(
                 // L'Île-de-France range sa liste à part, pour rester lisible par l'app V2.
                 stops = (files.optJSONObject("stops") ?: o.optJSONObject("stops"))?.let { file(it) },
                 attribution = strings(o.optJSONArray("attribution")),
-                verified = o.optJSONObject("verified")?.let { v -> v.keys().asSequence().associateWith { LocalDate.parse(v.getString(it)) } }.orEmpty(),
+                verified = days(o.optJSONObject("verified")),
+                compared = days(o.optJSONObject("compared")),
             )
         }
 
         private val SAFE_NAME = Regex("[A-Za-z0-9_-][A-Za-z0-9._-]*")
+
+        /** « {"TER": "2026-12-20"} » : un jour par réseau. */
+        private fun days(o: JSONObject?): Map<String, LocalDate> =
+            o?.let { v -> v.keys().asSequence().associateWith { LocalDate.parse(v.getString(it)) } }.orEmpty()
 
         private fun strings(a: JSONArray?): List<String> = a?.let { (0 until it.length()).map(it::getString) }.orEmpty()
     }

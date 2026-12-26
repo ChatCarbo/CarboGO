@@ -97,7 +97,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         }
         item { Spacer(Modifier.height(12.dp)) }
         if (plan.legs.any { it.kind == LegType.RIDE }) item { LiveOutage(s) }
-        if (plan.legs.any { it.kind == LegType.RIDE }) item { NetworkTrustNote(NetworkTrust.of(plan, s.lines, s.verified)) }
+        if (plan.legs.any { it.kind == LegType.RIDE }) item { NetworkTrustNote(NetworkTrust.of(plan, s.lines, s.verified, s.compared)) }
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
         item {

@@ -103,6 +103,9 @@ pub struct Feed {
     /// Les noms sont ceux de [`Feed::line_networks`]. Tout autre réseau est « au mieux ».
     #[serde(default)]
     pub verified: BTreeMap<String, NaiveDate>,
+    /// Réseaux comparés au calculateur officiel, et jour de la comparaison ; mêmes noms.
+    #[serde(default)]
+    pub compared: BTreeMap<String, NaiveDate>,
 }
 
 /// Nom donné à l'Île-de-France, dont les lignes n'ont pas de réseau (Report.kt, IDFM_NETWORK).
@@ -194,10 +197,10 @@ impl Regions {
         // pas marquer aussi « TUL » à Laval.
         let feeds = || r.packs.iter().flat_map(|p| &p.feeds);
         for f in feeds() {
-            for name in f.verified.keys() {
+            for name in f.verified.keys().chain(f.compared.keys()) {
                 ensure!(
                     !name.is_empty() && f.line_networks().contains(&name.as_str()),
-                    "{} : réseau vérifié inconnu : {name:?}",
+                    "{} : réseau vérifié ou comparé inconnu : {name:?}",
                     f.name
                 );
                 let same = feeds().filter(|o| o.line_networks().contains(&name.as_str()));
@@ -314,6 +317,14 @@ mod tests {
             "2026-12-20"
         );
         assert!(r.packs[1].feeds[0].verified.is_empty());
+        // Un réseau comparé n'est pas vérifié pour autant, et suit les mêmes règles.
+        let compared = "compared={'TUL'='2026-12-26'}";
+        let r = packs(&feed("TUL", compared), &feed("TBM", "")).unwrap();
+        let f = &r.packs[0].feeds[0];
+        assert_eq!(f.compared["TUL"].to_string(), "2026-12-26");
+        assert!(f.verified.is_empty());
+        assert!(packs(&feed("TUL", compared), &feed("TUL", "")).is_err());
+        assert!(packs(&feed("TBM", compared), &feed("X", "")).is_err());
         // Même nom ailleurs, réseau d'un autre flux, date illisible.
         assert!(packs(&feed("TUL", tul), &feed("TUL", "")).is_err());
         assert!(packs(&feed("TBM", tul), &feed("X", "")).is_err());
