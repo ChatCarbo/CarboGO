@@ -112,14 +112,18 @@ class RegionalFeeds(private val load: () -> FeedList?) {
         }
     }
 
-    /** Fichier d'un réseau, gardé 30 s, ou 2 min s'il est lourd à recevoir, pour ménager le forfait mobile. */
+    /**
+     * Fichier d'un réseau, gardé 30 s, ou 2 min s'il est lourd à recevoir, pour ménager le forfait mobile.
+     * Un peu moins, en fait : les demandes viennent au même rythme ([LivePace]), et une demande arrivée
+     * juste avant la fin relirait l'ancien fichier, qui servirait alors deux fois plus longtemps.
+     */
     private fun file(url: String, nowMs: Long): Kept {
         synchronized(kept) {
             kept.values.removeAll { it.untilMs <= nowMs }
             kept[url]?.let { return it }
         }
         val r = download(url)
-        val k = if (r != null) Kept(nowMs + if (r.wireBytes > BIG_BYTES) 120_000 else 30_000, r.body, null)
+        val k = if (r != null) Kept(nowMs + if (r.wireBytes > BIG_BYTES) 115_000 else 25_000, r.body, null)
         else Kept(nowMs + 10_000, null, Outage.UNREACHABLE)
         synchronized(kept) { kept[url] = k }
         return k

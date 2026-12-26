@@ -4,7 +4,7 @@
 //! Un fichier texte par région (`carbogo-builder`), une ligne par gare, champs séparés par
 //! des tabulations : zone d'arrêt, latitude, longitude, nombre de lignes, réseau, commune, nom.
 
-use crate::network::{Query, words};
+use crate::network::{NamedCities, Query, words};
 use crate::{Error, Result, distance_m, valid_point};
 use std::path::Path;
 
@@ -192,6 +192,11 @@ impl StopIndex {
         let named: Vec<bool> = (self.cities.iter())
             .map(|c| q.starts_with_city(&c.1))
             .collect();
+        let around = NamedCities::new(
+            &q,
+            self.cities.iter().map(|c| c.1.as_slice()),
+            (self.entries.iter()).map(|e| (e.city as usize, (e.lat as f64, e.lon as f64))),
+        );
         let mut hits: Vec<_> = self
             .entries
             .iter()
@@ -200,9 +205,13 @@ impl StopIndex {
                 let flat = part(&self.folded, e.folded);
                 let name = flat.split(' ');
                 let city = self.cities[e.city as usize].1.iter().map(String::as_str);
-                let missing = q.missing_filler(name.clone().chain(city))?;
+                let own = q.missing_filler(name.clone().chain(city.clone()));
+                let at = (e.lat as f64, e.lon as f64);
+                let missing = own.or_else(|| around.beside(&q, name.clone(), city, at))?;
                 let named = named[e.city as usize];
                 let rank = (
+                    // Près de la ville demandée, mais dans une autre commune.
+                    own.is_none(),
                     flat != q.joined,
                     !named,
                     missing,
@@ -271,6 +280,39 @@ mod tests {
         assert!(names("theatre rouen", &["fr-nor".into()]).is_empty());
         assert_eq!(i.search("hotel ville", &[], 1)[0].network, "Filibus");
         assert!(names(" ", &[]).is_empty());
+    }
+
+    #[test]
+    fn lieu_de_la_grande_ville_voisine() {
+        let mut i = StopIndex::default();
+        i.add(
+            "fr-naq",
+            "a\t44.8259\t-0.5568\t9\tTBM\tBordeaux\tGare Saint-Jean\n\
+             b\t44.8304\t-0.7010\t4\tTBM\tMérignac\tAéroport\n\
+             c\t44.8310\t-0.6900\t9\tTBM\tMérignac\tRue de l'Aéroport\n\
+             d\t44.8442\t-0.6513\t3\tTBM\tMérignac\tPin Galant\n",
+        )
+        .unwrap();
+        i.add(
+            "fr-bre",
+            "e\t48.0700\t-1.7300\t2\tSTAR\tSaint-Jacques\tAéroport\n",
+        )
+        .unwrap();
+        let names =
+            |q: &str| -> Vec<String> { i.search(q, &[], 5).into_iter().map(|s| s.area).collect() };
+        for q in [
+            "Aéroport de Bordeaux-Mérignac",
+            "aeroport bordeaux",
+            "Bordeaux aéroport",
+            "aéroport de borde",
+        ] {
+            assert_eq!(names(q), ["b", "c"], "{q}");
+        }
+        assert_eq!(names("aéroport"), ["b", "e", "c"]);
+        // La banlieue ne répond pas au seul nom de la ville, ni un lieu à une ville lointaine.
+        assert_eq!(names("gare de bordeaux"), ["a"]);
+        assert_eq!(names("bordeaux"), ["a"]);
+        assert!(names("aéroport de lyon").is_empty());
     }
 
     #[test]
