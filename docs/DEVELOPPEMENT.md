@@ -220,6 +220,23 @@ cargo run --release -p carbogo-core --example tirage -- fusion/network.sqlite fu
 python3 .github/scripts/comparer-officiel.py grenoble trajets.jsonl rapport.md
 ```
 
+**Contrôle de tous les réseaux.** Le workflow **Contrôle des réseaux** ([`reseaux.yml`](../.github/workflows/reseaux.yml))
+passe en revue chaque fichier de `regions.toml`, sans clé :
+
+- sur transport.data.gouv.fr, le point d'accès national : fichier encore proposé, dernier jour couvert (avertissement
+  sous 14 jours), erreurs graves relevées par le validateur du site ;
+- dans le temps réel du réseau (`temps-reel.json`) : ses courses du moment sont-elles dans les horaires, le même jour et
+  à la même heure ? « Concordant » demande au moins 5 courses et 80 % d'accord.
+
+La fiche officielle ne prouve pas que les heures sont justes : c'est le même fichier. Un réseau sans temps réel n'a donc
+que ce premier contrôle. Quand un fichier temps réel ou d'horaires réunit plusieurs réseaux (Normandie, Pays de la Loire),
+une course inconnue n'est pas comptée, faute de savoir à quel réseau elle est. Le contrôle lit les horaires d'origine, pas les paquets de l'app.
+
+```sh
+python3 .github/scripts/controler-reseaux.py rapport.md            # tous, environ 3 minutes
+python3 .github/scripts/controler-reseaux.py rapport.md Twisto     # un seul
+```
+
 **« Arriver à » par recherche inversée** (23/12/2026) : une passe RAPTOR qui remonte le temps depuis
 l'heure voulue (`carbogo-raptor/src/reverse.rs`) donne le départ le plus tardif et l'heure limite à
 chaque arrêt. Les recherches suivantes ignorent les arrêts atteints après cette heure. L'idée vient
