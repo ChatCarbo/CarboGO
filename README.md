@@ -21,6 +21,25 @@ services Google.
   <img src="docs/captures/08-panne.png" alt="Temps réel indisponible : un message, et les horaires prévus" width="130">
 </p>
 
+## Rapide et légère
+
+**Sur notre téléphone d'essai, CarboGO est la plus rapide à ouvrir et la moins gourmande en mémoire des
+applications testées**, face à Google Maps, Citymapper, Bonjour RATP et Île-de-France Mobilités.
+
+| | Première image | Prêt à chercher un trajet | Mémoire vive |
+|---|---|---|---|
+| **CarboGO** (1.0.3) | 0,5 s | 1,8 s (1,0 à 3,9) | 198 Mo (190 à 203) |
+| Google Maps (26.50.01) | 1,5 s | 3,1 s (2,3 à 4,8) | 325 Mo (289 à 343) |
+| Citymapper (11.64) | 3,9 s | 6,1 s (5,7 à 6,6) | 312 Mo (303 à 326) |
+| Bonjour RATP (9.22.0) | 1,2 s | 6,0 s (4,9 à 7,0) | 300 Mo (280 à 313) |
+| Île-de-France Mobilités (10.2.0) | 3,9 s | 7,9 s (4,3 à 10,3) | 288 Mo (273 à 296) |
+
+<sub>Moyenne de 5 mesures par app, avec la plus basse et la plus haute, le 26/12/2026 sur un Zenfone Max Pro
+M1 (Android 10). Apps ouvertes à tour de rôle, toutes fermées avant chaque ouverture. Première image : temps
+donné par Android (`adb`). Prêt à chercher : chronométré à la main, jusqu'au moment où l'on peut taper une
+destination. Mémoire : `adb shell dumpsys meminfo` (total PSS), après une recherche Provins –
+Mantes-la-Jolie.</sub>
+
 ## Fonctions
 
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et
@@ -79,7 +98,6 @@ absents de la carte affichée, sont retirés.</sub>
 | Affluence | estimée | trains et RER | non annoncé | non annoncé | estimée |
 | Placement dans la rame | ✅ | non annoncé | ✅ | ✅ | non annoncé |
 | CO₂ économisé | ✅ | non annoncé | non annoncé | en arbres | non annoncé |
-| Mémoire vive utilisée\*\* | 210 Mo | 360 Mo | 320 Mo | 360 Mo | non mesuré |
 | Taille installée\*\* | 57 Mo | 96 Mo | 100 Mo | 104 Mo | non mesuré |
 | Billets et Navigo | ❌ | ✅ | ✅ | non annoncé | via Google Wallet |
 | Publicité | aucune | non annoncée | oui | oui, sauf abonnement | oui |
@@ -91,20 +109,8 @@ absents de la carte affichée, sont retirés.</sub>
 trouvé dans ces pages. * Certaines fonctions en ligne envoient des données à des services tiers, dont
 parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENTIALITE.md).
 \*\* Mesuré le 25/12/2026 sur un Zenfone Max Pro M1 (Android 10), avec un APK d'essai de la 1.0.3 pour
-CarboGO. Mémoire : `adb shell dumpsys meminfo` (total PSS) sur un trajet Nation – La Défense, une seule
-mesure par app concurrente. Taille : app installée, données effacées ; la carte hors ligne de
+CarboGO. Taille : app installée, données effacées ; la carte hors ligne de
 CarboGO, en option, ajoute 105 Mo à télécharger.</sub>
-
-## Vitesse d'ouverture
-
-| | CarboGO | Google Maps |
-|---|---|---|
-| Première image | 0,4 s | 0,9 s |
-| Prêt à chercher un trajet | 1,9 s | 1,8 s |
-
-<sub>CarboGO 1.0.3, version signée. Moyenne de 5 ouvertures par app, en alternance, app relancée à
-chaque fois, le 26/12/2026 sur un Zenfone Max Pro M1 (Android 10). Première image : temps donné par
-Android (`adb`). Prêt à chercher : chronométré à la main, donc à quelques dixièmes de seconde près.</sub>
 
 ## Avancement
 
