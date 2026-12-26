@@ -2,7 +2,7 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 26/12/2026, version **1.0.3**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
+État au 26/12/2026, version **1.0.4**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
 le code de la branche `main`. La V1 couvre l'Île-de-France et ne reçoit plus que des corrections,
 jusqu'à son acceptation par Google Play. Le développement continue dans la V2, toute la France :
 voir sa [spécification](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md).
@@ -295,8 +295,12 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
 - **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
   l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
-- Rafraîchissement seulement quand l'écran est visible : passages toutes les 30 s, info trafic
-  toutes les 5 min, arrêt après 10 min sans toucher l'app. Rien en arrière-plan.
+- Rafraîchissement seulement quand l'écran est visible, ou pendant « Y aller ». Son rythme dépend du
+  départ (`LivePace.kt`) : toutes les 30 s dans les 10 minutes qui le précèdent (chaque minute pendant
+  « Y aller », écran éteint) ; pour une correspondance, une fois à la moitié du transport précédent, puis
+  toutes les 2 min à partir de 10 min avant d'y arriver ; pour le premier départ, toutes les 2 min dans
+  l'heure qui précède, toutes les 10 min avant. Info trafic toutes les 5 min. Sans « Y aller », tout
+  s'arrête après 10 min sans toucher l'app.
 - **Panne** (relais injoignable, quota épuisé, clé refusée, pas de réseau) : un message
   au-dessus des trajets et dans « État du trafic » dit que le temps réel est indisponible,
   que les horaires prévus restent valables et, avec le relais, qu'on peut saisir sa propre
@@ -305,12 +309,12 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
 
 ## CO₂ économisé
 
-Chaque trajet affiche le CO₂ évité par rapport au même déplacement en voiture
-thermique, calculé hors ligne.
+Chaque trajet affiche le CO₂ évité par rapport au même déplacement en voiture,
+calculé hors ligne.
 
 | Mode | g CO₂e par voyageur-km |
 |---|---|
-| Voiture thermique (référence) | 142 |
+| Voiture moyenne, par passager (référence) | 160 |
 | Bus | 122 (valeur « bus thermique », prudente) |
 | RER, Transilien | 9,78 |
 | TER | 27,69 |
@@ -320,11 +324,12 @@ thermique, calculé hors ligne.
 | Vélo personnel, Vélib mécanique | 0,17 |
 | Marche | 0 |
 
-Source : ADEME, Base Empreinte, via Impact CO₂ (relevé du 14/12/2026). Les facteurs sont
+Source : ADEME, Base Empreinte, via Impact CO₂ (relevé du 14/12/2026). Voiture : Base Carbone, facteur
+43809, voiture moyenne, tous trajets (relevé du 26/12/2026) ; 142 g jusqu'à la 1.0.3. Les facteurs sont
 dans `network.sqlite` et suivent le paquet de données.
 
 - Trajet : somme, par étape, de la distance le long du tracé × facteur du mode.
-- Voiture : vol d'oiseau entre départ et arrivée × 1,3 × 142 g.
+- Voiture : vol d'oiseau entre départ et arrivée × 1,3 × 160 g.
 - **CO₂ économisé = voiture arrondie à 10 g − trajet arrondi à 10 g** ; rien n'est
   affiché si le résultat est nul ou négatif. Ainsi marche, vélo et Vélib affichent la
   même économie pour un même déplacement.
@@ -337,7 +342,7 @@ dans `network.sqlite` et suivent le paquet de données.
   trajet suivi), classement des mois.
 - Chaque ajout ne garde que la date, l'heure d'arrivée, les grammes (trajet, voiture,
   économie) et le libellé du trajet. Bouton « Remettre à zéro ».
-- **Équivalences** choisies pour que le nombre reste lisible : km en voiture (0,142 kg),
+- **Équivalences** choisies pour que le nombre reste lisible : km en voiture (0,16 kg),
   repas avec du bœuf (4,97), repas végétarien (0,85), aller-retour Paris–Marseille en TGV
   (4,4), jean (25,09), smartphone (80,16), aller-retour Paris–New York en avion (2 060).
   Source : équivalents d'Impact CO₂ (ADEME, Licence Ouverte).
@@ -433,6 +438,10 @@ environ 12 Mo, empreintes vérifiées, installation atomique sans nouvelle versi
 l'APK. Favoris et évitements suivent le changement de paquet. Réglages → Horaires : dates
 couvertes, « Vérifier maintenant », réseau mobile autorisé ou non. L'accueil prévient
 quand les horaires expirent.
+
+**Fin des horaires** (`DataEnd.kt`) : pour une date après le dernier jour couvert, la recherche dit
+« Horaires non disponibles après le 3 janvier », et comment en obtenir de nouveaux. Même message
+quand aucun trajet n'est trouvé et que les jours suivants ne sont pas couverts.
 
 **Fichiers abîmés** : les horaires installés sont vérifiés en entier une seule fois, puis ouverts
 directement aux lancements suivants. Si une recherche échoue ou ne trouve rien, ils sont relus en
@@ -565,15 +574,9 @@ conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue d
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) |
+| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 prête à signer |
 | 10. Google Play | 1.0.3 installée en test interne ; test fermé en cours d'examen par Google (26/12/2026), puis 12 testeurs pendant 14 jours |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
-
-**Limites connues**, corrigées dans la V2 seulement :
-
-- quand un même bus passe à plusieurs arrêts proches, l'app peut faire marcher en arrière pour le
-  prendre ;
-- un changement de ligne au même arrêt peut être proposé en 0 ou 1 min.
 
 ## Sources
 

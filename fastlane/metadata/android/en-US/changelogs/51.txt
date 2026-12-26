@@ -1,0 +1,5 @@
+* Timetables: a clear message when they end before the chosen date, for example at the start of 2027.
+* CO₂: a car counts as 160 g per passenger and per km, the ADEME value, instead of 142.
+* Connections: at least 2 minutes to change lines at the same stop.
+* Buses: the app no longer makes you walk backwards to catch one.
+* Live times: fewer requests long before departure, just as many close to it.

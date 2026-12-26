@@ -2,7 +2,7 @@
 # (.github/scripts/verifier-co2.py). Ne modifie rien : si un chiffre change, la tâche
 # échoue et GitHub prévient par e-mail.
 #
-# Lit les facteurs de horaires-v2/, ceux des horaires publiés pour la V2.
+# Lit les facteurs des horaires publiés : ceux de la V1 (crates/), puis de la V2 (horaires-v2/).
 name: Chiffres CO₂
 on:
   workflow_dispatch:
@@ -11,6 +11,7 @@ on:
   push:
     branches: [main]
     paths: &chemins
+      - 'crates/carbogo-builder/src/network.rs'
       - 'horaires-v2/crates/carbogo-builder/src/network.rs'
       - '.github/scripts/verifier-co2.py'
       - '.github/workflows/co2.yml'
@@ -26,7 +27,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: python3 .github/scripts/verifier-co2.py horaires-v2/crates/carbogo-builder/src/network.rs rapport.md
+      - name: V1
+        run: python3 .github/scripts/verifier-co2.py crates/carbogo-builder/src/network.rs rapport-v1.md
+      - name: V2
+        if: success() || failure()
+        run: python3 .github/scripts/verifier-co2.py horaires-v2/crates/carbogo-builder/src/network.rs rapport.md
       - name: Résumé
         if: always()
-        run: '[ ! -f rapport.md ] || cat rapport.md >> "$GITHUB_STEP_SUMMARY"'
+        run: for f in rapport-v1.md rapport.md; do [ ! -f "$f" ] || cat "$f" >> "$GITHUB_STEP_SUMMARY"; done
