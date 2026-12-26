@@ -67,8 +67,10 @@ publié : un paquet qui échoue y est repris tant qu'il est valable. Le workflow
 **Paquets V2** ([`paquets.yml`](../.github/workflows/paquets.yml)) les construit pour chaque pull
 request qui touche au builder, sans les publier.
 
-Une fois la V2 dans `main`, ce workflow les publie chaque lundi à 4 h 30 UTC sur la release `donnees-v3`
-([`publier-paquets.sh`](../.github/scripts/publier-paquets.sh)). Hors de `main`, il ne publie jamais rien.
+Hors de `main`, ce workflow ne publie jamais rien. La publication, chaque lundi à 4 h 30 UTC avec une
+reprise le mardi, sur la release `donnees-v3`, se fait depuis `main`, avec sa propre copie du programme
+(`horaires-v2/`). Un changement fait ici (nouveau réseau, réseau vérifié) n'atteint donc les téléphones
+qu'une fois repris dans `main` par `reprendre-horaires-v2.sh` : voir le guide de développement de `main`.
 
 - Un paquet qui échoue est repris de la semaine d'avant tant qu'il est valable, les autres sont
   publiés, puis la tâche échoue exprès : GitHub envoie alors un e-mail.
@@ -76,8 +78,8 @@ Une fois la V2 dans `main`, ce workflow les publie chaque lundi à 4 h 30 UTC su
   source sans licence connue bloque la publication.
 - **Données** (`donnees.yml`, release `donnees-v2`) doit continuer : les téléphones restés en
   1.0.x ne lisent que ce format.
-- Avant de publier la première version de la V2 : lancer **Paquets V2** depuis `main` avec
-  « Publier », sinon l'app ne trouve pas d'horaires à télécharger.
+- Quand la V2 passera dans `main` : supprimer `horaires-v2/` et `reprendre-horaires-v2.sh`, garder la version
+  de `paquets.yml` et de `publier-paquets.sh` de `main` en y remettant les chemins `crates/`.
 
 La colonne `stations.city` donne la commune de chaque arrêt, que l'app affiche devant son nom
 (« Paris · Nation », règles dans `carbogo-core/src/cities.rs`). Les contours viennent de
@@ -316,7 +318,7 @@ conversation, ni dans un ticket.
 ### Préversion publique de la V2
 
 « CarboGO beta » (`io.github.chatcarbo.carbogo.beta`) s'installe à côté de la V1. Elle embarque 28 jours
-d'horaires, sans mise à jour, et utilise le relais de production. Sa clé est à part : la perdre ne touche pas la V1.
+d'horaires, puis lit ceux de `donnees-v3` chaque semaine, et utilise le relais de production. Sa clé est à part : la perdre ne touche pas la V1.
 
 Une seule fois :
 

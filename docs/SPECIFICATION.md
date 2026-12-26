@@ -515,7 +515,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `version.yml` | APK signés en brouillon de release et AAB signé pour Google Play, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires de la V1 chaque lundi (release `donnees-v2`) |
-| `paquets.yml` | paquets régionaux de la V2 : vérifiés sur les pull requests, publiés chaque lundi depuis `main` (release `donnees-v3`) |
+| `paquets.yml` | paquets régionaux de la V2 : vérifiés ici sur les pull requests, publiés chaque lundi par `main` (release `donnees-v3`) |
 | `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v2` pour la V2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 
