@@ -179,7 +179,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         // Une gare se demande en entier : la réponse remplace la précédente pour toutes ses lignes.
         val (regional, idf) = followed.map { it.leg }.filter { it.fromStation in stations }
             .partition { leg -> leg.line?.let { s.lines[it]?.id }?.let(RegionalLive::isRegional) == true }
-            .let { (regional, idf) -> regional to if (rt.available) idf else emptyList() }
+            .let { (regional, idf) -> (if (s.regionalLive) regional else emptyList()) to if (rt.available) idf else emptyList() }
         if (regional.isEmpty() && idf.isEmpty()) return
         stations.forEach { asked[it] = nowMs }
         scope.launch {
@@ -303,6 +303,13 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         touch()
         startLive()
         refreshTraffic(force = false)
+    }
+
+    /** Temps réel hors Île-de-France, coupé ou remis par le voyageur. */
+    fun setRegionalLive(on: Boolean) {
+        prefs.regionalLive = on
+        state.update { it.copy(regionalLive = on, live = emptyMap(), liveError = null) }
+        refreshLive()
     }
 
     /** Clé PRIM personnelle (Réglages) : vide = retour au relais. */

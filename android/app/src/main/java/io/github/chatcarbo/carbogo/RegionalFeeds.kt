@@ -163,7 +163,7 @@ class RegionalFeeds(private val load: () -> FeedList?) {
     companion object {
         /** Au-delà, les retards annoncés sont périmés. */
         private const val STALE_S = 15 * 60
-        private const val BIG_BYTES = 200_000
+        private const val BIG_BYTES = 100_000
         /** Au-delà, ce n'est plus un fichier de courses. */
         private const val MAX_BYTES = 8 * 1024 * 1024
     }

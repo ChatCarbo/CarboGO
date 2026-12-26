@@ -6,12 +6,26 @@ la met dans le manifeste (`realtime`), donc dans l'APK et, chaque semaine, dans 
 prend la plus récente des deux. Un changement n'atteint les téléphones qu'une fois repris dans `horaires-v2/` de `main`
 (`reprendre-horaires-v2.sh`).
 
-Un fichier est gardé 30 s, ou 2 min s'il pèse plus de 200 Ko à recevoir. La clé de la liste est le
+Un fichier est gardé 30 s, ou 2 min s'il pèse plus de 100 Ko à recevoir. Le voyageur peut couper ce temps réel au premier lancement
+et dans Réglages (`regional_live`). La clé de la liste est le
 préfixe des identifiants du réseau dans l'app (`prefix` dans `crates/carbogo-builder/regions.toml`),
 les adresses, clés d'accès comprises, sont celles des fiches publiques de transport.data.gouv.fr.
 
 Avant d'ajouter un réseau, vérifier que les courses du fichier sont dans les horaires de l'app, aux
 mêmes arrêts et à des heures voisines.
+
+## Données téléchargées
+
+Tailles reçues le 26/12/2026, et calcul pour 15 minutes sur un trajet, l'écran allumé, avant un départ :
+
+| Fichier | Taille | En 15 minutes |
+| --- | --- | --- |
+| Médiane des 151 adresses | 5 Ko | 0,1 Mo |
+| Trains SNCF | 131 Ko | 1 Mo |
+| Naolib (Nantes) | 183 Ko | 1,5 Mo |
+| Tisséo (Toulouse), non compressé | 918 Ko | 7 Mo |
+| TBM (Bordeaux), non compressé | 1,6 Mo | 13 Mo |
+| Réseaux normands (Atoumod), non compressé | 1,9 Mo | 15 Mo |
 
 ## Réseaux écartés (relevé des 24, 25 et 26/12/2026)
 

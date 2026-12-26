@@ -138,6 +138,8 @@ fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
                 Text("En direct : " + parts.joinToString(" · "), fontSize = 13.sp, color = Ink)
             }
         }
+        s.dayOffset == 0 && !s.regionalLive && regional(lineId) ->
+            Hint("Temps réel coupé dans Réglages : horaire prévu.")
         // La raison est donnée une fois, en haut du trajet ([LiveOutage]).
         s.dayOffset == 0 && here != null && lineId in here.without ->
             Hint("Pas de temps réel sur ce réseau : horaire prévu.")
@@ -268,6 +270,21 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
+/**
+ * Interrupteur du temps réel hors Île-de-France, activé d'office : le coût en données est écrit en
+ * rouge, pour qu'un petit forfait pense à le couper. Mesures : docs/v2/temps-reel-regions.md.
+ */
+@Composable
+internal fun RegionalLiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    SwitchRow("Temps réel hors Île-de-France", on, onChange)
+    Hint("Retards des trains et des bus des autres régions, téléchargés tant qu'un trajet est affiché. En Île-de-France, rien ne change.")
+    Text(
+        "Petit forfait ? Désactivez-le : il prend souvent moins de 1 Mo en 15 minutes, mais jusqu'à 15 Mo dans quelques villes, comme Bordeaux. " +
+            "Les horaires prévus restent affichés.",
+        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed,
+    )
+}
+
 /** Réglages → Temps réel : état du relais et clé PRIM personnelle en secours. */
 @Composable
 fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
@@ -293,6 +310,6 @@ fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
         OutlinedButton(onClick = { vm.setPersonalKey(key); key = "" }, enabled = key.length >= 16) { Text("Enregistrer", color = Navy) }
         if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text("Retirer ma clé", color = Navy) }
     }
-    Hint("Autres régions : trains et bus en direct, lus dans le fichier public de chaque réseau quand il existe. Sinon, l'app affiche l'horaire prévu.")
     Hint("Compte gratuit sur prim.iledefrance-mobilites.fr. La clé reste chiffrée sur ce téléphone et n'est envoyée qu'à PRIM.")
+    RegionalLiveSwitch(s.regionalLive, vm::setRegionalLive)
 }
