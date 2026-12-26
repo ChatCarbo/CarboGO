@@ -4,7 +4,7 @@
     verifier-co2.py crates/carbogo-builder/src/network.rs rapport.md
 
 Deux sources, sans clé :
-- Impact CO₂ (impactco2.fr), d'où viennent nos valeurs ;
+- Impact CO₂ (impactco2.fr), d'où viennent nos valeurs, sauf la voiture ;
 - la Base Carbone (data.ademe.fr), la base officielle : pour chaque mode, le facteur
   valide le plus récent. Ses chiffres peuvent différer un peu de ceux d'Impact CO₂.
 
@@ -44,9 +44,9 @@ IDF = "Métro, tramway, RER, transilien (Ile de France)"
 MOTEUR = "Autobus - Autocar > Par type de motorisation"
 # Valeurs de l'ADEME relevées le 26/12/2026.
 MODES = {
-    # Impact CO₂ : diesel moyenne, une seule personne à bord. Base Carbone : voiture moyenne,
+    # Notre valeur est celle de la Base Carbone. Impact CO₂ : diesel moyenne, une seule personne à bord. Base Carbone : voiture moyenne,
     # tous trajets, par passager.
-    "car": Mode("Voiture", 142.0, "voiturethermique", 255.65, 160.0,
+    "car": Mode("Voiture", 160.0, "voiturethermique", 255.65, 160.0,
                 "Par usage (courte distance, longue distance, mixte) - toutes motorisations",
                 "Voiture moyenne", "Mixte"),
     "bus": Mode("Bus", 122.0, "busthermique", 122.42, 122.0, MOTEUR, "Autobus", "Gazole"),

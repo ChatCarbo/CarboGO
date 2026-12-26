@@ -123,7 +123,7 @@ python3 .github/scripts/controler-reseaux.py rapport.md Twisto     # un seul
 ```
 
 **Chiffres CO₂ de l'ADEME.** Le 5 de chaque mois, le workflow **Chiffres CO₂** ([`co2.yml`](../.github/workflows/co2.yml))
-compare les facteurs de `horaires-v2/` à Impact CO₂, d'où viennent nos valeurs, et à la Base Carbone, sans clé. Si un chiffre
+compare les facteurs de `horaires-v2/` à Impact CO₂, d'où viennent nos valeurs (sauf la voiture), et à la Base Carbone, sans clé. Si un chiffre
 de l'ADEME change ou ne se lit plus, la tâche échoue et GitHub prévient par e-mail. Rien n'est modifié : après
 examen, corriger la valeur ou noter celle de l'ADEME dans `MODES`, en tête du script.
 

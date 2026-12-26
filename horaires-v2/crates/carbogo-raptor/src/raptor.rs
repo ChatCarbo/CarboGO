@@ -29,6 +29,7 @@
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
 use crate::reverse::Limits;
+use std::collections::HashSet;
 
 pub const UNREACHED: u32 = u32::MAX;
 /// Les courses du lendemain sont prises si elles partent moins de 4 h après
@@ -86,6 +87,8 @@ impl BitSet {
 pub struct Avoid {
     routes: BitSet,
     stops: BitSet,
+    /// Courses supprimées par le réseau : (rang global dans le paquet, jour de service).
+    trips: HashSet<(u32, u32)>,
 }
 
 impl Avoid {
@@ -94,6 +97,7 @@ impl Avoid {
         Avoid {
             routes: BitSet::new(tt.n_routes()),
             stops: BitSet::new(tt.n_stops()),
+            trips: HashSet::new(),
         }
     }
 
@@ -116,6 +120,20 @@ impl Avoid {
 
     pub fn avoid_route(&mut self, r: usize) {
         self.routes.set(r);
+    }
+
+    /// Écarte des courses, chacune pour un jour de service : (rang global, jour du paquet).
+    pub fn avoid_trips(&mut self, trips: impl IntoIterator<Item = (u32, u32)>) {
+        self.trips.extend(trips);
+    }
+
+    /// La course `k` de la route `r` circule-t-elle le jour `day`, sans être écartée ?
+    #[inline]
+    pub(crate) fn trip_runs(&self, tt: &Timetable, r: usize, k: usize, day: u32) -> bool {
+        tt.trip_runs(r, k, day)
+            && !self
+                .trips
+                .contains(&(tt.route_trips_idx[r] + k as u32, day))
     }
 
     pub fn route_avoided(&self, r: usize) -> bool {
@@ -307,6 +325,7 @@ impl<'a> Raptor<'a> {
     /// Première course du jour de service `day + offset` qu'on peut prendre à la
     /// position `p` de la route `r` à partir de l'heure `t` (minutes, repère du
     /// jour de la requête). Renvoie la course et son départ dans ce repère.
+    #[allow(clippy::too_many_arguments)]
     fn earliest_trip(
         &self,
         r: usize,
@@ -315,6 +334,7 @@ impl<'a> Raptor<'a> {
         day: u32,
         offset: i8,
         depart: u32,
+        avoid: &Avoid,
     ) -> Option<(u32, u32)> {
         let tt = self.tt;
         let d = day.checked_add_signed(offset as i32)?;
@@ -343,11 +363,26 @@ impl<'a> Raptor<'a> {
             if offset > 0 && dep > depart as i64 + NEXT_DAY_HORIZON as i64 {
                 return None;
             }
-            if tt.trip_runs(r, k, d) {
+            if avoid.trip_runs(tt, r, k, d) {
                 return Some((k as u32, dep as u32));
             }
         }
         None
+    }
+
+    /// Marche pour monter à l'arrêt `s`, atteint au tour `round` : depuis le départ (tour 0,
+    /// à l'heure de départ près) ou depuis l'arrêt où l'on descend. Ne sert qu'à comparer
+    /// deux arrêts d'un même tour.
+    #[inline]
+    fn walk_to(&self, round: u8, s: usize) -> u32 {
+        let k = round as usize;
+        if k == 0 {
+            self.tau(0, s)
+        } else if self.walk[k][s] < self.ride[k][s].saturating_add(SAME_STOP_CHANGE) {
+            self.walk_label[k][s].minutes
+        } else {
+            0
+        }
     }
 
     /// Calcule les trajets Pareto-optimaux (heure d'arrivée × correspondances).
@@ -498,8 +533,18 @@ impl<'a> Raptor<'a> {
                             });
                             if cur_dep.is_none_or(|d| prev as i64 <= d)
                                 && let Some((trip, dep)) =
-                                    self.earliest_trip(r, p, prev, q.day, off, q.depart)
-                                && cur_dep.is_none_or(|d| (dep as i64) < d)
+                                    self.earliest_trip(r, p, prev, q.day, off, q.depart, avoid)
+                                && (cur_dep.is_none_or(|d| (dep as i64) < d)
+                                    || c.is_some_and(|(same, board, round)| {
+                                        // Même course, prise plus loin sur la ligne avec moins
+                                        // de marche : on ne marche pas en arrière vers un bus
+                                        // qui va passer devant soi.
+                                        same == trip
+                                            && round == self.prev_round[s]
+                                            && self.walk_to(round, s)
+                                                < self
+                                                    .walk_to(round, stops[board as usize] as usize)
+                                    }))
                             {
                                 *c = Some((trip, p as u32, self.prev_round[s]));
                             }
@@ -1170,6 +1215,108 @@ mod tests {
             assert_eq!((f, t, d, a), (from, to, depart, arrive));
             assert!(alight_pos > board_pos);
         }
+    }
+
+    /// Étape en véhicule : (arrêt de montée, départ).
+    fn boardings(j: &Journey) -> Vec<(u32, u32)> {
+        j.rides()
+            .map(|l| match l {
+                Leg::Ride { from, depart, .. } => (*from, *depart),
+                _ => unreachable!(),
+            })
+            .collect()
+    }
+
+    /// Un bus qui passe à deux arrêts proches se prend à celui qui demande le moins de
+    /// marche, et non au premier de la ligne : on ne marche pas en arrière.
+    #[test]
+    fn pas_de_marche_en_arriere() {
+        // Le bus passe en 0 (8h00), en 1 (8h03), puis va en 2 (8h15).
+        let bus = |flags| {
+            [R {
+                line: 0,
+                stops: vec![0, 1, 2],
+                trips: vec![(vec![(480, 480), (483, 483), (495, 495)], 1)],
+                flags,
+            }]
+        };
+        let plan = |flags, walk: [u32; 2]| {
+            let b = make(3, &bus(flags), &[], 1);
+            let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+            let q = Query {
+                origins: vec![(0, walk[0]), (1, walk[1])],
+                ..one(0, 2, 0, 465)
+            };
+            let res = Raptor::new(&tt).route(&q, &Avoid::none(&tt));
+            assert_eq!((res.len(), res[0].arrive), (1, 495));
+            (boardings(&res[0]), res[0].depart)
+        };
+        // 12 min de marche vers 0, 2 min vers 1.
+        assert_eq!(plan(vec![], [12, 2]), (vec![(1, 483)], 481));
+        // L'arrêt suivant est plus loin : on garde le premier.
+        assert_eq!(plan(vec![], [2, 12]), (vec![(0, 480)], 478));
+        // Montée interdite en 1 : il faut aller en 0.
+        let no_pickup = vec![0, crate::format::NO_PICKUP, 0];
+        assert_eq!(plan(no_pickup, [12, 2]), (vec![(0, 480)], 468));
+    }
+
+    /// Course supprimée par le réseau : on prend la suivante, dans les deux sens de recherche,
+    /// et seulement le jour de la suppression.
+    #[test]
+    fn course_supprimee_ecartee() {
+        let b = make(
+            2,
+            &[R {
+                line: 0,
+                stops: vec![0, 1],
+                trips: vec![
+                    (vec![(480, 480), (490, 490)], 3),
+                    (vec![(500, 500), (510, 510)], 3),
+                ],
+                flags: vec![],
+            }],
+            &[],
+            2,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut avoid = Avoid::none(&tt);
+        avoid.avoid_trips([(0, 0), (1, 1)]);
+        let arrive = |day| Raptor::new(&tt).route(&one(0, 1, day, 470), &avoid)[0].arrive;
+        assert_eq!((arrive(0), arrive(1)), (510, 490));
+        let rt = crate::ReverseTransfers::new(&tt);
+        let latest = |day| {
+            crate::latest_departure(&tt, &rt, &one(0, 1, day, 0), &avoid, 600, 0).map(|l| l.0)
+        };
+        assert_eq!((latest(0), latest(1)), (Some(500), Some(480)));
+    }
+
+    /// Même règle après un premier véhicule : attendre sur place plutôt que marcher
+    /// jusqu'à l'arrêt précédent de la même course.
+    #[test]
+    fn correspondance_sur_place_plutot_qu_en_arriere() {
+        let b = make(
+            4,
+            &[
+                R {
+                    line: 0,
+                    stops: vec![0, 2],
+                    trips: vec![(vec![(480, 480), (490, 490)], 1)],
+                    flags: vec![],
+                },
+                R {
+                    line: 1,
+                    stops: vec![1, 2, 3],
+                    trips: vec![(vec![(500, 500), (503, 503), (520, 520)], 1)],
+                    flags: vec![],
+                },
+            ],
+            &[(2, 1, 4)],
+            1,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let res = Raptor::new(&tt).route(&one(0, 3, 0, 470), &Avoid::none(&tt));
+        assert_eq!(res[0].arrive, 520);
+        assert_eq!(boardings(&res[0]), vec![(0, 480), (2, 503)]);
     }
 
     /// C13 : la reconstruction repart du label exact de montée, même quand l'arrêt
