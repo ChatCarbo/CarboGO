@@ -98,7 +98,12 @@ data class PackInfo(
 }
 
 /** Manifeste : les paquets proposés, ou ceux qui sont installés. */
-data class DataManifest(val packs: List<PackInfo>) {
+data class DataManifest(
+    val packs: List<PackInfo>,
+    val generatedAt: String = "",
+    /** Adresses du temps réel des régions ([FeedList]) ; null pour les paquets installés. */
+    val realtime: String? = null,
+) {
     /** Le socle, toujours installé. */
     val base: PackInfo? get() = pack(CarboData.BASE)
 
@@ -108,7 +113,8 @@ data class DataManifest(val packs: List<PackInfo>) {
     fun pack(id: String): PackInfo? = packs.firstOrNull { it.id == id }
 
     fun toJson(): String =
-        JSONObject().put("schema_version", SCHEMA).put("packs", JSONArray(packs.map { JSONObject(it.raw) })).toString()
+        JSONObject().put("schema_version", SCHEMA).put("packs", JSONArray(packs.map { JSONObject(it.raw) }))
+            .put("generated_at", generatedAt).put("realtime", realtime?.let(::JSONObject)).toString()
 
     companion object {
         private const val SCHEMA = 2
@@ -124,6 +130,8 @@ data class DataManifest(val packs: List<PackInfo>) {
                     (0 until packs.length()).map(packs::getJSONObject)
                         .filter { it.getInt("format") == CarboData.FORMAT }
                         .map { PackInfo.parse(it, o.optString("generated_at")) },
+                    o.optString("generated_at"),
+                    o.optJSONObject("realtime")?.toString(),
                 )
             }
         } catch (e: Exception) {
@@ -446,10 +454,18 @@ object CarboData {
 
     private fun stopsFile(context: Context, f: DataFile) = File(stopsDir(context), "${f.sha256}.tsv")
 
+    /** Dernier manifeste publié que le téléphone a reçu. */
+    private fun published(context: Context): DataManifest? =
+        DataManifest.parse(File(stopsDir(context), "manifest.json").takeIf { it.exists() }?.readText())
+
+    /** Adresses du temps réel des régions : celles du manifeste le plus récent qui les donne, publié ou livré avec l'app. */
+    fun realtimeFeeds(context: Context): FeedList? = listOfNotNull(published(context), bundled(context))
+        .sortedByDescending { it.generatedAt }
+        .firstNotNullOfOrNull { m -> m.realtime?.let { runCatching { FeedList(JSONObject(it)) }.getOrNull() } }
+
     /** Régions proposées : la description la plus récente de chacune, de l'APK ou du dernier manifeste publié. */
     fun regions(context: Context): List<PackInfo> {
-        val published = DataManifest.parse(File(stopsDir(context), "manifest.json").takeIf { it.exists() }?.readText())
-        return (published?.packs.orEmpty() + bundled(context)?.packs.orEmpty())
+        return (published(context)?.packs.orEmpty() + bundled(context)?.packs.orEmpty())
             .filter { it.onDemand }
             .groupBy { it.id }
             // Un manifeste d'avant la V2.5 ne donne pas les arrêts d'Île-de-France.

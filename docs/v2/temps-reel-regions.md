@@ -1,7 +1,12 @@
 # Temps réel hors Île-de-France
 
 Le téléphone lit lui-même le fichier GTFS-RT public de chaque réseau, demandé directement au réseau
-(`RegionalFeeds.kt`). La liste est dans `android/app/src/main/assets/temps-reel.json` : la clé est le
+(`RegionalFeeds.kt`). La liste est dans `crates/carbogo-builder/temps-reel.json`. Le programme des horaires
+la met dans le manifeste (`realtime`), donc dans l'APK et, chaque semaine, dans la release `donnees-v3` : l'app
+prend la plus récente des deux. Un changement n'atteint les téléphones qu'une fois repris dans `horaires-v2/` de `main`
+(`reprendre-horaires-v2.sh`).
+
+Un fichier est gardé 30 s, ou 2 min s'il pèse plus de 200 Ko à recevoir. La clé de la liste est le
 préfixe des identifiants du réseau dans l'app (`prefix` dans `crates/carbogo-builder/regions.toml`),
 les adresses, clés d'accès comprises, sont celles des fiches publiques de transport.data.gouv.fr.
 
