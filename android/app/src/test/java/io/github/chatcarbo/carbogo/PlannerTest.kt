@@ -265,7 +265,7 @@ class PlannerTest {
         rule.onNodeWithText("Y aller").performClick()
         waitFor("suivi") { s.following && s.guide != null }
         assertEquals(0, s.guide!!.leg)
-        rule.onNodeWithText("En route · arrêter le suivi").assertExists()
+        rule.onNodeWithText("Arrêter").assertExists()
 
         // Trois positions loin du trajet : on propose de recalculer, sans rien imposer.
         fix(start)

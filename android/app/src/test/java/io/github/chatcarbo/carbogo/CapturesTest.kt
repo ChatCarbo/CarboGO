@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.chatcarbo.carbogo.core.StationInfo
@@ -159,6 +160,19 @@ class CapturesTest {
         vm.clearAll()
         vm.back()
         waitFor("accueil") { vm.state.value.screen == Screen.HOME }
+        // Place de la Nation : « Autour de vous » et le guidage ont besoin d'une position.
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.POST_NOTIFICATIONS)
+        val lm = org.robolectric.Shadows.shadowOf(app.getSystemService(android.location.LocationManager::class.java))
+        lm.setProviderEnabled(android.location.LocationManager.GPS_PROVIDER, true)
+        vm.onLocationPermission(true)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
+        lm.simulateLocation(
+            android.location.Location(android.location.LocationManager.GPS_PROVIDER).apply {
+                latitude = 48.8483; longitude = 2.3959; accuracy = 8f
+                time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
+            },
+        )
+        waitFor("autour de vous") { vm.state.value.nearby.isNotEmpty() }
         shot("01-accueil", vm)
 
         // Lundi prochain, 8 h 40 : un jour de semaine ordinaire.
@@ -173,6 +187,9 @@ class CapturesTest {
         vm.choose(vm.state.value.suggestions.first())
         val b = find(vm, to)
         vm.choose(b)
+        waitFor("trajets") { !vm.state.value.searching }
+        vm.reopenSearch()
+        shot("10-recherche", vm)
         vm.setWhen(offset, 8 * 60 + 40)
         waitFor("itinéraires", 300_000) { !vm.state.value.searching && vm.state.value.plans.isNotEmpty() }
         waitFor("Écolo", 300_000) { vm.state.value.soberPlans.isNotEmpty() || true }
@@ -194,6 +211,14 @@ class CapturesTest {
         vm.select(tabs.rapide.first().first().index)
         waitFor("détail") { vm.state.value.screen == Screen.DETAIL }
         shot("05-detail", vm)
+        rule.onAllNodes(androidx.compose.ui.test.hasText("arrêts ·", substring = true))[0].performClick()
+        rule.waitForIdle()
+        Thread.sleep(1000)
+        shot("05-detail-etape", vm)
+        vm.startFollowing()
+        waitFor("guidage") { vm.state.value.guide != null }
+        shot("09-y-aller", vm)
+        vm.stopFollowing()
         vm.back()
 
         vm.openCo2()

@@ -181,9 +181,12 @@ suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
 
 ## Écran de résultats et onglets
 
-En-tête : départ → arrivée, sélecteur « Partir à / Arriver à », jour et heure, −15 /
-+15 min. Le panneau des résultats défile en entier ; sa poignée (ou un glissé) l'agrandit
-jusqu'à masquer la carte.
+Règle de l'interface : rien ne s'affiche sans raison. L'écran donne ce qui sert à choisir ou à avancer ;
+le reste s'ouvre d'un appui.
+
+En-tête : départ → arrivée, puis l'heure en une phrase (« Demain, partir à 8:40 »). Un appui ouvre un
+panneau : partir ou arriver, jour, heure, −15 / +15 min ; rien n'est recherché avant « Voir les trajets ».
+Le panneau des résultats défile en entier ; sa poignée (ou un glissé) l'agrandit jusqu'à masquer la carte.
 
 Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul onglet.**
 
@@ -193,36 +196,31 @@ Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul on
 | **Confort** | les trajets avec moins de correspondances que le plus rapide, ou au moins **3 min de marche en moins** à correspondances égales ; l'onglet disparaît s'il n'y en a aucun | correspondances, puis marche, puis heure |
 | **Écolo** | à pied, à vélo, en Vélib, puis les trajets mixtes vélo ou marche + transports | voir [Marche, vélo et Vélib](#marche-vélo-et-vélib) |
 
-Une **carte par suite de lignes** : les départs suivants du même trajet s'affichent
-dessous (« Aussi à 8:51 »). Chaque carte montre les pastilles des lignes, une barre
-proportionnelle aux étapes, la durée, le départ, l'arrivée, les correspondances et la
-marche, le CO₂ économisé et l'affluence estimée.
+**Une ligne par trajet** : la durée en grand, les pastilles des lignes, le départ, l'arrivée et les
+correspondances (la marche aussi dans Confort). D'abord le meilleur départ de chaque suite de lignes, puis au
+plus trois autres départs de chacune, par heure.
 
-- Le trajet de référence (le plus rapide hors lignes interrompues) porte « Le plus
-  rapide ».
-- **Feuille « Le plus écolo »** : le trajet en transport qui émet le moins de CO₂ porte
-  une petite feuille, dans l'onglet où il se trouve (seulement s'il émet moins qu'au
-  moins un autre).
-- **Ligne de comparaison** sous chaque autre trajet : « + 2 min mais − 58 % de CO₂ » ou
-  « + 7 min · 2× plus de CO₂ ».
+- **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
+  ou retardé, contournement, réservation obligatoire, gare hors forfait Navigo, « Sans réservation » quand
+  d'autres trajets en demandent une, affluence. Le détail les montre tous.
+- **Feuille** : le trajet en transport qui émet le moins de CO₂ porte une petite feuille, dans l'onglet où il se
+  trouve (seulement s'il émet moins qu'au moins un autre).
 - Trajets qui empruntent une ligne interrompue : placés à la fin.
 - Évitements actifs rappelés au-dessus de la liste, retirables d'un geste.
 
 ## Détail d'un trajet
 
-- Durée, horaires, correspondances, CO₂ du trajet comparé à la voiture (deux barres).
-- En Île-de-France, badge **« Couvert par le forfait Navigo »**, ou badge orange qui nomme la première
+- Durée, horaires et correspondances, puis les avertissements du trajet dans un seul cadre.
+- Chaque étape en véhicule est **repliée** : arrêt, ligne, direction, nombre d'arrêts et durée. Un retard, une
+  suppression, une ligne perturbée, un bus de remplacement ou une réservation restent visibles.
+- Un appui **déplie l'étape** : prochains passages en direct (avec voie ou quai et train long ou court quand PRIM
+  les donne), messages de trafic, prochains départs sur 2 h avec leur heure d'arrivée, affluence, conseil de
+  placement dans la rame, arrêts avec leur heure de passage (recalée sur le temps réel, arrêts passés grisés),
+  ligne, réseau, distance, CO₂, et « Éviter » cette ligne.
+- **CO₂** : une ligne (« 1,0 kg de CO₂ de moins qu'en voiture ») ; un appui montre la comparaison en deux barres.
+- En Île-de-France, « Couvert par le forfait Navigo », ou un avertissement qui nomme la première
   gare hors forfait (montée, gares desservies ou descente), d'après les zones tarifaires
   du GTFS. Ce n'est pas la grille tarifaire officielle.
-- Pour chaque étape en véhicule : ligne, direction, nombre d'arrêts, durée, distance,
-  CO₂ ; voie ou quai et train long ou court quand PRIM les donne ; affluence ; conseil de
-  placement dans la rame avant une correspondance.
-- **Voir les arrêts** (ou double tap sur l'étape) : tous les arrêts avec leur heure de
-  passage, recalée sur le temps réel quand un retard est annoncé au départ ; pendant le
-  trajet, les arrêts passés sont grisés.
-- **Prochains passages** (ou appui sur la ligne de l'étape) : les départs suivants de
-  cette ligne depuis la gare de montée (sur 2 h), avec leur heure d'arrivée à la gare de
-  descente.
 - **Réservation** : « Réservation obligatoire » sur les TGV, les OUIGO et les Intercités concernés.
   « Réserver sur SNCF Connect » copie le trajet et ouvre leur site ou leur app, où il reste à le coller.
 - **Confiance dans les horaires**, réseau par réseau : « Vérifié par un vrai trajet », avec sa date (un
@@ -232,8 +230,9 @@ marche, le CO₂ économisé et l'affluence estimée.
 - **Signaler une erreur** : horaire faux, arrêt mal placé, ligne manquante ou autre. L'app montre le
   texte exact, puis ouvre un ticket GitHub prérempli ou le copie. Arrêts, date et heure n'y sont que
   si l'on coche la case ; jamais la position ni une adresse.
-- Éviter cette ligne ou cette gare et recalculer ; partager le trajet en texte ;
-  ajouter le trajet aux favoris (étoile).
+- Menu « ⋮ » : partager le trajet en texte, l'ajouter aux favoris, signaler une erreur.
+- Pendant **« Y aller »**, une seule consigne en grand en haut de la carte (« Descends dans 3 arrêts »), et en
+  bas l'heure d'arrivée et les deux étapes suivantes. « Tout le trajet » montre toutes les étapes.
 
 ## Marche, vélo et Vélib
 
@@ -441,9 +440,9 @@ conseil pour la dernière descente.
 
 ## Favoris, évitements, export et import
 
-- **Favoris** : Maison, Travail, autres gares, et trajets (étoile du détail), affichés sur
-  l'accueil. **Autour de vous** : prochains départs des gares proches, quand la
-  localisation est accordée.
+- **Favoris** : Maison, Travail, autres gares, et trajets (menu du détail), affichés sur
+  l'accueil. **Autour de vous**, en premier : les deux prochains départs de chaque ligne proche, quand la
+  localisation est accordée, avec l'état du trafic. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
   succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
