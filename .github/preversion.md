@@ -7,7 +7,7 @@
 - Vélo'v à Lyon.
 
 **À savoir avant d'installer**
-- **Les horaires s'arrêtent le @FIN@.** Cette préversion ne les met pas à jour : il faudra installer la suivante.
+- **Horaires mis à jour chaque semaine**, téléchargés par l'app en Wi-Fi. Ceux de l'APK vont jusqu'au @FIN@.
 - Temps réel : Île-de-France, trains, et une partie des réseaux du Centre-Val de Loire, des Hauts-de-France, de la Normandie, de la Bourgogne-Franche-Comté et du Grand Est. Ailleurs, les bus, trams et métros suivent l'horaire prévu.
 - La plupart des réseaux sont annoncés « au mieux » : ils n'ont pas encore été vérifiés sur le terrain. Le bouton « Signaler une erreur » ouvre un ticket.
 - L'app s'appelle « CarboGO beta » et s'installe à côté de la V1, sans toucher à ses données.
