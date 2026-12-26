@@ -80,4 +80,19 @@ class PacksTest {
         assertNull(manifest(pack("../data")))
         assertNull(DataManifest.parse("pas du JSON"))
     }
+
+    @Test
+    fun `un reseau sans horaires apres une date est nomme`() {
+        val m = manifest(pack("fr-trains").replace("\"size_bytes\"", "\"ended\":{\"DK'Bus\":\"2026-12-31\"},\"size_bytes\""))!!
+        val dk = m.base!!.ended
+        assertEquals(mapOf("DK'Bus" to LocalDate.of(2026, 12, 31)), dk)
+        assertNull(endedNote(dk, LocalDate.of(2026, 12, 31)))
+        val gone = LocalDate.of(2027, 1, 1)
+        assertEquals("DK'Bus : horaires non disponibles après le 31/12/2026. Le réseau n'a pas encore publié la suite.", endedNote(dk, gone))
+        assertEquals(
+            "Baïa, DK'Bus : horaires non disponibles après le 31/12/2026. Ces réseaux n'ont pas encore publié la suite.",
+            endedNote(dk + ("Baïa" to LocalDate.of(2026, 12, 31)) + ("Tadao" to LocalDate.of(2027, 1, 3)), gone),
+        )
+        assertEquals(emptyMap<String, LocalDate>(), all.base!!.ended)
+    }
 }

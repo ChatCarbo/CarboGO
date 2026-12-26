@@ -83,9 +83,11 @@ import io.github.chatcarbo.carbogo.FavPlace
 import io.github.chatcarbo.carbogo.FavTrip
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.FieldStatus
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.LocationIssue
 import io.github.chatcarbo.carbogo.NearbyDeparture
 import io.github.chatcarbo.carbogo.canSearch
+import io.github.chatcarbo.carbogo.endedNote
 import io.github.chatcarbo.carbogo.fieldStatus
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
@@ -94,6 +96,7 @@ import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.StationInfo
+import java.time.LocalDate
 
 internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -523,7 +526,9 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
                 }
             }
             s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
-            s.nearby.isEmpty() -> item { Hint("Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp)) }
+            s.nearby.isEmpty() -> item {
+                Hint(endedNote(s.endedNearby, LocalDate.now(LOCAL_ZONE)) ?: "Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp))
+            }
             else -> {
                 items(if (allNearby) s.nearby else s.nearby.take(NEARBY_ROWS)) { n -> NearbyRow(n, s, vm) }
                 item {

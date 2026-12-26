@@ -67,6 +67,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     verified = manifest?.packs.orEmpty().flatMap { p -> p.verified.entries }.associate { v -> v.key to v.value },
                     compared = manifest?.packs.orEmpty().flatMap { p -> p.compared.entries }.associate { v -> v.key to v.value },
                     verifiedLines = manifest?.packs.orEmpty().flatMap { p -> p.verifiedLines.entries }.associate { v -> v.key to v.value },
+                    ended = manifest?.packs.orEmpty().flatMap { p -> p.ended.entries }.associate { v -> v.key to v.value },
                     dataCheckedAt = prefs.dataCheckedAt,
                     dataMobile = prefs.dataMobile,
                     regionalLive = prefs.regionalLive,
