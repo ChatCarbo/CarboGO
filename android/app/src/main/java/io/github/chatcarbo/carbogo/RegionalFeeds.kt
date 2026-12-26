@@ -170,6 +170,8 @@ class RegionalFeeds(private val load: () -> FeedList?) {
     /** Fichier à cette adresse ; null si elle ne répond pas correctement. */
     private fun download(url: String): Received? = runCatching {
         val conn = URL(url).openConnection() as HttpURLConnection
+        var wire: Counted? = null
+        var received: Received? = null
         try {
             conn.connectTimeout = 5000
             conn.readTimeout = 8000
@@ -177,10 +179,12 @@ class RegionalFeeds(private val load: () -> FeedList?) {
             // Demandée ici et non par Android, qui cacherait la taille reçue.
             conn.setRequestProperty("Accept-Encoding", "gzip")
             if (conn.responseCode != 200) return@runCatching null
-            val wire = Counted(conn.inputStream)
+            val counted = Counted(conn.inputStream).also { wire = it }
             val gzip = conn.contentEncoding.equals("gzip", ignoreCase = true)
-            (if (gzip) GZIPInputStream(wire) else wire).use(::readAll)?.let { Received(it, wire.bytes) }
+            received = (if (gzip) GZIPInputStream(counted) else counted).use(::readAll)?.let { Received(it, counted.bytes) }
+            received
         } finally {
+            Measures.countFeed(wire?.bytes ?: 0, received != null)
             conn.disconnect()
         }
     }.getOrNull()

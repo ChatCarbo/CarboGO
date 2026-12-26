@@ -3,9 +3,12 @@ package io.github.chatcarbo.carbogo
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.net.TrafficStats
 import android.os.Build
 import android.os.Debug
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** Mesures affichées dans les réglages de l'APK d'essai seulement (BuildConfig.ESSAI) ; rien n'est envoyé. */
 data class Measures(
@@ -18,6 +21,12 @@ data class Measures(
     val storageMb: Long,
     val prepareMs: Long?,
     val openMs: Long?,
+    /** Octets reçus par l'app depuis son lancement, carte et horaires compris ; null si Android ne les compte pas. */
+    val received: Long?,
+    /** Part des fichiers temps réel des régions, même interrompus, et leur nombre. */
+    val feedBytes: Long,
+    val feedFiles: Int,
+    val feedFailures: Int,
     /** Dernier plantage ou arrêt forcé par Android, pour savoir pourquoi l'app s'est fermée. */
     val stopped: String?,
 ) {
@@ -29,14 +38,37 @@ data class Measures(
         "Place des horaires sur le téléphone : $storageMb Mo",
         prepareMs?.let { "Préparation des horaires : ${"%.1f".format(java.util.Locale.FRENCH, it / 1000.0)} s" },
         openMs?.let { "Ouverture des horaires : ${"%.1f".format(java.util.Locale.FRENCH, it / 1000.0)} s" },
+        received?.let { "Données reçues depuis le lancement : ${mb(it)} Mo" },
+        "dont temps réel des régions : ${mb(feedBytes)} Mo, fichiers : $feedFiles" + if (feedFailures > 0) ", échecs : $feedFailures" else "",
         stopped,
     ).joinToString("\n")
+
+    private fun mb(bytes: Long) = "%.2f".format(java.util.Locale.FRENCH, bytes / 1e6)
 
     companion object {
         /** Durées de la dernière préparation et de la dernière ouverture depuis le lancement ([CarboData]). */
         @Volatile var prepareMs: Long? = null
 
         @Volatile var openMs: Long? = null
+
+        private val feedBytes = AtomicLong()
+        private val feedFiles = AtomicInteger()
+        private val feedFailures = AtomicInteger()
+        private var receivedAtStart: Long? = null
+
+        /** Compte un fichier temps réel demandé à un réseau : [bytes] reçus, tels qu'ils sont passés sur le réseau. */
+        fun countFeed(bytes: Long, ok: Boolean) {
+            feedBytes.addAndGet(bytes)
+            (if (ok) feedFiles else feedFailures).incrementAndGet()
+        }
+
+        private fun receivedBytes(): Long? =
+            TrafficStats.getUidRxBytes(android.os.Process.myUid()).takeIf { it != TrafficStats.UNSUPPORTED.toLong() }
+
+        /** Au lancement : Android compte depuis le démarrage du téléphone. */
+        fun startCounting() {
+            if (receivedAtStart == null) receivedAtStart = receivedBytes()
+        }
 
         private fun crashFile(context: Context) = File(context.filesDir, "plantage.txt")
 
@@ -81,6 +113,10 @@ data class Measures(
                 storageMb = stored / 1_000_000,
                 prepareMs = prepareMs,
                 openMs = openMs,
+                received = receivedAtStart?.let { start -> receivedBytes()?.minus(start) },
+                feedBytes = feedBytes.get(),
+                feedFiles = feedFiles.get(),
+                feedFailures = feedFailures.get(),
                 stopped = listOfNotNull(lastExit(context), crashFile(context).takeIf { it.exists() }?.readText()).joinToString("\n").ifEmpty { null },
             )
         }
