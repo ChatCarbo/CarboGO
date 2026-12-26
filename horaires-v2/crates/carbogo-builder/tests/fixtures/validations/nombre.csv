@@ -1,0 +1,5 @@
+jour;code_stif_trns;code_stif_res;code_stif_arret;id_zdc;libelle_arret;categorie_titre;nb_vald
+2026-12-09;100;110;1;A_GDL;GARE DE LYON;Forfait Navigo;40000
+2026-12-09;810;801;2;A_GDL;GARE DE LYON;Forfait Navigo;60000
+2026-12-09;100;110;3;A_CHAT_M;CHATELET;Forfait Navigo;2000
+2026-12-12;100;110;3;A_CHAT_M;CHATELET;Forfait Navigo;1000

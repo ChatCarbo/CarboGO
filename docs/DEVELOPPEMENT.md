@@ -80,6 +80,33 @@ résumé de l'exécution et publie le paquet sur la release `donnees-v<format>` 
 GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans commit :
 un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
 
+### Horaires de la V2 (toute la France)
+
+Le workflow **Paquets V2** ([`paquets.yml`](../.github/workflows/paquets.yml)) construit et publie
+sans intervention les horaires de la V2 sur la release `donnees-v3`. La V1 ne les lit pas, et sa
+release `donnees-v2` n'en dépend pas.
+
+- Le lundi à 4 h 30 UTC, tous les paquets : trains, Île-de-France et régions, 14 jours.
+- Le mardi à la même heure, seulement ceux qui n'ont pas été renouvelés la veille ; rien sinon.
+- Un paquet qui échoue, ou trop petit par rapport au précédent (`min_size_ratio`), garde sa version
+  publiée tant qu'elle est valable. S'il en manque encore le mardi, la tâche échoue après avoir publié
+  les autres : GitHub envoie alors un e-mail.
+- Le texte de la release cite toutes les sources et leurs licences. Une source sans licence connue
+  bloque la publication.
+
+Le programme est dans [`horaires-v2/`](../horaires-v2) : une copie des crates de la branche `v2`, car la
+production ne lit que `main`. Ne pas y faire de changement à la main. Quand un changement de `v2`
+(nouveau réseau, réseau vérifié) doit atteindre les téléphones :
+
+```sh
+git fetch origin v2
+bash .github/scripts/reprendre-horaires-v2.sh origin/v2
+```
+
+puis une pull request vers `main`, qui construit tous les paquets sans rien publier. Quand la V2 passera
+dans `main`, supprimer `horaires-v2/` et ce script, et remettre les chemins `crates/` dans `paquets.yml`,
+`publier-paquets.sh` et `.gitignore`.
+
 ## Calcul d'itinéraire
 
 `carbogo-raptor` implémente RAPTOR : il donne en une passe les trajets les plus
