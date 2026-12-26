@@ -25,7 +25,7 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Chemins à pied | Géoplateforme de l'IGN | points de départ et d'arrivée de la marche, parfois votre position |
 | Recherche d'adresse | Géoplateforme de l'IGN | texte saisi |
 | Prochains passages | relais de CarboGO, hébergé par Cloudflare, qui interroge Île-de-France Mobilités | numéros des arrêts du trajet |
-| Temps réel des trains et des réseaux hors Île-de-France | SNCF, réseau de transport concerné ou transport.data.gouv.fr ; pour quelques gros fichiers, relais de CarboGO, hébergé par Cloudflare | nom du réseau, dont tout le fichier public est téléchargé : ni la ligne, ni l'arrêt, ni le trajet |
+| Temps réel des trains et des réseaux hors Île-de-France | SNCF, réseau de transport concerné ou transport.data.gouv.fr | nom du réseau, dont tout le fichier public est téléchargé : ni la ligne, ni l'arrêt, ni le trajet |
 | Prochains passages et info trafic, si vous avez saisi votre propre clé PRIM | Île-de-France Mobilités | numéros des arrêts et votre clé |
 | Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
 | Fond de carte en ligne, hors des secteurs gardés sur le téléphone | OpenFreeMap | zone de carte affichée |

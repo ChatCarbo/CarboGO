@@ -11,7 +11,6 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 /**
  * Où trouver le temps réel de chaque réseau hors Île-de-France (assets/temps-reel.json).
@@ -28,8 +27,6 @@ class FeedList(json: JSONObject) {
     private val byStart: List<Pair<Regex, List<String>>> = json.getJSONArray("debuts").let { a ->
         (0 until a.length()).map { a.getJSONObject(it) }.map { Regex(it.getString("debut")) to strings(it.getJSONArray("flux")) }
     }
-    /** Gros fichiers que leur réseau envoie sans les compresser : le relais les compresse au passage. */
-    val viaRelay: Set<String> = strings(json.getJSONArray("relais")).toSet()
 
     /** null : ce réseau n'a pas de temps réel. */
     fun locate(trip: String): Place? {
@@ -54,16 +51,12 @@ class FeedList(json: JSONObject) {
 
 /**
  * Temps réel hors Île-de-France : le téléphone télécharge le fichier public du réseau et y lit les
- * courses du trajet. Rien ne passe par un serveur de CarboGO, sauf les gros fichiers non
- * compressés ([FeedList.viaRelay]). Appels bloquants, à lancer hors du fil principal.
+ * courses du trajet. Rien ne passe par un serveur de CarboGO. Appels bloquants, à lancer hors
+ * du fil principal.
  */
-class RegionalFeeds(
-    /** Relais qui sait compresser les gros fichiers (relay-essai/), vide s'il n'y en a pas. */
-    private val relayUrl: String = BuildConfig.TRIPS_RELAY_URL,
-    list: () -> FeedList,
-) {
+class RegionalFeeds(list: () -> FeedList) {
     constructor(context: Context) : this(
-        list = { FeedList(JSONObject(context.assets.open("temps-reel.json").bufferedReader().use { it.readText() })) },
+        { FeedList(JSONObject(context.assets.open("temps-reel.json").bufferedReader().use { it.readText() })) },
     )
 
     private class Kept(val untilMs: Long, val body: ByteArray?, val error: String?)
@@ -77,7 +70,7 @@ class RegionalFeeds(
         val byUrl = HashMap<String, MutableMap<String, FeedList.Place>>()
         for ((trip, p) in places) p?.urls?.forEach { byUrl.getOrPut(it) { HashMap() }[trip] = p }
         val answers = runBlocking(Dispatchers.IO) {
-            byUrl.map { (url, wanted) -> async { read(url, url in feeds.viaRelay, wanted, nowMs) } }.awaitAll()
+            byUrl.map { (url, wanted) -> async { read(url, wanted, nowMs) } }.awaitAll()
         }
         return places.mapValues { (trip, p) ->
             if (p == null) return@mapValues TripLive(none = true)
@@ -88,8 +81,8 @@ class RegionalFeeds(
         }
     }
 
-    private fun read(url: String, big: Boolean, wanted: Map<String, FeedList.Place>, nowMs: Long): Map<String, TripLive> {
-        val file = file(url, big, nowMs)
+    private fun read(url: String, wanted: Map<String, FeedList.Place>, nowMs: Long): Map<String, TripLive> {
+        val file = file(url, nowMs)
         val body = file.body ?: return wanted.mapValues { TripLive(error = file.error) }
         val trains = wanted.values.first().train != null
         val keys = wanted.values.mapTo(HashSet()) { it.train ?: it.id }
@@ -105,14 +98,12 @@ class RegionalFeeds(
     }
 
     /** Fichier d'un réseau, gardé 30 s, ou 1 min s'il est gros, pour ménager le forfait mobile. */
-    private fun file(url: String, big: Boolean, nowMs: Long): Kept {
+    private fun file(url: String, nowMs: Long): Kept {
         synchronized(kept) {
             kept.values.removeAll { it.untilMs <= nowMs }
             kept[url]?.let { return it }
         }
-        val relayed = if (big && relayUrl.isNotEmpty()) "$relayUrl/flux?u=" + URLEncoder.encode(url, "UTF-8") else null
-        // Le relais en panne ou à sa limite du jour n'empêche pas de demander à la ville.
-        val body = runCatching { relayed?.let(::download) ?: download(url) }.getOrNull()
+        val body = download(url)
         val k = if (body != null) Kept(nowMs + if (body.size > BIG_BYTES) 60_000 else 30_000, body, null)
         else Kept(nowMs + 10_000, null, Outage.UNREACHABLE)
         synchronized(kept) { kept[url] = k }

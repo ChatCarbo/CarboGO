@@ -13,9 +13,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.URLDecoder
 import java.util.Collections
 
 /** Temps réel hors Île-de-France : fichiers des réseaux, téléchargés et lus par le téléphone. */
@@ -69,13 +69,13 @@ class RegionalFeedsTest {
         TripRun("20261227", true, emptyList()),
     )
 
-    // ---- Serveurs des réseaux et relais ----
+    // ---- Serveurs des réseaux ----
 
     private val demandes: MutableList<String> = Collections.synchronizedList(ArrayList())
     private val contenus = HashMap<String, ByteArray>()
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/") { x ->
-            demandes += URLDecoder.decode(x.requestURI.toString(), "UTF-8").replace(url, "")
+            demandes += x.requestURI.path
             val body = contenus[x.requestURI.path]
             if (body == null) x.sendResponseHeaders(503, -1)
             else {
@@ -91,12 +91,12 @@ class RegionalFeedsTest {
     @After
     fun arrete() = server.stop(0)
 
-    private fun client(relay: String = "") = RegionalFeeds(relay) {
+    private fun client() = RegionalFeeds {
         FeedList(
             JSONObject(
-                """{"trains": "$url/sncf", "relais": ["$url/gros"],
+                """{"trains": "$url/sncf",
                     "debuts": [{"debut": "REMI_?\\d+:", "flux": ["$url/remi"]}],
-                    "reseaux": {"tao": {"flux": ["$url/tao"]}, "gros": {"flux": ["$url/gros"]}, "rouen": {"flux": ["$url/r1", "$url/r2"]}}}""",
+                    "reseaux": {"tao": {"flux": ["$url/tao"]}, "rouen": {"flux": ["$url/r1", "$url/r2"]}}}""",
             ),
         )
     }
@@ -135,23 +135,6 @@ class RegionalFeedsTest {
     }
 
     @Test
-    fun gros_fichier_par_le_relais_puis_directement_s_il_est_en_panne() {
-        contenus["/flux"] = fichier
-        contenus["/tao"] = fichier
-        val c = client(url)
-        assertEquals(2, c.trips(listOf("gros:A")).getValue("gros:A").runs.size)
-        c.trips(listOf("tao:A"))
-        assertEquals(listOf("/flux?u=/gros", "/tao"), demandes)
-
-        demandes.clear()
-        contenus.remove("/flux")
-        contenus["/gros"] = fichier
-        assertEquals(2, client(url).trips(listOf("gros:A")).getValue("gros:A").runs.size)
-        assertEquals(2, client().trips(listOf("gros:A")).getValue("gros:A").runs.size)
-        assertEquals(listOf("/flux?u=/gros", "/gros", "/gros"), demandes)
-    }
-
-    @Test
     fun panne_fichier_perime_ou_illisible() {
         fun erreur() = client().trips(listOf("tao:A")).getValue("tao:A").error
         assertEquals(Outage.UNREACHABLE, erreur())
@@ -177,12 +160,14 @@ class RegionalFeedsTest {
     @Test
     fun liste_livree_avec_l_app() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val texte = app.assets.open("temps-reel.json").bufferedReader().use { it.readText() }
-        val liste = FeedList(JSONObject(texte))
-        assertTrue(Regex("\"http:").find(texte) == null)
-        val connues = listOf("naolib:1", "zou:1", "REMI_45:1", "ATOUMOD007:1", "OCESN1F1:TER").flatMap { liste.locate(it)!!.urls }
-        assertTrue(connues.all { it.startsWith("https://") })
+        val json = JSONObject(app.assets.open("temps-reel.json").bufferedReader().use { it.readText() })
+        val liste = FeedList(json)
+        val regions = File("../../crates/carbogo-builder/regions.toml").readText()
+        val reseaux = json.getJSONObject("reseaux").keys().asSequence().toList()
+        // Une clé absente des horaires ne servirait à rien.
+        reseaux.forEach { assertTrue(it, regions.contains("prefix = \"$it:\"")) }
+        val courses = reseaux.map { "$it:1" } + listOf("REMI_45:1", "ATOUMOD004:1", "ATOUMOD007:1", "OCESN1F1:TER")
+        courses.forEach { c -> assertTrue(c, liste.locate(c)!!.urls.let { u -> u.isNotEmpty() && u.all { it.startsWith("https://") } }) }
         assertNull(liste.locate("IDFM:1"))
-        assertTrue(liste.viaRelay.isNotEmpty())
     }
 }

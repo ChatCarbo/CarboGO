@@ -157,18 +157,5 @@
     {"debut": "REMI_?\\d+:", "nom": "cars Rémi", "flux": ["https://api.okina.fr/gateway/cvl/gtfsrt/trip-updates?useoriginalId=true"]},
     {"debut": "ATOUMOD004:", "nom": "Transurbain (Évreux)", "flux": ["https://proxy.transport.data.gouv.fr/resource/transurbain-evreux-gtfs-rt-trip-update"]},
     {"debut": "ATOUMOD007:", "nom": "SN'go! (Vernon)", "flux": ["https://proxy.transport.data.gouv.fr/resource/atoumod-gtfs-rt-trip-update"]}
-  ],
-  "relais": [
-    "https://api.tisseo.fr/opendata/gtfsrt/GtfsRt.pb",
-    "https://app.mecatran.com/utw/ws/gtfsfeed/realtime/txiktxak?apiKey=0f64273f070b7d4621002040646e180d374e5373",
-    "https://ara-api.enroute.mobi/rla/gtfs/trip-updates",
-    "https://ara-api.enroute.mobi/tao/gtfs/trip-updates",
-    "https://bdx.mecatran.com/utw/ws/gtfsfeed/realtime/bordeaux?apiKey=opendata-bordeaux-metropole-flux-gtfs-rt",
-    "https://feed-rdtpm-toulon.ratpdev.com/TripUpdate/GTFS-RT",
-    "https://gtfsproxy.e-tam.fr/COMMON/TripUpdate.pb",
-    "https://opendata.transports-lia.fr/gtfs-rt/TripUpdate.pb",
-    "https://proxy-data.zou.maregionsud.fr/GTFS-RT/GTFS-RT_trips_ZOU_express.pb",
-    "https://proxy-data.zou.maregionsud.fr/GTFS-RT/GTFS-RT_trips_ZOU_proximite.pb",
-    "https://proxy.transport.data.gouv.fr/resource/atoumod-gtfs-rt-trip-update"
   ]
 }
