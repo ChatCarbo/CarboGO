@@ -16,6 +16,7 @@ use std::path::Path;
 
 /// Bus dans `Line::mode`.
 const BUS: u32 = 4;
+const TER: u32 = 6;
 /// Distance à vol d'oiseau entre le départ et l'arrivée, en mètres.
 const MIN_M: f64 = 2_000.0;
 const MAX_M: f64 = 40_000.0;
@@ -103,7 +104,15 @@ fn main() {
     let rail: Vec<_> = all.iter().filter(|s| s.3).collect();
     assert!(all.len() > 1, "aucun arrêt dans la zone");
 
-    let mut names: Vec<&str> = net.lines().iter().map(|l| l.short_name.as_str()).collect();
+    // Un train et un bus peuvent porter le même nom (« C11 ») : on laisse les trains de
+    // côté, sauf dans un paquet qui n'a qu'eux.
+    let only_trains = net.lines().iter().all(|l| l.mode == TER);
+    let mut names: Vec<&str> = net
+        .lines()
+        .iter()
+        .filter(|l| only_trains || l.mode != TER)
+        .map(|l| l.short_name.as_str())
+        .collect();
     names.sort_unstable();
     names.dedup();
     println!("{}", json!({"lignes": names}));

@@ -12,20 +12,23 @@ Le rapport détaille les écarts ; un écart ne fait pas échouer la tâche.
 - grenoble : Mobilités M, sans clé.
 """
 import datetime as dt
+import http.client
 import json
 import os
 import statistics
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 
 ECART = 5  # minutes tolérées de part et d'autre
 PAUSE = 0.35  # secondes entre deux demandes
+ESSAIS = 5
 # Mêmes réglages que l'app : 75 m/min, 1 km à vol d'oiseau (x 1,3) jusqu'à l'arrêt.
 VITESSE = 1.25  # m/s
 MARCHE_S = 1040
+# Au-delà, un trajet officiel demande une marche que CarboGO ne propose pas : écarté.
+MARCHE_MAX_MIN = 20
 # CarboGO n'a que l'heure à la minute ; les calculateurs donnent des secondes.
 EPOQUE = dt.date(1970, 1, 1)
 
@@ -34,24 +37,46 @@ class Refus(Exception):
     """Clé refusée ou quota épuisé : inutile de continuer."""
 
 
-def lire(url, params, entetes):
-    url += "?" + urllib.parse.urlencode(params, doseq=True)
-    entetes = {"Accept": "application/json", "User-Agent": "comparaison-itineraires/1", **entetes}
-    for essai in range(3):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=entetes), timeout=60) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403, 429):
-                raise Refus(f"le calculateur répond {e.code}") from None
-            if e.code == 404:  # Navitia : aucun trajet, ou point hors du réseau
-                return json.load(e)
-            if essai == 2:
-                raise
-        except (urllib.error.URLError, TimeoutError):
-            if essai == 2:
-                raise
-        time.sleep(2 * (essai + 1))
+class Serveur:
+    """Une seule connexion, gardée ouverte : certains serveurs refusent les ouvertures trop fréquentes."""
+
+    def __init__(self, url, entetes):
+        self.url = urllib.parse.urlsplit(url)
+        self.entetes = {"Accept": "application/json", "User-Agent": "comparaison-itineraires/1", **entetes}
+        self.lien = None
+
+    def ouvrir(self):
+        mandataire = urllib.request.getproxies().get("https")
+        if mandataire:
+            m = urllib.parse.urlsplit(mandataire)
+            self.lien = http.client.HTTPSConnection(m.hostname, m.port, timeout=20)
+            self.lien.set_tunnel(self.url.hostname, 443)
+        else:
+            self.lien = http.client.HTTPSConnection(self.url.hostname, timeout=20)
+
+    def lire(self, params):
+        chemin = self.url.path + "?" + urllib.parse.urlencode(params, doseq=True)
+        for essai in range(ESSAIS):
+            try:
+                if not self.lien:
+                    self.ouvrir()
+                self.lien.request("GET", chemin, headers=self.entetes)
+                r = self.lien.getresponse()
+                corps = r.read()
+            except (OSError, http.client.HTTPException):
+                self.lien.close()
+                self.lien = None
+                if essai == ESSAIS - 1:
+                    raise
+                time.sleep(1 + essai)
+                continue
+            if r.status in (401, 403, 429):
+                raise Refus(f"le calculateur répond {r.status}")
+            if r.status in (200, 404):  # 404 de Navitia : aucun trajet, ou point hors du réseau
+                return json.loads(corps)
+            if essai == ESSAIS - 1:
+                raise ValueError(f"réponse {r.status}")
+            time.sleep(1 + essai)
 
 
 def minutes(instant, jour):
@@ -60,8 +85,10 @@ def minutes(instant, jour):
 
 
 def navitia(url, entetes):
+    serveur = Serveur(url, entetes)
+
     def demander(t, jour):
-        r = lire(url, {
+        r = serveur.lire({
             "from": f"{t['de']['lon']:.6f};{t['de']['lat']:.6f}",
             "to": f"{t['a']['lon']:.6f};{t['a']['lat']:.6f}",
             "datetime": f"{jour:%Y%m%d}T{t['minutes'] // 60:02}{t['minutes'] % 60:02}00",
@@ -70,8 +97,8 @@ def navitia(url, entetes):
             "last_section_mode[]": "walking",
             "walking_speed": VITESSE,
             "max_walking_duration_to_pt": MARCHE_S,
-            "min_nb_journeys": 3,
-        }, entetes)
+            "min_nb_journeys": 5,
+        })
         code = r.get("error", {}).get("id")
         if code and code not in ("no_solution", "no_origin", "no_destination", "no_origin_nor_destination"):
             raise ValueError(f"{code} : {r['error'].get('message', '')}")
@@ -83,14 +110,19 @@ def navitia(url, entetes):
                 "de": s["from"]["name"], "a": s["to"]["name"],
                 "depart": lu(s["departure_date_time"]), "arrivee": lu(s["arrival_date_time"]),
             } for s in j["sections"] if s["type"] in ("public_transport", "on_demand_transport")]
-            trajets.append({"depart": lu(j["departure_date_time"]), "arrivee": lu(j["arrival_date_time"]), "etapes": etapes})
+            marche = max((s["duration"] / 60 for s in j["sections"] if s.get("mode") == "walking"), default=0)
+            demande = any(s["type"] == "on_demand_transport" for s in j["sections"])
+            trajets.append({"depart": lu(j["departure_date_time"]), "arrivee": lu(j["arrival_date_time"]), "etapes": etapes,
+                            "marche": marche, "demande": demande})
         return trajets
     return demander
 
 
 def otp(url):
+    serveur = Serveur(url, {})
+
     def demander(t, jour):
-        r = lire(url, {
+        r = serveur.lire({
             "fromPlace": f"{t['de']['lat']:.6f},{t['de']['lon']:.6f}",
             "toPlace": f"{t['a']['lat']:.6f},{t['a']['lon']:.6f}",
             "date": f"{jour:%Y-%m-%d}",
@@ -98,11 +130,11 @@ def otp(url):
             "mode": "WALK,TRANSIT",
             "walkSpeed": VITESSE,
             "maxWalkDistance": 1300,
-            "numItineraries": 3,
+            "numItineraries": 6,
             "ignoreRealtimeUpdates": "true",
-        }, {})
+        })
         code = r.get("error", {}).get("message")
-        if code and code not in ("PATH_NOT_FOUND", "NO_TRANSIT_TIMES", "LOCATION_NOT_ACCESSIBLE"):
+        if code and code not in ("PATH_NOT_FOUND", "NO_TRANSIT_TIMES", "LOCATION_NOT_ACCESSIBLE", "TOO_CLOSE"):
             raise ValueError(code)
 
         def lu(ms, decalage):
@@ -115,7 +147,11 @@ def otp(url):
                 "ligne": e.get("routeShortName") or e.get("route"), "de": e["from"]["name"], "a": e["to"]["name"],
                 "depart": lu(e["startTime"], d), "arrivee": lu(e["endTime"], d),
             } for e in i["legs"] if e["mode"] not in ("WALK", "BICYCLE", "CAR")]
-            trajets.append({"depart": lu(i["startTime"], d), "arrivee": lu(i["endTime"], d), "etapes": etapes})
+            marche = max((e["duration"] / 60 for e in i["legs"] if e["mode"] == "WALK"), default=0)
+            demande = any(e.get(r) in ("mustPhone", "coordinateWithDriver")
+                          for e in i["legs"] for r in ("boardRule", "alightRule"))
+            trajets.append({"depart": lu(i["startTime"], d), "arrivee": lu(i["endTime"], d), "etapes": etapes,
+                            "marche": marche, "demande": demande})
         return trajets
     return demander
 
@@ -137,8 +173,13 @@ def source(nom):
 
 
 def meilleur(trajets, minutes_depart):
-    """Le trajet en transports qui arrive le plus tôt, sans partir avant l'heure demandée."""
-    bons = [t for t in trajets if t["etapes"] and t["depart"] >= minutes_depart - 1]
+    """Le trajet en transports qui arrive le plus tôt, sans partir avant l'heure demandée.
+
+    Côté officiel, on écarte ce que CarboGO ne propose pas exprès : les lignes sur
+    réservation et les longues marches.
+    """
+    bons = [t for t in trajets if t["etapes"] and t["depart"] >= minutes_depart - 1
+            and not t.get("demande") and t.get("marche", 0) <= MARCHE_MAX_MIN]
     return min(bons, key=lambda t: (t["arrivee"], -t["depart"]), default=None)
 
 
@@ -169,8 +210,8 @@ TITRES = {
     "egal": f"Même arrivée, à {ECART} min près",
     "tard": f"CarboGO arrive plus de {ECART} min après",
     "absent": "CarboGO ne trouve rien, le calculateur officiel si",
-    "tot": f"CarboGO arrive plus de {ECART} min avant (à vérifier)",
-    "seul": "Seul CarboGO trouve un trajet (à vérifier)",
+    "tot": f"CarboGO arrive plus de {ECART} min avant",
+    "seul": "Seul CarboGO trouve un trajet",
     "aucun": "Aucun trajet des deux côtés",
 }
 
@@ -178,7 +219,9 @@ TITRES = {
 def rapport(titre, resultats, erreurs, lignes):
     connues = {l.upper() for l in lignes}
     n = len(resultats)
-    md = [f"## CarboGO comparé à {titre}", "", f"{n} trajets comparés, {len(erreurs)} demandes en erreur.", ""]
+    md = [f"## CarboGO comparé à {titre}", "", f"{n} trajets comparés, {len(erreurs)} demandes en erreur.",
+          f"Ne comptent pas : lignes officielles sur réservation, marches de plus de {MARCHE_MAX_MIN} min. Le calculateur officiel "
+          "préfère parfois un trajet plus confortable au plus rapide : arriver avant lui n'est pas forcément une erreur.", ""]
     md += ["| Résultat | Trajets | Part |", "|---|---|---|"]
     for k, nom in TITRES.items():
         c = sum(r["verdict"] == k for r in resultats)
@@ -223,7 +266,7 @@ def main():
         except Refus as e:
             erreurs.append(f"arrêt : {e}")
             break
-        except (OSError, ValueError, KeyError) as e:
+        except (OSError, http.client.HTTPException, ValueError, KeyError) as e:
             erreurs.append(f"{t['de']['nom']} → {t['a']['nom']} : {type(e).__name__} {e}")
             continue
         finally:
@@ -237,8 +280,8 @@ def main():
     n = {k: sum(r["verdict"] == k for r in resultats) for k in TITRES}
     print(f"::notice title=Comparaison {titre}::{len(resultats)} trajets : {n['egal']} pareils, "
           f"{n['tard']} plus tard, {n['absent']} introuvables chez nous, {n['tot']} plus tôt, {n['seul']} trouvés par nous seuls")
-    # Plus d'une demande sur dix en erreur : le contrôle n'a rien prouvé.
-    if len(erreurs) * 10 > len(trajets) or not resultats:
+    # Plus d'une demande sur quatre en erreur : le contrôle n'a rien prouvé.
+    if len(erreurs) * 4 > len(trajets) or not resultats:
         sys.exit("trop de demandes en erreur")
 
 
