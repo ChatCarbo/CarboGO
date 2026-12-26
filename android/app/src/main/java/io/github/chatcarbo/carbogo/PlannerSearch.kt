@@ -32,7 +32,7 @@ const val MODE_TGV: UInt = 9u
 
 /** Début du service (4 h) et nombre de jours suivants essayés quand une recherche ne donne rien. */
 private const val SERVICE_START = 240
-private const val NEXT_TRIP_DAYS = 3
+internal const val NEXT_TRIP_DAYS = 3
 
 /** Trajets sans réservation ajoutés quand tous les autres en demandent une. */
 private const val FREE_MAX = 3
@@ -363,7 +363,8 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             try {
                 val minutes = s.minutes ?: nowMinutes()
                 val tiles = tiles(from, to, minutes, s.arriveBy)
-                state.update { it.copy(tiles = tiles) }
+                val ended = withContext(Dispatchers.Default) { endedNear(c, listOfNotNull(coords(from), coords(to)), state.value.ended, state.value.lines) }
+                state.update { it.copy(tiles = tiles, endedTrip = ended) }
                 refreshVelib()
                 var plans = withContext(Dispatchers.Default) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))

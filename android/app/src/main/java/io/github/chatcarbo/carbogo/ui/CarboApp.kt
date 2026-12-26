@@ -531,7 +531,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
                 }
             }
             s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
-            s.nearby.isEmpty() -> item { Hint("Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp)) }
+            s.nearby.isEmpty() -> item { Hint(io.github.chatcarbo.carbogo.endedNote(s.endedNearby, java.time.LocalDate.now(io.github.chatcarbo.carbogo.LOCAL_ZONE)) ?: "Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp)) }
             else -> items(s.nearby) { n ->
                 val line = s.lines[n.line]
                 Row(

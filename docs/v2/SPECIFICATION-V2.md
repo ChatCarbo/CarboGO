@@ -148,6 +148,11 @@ Le `manifest.json` de la release donne la liste des paquets. Extrait, pour un se
 - **Arrêts mal renseignés** : une zone sans coordonnées prend la moyenne de ses arrêts, des coordonnées
   inversées sont remises à l'endroit, un arrêt inconnu ne retire que la course concernée.
 - **Flux en panne** : jusqu'à trois versions précédentes de l'archive sont essayées.
+- **Réseau qui n'a pas publié la suite de ses horaires** : le reste de la région continue. Pendant 60
+  jours, ses arrêts et ses lignes restent dans le paquet, sans départ, et le champ `ended` du manifeste
+  donne son dernier jour (`"ended": {"TIG": "2026-12-31"}`). Après cette date, l'app affiche « TIG :
+  horaires non disponibles après le 31/12/2026 » au lieu de « Aucun trajet ». La 2.0.0-beta.1 ignore ce
+  champ, mais garde les arrêts et les favoris.
 - **Paquet en échec ou bien trop petit** (moins du quart de sa taille précédente, ou de la moitié pour
   l'Île-de-France et les trains) : le précédent reste publié tant qu'il est valide, avec une alerte s'il
   lui reste moins de 7 jours. Expiré, il quitte le manifeste. Sans version valable de l'Île-de-France ou

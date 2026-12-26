@@ -168,7 +168,8 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     .take(12)
                     .sortedBy { it.depart }
             }
-            state.update { it.copy(nearby = rows) }
+            val ended = withContext(Dispatchers.Default) { endedNear(c, listOf(p), state.value.ended, state.value.lines) }
+            state.update { it.copy(nearby = rows, endedNearby = ended) }
         }
     }
 }
