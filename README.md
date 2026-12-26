@@ -95,6 +95,17 @@ CarboGO. Mémoire : `adb shell dumpsys meminfo` (total PSS) sur un trajet Nation
 mesure par app concurrente. Taille : app installée, données effacées ; la carte hors ligne de
 CarboGO, en option, ajoute 105 Mo à télécharger.</sub>
 
+## Vitesse d'ouverture
+
+| | CarboGO | Google Maps |
+|---|---|---|
+| Première image | 0,4 s | 0,9 s |
+| Prêt à chercher un trajet | 1,9 s | 1,8 s |
+
+<sub>CarboGO 1.0.3, version signée. Moyenne de 5 ouvertures par app, en alternance, app relancée à
+chaque fois, le 26/12/2026 sur un Zenfone Max Pro M1 (Android 10). Première image : temps donné par
+Android (`adb`). Prêt à chercher : chronométré à la main, donc à quelques dixièmes de seconde près.</sub>
+
 ## Avancement
 
 L'app a été testée en conditions réelles par 3 testeurs.
