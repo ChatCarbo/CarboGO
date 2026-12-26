@@ -48,7 +48,7 @@ android {
             (System.getenv(env)?.takeIf { it.isNotBlank() } ?: findProperty(prop) as String? ?: "")
                 .trim().trimEnd('/').replace("\"", "")
         buildConfigField("String", "RELAY_URL", "\"${conf("CARBOGO_RELAY_URL", "carbogo.relayUrl")}\"")
-        // Relais d'essai pour les courses des régions (relay-essai/README.md) ; vide = le même relais.
+        // Relais d'essai pour les gros fichiers des régions (relay-essai/README.md) ; vide = tout est demandé aux réseaux.
         buildConfigField("String", "TRIPS_RELAY_URL", "\"${conf("CARBOGO_TRIPS_RELAY_URL", "carbogo.tripsRelayUrl")}\"")
         // Horaires de la semaine : releases « donnees-v<format> » publiées par la routine
         // .github/workflows/donnees.yml (un fork peut pointer vers ses propres releases).

@@ -3,6 +3,6 @@ name = "carbogo-relais-essai"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Une réponse encore fraîche est renvoyée sans exécuter le code (durée : KEPT_S dans src/index.js).
+# Une réponse encore fraîche est renvoyée sans exécuter le code (durée : KEPT dans src/index.js).
 [cache]
 enabled = true

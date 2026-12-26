@@ -1,54 +1,55 @@
-// Relais d'essai de la V2 : GET /trips avec les réseaux de NEW_FEEDS en plus, et GET /health.
+// Relais d'essai de la V2 : GET /flux, GET /trips et GET /health.
 //
-// Il est séparé du relais de production (relay/), que la V1 publiée utilise : une erreur, un
-// calcul trop long ou trop de mémoire ici ne touche pas la V1. Le code est celui de relay/,
-// sans copie. Ni clé PRIM, ni bucket R2, ni tâche planifiée : l'Île-de-France reste à l'autre.
+// L'app lit elle-même le fichier temps réel de chaque réseau (RegionalFeeds.kt) et le demande au
+// réseau. Seuls passent ici, par /flux, les gros fichiers que leur réseau envoie sans les
+// compresser : Cloudflare les compresse au passage (Bordeaux : 1,6 Mo -> 0,5 Mo). Le relais ne les
+// ouvre pas, donc ne consomme presque pas de calcul.
+//
+// /trips sert aux APK d'essai déjà installés ; son code est celui de relay/, sans copie. Ce relais
+// est séparé de celui de production, que la V1 publiée utilise. Ni clé PRIM, ni bucket R2, ni
+// tâche planifiée : l'Île-de-France reste à l'autre.
 
 import relay from "../../relay/src/index.js";
 import { FEEDS } from "../../relay/src/flux.js";
 import { NEW_FEEDS } from "./flux.js";
-import { tripsAtStops, wanted } from "./trips.js";
 
 /** À changer à chaque modification : /health dit si le déploiement est à jour. */
-const VERSION = "2026-12-26b-essai";
+const VERSION = "2026-12-26c-essai";
 
 Object.assign(FEEDS, NEW_FEEDS);
 
+/** Seules adresses acceptées : ce relais n'est pas un passage vers n'importe quel site. */
+const ALLOWED = new Set(Object.values(FEEDS).flat());
+const TIMEOUT_MS = 6000;
 /**
- * Réponse gardée quelques secondes par Cloudflare ([cache] dans wrangler.toml) : la même demande
- * est alors servie sans exécuter ce code. Sans « cache-control », elle le serait 2 heures.
+ * Fichier gardé par Cloudflare ([cache] dans wrangler.toml) : la même demande est servie sans
+ * exécuter ce code. Sans « cache-control », elle le serait 2 heures.
  */
-const KEPT_S = 15;
+const KEPT = { "cache-control": "public, max-age=20" };
 const NEVER = { "cache-control": "no-store" };
 
-const PER_MINUTE = 30; // requêtes par minute et par adresse IP (au mieux, par instance)
-let minute = 0;
-let hits = new Map();
-function limited(ip) {
-  const now = Math.floor(Date.now() / 60000);
-  if (now !== minute) [minute, hits] = [now, new Map()];
-  hits.set(ip, (hits.get(ip) ?? 0) + 1);
-  return hits.get(ip) > PER_MINUTE;
-}
+const failure = (error, status) => Response.json({ error }, { status, headers: NEVER });
 
-async function trips(request, env, ctx, params) {
-  const ask = request.method === "GET" ? wanted(params) : null;
-  if (!ask) return relay.fetch(request, env, ctx);
-  if (limited(request.headers.get("cf-connecting-ip") ?? "?")) {
-    return Response.json({ error: "trop de requêtes" }, { status: 429, headers: { ...NEVER, "retry-after": "30" } });
+async function file(url) {
+  if (!ALLOWED.has(url)) return failure("fichier inconnu", 404);
+  try {
+    const r = await fetch(url, { headers: { "user-agent": "CarboGO" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!r.ok) return failure(`flux ${r.status}`, 502);
+    // Ce type est de ceux que Cloudflare compresse, quel que soit celui annoncé par le réseau.
+    return new Response(r.body, { headers: { ...KEPT, "content-type": "application/x-protobuf" } });
+  } catch {
+    return failure("flux injoignable", 502);
   }
-  const body = await tripsAtStops(ask);
-  const failed = Object.values(body.trips).some((t) => t.error);
-  return Response.json(body, { headers: failed ? NEVER : { "cache-control": `public, max-age=${KEPT_S}` } });
 }
 
 export default {
   async fetch(request, env, ctx) {
     const { pathname, searchParams } = new URL(request.url);
-    if (pathname === "/trips") return trips(request, env, ctx, searchParams);
+    if (pathname === "/flux" && request.method === "GET") return file(searchParams.get("u"));
+    if (pathname === "/trips") return relay.fetch(request, env, ctx);
     if (pathname === "/health") {
       return Response.json({ ok: true, version: VERSION, reseaux: Object.keys(FEEDS).length }, { headers: NEVER });
     }
-    return Response.json({ error: "introuvable" }, { status: 404, headers: NEVER });
+    return failure("introuvable", 404);
   },
 };

@@ -293,8 +293,6 @@ fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
         OutlinedButton(onClick = { vm.setPersonalKey(key); key = "" }, enabled = key.length >= 16) { Text("Enregistrer", color = Navy) }
         if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text("Retirer ma clé", color = Navy) }
     }
-    if (s.relayConfigured) {
-        Hint("Autres régions : trains et bus en direct par le relais, quand leur réseau publie son temps réel. Sinon, l'app affiche l'horaire prévu.")
-    }
+    Hint("Autres régions : trains et bus en direct, lus dans le fichier public de chaque réseau quand il existe. Sinon, l'app affiche l'horaire prévu.")
     Hint("Compte gratuit sur prim.iledefrance-mobilites.fr. La clé reste chiffrée sur ce téléphone et n'est envoyée qu'à PRIM.")
 }

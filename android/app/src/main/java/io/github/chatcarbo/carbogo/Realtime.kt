@@ -16,7 +16,6 @@ import java.security.KeyStore
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.util.TreeSet
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -385,7 +384,7 @@ object Outage {
 }
 
 /**
- * Temps réel : prochains passages et info trafic, par le relais CarboGO ou,
+ * Temps réel d'Île-de-France : prochains passages et info trafic, par le relais CarboGO ou,
  * si l'utilisateur a saisi sa clé, directement chez PRIM. Appels bloquants, à
  * lancer hors du fil principal. Caches : 30 s par zone d'arrêt, 2 min pour
  * l'info trafic (3 min avec la clé personnelle), dernière info trafic gardée
@@ -394,15 +393,12 @@ object Outage {
 class RealtimeClient(
     context: Context,
     private val relayUrl: String = BuildConfig.RELAY_URL,
-    /** Courses des régions : le relais d'essai s'il est donné, sinon le même. */
-    private val tripsUrl: String = BuildConfig.TRIPS_RELAY_URL.ifEmpty { relayUrl },
 ) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val vault = KeyVault(context)
     private val trafficFile = File(context.filesDir, "trafic.json")
     private val etagFile = File(context.filesDir, "trafic.etag")
     private val stopCache = HashMap<String, Pair<Long, StopLive>>()
-    private val tripCache = HashMap<String, KeptTrip>()
     private var traffic: Traffic? = null
     /** Pourquoi la dernière lecture de l'info trafic a échoué (voir [Outage] ; null = réussie). */
     @Volatile var trafficError: String? = null
@@ -486,44 +482,6 @@ class RealtimeClient(
     }
 
     /**
-     * Courses hors Île-de-France, par leur identifiant dans le paquet. Toujours par le relais :
-     * la clé PRIM personnelle ne sert qu'à l'Île-de-France.
-     * [wanted] : pour chaque course, les arrêts de la gare de montée. Le relais ne lit que
-     * ceux-là, ce qui réduit de moitié environ son temps de calcul, limité.
-     */
-    fun trips(wanted: Map<String, Set<String>>): Map<String, TripLive> {
-        if (!relayConfigured) return emptyMap()
-        val now = System.currentTimeMillis()
-        val out = HashMap<String, TripLive>()
-        val todo = ArrayList<String>()
-        synchronized(tripCache) {
-            tripCache.values.removeAll { it.until <= now }
-            for ((id, stops) in wanted) {
-                val hit = tripCache[id]?.takeIf { it.stops == null || stops.all { s -> s in it.stops || !RegionalLive.isRegional(s) } }
-                if (hit != null) out[id] = hit.live else todo += id
-            }
-        }
-        // Dans l'ordre, pour que deux personnes au même endroit fassent la même demande : le relais
-        // garde sa réponse quelques secondes.
-        for (part in todo.sorted().chunked(MAX_TRIPS)) {
-            val stops = askedStops(part.flatMapTo(TreeSet()) { wanted.getValue(it) })
-            val query = (part.map { "t" to it } + stops.orEmpty().map { "s" to it })
-                .joinToString("&") { (k, v) -> "$k=" + URLEncoder.encode(v, "UTF-8") }
-            val fresh = when (val r = get("$tripsUrl/trips?$query")) {
-                is Http.Ok -> runCatching { RegionalLive.parse(JSONObject(r.body), part) }
-                    .getOrElse { part.associateWith { TripLive(error = Outage.UNREADABLE) } }
-                is Http.Fail -> part.associateWith { TripLive(error = r.reason) }
-                is Http.NotModified -> part.associateWith { TripLive(error = Outage.UNREADABLE) }
-            }
-            synchronized(tripCache) {
-                fresh.forEach { (id, live) -> tripCache[id] = KeptTrip(now + if (live.error == null) 30_000 else 10_000, stops, live) }
-            }
-            out += fresh
-        }
-        return out
-    }
-
-    /**
      * Info trafic, relue au plus toutes les 5 min (lecture automatique) ou
      * toutes les 2 min (bouton « Actualiser »), jamais en arrière-plan (l'app
      * ne l'appelle qu'au premier plan). Le relais la met à jour toutes les
@@ -579,13 +537,6 @@ class RealtimeClient(
         return fresh ?: cachedTraffic()
     }
 
-    /** Course gardée jusqu'à [until], lue aux seuls arrêts [stops] (null : tous). */
-    private class KeptTrip(val until: Long, val stops: Set<String>?, val live: TripLive)
-
-    /** Arrêts à citer dans la demande, ou null pour les recevoir tous : aucun connu, ou trop pour une adresse. */
-    private fun askedStops(stops: Set<String>): Set<String>? =
-        stops.filterTo(TreeSet(), RegionalLive::isRegional).takeIf { it.size in 1..MAX_TRIP_STOPS }
-
     private sealed interface Http {
         /** [staleMs] : âge de la réponse quand il dépasse [Outage.STALE_MS], sinon 0. */
         data class Ok(val body: String, val etag: String?, val staleMs: Long) : Http
@@ -629,10 +580,6 @@ class RealtimeClient(
 
     companion object {
         private const val PRIM = "https://prim.iledefrance-mobilites.fr/marketplace"
-        /** Même limite que MAX_TRIPS dans relay/src/trips.js. */
-        private const val MAX_TRIPS = 20
-        /** Au plus MAX_STOPS dans relay-essai/src/trips.js, et une adresse de moins de 8 Ko environ. */
-        private const val MAX_TRIP_STOPS = 100
         /** Lecture automatique de l'info trafic : au plus toutes les 5 min. */
         const val AUTO_TRAFFIC_MS = 5 * 60_000L
         /** Bouton « Actualiser » : au plus toutes les 2 min, le rythme du relais. */
