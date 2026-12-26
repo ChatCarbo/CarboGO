@@ -34,7 +34,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<PlannerState> = ctx.state
 
     init {
-        if (BuildConfig.ESSAI) Measures.recordCrashes(app)
+        if (BuildConfig.ESSAI) {
+            Measures.startCounting()
+            Measures.recordCrashes(app)
+        }
         Territory.restore(ctx.prefs.zone)
         // L'heure affichée suit le départ dès qu'il est choisi, avant la recherche.
         viewModelScope.launch {

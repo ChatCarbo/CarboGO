@@ -144,6 +144,21 @@ class RegionalFeedsTest {
     }
 
     @Test
+    fun octets_recus_comptes_meme_en_panne() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val avant = Measures.read(app)
+        contenus["/tao"] = fichier
+        client().trips(listOf("tao:A"))
+        contenus.remove("/tao")
+        client().trips(listOf("tao:A"))
+        val apres = Measures.read(app)
+        assertEquals(fichier.size.toLong(), apres.feedBytes - avant.feedBytes)
+        assertEquals(1, apres.feedFiles - avant.feedFiles)
+        assertEquals(1, apres.feedFailures - avant.feedFailures)
+        assertTrue(apres.text(emptyList()).contains("dont temps réel des régions : "))
+    }
+
+    @Test
     fun fichier_garde_trente_secondes_puis_relu() {
         contenus["/tao"] = fichier
         val c = client()
