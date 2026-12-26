@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
+import io.github.chatcarbo.carbogo.NEXT_TRIP_DAYS
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
@@ -52,6 +53,7 @@ import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.duration
+import io.github.chatcarbo.carbogo.endedNote
 import io.github.chatcarbo.carbogo.formatLitres
 import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.lateness
@@ -173,9 +175,14 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     LiveOutage(s)
     if (s.cancelledAvoided) Hint("Un départ supprimé par le réseau a été écarté des trajets.", Modifier.padding(bottom = 8.dp))
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+    // Sans trajet ni prochain départ, la recherche a aussi essayé les jours suivants.
+    val nothing = s.plans.isEmpty() && s.nextTrip == null && !s.searching && !s.searchingNext
+    val ended = endedNote(s.endedTrip, java.time.LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong() + if (nothing) NEXT_TRIP_DAYS else 0))
+    ended?.let { Hint(it, Modifier.padding(bottom = 8.dp)) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
-        s.plans.isEmpty() && !s.searching && s.error == null && shown != SortMode.ECOLO &&
+        // Le réseau arrêté explique déjà pourquoi il n'y a rien.
+        s.plans.isEmpty() && !s.searching && s.error == null && !(nothing && ended != null) && shown != SortMode.ECOLO &&
             // Pas de « Aucun trajet » tant que les horaires de la région arrivent.
             s.regionAdd?.status != RegionAdd.Status.BUSY -> NoTrip(s, vm)
     }

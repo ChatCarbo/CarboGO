@@ -27,6 +27,9 @@ const REALTIME: &str = include_str!("../temps-reel.json");
 /// Un paquet repris de la semaine d'avant déclenche une alerte s'il lui reste moins de
 /// jours que cela.
 const ALERT_DAYS: i64 = 7;
+/// Un réseau dont les horaires sont finis garde ses arrêts et ses lignes pendant ce temps : il en
+/// publie en général d'autres peu après.
+const ENDED_DAYS: i64 = 60;
 /// Versions archivées essayées avant d'abandonner un flux.
 const MAX_VERSIONS: usize = 3;
 
@@ -86,6 +89,9 @@ pub struct PackEntry {
     /// Lignes prises à bord : identifiant, et jour ou mois du trajet.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub verified_lines: BTreeMap<String, String>,
+    /// Réseaux dont les horaires publiés s'arrêtent avant la fin du paquet, et leur dernier jour.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ended: BTreeMap<String, NaiveDate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,19 +254,52 @@ struct Loaded {
     last_day: NaiveDate,
 }
 
+/// Flux lisible, mais dont le dernier jour est passé.
+#[derive(Debug)]
+struct Expired {
+    path: PathBuf,
+    version: String,
+    last_day: NaiveDate,
+}
+
+impl std::fmt::Display for Expired {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "flux expiré depuis le {}", self.last_day)
+    }
+}
+
+impl std::error::Error for Expired {}
+
+/// Le flux, ou, pour un réseau dont les horaires sont finis depuis peu, ses arrêts et ses lignes sans course.
 fn load_feed(feed: &Feed, opts: &PackOptions, alerts: &mut Vec<String>) -> Result<Loaded> {
+    let e = match load_current(feed, opts, alerts) {
+        Ok(l) => return Ok(l),
+        Err(e) => e,
+    };
+    match e.downcast_ref::<Expired>() {
+        Some(x)
+            if feed.source == SourceKind::Regional
+                && (opts.start - x.last_day).num_days() <= ENDED_DAYS =>
+        {
+            read_feed(feed, &x.path, x.version.clone(), opts, true)
+        }
+        _ => Err(e),
+    }
+}
+
+fn load_current(feed: &Feed, opts: &PackOptions, alerts: &mut Vec<String>) -> Result<Loaded> {
     if let Some(f) = &feed.file {
-        return read_feed(feed, f, "fichier local".into(), opts);
+        return read_feed(feed, f, "fichier local".into(), opts, false);
     }
     if !feed.url.is_empty() {
         let p = archive::fetch_url(&feed.url, &opts.cache)?;
-        return read_feed(feed, &p, "fichier du producteur".into(), opts);
+        return read_feed(feed, &p, "fichier du producteur".into(), opts, false);
     }
     let versions = archive::list(&feed.dataset, feed.resource, &opts.cache)?;
     let mut last = None;
     for (i, v) in versions.iter().take(MAX_VERSIONS).enumerate() {
-        let r =
-            archive::fetch(v, &opts.cache).and_then(|p| read_feed(feed, &p, v.date.clone(), opts));
+        let r = archive::fetch(v, &opts.cache)
+            .and_then(|p| read_feed(feed, &p, v.date.clone(), opts, false));
         match r {
             Ok(l) => {
                 if i > 0 {
@@ -283,10 +322,15 @@ fn load_feed(feed: &Feed, opts: &PackOptions, alerts: &mut Vec<String>) -> Resul
     Err(last.unwrap_or_else(|| anyhow::anyhow!("aucune version archivée")))
 }
 
-fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> Result<Loaded> {
+/// `ended` : les horaires sont finis, et on n'en garde que les arrêts et les lignes.
+fn read_feed(
+    feed: &Feed,
+    path: &Path,
+    version: String,
+    opts: &PackOptions,
+    ended: bool,
+) -> Result<Loaded> {
     let mut g = Gtfs::load_as(path, feed.source)?;
-    let last_day = g.last_day().context("aucun calendrier")?;
-    ensure!(last_day >= opts.start, "flux expiré depuis le {last_day}");
     if !feed.agencies.is_empty() {
         let keep: Vec<bool> = g
             .routes
@@ -299,9 +343,27 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         g.retain_routes(&keep);
         ensure!(!g.routes.is_empty(), "aucune ligne de {:?}", feed.agencies);
     }
+    let end = opts.start + Days::new(opts.days as u64);
+    let mut last_day = g.last_day().context("aucun calendrier")?;
+    if last_day.succ_opt().is_some_and(|d| d < end) {
+        last_day = g.last_running_day(last_day, ENDED_DAYS as usize);
+    }
+    if last_day < opts.start && !ended {
+        bail!(Expired {
+            path: path.to_path_buf(),
+            version,
+            last_day
+        });
+    }
     let listed = |l: &[String], r: &Route| l.iter().any(|p| matches(p, &r.short_name));
     if feed.source == SourceKind::Regional {
-        let offer = daily_offer(&g, opts);
+        // Horaires finis : l'offre se juge sur leurs derniers jours.
+        let first = if ended {
+            last_day - Days::new(opts.days as u64 - 1)
+        } else {
+            opts.start
+        };
+        let offer = daily_offer(&g, first, opts.days);
         let keep: Vec<bool> = g
             .routes
             .iter()
@@ -316,7 +378,6 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         }
         g.retain_routes(&keep);
     }
-    let end = opts.start + Days::new(opts.days as u64);
     let runs: Vec<bool> = g
         .services
         .iter()
@@ -328,7 +389,7 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         })
         .collect();
     ensure!(
-        g.trips.iter().any(|t| runs[t.service as usize]),
+        ended || g.trips.iter().any(|t| runs[t.service as usize]),
         "aucune course dans les {} jours à venir",
         opts.days
     );
@@ -346,6 +407,9 @@ fn read_feed(feed: &Feed, path: &Path, version: String, opts: &PackOptions) -> R
         }
     }
     g.prefix_ids(&feed.prefix);
+    if ended {
+        g.keep_ended();
+    }
     Ok(Loaded {
         gtfs: g,
         version,
@@ -361,9 +425,9 @@ struct Offer {
     weekend: bool,
 }
 
-fn daily_offer(g: &Gtfs, opts: &PackOptions) -> Vec<Offer> {
+fn daily_offer(g: &Gtfs, first: NaiveDate, days: u32) -> Vec<Offer> {
     let mut offer = vec![Offer::default(); g.routes.len()];
-    for d in opts.start.iter_days().take(opts.days as usize) {
+    for d in first.iter_days().take(days as usize) {
         let runs: Vec<bool> = g.services.iter().map(|s| s.runs_on(d)).collect();
         let mut count = vec![0u32; g.routes.len()];
         for t in &g.trips {
@@ -406,6 +470,9 @@ fn build_pack(
     let mut verified = BTreeMap::new();
     let mut compared = BTreeMap::new();
     let mut verified_lines = BTreeMap::new();
+    // Dernier jour des réseaux qui s'arrêtent ; un autre flux peut porter la suite.
+    let mut ended: BTreeMap<String, NaiveDate> = BTreeMap::new();
+    let mut lasting = Vec::new();
     for feed in &pack.feeds {
         let l = match load_feed(feed, opts, alerts) {
             Ok(l) => l,
@@ -427,10 +494,15 @@ fn build_pack(
                 "{} : {} s'arrête le {}",
                 pack.id, feed.name, l.last_day
             ));
-            // Au-delà, un flux principal muet ferait croire qu'il n'y a plus de cars.
             if !feed.optional {
                 valid_until = valid_until.min(l.last_day);
             }
+            if feed.source == SourceKind::Regional {
+                let last = ended.entry(feed.network.clone()).or_insert(l.last_day);
+                *last = l.last_day.max(*last);
+            }
+        } else {
+            lasting.push(&feed.network);
         }
         verified.extend(feed.verified.clone());
         compared.extend(feed.compared.clone());
@@ -443,6 +515,15 @@ fn build_pack(
             Some(m) => m.append(l.gtfs).with_context(|| feed.name.clone())?,
         }
     }
+    if !lasting.is_empty() && !ended.is_empty() {
+        // Le reste de la région continue ; l'app nomme les réseaux arrêtés.
+        valid_until = window_end;
+    }
+    ensure!(
+        valid_until >= opts.start,
+        "flux expiré depuis le {valid_until}"
+    );
+    ended.retain(|network, _| !lasting.contains(&network));
     let mut g = merged.context("aucun flux")?;
     zones::exclude_outside(&mut g, &pack.departments, &pack.national);
 
@@ -493,6 +574,7 @@ fn build_pack(
     entry.verified = verified;
     entry.compared = compared;
     entry.verified_lines = verified_lines;
+    entry.ended = ended;
 
     let files = [entry.files.network.clone(), entry.files.timetable.clone()];
     let mut text = format!("\n---\n\n# {} : {}\n\n{feeds}\n", pack.id, pack.name);
@@ -628,5 +710,6 @@ fn finish_pack(
         verified: BTreeMap::new(),
         compared: BTreeMap::new(),
         verified_lines: BTreeMap::new(),
+        ended: BTreeMap::new(),
     })
 }

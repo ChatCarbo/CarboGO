@@ -230,11 +230,12 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         .collect();
 
     // 3. Horaires regroupés par course, triés, interpolés, en minutes.
+    let flagged = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(false);
     let in_window = |trip: u32| {
         let t = &g.trips[trip as usize];
-        supported[t.route as usize] && service_bits[t.service as usize] != 0
+        supported[t.route as usize]
+            && (service_bits[t.service as usize] != 0 || flagged(&g.ended_trip, trip))
     };
-    let flagged = |v: &[bool], i: u32| v.get(i as usize).copied().unwrap_or(false);
     let mut sts: Vec<StopTime> = g
         .stop_times
         .iter()
@@ -857,6 +858,8 @@ pub fn assemble(
                         .remove(&i)
                         .unwrap_or_default()
                         .into_iter()
+                        // Une course sans aucun jour (réseau aux horaires finis) n'a pas de temps réel.
+                        .filter(|&(_, days)| days != 0)
                         .map(|(t, days)| (g.trips[t as usize].id.clone(), days))
                         .collect(),
                 );
