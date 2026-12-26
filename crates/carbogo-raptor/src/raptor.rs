@@ -23,7 +23,9 @@
 //!
 //! Correspondances à pied : une seule à la fois entre deux véhicules (pas de
 //! chaîne A → B → C) ; le constructeur fournit les liens directs nécessaires
-//! (transfers.txt et arrêts d'une même gare).
+//! (transfers.txt et arrêts d'une même gare). Changer de véhicule au même arrêt
+//! prend aussi du temps (`SAME_STOP_CHANGE`) : ce n'est jamais le cas du premier
+//! véhicule, ni après une correspondance à pied, dont la durée compte déjà.
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
 use crate::reverse::Limits;
@@ -36,6 +38,10 @@ pub const NEXT_DAY_HORIZON: u32 = 240;
 pub(crate) const OFFSETS: [i8; 3] = [-1, 0, 1];
 /// Correspondances au plus, quelle que soit la requête.
 pub const MAX_TRANSFERS: usize = 32;
+
+/// Minutes pour passer d'un véhicule à un autre au même arrêt. Les horaires sont
+/// arrondis à la minute, et transfers.txt ne dit rien d'un changement sur place.
+pub const SAME_STOP_CHANGE: u32 = 2;
 
 /// Ensemble de bits de taille fixe.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -233,12 +239,14 @@ pub struct Raptor<'a> {
     walk: Vec<Vec<u32>>,
     ride_label: Vec<Vec<RideLabel>>,
     walk_label: Vec<Vec<WalkLabel>>,
+    /// Heure à laquelle on peut monter dans un véhicule à cet arrêt, tous tours
+    /// confondus : arrivée à pied, ou en véhicule plus `SAME_STOP_CHANGE`.
     best: Vec<u32>,
     /// Meilleure arrivée par un véhicule (ou l'origine), tous tours confondus.
     /// Distincte de `best`, car une arrivée à pied plus tôt n'empêche pas
     /// une correspondance à pied depuis une arrivée en véhicule plus tardive.
     best_ride: Vec<u32>,
-    /// Meilleure arrivée avec au plus `k - 1` véhicules, figée au début du tour `k`.
+    /// `best` avec au plus `k - 1` véhicules, figée au début du tour `k`.
     prev_best: Vec<u32>,
     /// Tour où `best` a été atteint, et sa copie figée avec `prev_best`.
     best_round: Vec<u8>,
@@ -383,7 +391,7 @@ impl<'a> Raptor<'a> {
                 continue;
             }
             let t = q.depart + w;
-            if t < self.ride[0][s] && limits.is_none_or(|l| l.alight_ok(s, t)) {
+            if t < self.ride[0][s] && limits.is_none_or(|l| l.origin_ok(s, t)) {
                 self.ride[0][s] = t;
                 self.ride_label[0][s] = RideLabel::Origin { walk: w };
                 self.best[s] = t;
@@ -471,8 +479,9 @@ impl<'a> Raptor<'a> {
                                 board_round,
                             };
                             self.best_ride[s] = arr;
-                            if arr < self.best[s] {
-                                self.best[s] = arr;
+                            let ready = arr + SAME_STOP_CHANGE;
+                            if ready < self.best[s] {
+                                self.best[s] = ready;
                                 self.best_round[s] = k as u8;
                             }
                             self.marked.set(s);
@@ -606,13 +615,15 @@ impl<'a> Raptor<'a> {
             minutes: egress,
         }];
         let mut round = k;
+        // Temps pour changer sur place à l'arrêt `s` : aucun à la fin du trajet.
+        let mut change = 0;
         loop {
             // L'arrêt a pu être atteint lors d'un tour antérieur.
             while self.tau(round, s) == UNREACHED {
                 round = round.checked_sub(1)?;
             }
             // Arrivée à pied ?
-            if self.walk[round][s] < self.ride[round][s] {
+            if self.walk[round][s] < self.ride[round][s].saturating_add(change) {
                 let w = self.walk_label[round][s];
                 legs.push(Leg::Walk {
                     from: w.from,
@@ -656,6 +667,8 @@ impl<'a> Raptor<'a> {
                     s = stops[board_pos as usize] as usize;
                     // Label exact utilisé pour monter (et jamais le tour courant).
                     round = (board_round as usize).min(round.checked_sub(1)?);
+                    // Au tour 0, on vient de l'origine et non d'un véhicule.
+                    change = if round == 0 { 0 } else { SAME_STOP_CHANGE };
                 }
             }
         }
@@ -707,6 +720,11 @@ mod tests {
     /// route 4 (ligne 3, nuit, Transilien) : A(0) -> D(3)  24h30 -> 25h00 (jour de service précédent)
     /// ```
     fn network() -> AlignedBytes {
+        network_with(486)
+    }
+
+    /// `leave` : départ de la première course de la ligne 1, à l'arrêt B.
+    fn network_with(leave: u16) -> AlignedBytes {
         let mut d = TimetableData {
             start_day: 0,
             num_days: 3,
@@ -726,7 +744,10 @@ mod tests {
             (
                 1,
                 vec![1, 3],
-                vec![vec![(486, 486), (496, 496)], vec![(500, 500), (510, 510)]],
+                vec![
+                    vec![(leave, leave), (496, 496)],
+                    vec![(500, 500), (510, 510)],
+                ],
             ),
             (2, vec![0, 3], vec![vec![(481, 481), (520, 520)]]),
             (0, vec![4, 3], vec![vec![(500, 500), (505, 505)]]),
@@ -781,6 +802,24 @@ mod tests {
             depart,
             max_transfers: 3,
         }
+    }
+
+    /// La ligne 0 arrive en B à 8 h 04 ; la ligne 1 en part vers D à 8 h 06 ou 8 h 05,
+    /// puis à 8 h 20.
+    #[test]
+    fn deux_minutes_pour_changer_au_meme_arret() {
+        let arrive = |leave: u16, from: u32, depart: u32| {
+            let bytes = network_with(leave);
+            let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+            let mut avoid = Avoid::none(&tt);
+            avoid.avoid_route(2);
+            let journeys = Raptor::new(&tt).route(&q(from, 3, depart), &avoid);
+            journeys.iter().map(|j| j.arrive).min()
+        };
+        assert_eq!(arrive(486, 0, 480), Some(496));
+        assert_eq!(arrive(485, 0, 480), Some(505), "par E, à pied");
+        // Le premier véhicule se prend sans délai.
+        assert_eq!(arrive(485, 1, 485), Some(496));
     }
 
     #[test]

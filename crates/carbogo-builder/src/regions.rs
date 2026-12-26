@@ -67,6 +67,10 @@ pub struct Feed {
     pub resource: u64,
     /// Fichier local (relatif à `regions.toml`), à la place de l'archive : tests.
     pub file: Option<PathBuf>,
+    /// Adresse du GTFS chez son producteur, quand il n'est pas sur transport.data.gouv.fr.
+    /// Sans archive : pas de version de secours si le fichier est inutilisable.
+    #[serde(default)]
+    pub url: String,
     /// Préfixe des identifiants, quand ceux du flux ne sont pas uniques (« 1 »).
     #[serde(default)]
     pub prefix: String,
@@ -177,8 +181,10 @@ impl Regions {
             }
             for f in &p.feeds {
                 ensure!(
-                    f.file.is_some() || (!f.dataset.is_empty() && f.resource > 0),
-                    "{} / {} : il faut dataset et resource",
+                    f.file.is_some()
+                        || f.url.starts_with("https://")
+                        || (f.url.is_empty() && !f.dataset.is_empty() && f.resource > 0),
+                    "{} / {} : il faut dataset et resource, ou une url en https",
                     p.id,
                     f.name
                 );
@@ -274,7 +280,9 @@ mod tests {
         let feed = "[[pack.feed]]\nname='x'\nsource='regional'\nfile='x.zip'\nattribution='x'\n";
         let ok = format!("[[pack]]\nid='fr-x'\nname='X'\n{feed}");
         Regions::parse(&ok).unwrap();
+        Regions::parse(&ok.replace("file='x.zip'", "url='https://x.example/a'")).unwrap();
         for bad in [
+            ok.replace("file='x.zip'", "url='http://x.example/a'"),
             ok.replace("fr-x", "../x"),
             ok.replace("name='X'", "name='X'\ndepends_on=['fr-y']"),
             ok.replace("name='X'", "name='X'\ndepartments=['99']"),

@@ -10,7 +10,7 @@
 //! après son heure limite ne mène à rien, il n'est pas exploré.
 
 use crate::format::{MAX_DAYS, Timetable, Transfer};
-use crate::raptor::{Avoid, BitSet, MAX_TRANSFERS, OFFSETS, Query};
+use crate::raptor::{Avoid, BitSet, MAX_TRANSFERS, OFFSETS, Query, SAME_STOP_CHANGE};
 
 /// Aucune heure ne convient à cet arrêt.
 const NEVER: i32 = -1;
@@ -22,7 +22,7 @@ const NEVER: i32 = -1;
 pub struct Limits {
     /// Heure limite pour monter à l'arrêt (ou finir le trajet à pied).
     board: Vec<i32>,
-    /// Heure limite pour y descendre d'un véhicule : une correspondance à pied
+    /// Heure limite pour y descendre d'un véhicule : changer sur place ou à pied
     /// est encore possible.
     alight: Vec<i32>,
 }
@@ -32,6 +32,12 @@ impl Limits {
     #[inline]
     pub(crate) fn walk_ok(&self, s: usize, t: u32) -> bool {
         i64::from(t) <= i64::from(self.board[s])
+    }
+
+    /// Partir d'ici à l'heure `t`, au début du trajet, permet-il d'arriver à temps ?
+    #[inline]
+    pub(crate) fn origin_ok(&self, s: usize, t: u32) -> bool {
+        self.walk_ok(s, t) || self.alight_ok(s, t)
     }
 
     /// Descendre ici d'un véhicule à l'heure `t` permet-il encore d'arriver à temps ?
@@ -179,10 +185,16 @@ pub fn latest_departure(
                 }
             }
         }
+        // Au tour 0, `board` est l'arrivée à destination ; ensuite, un véhicule à prendre.
+        let change = if round == 0 {
+            0
+        } else {
+            minutes(SAME_STOP_CHANGE)
+        };
         for s in boarded.ones() {
             let t = limits.board[s];
-            if t > limits.alight[s] {
-                limits.alight[s] = t;
+            if t - change > limits.alight[s] {
+                limits.alight[s] = t - change;
                 improved.set(s);
             }
             for tr in transfers.to_stop(s) {
@@ -196,8 +208,11 @@ pub fn latest_departure(
         }
         boarded.clear_all();
         for &(s, w) in &q.origins {
-            let t = limits.alight[s as usize].saturating_sub(minutes(w));
-            if t >= earliest && !avoid.stop_avoided(s as usize) {
+            let s = s as usize;
+            let t = limits.board[s]
+                .max(limits.alight[s])
+                .saturating_sub(minutes(w));
+            if t >= earliest && !avoid.stop_avoided(s) {
                 best = best.max(t);
             }
         }

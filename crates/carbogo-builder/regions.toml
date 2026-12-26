@@ -2981,6 +2981,17 @@ resource = 83459
 prefix = "tag:"
 attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (TAG), ODbL"
 
+# Lignes de l'agglomération gérées à part (C11, C12, C13, 80 à 90…), absentes du flux TAG et de
+# transport.data.gouv.fr. Le producteur publie toutes ses données sous ODbL (data.mobilites-m.fr).
+[[pack.feed]]
+name = "M Réso, lignes périurbaines (Grenoble)"
+network = "M Réso"
+source = "regional"
+url = "https://data.mobilites-m.fr/api/gtfs/SE2"
+prefix = "se2:"
+optional = true
+attribution = "Syndicat Mixte des Mobilités de l'Aire Grenobloise (M Réso), ODbL"
+
 [[pack.feed]]
 name = "Cars Région Express"
 network = "Cars Région Express"
