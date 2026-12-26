@@ -9,7 +9,7 @@ import { FEEDS } from "../../relay/src/flux.js";
 import { NEW_FEEDS } from "./flux.js";
 
 /** À changer à chaque modification : /health dit si le déploiement est à jour. */
-const VERSION = "2026-12-25-essai";
+const VERSION = "2026-12-26-essai";
 
 Object.assign(FEEDS, NEW_FEEDS);
 
