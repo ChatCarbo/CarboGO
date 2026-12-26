@@ -1,0 +1,37 @@
+# Contrôle tous les réseaux auprès de transport.data.gouv.fr et de leur propre temps réel
+# (.github/scripts/controler-reseaux.py). Ne publie rien ; un problème ne fait pas échouer
+# la tâche, il est dans le résumé et en avertissement.
+#
+# Le lancement manuel et la tâche du mardi ne marchent qu'une fois ce fichier dans `main`.
+name: Contrôle des réseaux
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 15 * * 2'   # mardi, à une heure où tous les réseaux roulent
+  push:
+    branches: [v2]
+    paths: &chemins
+      - 'crates/carbogo-builder/regions.toml'
+      - 'crates/carbogo-builder/temps-reel.json'
+      - '.github/scripts/controler-reseaux.py'
+      - '.github/workflows/reseaux.yml'
+  pull_request:
+    paths: *chemins
+
+concurrency:
+  group: reseaux-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  controler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/controler-reseaux.py rapport.md
+      - name: Résumé
+        if: always()
+        run: '[ ! -f rapport.md ] || cat rapport.md >> "$GITHUB_STEP_SUMMARY"'
