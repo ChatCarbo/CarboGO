@@ -80,7 +80,7 @@ Touchez un trajet pour voir ses étapes. Pour chaque ligne, vous trouvez :
 
 - la direction, le nombre d'arrêts et les prochains passages ;
 - la liste des arrêts et leurs heures, à déplier pour suivre le parcours arrêt par arrêt ;
-- l'état en temps réel, là où le réseau le publie ;
+- l'état en temps réel, là où le réseau le publie ; hors Île-de-France, un départ annoncé supprimé n'est plus proposé et l'app cherche un autre trajet ;
 - en Île-de-France, l'affluence estimée, de un à quatre points, d'après les entrées habituelles en gare ;
 - parfois, en Île-de-France, un conseil pour monter au bon endroit de la rame avant une correspondance.
 

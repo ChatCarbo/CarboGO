@@ -1,7 +1,9 @@
 package io.github.chatcarbo.carbogo
 
+import io.github.chatcarbo.carbogo.core.CancelledTrip
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.PlanInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -50,11 +52,31 @@ class RegionalLiveTest {
         assertFalse(passage(course(arret("Q0", skipped = true), arret("Q1", prevu, 0)))!!.cancelled)
     }
 
+    /** Toulouse et Rennes ne donnent pas le jour : c'est le passage du jour, pas celui du lendemain. */
+    @Test
+    fun suppression_sans_jour() {
+        fun supprimee(nowS: Long) =
+            RegionalLive.visit(etape, ligne, TripLive(listOf(course(day = null, cancelled = true))), gare, prevu, nowS)?.cancelled == true
+        assertTrue(supprimee(prevu - 3600))
+        assertFalse(supprimee(prevu - 20 * 3600))
+    }
+
+    @Test
+    fun trajet_qui_prend_une_course_supprimee() {
+        val trajet = PlanInfo(520u, 540u, 0u, listOf(etape), 0u, 0u, 0u)
+        fun pris(id: String, day: UInt?, now: Int = 500) = RegionalLive.usesCancelled(trajet, setOf(CancelledTrip(id, day)), now)
+        val day = etape.serviceDay!!
+        assertTrue(pris("tao:7", day))
+        assertFalse(pris("tao:7", day + 1u))
+        assertFalse(pris("tao:8", day))
+        assertTrue(pris("tao:7", null))
+        assertFalse(pris("tao:7", null, now = 1300))
+    }
+
     @Test
     fun autre_jour_ou_autre_arret_rien() {
         assertNull(passage(course(arret("Q1", prevu + 86400, 0), day = "20261225")))
         assertNull(passage(course(arret("Q1", prevu + 86400, 0), day = null)))
-        assertNull(passage(course(day = null, cancelled = true)))
         assertNull(passage(course(arret("Q9", prevu, 0))))
         assertNull(passage())
     }

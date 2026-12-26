@@ -656,6 +656,42 @@ impl Network {
         }
     }
 
+    /// Courses du paquet et jours (0 = premier jour) dont toutes les courses GTFS d'origine
+    /// répondent à `test` (identifiant, rang global, jour).
+    pub(crate) fn trips_all(
+        &self,
+        test: impl Fn(&str, u32, u32) -> bool,
+    ) -> Result<Vec<(u32, u32)>> {
+        if !self.trip_ids {
+            return Ok(Vec::new());
+        }
+        let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+        let mut st = db.prepare_cached("SELECT trip, days, trip_id FROM trip_ids ORDER BY trip")?;
+        let mut rows = st.query([])?;
+        let mut out = Vec::new();
+        // Course en cours de lecture : jours où une course GTFS y répond, et où une autre non.
+        let (mut trip, mut yes, mut no) = (0u32, 0u32, 0u32);
+        let mut close = |trip: u32, days: u32| {
+            out.extend((0..32).filter(|d| days >> d & 1 == 1).map(|d| (trip, d)));
+        };
+        while let Some(r) = rows.next()? {
+            let t: u32 = r.get(0)?;
+            let days = r.get::<_, i64>(1)? as u32;
+            let id = r.get_ref(2)?.as_str().map_err(rusqlite::Error::from)?;
+            if t != trip {
+                close(trip, yes & !no);
+                (trip, yes, no) = (t, 0, 0);
+            }
+            let hit = (0..32)
+                .filter(|&d| days >> d & 1 == 1 && test(id, t, d))
+                .fold(0, |m, d| m | 1 << d);
+            yes |= hit;
+            no |= days & !hit;
+        }
+        close(trip, yes & !no);
+        Ok(out)
+    }
+
     pub fn meta(&self, key: &str) -> Option<String> {
         let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
         db.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))

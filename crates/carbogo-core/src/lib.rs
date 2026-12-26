@@ -14,8 +14,8 @@ mod stops;
 pub use co2::Co2Factors;
 pub use crowd::{CarPosition, Placement};
 pub use engine::{
-    Departure, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanCo2, PlanOptions, TripStop,
-    query_minutes, valid_point,
+    CancelledTrip, Departure, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanCo2,
+    PlanOptions, TripStop, query_minutes, valid_point,
 };
 pub use network::{Line, Network, Station, area_number};
 pub use stops::{RegionStop, StopIndex, names_stop};

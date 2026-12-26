@@ -13,8 +13,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import com.sun.net.httpserver.HttpServer
 import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.core.PlanRequest
 import io.github.chatcarbo.carbogo.ui.CarboApp
 import io.github.chatcarbo.carbogo.ui.CarboGoTheme
 import org.junit.Assert.assertEquals
@@ -35,9 +38,12 @@ import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.URL
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
  * Recherche, évitements, favoris et « Y aller » dans l'app entière, avec le vrai cœur Rust
@@ -64,7 +70,8 @@ class PlannerTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
         }
-        waitFor("chargement") { !s.loading }
+        // Vérification des horaires comprise : la fin de l'ouverture efface les suggestions en cours.
+        waitFor("chargement") { !s.loading && !s.dataBusy && s.dataNote != null }
     }
 
     private fun waitFor(what: String, cond: () -> Boolean) {
@@ -154,6 +161,44 @@ class PlannerTest {
         vm.dropLineAvoid(rerA)
         assertTrue(plans().any { p -> p.legs.any { it.line == rerA } })
         assertTrue(Prefs(app).avoidLines.isEmpty())
+    }
+
+    @Test
+    fun `un train annoncé supprimé est remplacé dans la liste`() {
+        var file = gtfsRt(1 to gtfsRt(3 to System.currentTimeMillis() / 1000))
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
+            createContext("/") { x ->
+                x.sendResponseHeaders(200, file.size.toLong())
+                x.responseBody.write(file)
+                x.close()
+            }
+            start()
+        }
+        try {
+            val feeds = """{"trains": "http://127.0.0.1:${server.address.port}/", "debuts": [], "reseaux": {}}"""
+            CarboData.storeCatalogue(app, DataManifest(emptyList(), "2099-01-01T00:00:00Z", feeds))
+            vm.startSearch(Field.FROM)
+            choose(Field.FROM, "Chartres")
+            choose(Field.TO, "Montparnasse")
+            // Fichier du réseau pas encore demandé : la première recherche ignore la suppression.
+            val c = CarboData.open(app)!!
+            val day = LocalDate.now(PARIS)
+            val from = PlaceArg.Station((s.from as Endpoint.At).station.idx)
+            val to = PlaceArg.Station((s.to as Endpoint.At).station.idx)
+            val train = c.suggest(PlanRequest(from, to, day.toEpochDay().toUInt(), 720u))
+                .firstNotNullOf { p -> p.legs.first { it.kind == LegType.RIDE }.tripId?.takeIf { it.startsWith("OCE") } }
+            file += gtfsRt(2 to gtfsRt(3 to gtfsRt(1 to gtfsRt(1 to train, 3 to day.format(DateTimeFormatter.BASIC_ISO_DATE), 4 to 3))))
+
+            vm.setWhen(0, 720)
+            waitFor("train supprimé écarté") { s.cancelledAvoided && !s.searching && s.plans.isNotEmpty() }
+            assertTrue(s.plans.none { p -> p.legs.any { it.tripId == train } })
+            rule.onNodeWithText("Un départ supprimé par le réseau a été écarté des trajets.").assertExists()
+            // Une seule relance : le nouveau résultat ne contient plus rien à écarter.
+            repeat(20) { ShadowLooper.idleMainLooper(); Thread.sleep(20) }
+            assertFalse(s.searching)
+        } finally {
+            server.stop(0)
+        }
     }
 
     @Test

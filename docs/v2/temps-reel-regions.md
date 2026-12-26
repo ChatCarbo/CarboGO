@@ -14,6 +14,15 @@ les adresses, clés d'accès comprises, sont celles des fiches publiques de tran
 Avant d'ajouter un réseau, vérifier que les courses du fichier sont dans les horaires de l'app, aux
 mêmes arrêts et à des heures voisines.
 
+## Courses supprimées
+
+Le fichier d'un réseau de bus donne toutes ses courses supprimées, pas seulement celles des trajets affichés :
+`RegionalFeeds.cancelled` les garde 15 min et la recherche les écarte. Un train n'a pas le même identifiant dans
+les horaires de l'app : il n'est écarté qu'après avoir été vu dans un trajet proposé.
+
+Tisséo (Toulouse) et STAR (Rennes) n'indiquent pas le jour de la course. La suppression vaut alors pour le passage
+à moins de 12 h de sa lecture.
+
 ## Données téléchargées
 
 Tailles reçues le 26/12/2026, et calcul pour 15 minutes sur un trajet, l'écran allumé, avant un départ :

@@ -2,6 +2,7 @@ package io.github.chatcarbo.carbogo
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import io.github.chatcarbo.carbogo.core.CancelledTrip
 import com.sun.net.httpserver.HttpServer
 import org.json.JSONObject
 import org.junit.After
@@ -16,51 +17,51 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.time.LocalDate
 import java.util.Collections
 import java.util.zip.GZIPOutputStream
+
+private fun varint(n: Long): ByteArray {
+    var v = n
+    val out = ByteArrayOutputStream()
+    do {
+        val rest = v ushr 7
+        out.write((v and 127).toInt() or if (rest != 0L) 128 else 0)
+        v = rest
+    } while (v != 0L)
+    return out.toByteArray()
+}
+
+/** Petit encodeur GTFS-RT : champ to (entier, texte ou sous-message). */
+internal fun gtfsRt(vararg fields: Pair<Int, Any>): ByteArray = fields.fold(ByteArray(0)) { out, (field, v) ->
+    if (v is Number) return@fold out + varint(field * 8L) + varint(v.toLong())
+    val bytes = if (v is String) v.toByteArray() else v as ByteArray
+    out + varint(field * 8L + 2) + varint(bytes.size.toLong()) + bytes
+}
 
 /** Temps réel hors Île-de-France : fichiers des réseaux, téléchargés et lus par le téléphone. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class RegionalFeedsTest {
-    // ---- Petit encodeur GTFS-RT : champ to (entier, texte ou sous-message) ----
-
-    private fun varint(n: Long): ByteArray {
-        var v = n
-        val out = ByteArrayOutputStream()
-        do {
-            val rest = v ushr 7
-            out.write((v and 127).toInt() or if (rest != 0L) 128 else 0)
-            v = rest
-        } while (v != 0L)
-        return out.toByteArray()
-    }
-
-    private fun msg(vararg fields: Pair<Int, Any>): ByteArray = fields.fold(ByteArray(0)) { out, (field, v) ->
-        if (v is Number) return@fold out + varint(field * 8L) + varint(v.toLong())
-        val bytes = if (v is String) v.toByteArray() else v as ByteArray
-        out + varint(field * 8L + 2) + varint(bytes.size.toLong()) + bytes
-    }
-
     private val now = System.currentTimeMillis() / 1000
-    private fun header(timeS: Long = now) = 1 to msg(1 to "2.0", 3 to timeS)
+    private fun header(timeS: Long = now) = 1 to gtfsRt(1 to "2.0", 3 to timeS)
     private fun course(id: String, vararg stops: ByteArray, day: String = "20261226", relation: Int = 0) =
-        2 to msg(1 to "e$id", 3 to msg(1 to msg(1 to id, 3 to day, 4 to relation), *stops.map { 2 to it }.toTypedArray()))
+        2 to gtfsRt(1 to "e$id", 3 to gtfsRt(1 to gtfsRt(1 to id, 3 to day, 4 to relation), *stops.map { 2 to it }.toTypedArray()))
 
-    private val fichier = msg(
+    private val fichier = gtfsRt(
         header(),
-        2 to msg(1 to "v", 4 to msg(1 to msg(1 to "A"))), // position d'un véhicule
+        2 to gtfsRt(1 to "v", 4 to gtfsRt(1 to gtfsRt(1 to "A"))), // position d'un véhicule
         course(
             "A",
-            msg(1 to 1, 2 to msg(2 to now + 30), 3 to msg(1 to -120, 2 to now + 60), 4 to "S1"),
-            msg(1 to 2, 2 to msg(1 to 90), 4 to "S2"),
-            msg(1 to 3, 4 to "S3", 5 to 1),
-            msg(1 to 4, 2 to msg(2 to now), 4 to "S4", 5 to 2),
-            msg(1 to 5, 4 to "S5"),
+            gtfsRt(1 to 1, 2 to gtfsRt(2 to now + 30), 3 to gtfsRt(1 to -120, 2 to now + 60), 4 to "S1"),
+            gtfsRt(1 to 2, 2 to gtfsRt(1 to 90), 4 to "S2"),
+            gtfsRt(1 to 3, 4 to "S3", 5 to 1),
+            gtfsRt(1 to 4, 2 to gtfsRt(2 to now), 4 to "S4", 5 to 2),
+            gtfsRt(1 to 5, 4 to "S5"),
         ),
         course("A", day = "20261227", relation = 3),
-        course("OCESN876550F9999_F:TER:autre-version", msg(3 to msg(1 to 60), 4 to "StopPoint:1")),
-        course("AA", msg(3 to msg(1 to 60), 4 to "S1")),
+        course("OCESN876550F9999_F:TER:autre-version", gtfsRt(3 to gtfsRt(1 to 60), 4 to "StopPoint:1")),
+        course("AA", gtfsRt(3 to gtfsRt(1 to 60), 4 to "S1")),
     )
     private val courseA = listOf(
         TripRun(
@@ -114,10 +115,28 @@ class RegionalFeedsTest {
         assertEquals(listOf("/tao"), demandes)
     }
 
+    /** Toutes les suppressions du réseau sont retenues, pas seulement celles des trajets affichés. */
+    @Test
+    fun suppressions_du_reseau() {
+        contenus["/tao"] = gtfsRt(header(), course("A"), course("B", relation = 3), course("C", day = "", relation = 3))
+        contenus["/sncf"] = gtfsRt(header(), course("OCESN5F1_F:TER:autre", relation = 3), course("OCESN6F1_F:TER:autre", relation = 3))
+        val c = client()
+        val t = now * 1000
+        val jour = LocalDate.of(2026, 12, 26).toEpochDay().toUInt()
+        c.trips(listOf("tao:A", "OCESN5F9_F:TER:app"), t)
+        val lues = setOf(CancelledTrip("tao:B", jour), CancelledTrip("tao:C", null), CancelledTrip("OCESN5F9_F:TER:app", jour))
+        assertEquals(lues, c.cancelled(t))
+        // Rétablie par le réseau : elle ne reste pas écartée.
+        contenus["/tao"] = gtfsRt(header(), course("A"), course("B"))
+        c.trips(listOf("tao:A"), t + 60_000)
+        assertEquals(setOf(CancelledTrip("OCESN5F9_F:TER:app", jour)), c.cancelled(t + 60_000))
+        assertEquals(emptySet<CancelledTrip>(), c.cancelled(t + 3600_000))
+    }
+
     @Test
     fun train_reconnu_par_son_numero_et_car_sans_prefixe() {
         contenus["/sncf"] = fichier
-        contenus["/remi"] = msg(header(), course("REMI28:7", msg(3 to msg(1 to 60), 4 to "REMI28:S")))
+        contenus["/remi"] = gtfsRt(header(), course("REMI28:7", gtfsRt(3 to gtfsRt(1 to 60), 4 to "REMI28:S")))
         val train = "OCESN876550F1187_F:TER:FR:Line::A997:20270531"
         val lu = client().trips(listOf(train, "REMI28:7"))
         assertEquals("StopPoint:1", lu.getValue(train).runs.single().stops.single().stop)
@@ -144,7 +163,7 @@ class RegionalFeedsTest {
         assertEquals(Outage.UNREADABLE, erreur())
         contenus["/tao"] = "<html>Erreur</html>".toByteArray()
         assertEquals(Outage.UNREADABLE, erreur())
-        contenus["/tao"] = msg(header(now - 3600), course("A"))
+        contenus["/tao"] = gtfsRt(header(now - 3600), course("A"))
         assertEquals(Outage.STALE, erreur())
         contenus["/tao"] = fichier
         assertNull(erreur())
@@ -161,7 +180,7 @@ class RegionalFeedsTest {
 
     @Test
     fun gros_fichier_garde_deux_minutes_sauf_s_il_arrive_compresse() {
-        val gros = fichier + msg(course("B".repeat(300_000)))
+        val gros = fichier + gtfsRt(course("B".repeat(300_000)))
         fun demandes(body: ByteArray): Int {
             contenus["/tao"] = body
             demandes.clear()

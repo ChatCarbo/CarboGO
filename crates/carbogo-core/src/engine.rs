@@ -48,6 +48,11 @@ pub struct PlanOptions {
     /// Modes à éviter (0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER).
     pub avoid_modes: Vec<u32>,
     pub avoid_stations: Vec<u32>,
+    /// Courses que les réseaux annoncent supprimées : jamais proposées.
+    pub cancelled: Vec<CancelledTrip>,
+    /// Moment où ces suppressions ont été lues, en minutes locales depuis le 1er janvier
+    /// 1970 : une suppression sans date vise le passage le plus proche.
+    pub cancelled_at: u32,
     /// Vitesse de marche en mètres par minute (75 = 4,5 km/h).
     pub walk_speed: f64,
     /// Distance de marche maximale au départ et à l'arrivée.
@@ -111,12 +116,26 @@ impl Default for PlanOptions {
             avoid_lines: Vec::new(),
             avoid_modes: Vec::new(),
             avoid_stations: Vec::new(),
+            cancelled: Vec::new(),
+            cancelled_at: 0,
             walk_speed: 75.0,
             max_walk_m: 1000.0,
             departures: 3,
         }
     }
 }
+
+/// Course annoncée supprimée par son réseau.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CancelledTrip {
+    /// `trip_id` GTFS, comme dans [`JourneyLeg::trip_id`].
+    pub trip_id: String,
+    /// Jour de service (depuis 1970) ; certains réseaux ne le donnent pas.
+    pub service_day: Option<u32>,
+}
+
+/// Suppressions déjà cherchées dans le paquet : la demande et les courses trouvées.
+type Cancelled = (Vec<CancelledTrip>, u32, Vec<(u32, u32)>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LegKind {
@@ -266,6 +285,8 @@ pub struct Engine {
     station_stops: Vec<Vec<u32>>,
     /// Correspondances inversées, construites au premier « Arriver à ».
     reverse_transfers: std::sync::OnceLock<ReverseTransfers>,
+    /// Dernières suppressions demandées : une recherche en a besoin à chaque passe.
+    cancelled: std::sync::Mutex<Option<Cancelled>>,
 }
 
 /// Départ le plus tardif trouvé par [`Engine::latest_journeys`].
@@ -349,6 +370,7 @@ impl Engine {
             mmap,
             station_stops,
             reverse_transfers: Default::default(),
+            cancelled: Default::default(),
         })
     }
 
@@ -421,6 +443,58 @@ impl Engine {
         }
     }
 
+    /// Ce que la recherche évite : lignes, modes, gares et courses supprimées.
+    fn avoid(
+        &self,
+        tt: &Timetable,
+        opts: &PlanOptions,
+        lines: &[u32],
+        modes: &[Mode],
+    ) -> Result<Avoid> {
+        let mut a = Avoid::new(tt, lines, modes, &opts.avoid_stations);
+        a.avoid_trips(self.cancelled_trips(tt, opts)?);
+        Ok(a)
+    }
+
+    /// Courses du paquet supprimées : (rang global, jour du paquet). Une course du paquet
+    /// peut réunir plusieurs courses GTFS identiques : elle n'est écartée que si toutes
+    /// le sont ce jour-là.
+    fn cancelled_trips(&self, tt: &Timetable, opts: &PlanOptions) -> Result<Vec<(u32, u32)>> {
+        /// Une même course revient chaque jour : à moins de 12 h, c'est le passage le plus proche.
+        const NEAREST: i64 = 12 * 60;
+        if opts.cancelled.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut last = self.cancelled.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((asked, at, trips)) = last.as_ref()
+            && *asked == opts.cancelled
+            && *at == opts.cancelled_at
+        {
+            return Ok(trips.clone());
+        }
+        let mut wanted: std::collections::HashMap<&str, Vec<Option<u32>>> = Default::default();
+        for c in &opts.cancelled {
+            wanted.entry(&c.trip_id).or_default().push(c.service_day);
+        }
+        let near = |trip: u32, day: u32| {
+            let r = tt.route_trips_idx.partition_point(|&t| t <= trip) - 1;
+            let k = (trip - tt.route_trips_idx[r]) as usize;
+            let depart = tt.departures[tt.time_index(r, k, 0)] as i64;
+            let at = (tt.header.start_day + day) as i64 * 1440 + depart;
+            (at - opts.cancelled_at as i64).abs() < NEAREST
+        };
+        let trips = self.network.trips_all(|id, trip, day| {
+            wanted.get(id).is_some_and(|days| {
+                days.iter().any(|d| match d {
+                    Some(d) => *d == tt.header.start_day + day,
+                    None => near(trip, day),
+                })
+            })
+        })?;
+        *last = Some((opts.cancelled.clone(), opts.cancelled_at, trips.clone()));
+        Ok(trips)
+    }
+
     /// Calcule les trajets : le plus rapide, ceux avec moins de correspondances,
     /// puis quelques départs suivants. Triés par heure d'arrivée.
     pub fn plan(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
@@ -431,7 +505,7 @@ impl Engine {
             .iter()
             .filter_map(|&m| Mode::from_u32(m))
             .collect();
-        let avoid = Avoid::new(&tt, &opts.avoid_lines, &modes, &opts.avoid_stations);
+        let avoid = self.avoid(&tt, opts, &opts.avoid_lines, &modes)?;
         let query = Query {
             origins: self.endpoints(&from, opts),
             targets: self.endpoints(&to, opts),
@@ -498,12 +572,15 @@ impl Engine {
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(Vec::new());
         }
+        let cancelled = self.cancelled_trips(&tt, opts)?;
         let avoid_with = |lines: &[u32], modes: &[Mode]| {
             let mut l = opts.avoid_lines.clone();
             l.extend_from_slice(lines);
             let mut m = base_modes.clone();
             m.extend_from_slice(modes);
-            Avoid::new(&tt, &l, &m, &opts.avoid_stations)
+            let mut a = Avoid::new(&tt, &l, &m, &opts.avoid_stations);
+            a.avoid_trips(cancelled.iter().copied());
+            a
         };
         let lines_of = |j: &carbogo_raptor::Journey| -> Vec<u32> {
             j.rides()
@@ -760,7 +837,7 @@ impl Engine {
                 max_transfers: opts.max_transfers,
             };
             for modes in [&no_bus, &base_modes] {
-                let avoid = Avoid::new(&tt, &opts.avoid_lines, modes, &opts.avoid_stations);
+                let avoid = self.avoid(&tt, opts, &opts.avoid_lines, modes)?;
                 for j in raptor.route(&query, &avoid) {
                     let soft: u32 = j
                         .legs
@@ -853,7 +930,7 @@ impl Engine {
             .iter()
             .filter_map(|&m| Mode::from_u32(m))
             .collect();
-        let avoid = Avoid::new(&tt, &opts.avoid_lines, &modes, &opts.avoid_stations);
+        let avoid = self.avoid(&tt, opts, &opts.avoid_lines, &modes)?;
         let mut query = Query {
             origins: self.endpoints(from, opts),
             targets: self.endpoints(to, opts),

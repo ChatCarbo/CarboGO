@@ -1,7 +1,10 @@
 package io.github.chatcarbo.carbogo
 
-/** Fichier temps réel lu : son heure (s depuis 1970, si elle est donnée) et les courses demandées, une par jour de service. */
-class GtfsRtFeed(val timeS: Long?, val runs: Map<String, List<TripRun>>)
+/**
+ * Fichier temps réel lu : son heure (s depuis 1970, si elle est donnée), les courses demandées, une par
+ * jour de service, et toutes les courses supprimées du réseau (identifiant, jour s'il est donné).
+ */
+class GtfsRtFeed(val timeS: Long?, val runs: Map<String, List<TripRun>>, val cancelled: List<Pair<String, String?>>)
 
 /**
  * Lecture d'un fichier GTFS-RT (protobuf), sans dépendance. Le fichier contient toutes les courses
@@ -27,6 +30,7 @@ object GtfsRt {
     fun read(buf: ByteArray, key: (String) -> String?): GtfsRtFeed {
         var timeS: Long? = null
         val runs = HashMap<String, ArrayList<TripRun>>()
+        val cancelled = ArrayList<Pair<String, String?>>()
         val feed = Reader(buf, 0, buf.size)
         while (feed.next()) {
             if (feed.type != BYTES) continue
@@ -35,29 +39,39 @@ object GtfsRt {
                 while (header.next()) if (header.field == 3 && header.type == VARINT) timeS = header.value
             } else if (feed.field == 2) {
                 val update = feed.sub().find(3) ?: continue // position de véhicule ou alerte
-                val id = update.sub().find(1)?.sub()?.find(1)?.text() ?: continue
+                val trip = update.sub().find(1)?.sub()?.let(::descriptor)
+                val id = trip?.id ?: continue
+                if (trip.cancelled) cancelled += id to trip.day
                 val k = key(id) ?: continue
                 runs.getOrPut(k) { ArrayList() } += run(update.sub())
             }
         }
-        return GtfsRtFeed(timeS, runs)
+        return GtfsRtFeed(timeS, runs, cancelled)
     }
 
     private fun run(r: Reader): TripRun {
-        var day: String? = null
-        var cancelled = false
+        var trip = Trip(null, null, false)
         val stops = ArrayList<TripStop>()
         while (r.next()) {
             if (r.type != BYTES) continue
-            if (r.field == 1) {
-                val trip = r.sub()
-                while (trip.next()) {
-                    if (trip.field == 3 && trip.type == BYTES) day = trip.text().ifEmpty { null }
-                    else if (trip.field == 4 && trip.type == VARINT) cancelled = trip.value == CANCELED || trip.value == DELETED
-                }
-            } else if (r.field == 2) stop(r.sub())?.let { stops += it }
+            if (r.field == 1) trip = descriptor(r.sub())
+            else if (r.field == 2) stop(r.sub())?.let { stops += it }
         }
-        return TripRun(day, cancelled, stops)
+        return TripRun(trip.day, trip.cancelled, stops)
+    }
+
+    private class Trip(val id: String?, val day: String?, val cancelled: Boolean)
+
+    private fun descriptor(r: Reader): Trip {
+        var id: String? = null
+        var day: String? = null
+        var cancelled = false
+        while (r.next()) {
+            if (r.field == 1 && r.type == BYTES) id = r.text()
+            else if (r.field == 3 && r.type == BYTES) day = r.text().ifEmpty { null }
+            else if (r.field == 4 && r.type == VARINT) cancelled = r.value == CANCELED || r.value == DELETED
+        }
+        return Trip(id, day, cancelled)
     }
 
     /** Un arrêt de la course ; null s'il ne dit rien de l'heure. Le départ compte avant l'arrivée. */

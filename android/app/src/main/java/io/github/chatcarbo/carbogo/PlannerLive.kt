@@ -70,6 +70,8 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
                 if (tick % 10 == 0) refreshTraffic()
                 val screen = state.value.screen
                 if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive(onlyDue = true)
+                // Suppression apprise dans le détail d'un trajet : la liste se corrige au retour.
+                search.avoidCancelled()
                 // Vélib : disponibilités toutes les minutes, sauf pendant un trajet Vélib suivi (stations figées).
                 val st = state.value
                 if (tick > 0 && tick % 2 == 0 && st.tiles != null && (screen == Screen.RESULTS || screen == Screen.DETAIL) &&
@@ -197,7 +199,12 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             // En panne : à redemander dès la prochaine fois.
             byStation.forEach { (st, live) -> if (live.error != null || live.failed.isNotEmpty()) asked -= st }
-            state.update { it.copy(live = it.live + byStation, liveError = failure) }
+            val cancelled = feeds.cancelled()
+            state.update {
+                val at = if (cancelled == it.cancelled) it.cancelledAt else today() * 1440u + nowMinutes().toUInt()
+                it.copy(live = it.live + byStation, liveError = failure, cancelled = cancelled, cancelledAt = at)
+            }
+            search.avoidCancelled()
         }
     }
 
