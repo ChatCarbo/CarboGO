@@ -3,6 +3,7 @@
 use carbogo_builder::packs::{Manifest, Outcome, PackOptions, run};
 use chrono::{Days, NaiveDate};
 use rusqlite::Connection;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 fn day(n: u64) -> NaiveDate {
@@ -362,6 +363,77 @@ fn panne_isolee_puis_expiration() {
     assert!(r.alerts[1].contains("retiré"));
     let alerts = std::fs::read_to_string(d.path().join("out/alertes.txt")).unwrap();
     assert_eq!(alerts.lines().count(), 2);
+}
+
+/// Un réseau qui n'a pas publié la suite garde ses arrêts et ses lignes, sans aucun départ, et le
+/// manifeste donne son dernier jour ; au bout de deux mois, il sort du paquet.
+#[test]
+fn reseau_aux_horaires_finis() {
+    let d = setup();
+    let last = NaiveDate::from_ymd_opt(2027, 1, 14).unwrap();
+    filibus(d.path(), "20270114");
+    let at = |start: u64| {
+        let r = pack(d.path(), day(start), false).unwrap();
+        let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+        let count = |sql: &str| rows(&db, sql)[0].parse::<u32>().unwrap();
+        (
+            r.manifest.packs[1].clone(),
+            count("SELECT COUNT(*) FROM stations WHERE stop_id LIKE 'filibus:%'"),
+            count("SELECT COUNT(*) FROM lines WHERE network = 'Filibus'"),
+            count("SELECT COUNT(*) FROM trip_ids WHERE trip_id LIKE 'filibus:%'"),
+        )
+    };
+    let ended = BTreeMap::from([("Filibus".to_string(), last)]);
+
+    // Encore quelques jours.
+    let (entry, stops, lines, trips) = at(0);
+    assert_eq!((&entry.ended, stops, lines, trips), (&ended, 2, 1, 1));
+    // Le flux principal, lui, va au bout du paquet.
+    assert_eq!(entry.valid_until, day(13));
+
+    let (entry, stops, lines, trips) = at(7);
+    assert_eq!((&entry.ended, stops, lines, trips), (&ended, 2, 1, 0));
+    let bytes = std::fs::read(d.path().join("out/timetable-cvl.bin")).unwrap();
+    let words = carbogo_raptor::format::AlignedBytes::new(&bytes);
+    let tt = carbogo_raptor::Timetable::from_bytes(words.as_bytes()).unwrap();
+    assert!(tt.calendars.contains(&0));
+
+    let (entry, stops, lines, _) = at(70);
+    assert_eq!((entry.ended.len(), stops, lines), (0, 0, 0));
+}
+
+/// La fin du réseau principal n'enlève pas sa région : les autres réseaux continuent. Son
+/// calendrier va plus loin que sa dernière course, seule date utile au voyageur.
+#[test]
+fn reseau_principal_aux_horaires_finis() {
+    let d = setup();
+    let calendar = d.path().join("remi/calendar.txt");
+    let head =
+        "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date";
+    // Le vendredi 15 janvier, puis plus rien jusqu'au jeudi 21.
+    std::fs::write(
+        &calendar,
+        format!("{head}\nS,0,0,0,0,1,0,0,20270101,20270121\n"),
+    )
+    .unwrap();
+    let last = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+    for start in [0, 7] {
+        let r = pack(d.path(), day(start), false).unwrap();
+        let entry = &r.manifest.packs[1];
+        assert_eq!(entry.valid_until, day(start + 13), "{:?}", r.alerts);
+        assert_eq!(entry.ended.values().collect::<Vec<_>>(), [&last]);
+        let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+        assert_eq!(rows(&db, "SELECT COUNT(*) FROM lines"), ["2"]);
+    }
+    // Plus aucun réseau en service : pas de paquet vide.
+    filibus(d.path(), "20270115");
+    let r = pack(d.path(), day(7), false).unwrap();
+    assert_eq!(r.manifest.packs.len(), 1);
+    assert!(
+        r.alerts.iter().any(|a| a.contains("expiré depuis")),
+        "{:?}",
+        r.alerts
+    );
 }
 
 /// Les types étendus d'un réseau disent les circuits scolaires (712) et les lignes à la

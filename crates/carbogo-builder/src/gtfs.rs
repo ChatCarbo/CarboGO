@@ -297,6 +297,9 @@ pub struct Gtfs {
     pub invalid_trip: Vec<bool>,
     /// Courses hors du périmètre du paquet (voir `zones::exclude_outside`).
     pub outside_trip: Vec<bool>,
+    /// Courses d'un réseau dont les horaires sont finis, gardées sans jour de service pour
+    /// que ses arrêts et ses lignes restent connus (voir [`Gtfs::keep_ended`]).
+    pub ended_trip: Vec<bool>,
     pub diagnostics: Diagnostics,
 }
 
@@ -849,6 +852,7 @@ impl Gtfs {
             &mut self.frequency_trip,
             &mut self.invalid_trip,
             &mut self.outside_trip,
+            &mut self.ended_trip,
         ] {
             retain(v, &trips);
         }
@@ -861,12 +865,44 @@ impl Gtfs {
         }
     }
 
+    /// Horaires finis : garde une course par ligne et par suite d'arrêts, qui ne roulera aucun jour.
+    pub fn keep_ended(&mut self) {
+        let mut stops: Vec<Vec<(u32, u32)>> = vec![Vec::new(); self.trips.len()];
+        for st in &self.stop_times {
+            stops[st.trip as usize].push((st.seq, st.stop));
+        }
+        let mut seen = std::collections::HashSet::new();
+        self.ended_trip = stops
+            .into_iter()
+            .zip(&self.trips)
+            .map(|(mut v, t)| {
+                v.sort_unstable();
+                let path: Vec<u32> = v.into_iter().map(|(_, s)| s).collect();
+                seen.insert((t.route, path))
+            })
+            .collect();
+    }
+
     /// Dernier jour décrit par les calendriers.
     pub fn last_day(&self) -> Option<NaiveDate> {
         self.services
             .iter()
             .flat_map(|s| s.end.into_iter().chain(s.added.iter().copied()))
             .max()
+    }
+
+    /// Dernier jour où une course roule, dans les `days` jours qui finissent à `end` ; `end` s'il
+    /// n'y en a pas. Un calendrier peut finir une semaine après sa dernière course.
+    pub fn last_running_day(&self, end: NaiveDate, days: usize) -> NaiveDate {
+        let mut used = vec![false; self.services.len()];
+        for t in &self.trips {
+            used[t.service as usize] = true;
+        }
+        let used: Vec<_> = self.services.iter().zip(used).filter(|x| x.1).collect();
+        std::iter::successors(Some(end), NaiveDate::pred_opt)
+            .take(days)
+            .find(|d| used.iter().any(|(s, _)| s.runs_on(*d)))
+            .unwrap_or(end)
     }
 
     /// Ajoute les lignes, arrêts et courses d'un autre flux. Un identifiant présent
@@ -938,6 +974,8 @@ impl Gtfs {
         self.frequency_trip.append(&mut o.frequency_trip);
         self.invalid_trip.append(&mut o.invalid_trip);
         self.outside_trip.append(&mut o.outside_trip);
+        self.ended_trip.resize(trips as usize, false);
+        self.ended_trip.append(&mut o.ended_trip);
         self.has_frequencies |= o.has_frequencies;
         self.diagnostics.append(o.diagnostics);
         Ok(())
