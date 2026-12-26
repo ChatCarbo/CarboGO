@@ -127,7 +127,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
-| [V2 Grand Bassin Parisien](docs/v2/SPECIFICATION-V2.md) | spécification |
+| [V2, toute la France](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md) | en test, préversion 2.0.0-beta.1 publiée |
 
 En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
 [spécification](docs/SPECIFICATION.md) ·
