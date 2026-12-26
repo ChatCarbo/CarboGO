@@ -113,12 +113,15 @@ class ReprisesV2Test {
         choose(Field.FROM, "Épernon")
         choose(Field.TO, "Gare Montparnasse")
         val left = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(PARIS), s.dataLast!!).toInt()
-        assumeTrue("les horaires couvrent tout le calendrier", left in 0 until PlannerViewModel.MAX_DAYS_AHEAD)
-        vm.setWhen(left + 1, 9 * 60)
-        waitFor("recherche") { !s.searching && !s.searchingNext }
-        rule.onNodeWithText("Horaires non disponibles après le", substring = true).assertExists()
+        assumeTrue("horaires expirés dans out/", left >= 0)
+        // Des horaires du jour couvrent tout le calendrier : aucune date choisie ne les dépasse.
+        if (left < PlannerViewModel.MAX_DAYS_AHEAD) {
+            vm.setWhen(left + 1, 9 * 60)
+            waitFor("recherche") { !s.searching && !s.searchingNext }
+            rule.onNodeWithText("Horaires non disponibles après le", substring = true).assertExists()
+        }
         // Dernier soir couvert : les jours suivants n'ont pas pu être essayés.
-        vm.setWhen(left, 23 * 60 + 50)
+        vm.setWhen(minOf(left, PlannerViewModel.MAX_DAYS_AHEAD), 23 * 60 + 50)
         waitFor("dernier soir") { !s.searching && !s.searchingNext }
         assertTrue(s.plans.isEmpty() && s.nextTrip == null)
         rule.onNodeWithText("Horaires non disponibles après le", substring = true).assertExists()
