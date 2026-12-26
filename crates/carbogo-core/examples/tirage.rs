@@ -88,11 +88,12 @@ fn main() {
     });
 
     let net = &engine.network;
+    let in_zone = |lat, lon| zone.is_none_or(|(c, r)| distance_m(c, (lat, lon)) <= r);
     let all: Vec<(f64, f64, &str, bool)> = net
         .stations()
         .iter()
         .filter(|s| !s.lines.is_empty())
-        .filter(|s| zone.is_none_or(|(c, r)| distance_m(c, (s.lat, s.lon)) <= r))
+        .filter(|s| in_zone(s.lat, s.lon))
         .map(|s| {
             let rail = s
                 .lines
@@ -105,11 +106,15 @@ fn main() {
     assert!(all.len() > 1, "aucun arrêt dans la zone");
 
     // Un train et un bus peuvent porter le même nom (« C11 ») : on laisse les trains de
-    // côté, sauf dans un paquet qui n'a qu'eux.
+    // côté, sauf dans un paquet qui n'a qu'eux. Pour la même raison, seules comptent les
+    // lignes de la zone.
     let only_trains = net.lines().iter().all(|l| l.mode == TER);
     let mut names: Vec<&str> = net
-        .lines()
+        .stations()
         .iter()
+        .filter(|s| in_zone(s.lat, s.lon))
+        .flat_map(|s| &s.lines)
+        .filter_map(|&l| net.line(l))
         .filter(|l| only_trains || l.mode != TER)
         .map(|l| l.short_name.as_str())
         .collect();
