@@ -22,6 +22,25 @@ Google.
   <img src="docs/captures/08-panne.png" alt="Temps réel indisponible : un message, et les horaires prévus" width="130">
 </p>
 
+## Rapide et légère
+
+**Sur notre téléphone d'essai, CarboGO V2 est la plus rapide à ouvrir et la moins gourmande en mémoire des
+applications testées**, face à Google Maps, Citymapper, Bonjour RATP et Île-de-France Mobilités.
+
+| | Première image | Prêt à chercher un trajet | Mémoire vive |
+|---|---|---|---|
+| **CarboGO V2** (2.0.0-beta.1) | 0,5 s | 1,5 s (1,2 à 2,1) | 244 Mo (232 à 273) |
+| Google Maps (26.50.01) | 1,5 s | 3,1 s (2,3 à 4,8) | 325 Mo (289 à 343) |
+| Citymapper (11.64) | 3,9 s | 6,1 s (5,7 à 6,6) | 312 Mo (303 à 326) |
+| Bonjour RATP (9.22.0) | 1,2 s | 6,0 s (4,9 à 7,0) | 300 Mo (280 à 313) |
+| Île-de-France Mobilités (10.2.0) | 3,9 s | 7,9 s (4,3 à 10,3) | 288 Mo (273 à 296) |
+
+<sub>Moyenne de 5 mesures par app, avec la plus basse et la plus haute, le 26/12/2026 sur un Zenfone Max Pro
+M1 (Android 10). Apps ouvertes à tour de rôle, toutes fermées avant chaque ouverture. Première image : temps
+donné par Android (`adb`). Prêt à chercher : chronométré à la main, jusqu'au moment où l'on peut taper une
+destination. Mémoire : `adb shell dumpsys meminfo` (total PSS), après une recherche Provins –
+Mantes-la-Jolie.</sub>
+
 ## Fonctions
 
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo,
