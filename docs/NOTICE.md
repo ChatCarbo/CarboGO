@@ -35,7 +35,7 @@ L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 L'app couvre les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion et Mayotte. Les trains de Corse manquent encore.
 
 - **Les trains sont toujours là**, pour toute la France, TGV et OUIGO compris.
-- **Les métros, trams, bus et cars d'une région s'ajoutent tout seuls** quand un trajet, un favori ou votre position y mène. Dans la recherche, ces arrêts sont sous « Dans d'autres régions ».
+- **Les métros, trams, bus et cars d'une région s'ajoutent tout seuls** quand un trajet, un favori ou votre position y mène. Dans la recherche, ces arrêts sont sous « Dans d'autres régions ». Un lieu se trouve aussi par la grande ville voisine : « aéroport de Bordeaux » donne l'arrêt Aéroport de Mérignac.
 - **Un message suit cet ajout**, qui prend quelques secondes. Les trajets se mettent ensuite à jour tout seuls.
 - **Outre-mer**, les heures sont celles du lieu de départ. Il n'y a ni carte hors ligne ni temps réel.
 
