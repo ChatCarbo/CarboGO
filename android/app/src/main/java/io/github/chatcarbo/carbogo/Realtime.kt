@@ -384,7 +384,7 @@ object Outage {
 }
 
 /**
- * Temps réel : prochains passages et info trafic, par le relais CarboGO ou,
+ * Temps réel d'Île-de-France : prochains passages et info trafic, par le relais CarboGO ou,
  * si l'utilisateur a saisi sa clé, directement chez PRIM. Appels bloquants, à
  * lancer hors du fil principal. Caches : 30 s par zone d'arrêt, 2 min pour
  * l'info trafic (3 min avec la clé personnelle), dernière info trafic gardée
@@ -393,15 +393,12 @@ object Outage {
 class RealtimeClient(
     context: Context,
     private val relayUrl: String = BuildConfig.RELAY_URL,
-    /** Courses des régions : le relais d'essai s'il est donné, sinon le même. */
-    private val tripsUrl: String = BuildConfig.TRIPS_RELAY_URL.ifEmpty { relayUrl },
 ) {
     private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val vault = KeyVault(context)
     private val trafficFile = File(context.filesDir, "trafic.json")
     private val etagFile = File(context.filesDir, "trafic.etag")
     private val stopCache = HashMap<String, Pair<Long, StopLive>>()
-    private val tripCache = HashMap<String, Pair<Long, TripLive>>()
     private var traffic: Traffic? = null
     /** Pourquoi la dernière lecture de l'info trafic a échoué (voir [Outage] ; null = réussie). */
     @Volatile var trafficError: String? = null
@@ -482,38 +479,6 @@ class RealtimeClient(
             if (o.has("error")) StopLive(emptyList(), o.optString("error"))
             else StopLive(PrimParse.relayVisits(o.optJSONArray("visits")))
         }
-    }
-
-    /**
-     * Courses hors Île-de-France, par leur identifiant dans le paquet. Toujours par le relais :
-     * la clé PRIM personnelle ne sert qu'à l'Île-de-France.
-     */
-    fun trips(ids: Collection<String>): Map<String, TripLive> {
-        if (!relayConfigured) return emptyMap()
-        val now = System.currentTimeMillis()
-        val out = HashMap<String, TripLive>()
-        val todo = ArrayList<String>()
-        synchronized(tripCache) {
-            tripCache.values.removeAll { it.first <= now }
-            for (id in ids.distinct()) {
-                val hit = tripCache[id]
-                if (hit != null) out[id] = hit.second else todo += id
-            }
-        }
-        for (part in todo.chunked(MAX_TRIPS)) {
-            val query = part.joinToString("&") { "t=" + URLEncoder.encode(it, "UTF-8") }
-            val fresh = when (val r = get("$tripsUrl/trips?$query")) {
-                is Http.Ok -> runCatching { RegionalLive.parse(JSONObject(r.body), part) }
-                    .getOrElse { part.associateWith { TripLive(error = Outage.UNREADABLE) } }
-                is Http.Fail -> part.associateWith { TripLive(error = r.reason) }
-                is Http.NotModified -> part.associateWith { TripLive(error = Outage.UNREADABLE) }
-            }
-            synchronized(tripCache) {
-                fresh.forEach { (id, live) -> tripCache[id] = (now + if (live.error == null) 30_000 else 10_000) to live }
-            }
-            out += fresh
-        }
-        return out
     }
 
     /**
@@ -615,8 +580,6 @@ class RealtimeClient(
 
     companion object {
         private const val PRIM = "https://prim.iledefrance-mobilites.fr/marketplace"
-        /** Même limite que MAX_TRIPS dans relay/src/trips.js. */
-        private const val MAX_TRIPS = 20
         /** Lecture automatique de l'info trafic : au plus toutes les 5 min. */
         const val AUTO_TRAFFIC_MS = 5 * 60_000L
         /** Bouton « Actualiser » : au plus toutes les 2 min, le rythme du relais. */

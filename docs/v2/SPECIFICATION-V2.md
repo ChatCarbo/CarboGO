@@ -166,10 +166,10 @@ Pour permettre des itinéraires de bout en bout (ex. *Chartres → Paris-Montpar
 
 ### 5.2. `carbogo-realtime` (Temps réel)
 * **Île-de-France (`fr-idfm`)** : conserve le relais Cloudflare existant vers **PRIM / SIRI Lite**.
-* **Trains (`fr-trains`)** : GTFS-RT national SNCF (trip updates, alertes). Le flux couvre toute la France et se met à jour toutes les 2 minutes : il passe par le **relais**, qui le filtre au Bassin avant de l'envoyer au téléphone.
+* **Trains (`fr-trains`)** : GTFS-RT national SNCF (trip updates, alertes). Le flux couvre toute la France et se met à jour toutes les 2 minutes. Le téléphone le télécharge directement (environ 130 Ko).
 * **Cars régionaux** : GTFS-RT disponible pour Rémi, l'agrégat normand et plusieurs réseaux de l'Oise (Corolis, AXO, TIC). Rien pour Mobigo et Fluo sur ces départements.
-* **Réseaux urbains** (relevé du 24/12/2026) : 72 réseaux des cinq régions répondent avec des identifiants de course identiques à ceux des horaires. Liste, et réseaux écartés avec leur raison, dans `relay/src/flux.js`. Licences : celles des horaires (Licence Ouverte 2.0 ou ODbL), les flux étant sur les mêmes fiches.
-* **Lecture** : parseur GTFS-RT léger dans le relais (`relay/src/gtfsrt.js`), qui ne décode que les courses demandées pour tenir dans les 10 ms de l'offre gratuite de Cloudflare.
+* **Réseaux urbains** (relevé du 24/12/2026) : 72 réseaux des cinq régions répondent avec des identifiants de course identiques à ceux des horaires. Réseaux écartés, avec leur raison : [temps-reel-regions.md](temps-reel-regions.md). Licences : celles des horaires (Licence Ouverte 2.0 ou ODbL), les flux étant sur les mêmes fiches.
+* **Lecture** (depuis le 26/12/2026) : le téléphone demande le fichier de chaque réseau au réseau lui-même et n'y décode que les courses du trajet (`RegionalFeeds.kt`, `GtfsRt.kt`, liste dans `assets/temps-reel.json`). Le relais ne sert qu'à l'Île-de-France.
 * **Rapprochement** : par `trip_id` exact ; par numéro de train et jour pour la SNCF, dont les identifiants changent à chaque version des horaires.
 * En V2.0, tous les nouveaux paquets fonctionnent en **horaires théoriques 100 % hors ligne**. Le GTFS-RT est activé en V2.1. Sans temps réel, l'app le dit et garde l'horaire prévu.
 * **Pas encore repris** : info trafic des régions (alertes GTFS-RT), réseaux en SIRI seulement (Strasbourg, Besançon, Dunkerque, Montbéliard, Chartres).

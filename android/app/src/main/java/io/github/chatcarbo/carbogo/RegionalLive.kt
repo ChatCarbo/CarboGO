@@ -1,7 +1,6 @@
 package io.github.chatcarbo.carbogo
 
 import io.github.chatcarbo.carbogo.core.LegInfo
-import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -18,8 +17,8 @@ data class TripLive(val runs: List<TripRun> = emptyList(), val none: Boolean = f
 
 /**
  * Temps réel hors Île-de-France (V2.1). Contrairement à PRIM, les réseaux publient l'état de
- * chaque course avec l'identifiant de leurs horaires : le relais (relay/src/trips.js) renvoie
- * donc les courses demandées, et le rapprochement est exact.
+ * chaque course avec l'identifiant de leurs horaires : le rapprochement est donc exact
+ * (lecture : [RegionalFeeds]).
  */
 object RegionalLive {
     /** Au-delà, l'heure annoncée est celle d'un autre jour de service. */
@@ -28,37 +27,6 @@ object RegionalLive {
 
     /** Les lignes d'Île-de-France passent par PRIM ; toutes les autres par les courses. */
     fun isRegional(lineId: String): Boolean = !lineId.startsWith("IDFM:")
-
-    /** Réponse du relais à `/trips`. */
-    fun parse(json: JSONObject, ids: Collection<String>): Map<String, TripLive> {
-        val trips = json.optJSONObject("trips")
-        return ids.associateWith { id ->
-            val o = trips?.optJSONObject(id) ?: return@associateWith TripLive(error = Outage.UNREADABLE)
-            when {
-                o.optBoolean("none") -> TripLive(none = true)
-                o.has("error") -> TripLive(error = o.optString("error"))
-                else -> TripLive(runs(o))
-            }
-        }
-    }
-
-    private fun runs(o: JSONObject): List<TripRun> {
-        val runs = o.optJSONArray("runs") ?: return emptyList()
-        return (0 until runs.length()).mapNotNull { i ->
-            val r = runs.optJSONObject(i) ?: return@mapNotNull null
-            val u = r.optJSONArray("u")
-            val stops = (0 until (u?.length() ?: 0)).mapNotNull { k ->
-                val s = u?.optJSONArray(k) ?: return@mapNotNull null
-                TripStop(
-                    stop = s.optString(0),
-                    timeS = if (s.isNull(1)) null else s.optLong(1),
-                    delayS = if (s.isNull(2)) null else s.optLong(2),
-                    skipped = s.optInt(3) == 1,
-                )
-            }
-            TripRun(r.optString("d").ifEmpty { null }, r.optInt("x") == 1, stops)
-        }
-    }
 
     /**
      * Passage en direct au départ de l'étape, ou null si la course n'est pas suivie à cet arrêt.

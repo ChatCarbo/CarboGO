@@ -1,0 +1,24 @@
+# Temps réel hors Île-de-France
+
+Le téléphone lit lui-même le fichier GTFS-RT public de chaque réseau, demandé directement au réseau
+(`RegionalFeeds.kt`). La liste est dans `android/app/src/main/assets/temps-reel.json` : la clé est le
+préfixe des identifiants du réseau dans l'app (`prefix` dans `crates/carbogo-builder/regions.toml`),
+les adresses, clés d'accès comprises, sont celles des fiches publiques de transport.data.gouv.fr.
+
+Avant d'ajouter un réseau, vérifier que les courses du fichier sont dans les horaires de l'app, aux
+mêmes arrêts et à des heures voisines.
+
+## Réseaux écartés (relevé des 24, 25 et 26/12/2026)
+
+- **Identifiants de course différents de ceux des horaires** : Artis (Arras), Léo (Auxerre), Marinéo
+  (Boulogne-sur-Mer), Semo (Louviers), Transvilles (Valenciennes), Cars de Corse, Chamonix Bus, RTCA
+  (Carcassonne), Sankéo (Perpignan), Zest (Menton), Rubis (Bourg-en-Bresse), BUSS (Saintes), Cars Région
+  Loire, Tout'enbus (Aubenas), BreizhGo 22, 29 et 56, Sud (Martinique).
+- **Arrêts différents** : STAS (Saint-Étienne), Citibus (Narbonne).
+- **Heures douteuses, à revoir** : TCVO (Orange, décalées de plusieurs heures), TLP (Tarbes), carSud (Le
+  Tampon) et Agglobus (Cayenne), où plusieurs courses ont plus de 15 min d'écart.
+- **Retard toujours à zéro**, sans suivi réel visible : Ondéa (Aix-les-Bains).
+- **Fichier à jour une fois sur deux**, sinon vieux de 20 min : BreizhGo 35, Tilt (Lannion), Ar bus (Landerneau).
+- **Serveur injoignable** : TCAT (Troyes), Tango (Nîmes), Centre et Nord (Martinique), Distribus (Lamballe).
+- **Format SIRI seulement** : Filibus (Chartres), DK'Bus (Dunkerque), Ginko (Besançon), Évolity
+  (Montbéliard), CTS (Strasbourg, avec une clé à demander), La Rochelle, Pau, Niort, Saint-Brieuc et d'autres.

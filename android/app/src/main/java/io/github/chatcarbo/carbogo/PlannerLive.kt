@@ -17,6 +17,7 @@ import java.time.LocalDate
 /** Temps réel et info trafic : passages, gares fermées, contournements. */
 internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val rt = RealtimeClient(app)
+    private val feeds = RegionalFeeds(app)
     private var liveJob: Job? = null
     private var foreground = false
     private var lastTouch = 0L
@@ -148,10 +149,10 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     fun refreshLive() {
         val c = core ?: return
-        if (!rt.available) return
         val s = state.value
         val (regional, idf) = liveLegs(s).filter { it.fromStation != null }
             .partition { leg -> leg.line?.let { s.lines[it]?.id }?.let(RegionalLive::isRegional) == true }
+            .let { (regional, idf) -> regional to if (rt.available) idf else emptyList() }
         if (regional.isEmpty() && idf.isEmpty()) return
         scope.launch {
             val (byStation, failure) = withContext(Dispatchers.IO) {
@@ -188,7 +189,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Passages hors Île-de-France, reconnus par l'identifiant de leur course. */
     private fun regionalLive(c: CarboGo, legs: List<LegInfo>, s: PlannerState): Map<UInt, StopLive> {
         if (legs.isEmpty()) return emptyMap()
-        val res = rt.trips(legs.mapNotNull { it.tripId })
+        val res = feeds.trips(legs.mapNotNull { it.tripId })
         val midnight = LocalDate.now(LOCAL_ZONE).atStartOfDay(LOCAL_ZONE)
         val now = System.currentTimeMillis() / 1000
         return legs.groupBy { it.fromStation!! }.mapValues { (station, here) ->
@@ -198,7 +199,6 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
             val failed = HashSet<String>()
             for (leg in here) {
                 val lineId = leg.line?.let { s.lines[it]?.id } ?: continue
-                // Relais non configuré : même effet qu'un réseau sans temps réel.
                 val live = leg.tripId?.let { res[it] ?: TripLive(none = true) } ?: continue
                 if (live.none) without += lineId
                 if (live.error != null) failed += lineId

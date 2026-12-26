@@ -2,10 +2,10 @@ name: Relais
 
 on:
   pull_request:
-    paths: ["relay/**", "relay-essai/**", ".github/workflows/relais.yml"]
+    paths: ["relay/**", ".github/workflows/relais.yml"]
   push:
     branches: [main]
-    paths: ["relay/**", "relay-essai/**", ".github/workflows/relais.yml"]
+    paths: ["relay/**", ".github/workflows/relais.yml"]
 
 jobs:
   test:
@@ -17,5 +17,3 @@ jobs:
           node-version: 22
       - run: npm test
         working-directory: relay
-      - run: npm test
-        working-directory: relay-essai
