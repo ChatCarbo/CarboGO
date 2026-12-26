@@ -103,6 +103,22 @@ pub struct Feed {
     /// Les noms sont ceux de [`Feed::line_networks`]. Tout autre réseau est « au mieux ».
     #[serde(default)]
     pub verified: BTreeMap<String, NaiveDate>,
+    /// Réseaux comparés au calculateur officiel, et jour de la comparaison ; mêmes noms.
+    #[serde(default)]
+    pub compared: BTreeMap<String, NaiveDate>,
+    /// Lignes prises à bord, quand le réseau entier ne l'a pas été : identifiant de la ligne dans
+    /// le paquet, et jour ou mois du trajet (« 2026-12-20 » ou « 2026-12 »).
+    #[serde(default)]
+    pub verified_lines: BTreeMap<String, String>,
+}
+
+/// « 2026-12-20 », ou « 2026-12 » si le jour n'est pas connu.
+fn day_or_month(s: &str) -> bool {
+    let day = match s.len() {
+        7 => format!("{s}-01"),
+        _ => s.to_owned(),
+    };
+    day.len() == 10 && NaiveDate::parse_from_str(&day, "%Y-%m-%d").is_ok()
 }
 
 /// Nom donné à l'Île-de-France, dont les lignes n'ont pas de réseau (Report.kt, IDFM_NETWORK).
@@ -194,10 +210,17 @@ impl Regions {
         // pas marquer aussi « TUL » à Laval.
         let feeds = || r.packs.iter().flat_map(|p| &p.feeds);
         for f in feeds() {
-            for name in f.verified.keys() {
+            for (line, date) in &f.verified_lines {
+                ensure!(
+                    !line.is_empty() && day_or_month(date),
+                    "{} : ligne vérifiée {line:?}, date illisible : {date:?}",
+                    f.name
+                );
+            }
+            for name in f.verified.keys().chain(f.compared.keys()) {
                 ensure!(
                     !name.is_empty() && f.line_networks().contains(&name.as_str()),
-                    "{} : réseau vérifié inconnu : {name:?}",
+                    "{} : réseau vérifié ou comparé inconnu : {name:?}",
                     f.name
                 );
                 let same = feeds().filter(|o| o.line_networks().contains(&name.as_str()));
@@ -314,6 +337,29 @@ mod tests {
             "2026-12-20"
         );
         assert!(r.packs[1].feeds[0].verified.is_empty());
+        // Un réseau comparé n'est pas vérifié pour autant, et suit les mêmes règles.
+        let compared = "compared={'TUL'='2026-12-26'}";
+        let r = packs(&feed("TUL", compared), &feed("TBM", "")).unwrap();
+        let f = &r.packs[0].feeds[0];
+        assert_eq!(f.compared["TUL"].to_string(), "2026-12-26");
+        assert!(f.verified.is_empty());
+        assert!(packs(&feed("TUL", compared), &feed("TUL", "")).is_err());
+        assert!(packs(&feed("TBM", compared), &feed("X", "")).is_err());
+        // Lignes prises à bord : jour ou mois.
+        for (date, ok) in [
+            ("2026-12-20", true),
+            ("2026-12", true),
+            ("2026-13", false),
+            ("2026", false),
+            ("décembre", false),
+        ] {
+            let lines = format!("verified_lines={{'IDFM:C01727'='{date}'}}");
+            assert_eq!(
+                packs(&feed("TUL", &lines), &feed("X", "")).is_ok(),
+                ok,
+                "{date}"
+            );
+        }
         // Même nom ailleurs, réseau d'un autre flux, date illisible.
         assert!(packs(&feed("TUL", tul), &feed("TUL", "")).is_err());
         assert!(packs(&feed("TBM", tul), &feed("X", "")).is_err());
