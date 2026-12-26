@@ -1,0 +1,32 @@
+# Compare chaque mois les facteurs CO₂ de l'app aux chiffres publiés par l'ADEME
+# (.github/scripts/verifier-co2.py). Ne modifie rien : si un chiffre change, la tâche
+# échoue et GitHub prévient par e-mail.
+#
+# Lit les facteurs de horaires-v2/, ceux des horaires publiés pour la V2.
+name: Chiffres CO₂
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 5 * *'   # le 5 du mois
+  push:
+    branches: [main]
+    paths: &chemins
+      - 'horaires-v2/crates/carbogo-builder/src/network.rs'
+      - '.github/scripts/verifier-co2.py'
+      - '.github/workflows/co2.yml'
+  pull_request:
+    paths: *chemins
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/verifier-co2.py horaires-v2/crates/carbogo-builder/src/network.rs rapport.md
+      - name: Résumé
+        if: always()
+        run: '[ ! -f rapport.md ] || cat rapport.md >> "$GITHUB_STEP_SUMMARY"'

@@ -105,7 +105,7 @@ bash .github/scripts/reprendre-horaires-v2.sh origin/v2
 
 puis une pull request vers `main`, qui construit tous les paquets sans rien publier. Quand la V2 passera
 dans `main`, supprimer `horaires-v2/` et ce script, et remettre les chemins `crates/` dans `paquets.yml`,
-`publier-paquets.sh`, `reseaux.yml`, `controler-reseaux.py` et `.gitignore`.
+`publier-paquets.sh`, `reseaux.yml`, `controler-reseaux.py`, `co2.yml` et `.gitignore`.
 
 **Contrôle des réseaux de la V2.** Chaque mardi à 15 h UTC, ou à la main, le workflow **Contrôle des réseaux**
 ([`reseaux.yml`](../.github/workflows/reseaux.yml)) passe en revue chaque fichier de `horaires-v2/`, sans clé et
@@ -120,6 +120,15 @@ La fiche officielle ne prouve pas que les heures sont justes : c'est le même fi
 ```sh
 python3 .github/scripts/controler-reseaux.py rapport.md            # tous, environ 3 minutes
 python3 .github/scripts/controler-reseaux.py rapport.md Twisto     # un seul
+```
+
+**Chiffres CO₂ de l'ADEME.** Le 5 de chaque mois, le workflow **Chiffres CO₂** ([`co2.yml`](../.github/workflows/co2.yml))
+compare les facteurs de `horaires-v2/` à Impact CO₂, d'où viennent nos valeurs, et à la Base Carbone, sans clé. Si un chiffre
+de l'ADEME change ou ne se lit plus, la tâche échoue et GitHub prévient par e-mail. Rien n'est modifié : après
+examen, corriger la valeur ou noter celle de l'ADEME dans `MODES`, en tête du script.
+
+```sh
+python3 .github/scripts/verifier-co2.py horaires-v2/crates/carbogo-builder/src/network.rs rapport.md
 ```
 
 ## Calcul d'itinéraire
