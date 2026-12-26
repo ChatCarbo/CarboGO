@@ -1,0 +1,5 @@
+* Horaires : un message clair quand ils s'arrêtent avant la date choisie, au passage à 2027 par exemple.
+* CO₂ : la voiture compte 160 g par passager et par km, valeur de l'ADEME, au lieu de 142.
+* Correspondances : au moins 2 minutes pour changer de ligne au même arrêt.
+* Bus : l'app ne fait plus marcher en arrière pour en prendre un.
+* Temps réel : moins de demandes loin du départ, autant à son approche.

@@ -188,7 +188,7 @@ data class NextTrip(val dayOffset: Int, val depart: Int, val arriveDayOffset: In
 
 /** Début du service (4 h) et nombre de jours suivants essayés quand une recherche ne donne rien. */
 private const val SERVICE_START = 240
-private const val NEXT_TRIP_DAYS = 3
+const val NEXT_TRIP_DAYS = 3
 
 data class PlannerState(
     val loading: Boolean = true,
@@ -1137,7 +1137,9 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 val msg = if (e is CarboException) e.message.orEmpty() else "La recherche a échoué."
                 val expired = "horaires couvrent" in msg
                 val text = if (expired) {
-                    "Horaires expirés pour cette date : les données couvrent 14 jours. Mettez à jour les données ou choisissez une date plus proche."
+                    val today = LocalDate.now(PARIS)
+                    dataEndText(s.dataStart, s.dataLast, today.plusDays(s.dayOffset.toLong()), today)
+                        ?: "Horaires non disponibles pour cette date."
                 } else {
                     msg
                 }
@@ -1272,10 +1274,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         loadStreetPaths()
     }
 
-    /** Voiture thermique : vol d'oiseau × 1,3 × facteur voiture (g). */
+    /** Voiture moyenne : vol d'oiseau × 1,3 × facteur voiture (g). */
     private fun carG(crowM: Double): Double {
         val f = co2Factors
-        return crowM / 1000.0 * (f?.carDetour ?: 1.3) * (f?.car ?: 142.0)
+        return crowM / 1000.0 * (f?.carDetour ?: 1.3) * (f?.car ?: 160.0)
     }
 
     private fun savedG(car: Double, trip: Double): Int = savedCo2G(car, trip)
@@ -1668,8 +1670,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                         arrived(plan)
                         break
                     }
-                    // Quai, voie et retard du prochain départ : passages en direct chaque minute dans les 20 min qui précèdent.
-                    if (tick % 4 == 0 && nextRideSoon()) refreshLive()
+                    // Quai, voie et retard des prochains départs : au plus chaque minute, au rythme de [LivePace].
+                    if (tick % 4 == 0) refreshLive(onlyDue = true)
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                 }
@@ -1706,13 +1708,6 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val lineId = leg.line?.let { s.lines[it] }?.id ?: return null
         val planned = java.time.LocalDate.ofEpochDay(guideEpoch).atStartOfDay(PARIS).toEpochSecond() + leg.depart.toLong() * 60
         return LiveMatch.match(s.live[station]?.visits.orEmpty(), lineId, planned, this.station(leg.direction)?.name, leg.tripId)
-    }
-
-    private fun nextRideSoon(): Boolean {
-        val plan = _state.value.guidedPlan ?: return false
-        val now = ((LocalDate.now(PARIS).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
-        val next = plan.legs.firstOrNull { it.kind == LegType.RIDE && it.depart.toInt() >= now } ?: return false
-        return next.depart.toInt() - now <= 20
     }
 
     /**
@@ -2120,7 +2115,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Rafraîchissement au premier plan : passages toutes les 30 s sur l'écran
+     * Rafraîchissement au premier plan : passages au rythme de [LivePace] sur l'écran
      * des résultats ou du détail, info trafic toutes les 5 min, arrêt après
      * 10 min sans interaction (rien en arrière-plan).
      */
@@ -2133,7 +2128,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 // Info trafic toutes les 5 min au plus (10 × 30 s) ; le client garde le cache.
                 if (tick % 10 == 0) refreshTraffic()
                 val screen = _state.value.screen
-                if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive()
+                if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive(onlyDue = true)
                 // Vélib : disponibilités toutes les minutes, sauf pendant un trajet Vélib suivi (stations figées).
                 val st = _state.value
                 if (tick > 0 && tick % 2 == 0 && st.tiles != null && (screen == Screen.RESULTS || screen == Screen.DETAIL) &&
@@ -2205,20 +2200,46 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }.toSet()
     }
 
-    /** Gares dont on veut les passages : départs du trajet ouvert, ou premières montées de la liste. */
-    private fun liveStations(s: PlannerState): List<UInt> {
+    /** Étape suivie en direct, et le transport pris juste avant dans le même trajet. */
+    private class Followed(val leg: LegInfo, val before: LegInfo?)
+
+    /** Dernière demande réussie de chaque gare (ms), pour espacer les suivantes ([LivePace]). */
+    private val asked = HashMap<UInt, Long>()
+
+    /** Étapes dont on veut le temps réel : toutes celles du trajet ouvert ou suivi, ou les premières de la liste. */
+    private fun liveLegs(s: PlannerState): List<Followed> {
         if (s.dayOffset != 0) return emptyList()
-        val plans = if (s.screen == Screen.DETAIL) listOfNotNull(s.selectedPlan) else s.plans.take(10)
-        val legs = if (s.screen == Screen.DETAIL) plans.flatMap { p -> p.legs.filter { it.kind == LegType.RIDE } }
-        else plans.mapNotNull { p -> p.legs.firstOrNull { it.kind == LegType.RIDE } }
-        return legs.mapNotNull { it.fromStation }.distinct()
+        if (s.screen == Screen.DETAIL || (s.following && s.screen != Screen.RESULTS)) {
+            val rides = s.selectedPlan?.legs.orEmpty().filter { it.kind == LegType.RIDE }
+            return rides.mapIndexed { i, leg -> Followed(leg, rides.getOrNull(i - 1)) }
+        }
+        return s.plans.take(10).mapNotNull { p -> p.legs.firstOrNull { it.kind == LegType.RIDE } }.map { Followed(it, null) }
     }
 
-    fun refreshLive() {
+    /** Est-ce le moment de redemander le départ de cette étape ? */
+    private fun due(f: Followed, s: PlannerState, nowMs: Long): Boolean {
+        val now = nowMs / 1000
+        val midnight = LocalDate.now(PARIS).atStartOfDay(PARIS).toEpochSecond()
+        // Trajet cherché avant minuit et lu après : ses heures se comptent depuis la veille.
+        val planned = midnight + f.leg.depart.toLong() * 60
+        val day = if (planned - now > 12 * 3600) -86_400L else 0L
+        val visit = f.leg.line?.let { s.lines[it]?.id }?.let { line ->
+            LiveMatch.match(s.live[f.leg.fromStation]?.visits.orEmpty(), line, planned + day, station(f.leg.direction)?.name, f.leg.tripId)
+        }
+        val delay = visit?.takeIf { !it.cancelled }?.let { (it.expectedS - planned - day).coerceAtLeast(0) } ?: 0
+        val before = f.before?.let { midnight + day + it.depart.toLong() * 60..midnight + day + it.arrive.toLong() * 60 }
+        return LivePace.due(now, asked[f.leg.fromStation]?.div(1000), planned + day + delay, before)
+    }
+
+    /** Passages en direct des étapes affichées ; [onlyDue] : seulement celles dont c'est le moment. */
+    fun refreshLive(onlyDue: Boolean = false) {
         val c = core ?: return
         if (!rt.available) return
-        val stations = liveStations(_state.value)
+        val s = _state.value
+        val nowMs = System.currentTimeMillis()
+        val stations = liveLegs(s).filter { !onlyDue || due(it, s, nowMs) }.mapNotNull { it.leg.fromStation }.distinct()
         if (stations.isEmpty()) return
+        stations.forEach { asked[it] = nowMs }
         viewModelScope.launch {
             val (byStation, failure) = withContext(Dispatchers.IO) {
                 val areas = stations.associateWith { st -> c.stationAreas(st).mapNotNull { PrimParse.areaNumber(it) } }
@@ -2231,6 +2252,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     StopLive(visits, if (visits.isEmpty()) lives.firstNotNullOfOrNull { it.error } else null)
                 } to Outage.of(res.values)
             }
+            // En panne : à redemander dès la prochaine fois.
+            byStation.forEach { (st, live) -> if (live.error != null) asked -= st }
             _state.update { it.copy(live = it.live + byStation, liveError = failure) }
         }
     }

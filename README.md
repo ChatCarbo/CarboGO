@@ -59,6 +59,10 @@ Mantes-la-Jolie.</sub>
 - **Affluence estimée** et conseil de placement dans la rame.
 - **Hors ligne** : horaires mis à jour chaque semaine, carte en option.
 
+À partir de la 1.0.4 : un message clair quand les horaires s'arrêtent avant la date choisie, au moins
+2 minutes pour changer de ligne au même arrêt, pas de marche en arrière pour prendre un bus, et moins de
+demandes de temps réel loin du départ.
+
 ## Téléphone
 
 À partir de la 1.0.3 :
@@ -122,7 +126,7 @@ la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
 
 | Transport | g de CO₂e par voyageur et par km |
 |---|---|
-| Voiture thermique (la référence) | 142 |
+| Voiture moyenne (la référence) | 160 |
 | Bus | 122 |
 | TER | 27,69 |
 | Vélib électrique | 11 |
@@ -132,8 +136,10 @@ la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
 | Vélo personnel, Vélib mécanique | 0,17 |
 | Marche | 0 |
 
-<sub>Source : ADEME, [Impact CO₂](https://impactco2.fr/outils/transport), relevé le 14/12/2026. Fabrication du véhicule comprise. Voiture : 142 g est une valeur prudente, sur 1,3 × la distance à vol
-d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une voiture diesel moyenne. Ce sont
+<sub>Source : ADEME, [Impact CO₂](https://impactco2.fr/outils/transport), relevé le 14/12/2026, fabrication du
+véhicule comprise. Voiture : [Base Carbone](https://data.ademe.fr/datasets/base-carboner), facteur 43809, voiture
+moyenne par passager, relevé le 26/12/2026, sur 1,3 × la distance à vol d'oiseau. Les versions jusqu'à la 1.0.3 comptaient
+142 g. Impact CO₂ donne 256 g pour une personne seule dans une voiture diesel moyenne. Ce sont
 des estimations : [méthode](docs/SPECIFICATION.md).</sub>
 
 ## Avancement
