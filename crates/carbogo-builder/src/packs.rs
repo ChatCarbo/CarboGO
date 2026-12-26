@@ -74,6 +74,9 @@ pub struct PackEntry {
     /// Réseaux vérifiés par un vrai trajet, et jour de ce trajet ; les autres sont « au mieux ».
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub verified: BTreeMap<String, NaiveDate>,
+    /// Réseaux dont des trajets ont été comparés au calculateur officiel, et jour de la comparaison.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub compared: BTreeMap<String, NaiveDate>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -391,6 +394,7 @@ fn build_pack(
     let mut feeds = String::from("| Flux | Version | Dernier jour |\n|---|---|---|\n");
     let mut attribution: Vec<String> = Vec::new();
     let mut verified = BTreeMap::new();
+    let mut compared = BTreeMap::new();
     for feed in &pack.feeds {
         let l = match load_feed(feed, opts, alerts) {
             Ok(l) => l,
@@ -418,6 +422,7 @@ fn build_pack(
             }
         }
         verified.extend(feed.verified.clone());
+        compared.extend(feed.compared.clone());
         if !attribution.contains(&feed.attribution) {
             attribution.push(feed.attribution.clone());
         }
@@ -468,6 +473,7 @@ fn build_pack(
     std::fs::remove_dir_all(&tmp)?;
     let mut entry = result?;
     entry.verified = verified;
+    entry.compared = compared;
 
     let files = [entry.files.network.clone(), entry.files.timetable.clone()];
     let mut text = format!("\n---\n\n# {} : {}\n\n{feeds}\n", pack.id, pack.name);
@@ -601,5 +607,6 @@ fn finish_pack(
         size_bytes,
         attribution: attribution.to_vec(),
         verified: BTreeMap::new(),
+        compared: BTreeMap::new(),
     })
 }

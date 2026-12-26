@@ -151,7 +151,9 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Hint(
         "Réseaux vérifiés par un vrai trajet : " +
             (s.verified.takeIf { it.isNotEmpty() }?.let { v -> io.github.chatcarbo.carbogo.NetworkTrust.names(v) } ?: "aucun pour l'instant") +
-            ". Les autres sont « au mieux » : l'app reprend les horaires publiés par le réseau, sans les avoir contrôlés à bord. " +
+            "." +
+            (s.compared.takeIf { it.isNotEmpty() }?.let { v -> " Comparés au calculateur officiel, sur des trajets tirés au hasard : ${io.github.chatcarbo.carbogo.NetworkTrust.names(v)}." } ?: "") +
+            " Les autres sont « au mieux » : l'app reprend les horaires publiés par le réseau, sans les avoir contrôlés à bord. " +
             "Une erreur ? Ouvrez le trajet, puis « Signaler une erreur ».",
     )
     SwitchRow("Télécharger aussi sur réseau mobile", s.dataMobile, vm::setDataMobile)

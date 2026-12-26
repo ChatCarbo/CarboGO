@@ -99,6 +99,7 @@ source = "regional"
 file = "filibus"
 prefix = "filibus:"
 optional = true
+compared = { "Filibus" = "2026-12-26" }
 attribution = "Filibus"
 "#;
 
@@ -300,6 +301,8 @@ fn trains_et_cars() {
         .collect();
     assert_eq!(verified, ["Rémi 2026-12-20"]);
     assert!(m.packs[0].verified.is_empty());
+    assert_eq!(cvl.compared.keys().collect::<Vec<_>>(), ["Filibus"]);
+    assert!(m.packs[0].compared.is_empty());
     for f in m
         .packs
         .iter()
