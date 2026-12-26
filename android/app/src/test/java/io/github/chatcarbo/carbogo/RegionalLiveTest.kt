@@ -88,11 +88,14 @@ class RegionalLiveTest {
     // ---- Appels au relais ----
 
     private val demandes = ArrayList<List<String>>()
+    private val arrets = ArrayList<List<String>>()
     private var status = 200
     private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/trips") { x ->
-            val ids = x.requestURI.rawQuery.split("&").map { URLDecoder.decode(it.removePrefix("t="), "UTF-8") }
+            val q = x.requestURI.rawQuery.split("&").map { URLDecoder.decode(it, "UTF-8") }
+            val ids = q.filter { it.startsWith("t=") }.map { it.drop(2) }
             demandes += ids
+            arrets += q.filter { it.startsWith("s=") }.map { it.drop(2) }
             val trips = JSONObject()
             ids.forEach { trips.put(it, JSONObject("""{"none":true}""")) }
             val bytes = JSONObject().put("trips", trips).toString().toByteArray()
@@ -115,18 +118,38 @@ class RegionalLiveTest {
         val c = client()
         // Identifiants réels : « # », espaces et deux-points doivent arriver intacts.
         val ids = listOf("tours:#JDD-1536-5#3235083", "a b:c&d") + (1..23).map { "tao:$it" }
-        assertTrue(c.trips(ids).values.all { it.none })
+        val voulues = ids.associateWith { emptySet<String>() }
+        assertTrue(c.trips(voulues).values.all { it.none })
         assertEquals(listOf(20, 5), demandes.map { it.size })
-        assertEquals(ids, demandes.flatten())
-        c.trips(ids)
+        assertEquals(ids.sorted(), demandes.flatten())
+        assertEquals(listOf(emptyList<String>(), emptyList()), arrets) // arrêt inconnu : tous
+        c.trips(voulues)
         assertEquals(2, demandes.size)
+    }
+
+    @Test
+    fun seulement_l_arret_de_montee() {
+        val c = client()
+        c.trips(mapOf("tao:2" to setOf("tao:B", "IDFM:71264"), "tao:1" to setOf("tao:A#1")))
+        assertEquals(listOf("tao:1", "tao:2"), demandes.single())
+        assertEquals(listOf("tao:A#1", "tao:B"), arrets.single())
+        // Même course, au même arrêt : gardée. À un autre arrêt : redemandée.
+        c.trips(mapOf("tao:1" to setOf("tao:A#1"), "tao:2" to setOf("tao:B", "IDFM:71264")))
+        assertEquals(1, demandes.size)
+        c.trips(mapOf("tao:1" to setOf("tao:Z")))
+        assertEquals(listOf("tao:Z"), arrets.last())
+        // Trop d'arrêts pour une adresse : tous sont reçus, et la réponse vaut pour n'importe lequel.
+        c.trips(mapOf("tao:3" to (1..101).map { "tao:$it" }.toSet()))
+        assertEquals(emptyList<String>(), arrets.last())
+        c.trips(mapOf("tao:3" to setOf("tao:Z")))
+        assertEquals(3, demandes.size)
     }
 
     @Test
     fun relais_en_panne_ou_absent() {
         status = 503
-        assertEquals("erreur 503", client().trips(listOf("tao:1")).getValue("tao:1").error)
+        assertEquals("erreur 503", client().trips(mapOf("tao:1" to setOf("tao:A"))).getValue("tao:1").error)
         val sans = RealtimeClient(ApplicationProvider.getApplicationContext<Application>(), "", "")
-        assertTrue(sans.trips(listOf("tao:1")).isEmpty())
+        assertTrue(sans.trips(mapOf("tao:1" to setOf("tao:A"))).isEmpty())
     }
 }

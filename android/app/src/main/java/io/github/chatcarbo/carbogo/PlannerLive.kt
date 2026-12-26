@@ -188,11 +188,13 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Passages hors Île-de-France, reconnus par l'identifiant de leur course. */
     private fun regionalLive(c: CarboGo, legs: List<LegInfo>, s: PlannerState): Map<UInt, StopLive> {
         if (legs.isEmpty()) return emptyMap()
-        val res = rt.trips(legs.mapNotNull { it.tripId })
+        val stopsOf = legs.map { it.fromStation!! }.distinct().associateWith { c.liveStops(it).toSet() }
+        val wanted = legs.filter { it.tripId != null }.groupBy({ it.tripId!! }, { stopsOf.getValue(it.fromStation!!) })
+        val res = rt.trips(wanted.mapValues { (_, s) -> s.flatten().toSet() })
         val midnight = LocalDate.now(LOCAL_ZONE).atStartOfDay(LOCAL_ZONE)
         val now = System.currentTimeMillis() / 1000
         return legs.groupBy { it.fromStation!! }.mapValues { (station, here) ->
-            val stops = c.liveStops(station).toSet()
+            val stops = stopsOf.getValue(station)
             val visits = ArrayList<Visit>()
             val without = HashSet<String>()
             val failed = HashSet<String>()
