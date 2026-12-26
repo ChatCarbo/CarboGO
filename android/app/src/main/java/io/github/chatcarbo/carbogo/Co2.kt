@@ -41,10 +41,10 @@ fun formatPets(grams: Int, fartG: Double = FART_LITRE_G): String = formatLitres(
 
 /**
  * Équivalents du quotidien (ADEME, Impact CO₂, relevés le 14/12/2026),
- * en kg CO₂e par unité.
+ * en kg CO₂e par unité. Voiture : Base Carbone, 26/12/2026.
  */
 enum class Co2Equivalent(val kgPerUnit: Double, private val one: String, private val many: String) {
-    CAR_KM(0.142, "km en voiture évité", "km en voiture évités"),
+    CAR_KM(0.16, "km en voiture évité", "km en voiture évités"),
     BEEF_MEAL(4.97, "repas avec du bœuf", "repas avec du bœuf"),
     VEGGIE_MEAL(0.85, "repas végétarien", "repas végétariens"),
     TGV_PARIS_MARSEILLE(4.4, "aller-retour Paris-Marseille en TGV", "allers-retours Paris-Marseille en TGV"),

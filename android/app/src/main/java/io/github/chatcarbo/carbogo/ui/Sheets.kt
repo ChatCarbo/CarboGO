@@ -66,6 +66,8 @@ import io.github.chatcarbo.carbogo.SortMode
 import io.github.chatcarbo.carbogo.ResultTabs
 import io.github.chatcarbo.carbogo.SOFT_MAX_MIN
 import io.github.chatcarbo.carbogo.soberExtras
+import io.github.chatcarbo.carbogo.NEXT_TRIP_DAYS
+import io.github.chatcarbo.carbogo.dataEndText
 import io.github.chatcarbo.carbogo.duration
 import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.RAPID_WINDOW_MIN
@@ -206,16 +208,23 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
 @Composable
 private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
     val next = s.nextTrip
+    // Les jours suivants n'ont pas tous pu être essayés : les horaires du téléphone s'arrêtent avant.
+    val end = if (next != null || s.searchingNext) null else {
+        val today = java.time.LocalDate.now(PARIS)
+        dataEndText(s.dataStart, s.dataLast, today.plusDays((s.dayOffset + NEXT_TRIP_DAYS).toLong()), today)
+    }
     Hint(
         when {
             s.arriveBy -> "Aucun trajet n'arrive à temps"
             next != null || s.searchingNext -> "Plus aucun trajet à cette heure"
+            end != null -> "Aucun trajet trouvé à cette heure"
             else -> "Aucun trajet trouvé à cette heure, ni les jours suivants"
         } + if (s.avoidCount > 0) " avec ces critères." else ".",
         Modifier.padding(top = 12.dp),
     )
     when {
         s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
+        end != null -> Hint(end, Modifier.padding(vertical = 8.dp))
         next != null -> {
             val today = java.time.LocalDate.now(PARIS)
             val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
@@ -681,7 +690,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         item { ArrivalStep(plan, vm) }
         item {
             Hint(
-                "Estimation du CO₂ : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture thermique sur 1,3 × la distance à vol d'oiseau.",
+                "Estimation du CO₂ : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture moyenne sur 1,3 × la distance à vol d'oiseau.",
                 Modifier.padding(bottom = 8.dp),
             )
         }

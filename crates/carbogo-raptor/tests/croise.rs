@@ -5,25 +5,35 @@
 use carbogo_raptor::format::AlignedBytes;
 use carbogo_raptor::synth::{Params, Rng, network};
 use carbogo_raptor::{
-    Avoid, Bound, Leg, Query, Raptor, ReverseTransfers, Timetable, latest_departure,
+    Avoid, Bound, Leg, Query, Raptor, ReverseTransfers, SAME_STOP_CHANGE, Timetable,
+    latest_departure,
 };
 
 const INF: u32 = u32::MAX;
 
 /// Heure d'arrivée au plus tôt par relaxation jusqu'à stabilité (même modèle que
-/// RAPTOR : pas deux correspondances à pied d'affilée).
+/// RAPTOR : pas deux correspondances à pied d'affilée, et un temps minimum pour changer
+/// de véhicule au même arrêt).
 fn brute_force(tt: &Timetable, q: &Query) -> u32 {
     let n = tt.n_stops();
-    let mut veh = vec![INF; n];
+    let mut origin = vec![INF; n];
     for &(s, w) in &q.origins {
-        veh[s as usize] = veh[s as usize].min(q.depart + w);
+        origin[s as usize] = origin[s as usize].min(q.depart + w);
     }
+    let mut veh = vec![INF; n];
     loop {
-        let mut any = veh.clone();
+        // Arrivée à l'arrêt, et heure à laquelle on peut y monter.
+        let mut any: Vec<u32> = (0..n).map(|s| origin[s].min(veh[s])).collect();
+        let mut ready: Vec<u32> = (0..n)
+            .map(|s| origin[s].min(veh[s].saturating_add(SAME_STOP_CHANGE)))
+            .collect();
         for s in 0..n {
-            if veh[s] != INF {
+            let from = origin[s].min(veh[s]);
+            if from != INF {
                 for t in tt.transfers_from(s) {
-                    any[t.to as usize] = any[t.to as usize].min(veh[s] + t.minutes);
+                    let to = t.to as usize;
+                    any[to] = any[to].min(from + t.minutes);
+                    ready[to] = ready[to].min(from + t.minutes);
                 }
             }
         }
@@ -51,7 +61,8 @@ fn brute_force(tt: &Timetable, q: &Query) -> u32 {
                         }
                         let d = tt.departures[tt.time_index(r, k, p)] as i64 + off;
                         let horizon = off <= 0 || d <= q.depart as i64 + 240;
-                        if tt.can_board(r, p) && horizon && any[s] != INF && any[s] as i64 <= d {
+                        if tt.can_board(r, p) && horizon && ready[s] != INF && ready[s] as i64 <= d
+                        {
                             boarded = true;
                         }
                     }
@@ -72,7 +83,10 @@ fn brute_force(tt: &Timetable, q: &Query) -> u32 {
 fn check_journey(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
     let mut t = q.depart;
     let mut last_stop = None;
+    let mut after_ride = false;
     for leg in &j.legs {
+        let change = if after_ride { SAME_STOP_CHANGE } else { 0 };
+        after_ride = matches!(leg, Leg::Ride { .. });
         match *leg {
             Leg::Access { to, minutes } => {
                 assert!(q.origins.contains(&(to, minutes)));
@@ -97,7 +111,7 @@ fn check_journey(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
                 ..
             } => {
                 assert_eq!(Some(from), last_stop);
-                assert!(depart >= t, "montée avant d'être arrivé à l'arrêt");
+                assert!(depart >= t + change, "montée avant d'être prêt à l'arrêt");
                 assert!(arrive >= depart);
                 t = arrive;
                 last_stop = Some(to);

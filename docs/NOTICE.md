@@ -1,6 +1,6 @@
 # Notice d'utilisation de CarboGO
 
-Version 1.0.3 pour Android · 26 décembre 2026
+Version 1.0.4 pour Android · 26 décembre 2026
 
 CarboGO calcule vos trajets en Île-de-France directement sur le téléphone : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et Vélib. L'app est gratuite, sans compte ni publicité. Elle est indépendante d'Île-de-France Mobilités et des transporteurs, et ne vend pas de billets.
 
@@ -145,6 +145,7 @@ Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses po
 | « Plus aucun trajet à cette heure » | Touchez « Voir ce trajet » si un prochain départ est proposé, ou retirez un élément à éviter. |
 | « Temps réel indisponible » | Vérifiez la connexion. Les horaires prévus restent valables. |
 | « Horaires expirés » | Connectez-vous à Internet, puis touchez le message à l'accueil. |
+| « Horaires non disponibles après le… » | Choisissez une date plus proche, ou touchez « Vérifier maintenant » dans Réglages. |
 | Pas d'alerte pendant le guidage | Autorisez les notifications de CarboGO dans Android, puis touchez « Ne plus limiter CarboGO » dans Réglages. |
 
 ## Nous écrire

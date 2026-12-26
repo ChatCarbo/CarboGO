@@ -107,6 +107,24 @@ class ReprisesV2Test {
     }
 
     @Test
+    fun `date après la fin des horaires, la recherche le dit`() {
+        ouvrir()
+        vm.startSearch(Field.FROM)
+        choose(Field.FROM, "Épernon")
+        choose(Field.TO, "Gare Montparnasse")
+        val left = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(PARIS), s.dataLast!!).toInt()
+        assumeTrue("les horaires couvrent tout le calendrier", left in 0 until PlannerViewModel.MAX_DAYS_AHEAD)
+        vm.setWhen(left + 1, 9 * 60)
+        waitFor("recherche") { !s.searching && !s.searchingNext }
+        rule.onNodeWithText("Horaires non disponibles après le", substring = true).assertExists()
+        // Dernier soir couvert : les jours suivants n'ont pas pu être essayés.
+        vm.setWhen(left, 23 * 60 + 50)
+        waitFor("dernier soir") { !s.searching && !s.searchingNext }
+        assertTrue(s.plans.isEmpty() && s.nextTrip == null)
+        rule.onNodeWithText("Horaires non disponibles après le", substring = true).assertExists()
+    }
+
+    @Test
     fun `favori depuis ma position sans localisation, la recherche dit pourquoi`() {
         ouvrir()
         vm.edit(Field.TO, "Nation")
