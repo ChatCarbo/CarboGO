@@ -592,6 +592,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `version.yml` | à la demande : lancé sur `v2`, il signe la préversion publique en brouillon de release |
 | `comparaison.yml` | à la demande : trajets tirés au hasard, comparés aux calculateurs officiels |
 | `reseaux.yml` | contrôle de chaque réseau auprès de sa source officielle, chaque mardi depuis `main` |
+| `co2.yml` | facteurs CO₂ comparés à ceux de l'ADEME, chaque mois depuis `main` |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires de la V1 chaque lundi (release `donnees-v2`) |
 | `paquets.yml` | paquets régionaux de la V2 : vérifiés ici sur les pull requests, publiés chaque lundi par `main` (release `donnees-v3`) |
