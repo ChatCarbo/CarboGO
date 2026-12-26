@@ -500,6 +500,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `version.yml` | APK signés en brouillon de release et AAB signé pour Google Play, à la demande |
 | `relais.yml` | tests du relais |
 | `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
+| `paquets.yml` | horaires de la V2 chaque lundi, reprise le mardi (release `donnees-v3`) |
 | `carte.yml` | carte hors ligne chaque mois (releases `carte-auto-v2`, et `carte-v1` pour les versions 1.0.0 à 1.0.2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 

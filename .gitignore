@@ -7,3 +7,5 @@
 /android/app/build
 /android/local.properties
 *.jks
+/horaires-v2/target
+/horaires-v2/crates/carbogo-builder/tcl/

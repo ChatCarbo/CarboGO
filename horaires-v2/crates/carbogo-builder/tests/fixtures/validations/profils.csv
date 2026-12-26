@@ -1,0 +1,6 @@
+code_stif_trns;code_stif_res;code_stif_arret;id_zdc;libelle_arret;cat_jour;trnc_horr_60;pourcentage_validations
+100;110;1;A_GDL;GARE DE LYON;JOHV;8H-9H;50
+100;110;1;A_GDL;GARE DE LYON;JOHV;18H-19H;50
+100;110;3;A_CHAT_M;CHATELET;JOHV;8H-9H;10
+100;110;3;A_CHAT_M;CHATELET;JOHV;12H-13H;90
+100;110;3;A_CHAT_M;CHATELET;SAHV;15H-16H;100
