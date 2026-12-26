@@ -115,6 +115,27 @@ parfois la position à l'IGN pour les chemins à pied : [détail](docs/CONFIDENT
 CarboGO. Taille : app installée, données effacées ; la carte hors ligne de
 CarboGO, en option, ajoute 105 Mo à télécharger.</sub>
 
+## Chiffres du CO₂
+
+Chaque trajet est comparé au même déplacement en voiture, avec les chiffres publics de l'ADEME, l'agence de
+la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
+
+| Transport | g de CO₂e par voyageur et par km |
+|---|---|
+| Voiture thermique (la référence) | 142 |
+| Bus | 122 |
+| TER | 27,69 |
+| Vélib électrique | 11 |
+| RER, Transilien | 9,78 |
+| Métro | 4,44 |
+| Tram, tram-train, câble | 4,28 |
+| Vélo personnel, Vélib mécanique | 0,17 |
+| Marche | 0 |
+
+<sub>Source : ADEME, [Impact CO₂](https://impactco2.fr/outils/transport), relevé le 14/12/2026. Fabrication du véhicule comprise. Voiture : 142 g est une valeur prudente, sur 1,3 × la distance à vol
+d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une voiture diesel moyenne. Ce sont
+des estimations : [méthode](docs/SPECIFICATION.md).</sub>
+
 ## Avancement
 
 L'app a été testée en conditions réelles par 3 testeurs.

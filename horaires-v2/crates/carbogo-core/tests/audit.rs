@@ -1,6 +1,8 @@
 //! Tests de régression de l'audit (C01-C12, C35, C36) sur le moteur.
 
-use carbogo_core::{Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions, distance_m};
+use carbogo_core::{
+    CancelledTrip, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions, distance_m,
+};
 use chrono::NaiveDate;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -620,6 +622,36 @@ fn identite_gtfs_des_courses() {
     assert_eq!(ride(0), (Some("lundi".into()), Some(day0())));
     assert_eq!(ride(1), (Some("mardi".into()), Some(day0() + 1)));
     assert_eq!(ride(2), (None, Some(day0() + 2)));
+    // Courses annoncées supprimées : écartées le jour dit, ou au passage le plus proche si
+    // le réseau ne donne pas le jour. Fusionnée avec une autre : seulement si les deux le sont.
+    let runs = |d: u32, trips: &[(&str, Option<u32>)], at: u32| {
+        let opts = PlanOptions {
+            epoch_day: day0() + d,
+            minutes: 7 * 60 + 50,
+            cancelled: trips
+                .iter()
+                .map(|&(id, day)| CancelledTrip {
+                    trip_id: id.into(),
+                    service_day: day.map(|n| day0() + n),
+                })
+                .collect(),
+            cancelled_at: (day0() + at) * 1440 + 7 * 60,
+            ..Default::default()
+        };
+        let p = e.plan(Place::Station(a), Place::Station(b), &opts).unwrap();
+        p.iter()
+            .any(|p| p.legs.iter().any(|l| l.kind == LegKind::Ride))
+    };
+    assert!(!runs(0, &[("lundi", Some(0))], 0));
+    assert!(runs(0, &[("lundi", Some(1)), ("mardi", Some(1))], 0));
+    assert!(!runs(1, &[("mardi", None)], 1));
+    assert!(runs(1, &[("mardi", None)], 0));
+    assert!(runs(2, &[("mercredi-1", None)], 2));
+    assert!(!runs(
+        2,
+        &[("mercredi-1", None), ("mercredi-2", Some(2))],
+        2
+    ));
     // Table incohérente avec le paquet horaires : refusée.
     assert!(tamper(out.path(), "INSERT INTO trip_ids VALUES (999, 1, 'x')").is_err());
     assert!(tamper(out.path(), "INSERT INTO trip_ids VALUES (0, 0, 'y')").is_err());

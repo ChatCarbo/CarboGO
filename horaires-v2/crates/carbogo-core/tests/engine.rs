@@ -349,7 +349,7 @@ fn co2_economise_par_rapport_a_la_voiture() {
     for p in &plans {
         let c = e.co2(p);
         assert_eq!(c.legs.len(), p.legs.len());
-        // La voiture fait Châtelet → Nation × 1,3 à 142 g/km.
+        // La voiture fait Châtelet → Nation × 1,3 à 160 g/km.
         let (a, b) = (
             e.network.station(chatelet).unwrap(),
             e.network.station(nation).unwrap(),
@@ -447,6 +447,8 @@ fn recherche_de_gares_tolerante() {
     assert_eq!(first("vélizy-villacoublay"), "Vélizy 2");
     assert_eq!(first("versailles chateau"), "Versailles Château");
     assert!(e.network.search("zzz", 5).unwrap().is_empty());
+    // Un lieu connu par la grande ville voisine, et non par sa commune.
+    assert_eq!(first("vélizy 2 de versailles"), "Vélizy 2");
 }
 
 #[test]
