@@ -111,6 +111,10 @@ RAPTOR (`carbogo-raptor`) donne en une passe les trajets les plus rapides pour 0
 2… correspondances, en tenant compte des lignes, modes et gares évités, et des courses
 de la veille qui circulent après minuit.
 
+Une même course qui passe à plusieurs arrêts accessibles se prend à celui qui demande le
+moins de marche : on ne marche pas en arrière vers un bus qui va passer devant soi, et on
+l'attend sur place après une correspondance.
+
 La liste « Suggérés » (`suggest`) enchaîne plusieurs passes et fusionne les résultats :
 
 1. calcul de base, tous modes, plus les départs suivants dans les **20 minutes** ;
