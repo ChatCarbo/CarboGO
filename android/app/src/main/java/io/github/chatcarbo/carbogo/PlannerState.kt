@@ -1,5 +1,6 @@
 package io.github.chatcarbo.carbogo
 
+import io.github.chatcarbo.carbogo.core.CancelledTrip
 import io.github.chatcarbo.carbogo.core.LatLon
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
@@ -252,6 +253,11 @@ data class PlannerState(
     val lineAlerts: Map<UInt, Severity> = emptyMap(),
     /** Gares fermées d'après l'info trafic (TRJ-03) : ni montée ni descente, on marche jusqu'à une gare ouverte. */
     val closedStations: Set<UInt> = emptySet(),
+    /** Courses que les réseaux annoncent supprimées, évitées par la recherche, et l'heure de lecture (minutes depuis 1970). */
+    val cancelled: Set<CancelledTrip> = emptySet(),
+    val cancelledAt: UInt = 0u,
+    /** La liste a été recalculée parce qu'un départ proposé est supprimé. */
+    val cancelledAvoided: Boolean = false,
     /** Suivi : un nouveau chemin ou un nouveau trajet est en cours de calcul depuis la position. */
     val rerouting: Boolean = false,
     /** Les mêmes, pour l'info trafic : « Gabriel Péri (Métro 13) : non desservie jusqu'au 20/12 à 4 h 30 ». */

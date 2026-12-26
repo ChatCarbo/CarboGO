@@ -6,6 +6,7 @@ import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.MAX_DAYS_AHEAD
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.SOBER_SELECTED
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.VELIB_SELECTED
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.WALK_SELECTED
+import io.github.chatcarbo.carbogo.core.CancelledTrip
 import io.github.chatcarbo.carbogo.core.CarboException
 import io.github.chatcarbo.carbogo.core.CarboGo
 import io.github.chatcarbo.carbogo.core.InternalException
@@ -307,6 +308,8 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         avoidModes = s.avoidModes.toList(),
         avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
+        cancelled = if (s.regionalLive) s.cancelled.toList() else emptyList(),
+        cancelledAt = s.cancelledAt,
     )
 
     /** La même recherche sans les lignes à réservation obligatoire, sauf celles de [keep]. */
@@ -319,9 +322,20 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private fun closedNow(dayOffset: Int = state.value.dayOffset): Set<UInt> =
         if (dayOffset == 0) state.value.closedStations else emptySet()
 
-    fun plan() {
+    /** Suppressions prises en compte par la dernière recherche. */
+    private var avoided: Set<CancelledTrip> = emptySet()
+
+    /** Un trajet proposé prend une course supprimée depuis : la liste est recalculée sans elle. */
+    fun avoidCancelled() {
         val s = state.value
-        val c = core ?: return whenOpen(::plan)
+        if (s.screen != Screen.RESULTS || s.searching || s.dayOffset != 0) return
+        val fresh = s.cancelled - avoided
+        if ((s.plans + s.soberPlans).any { RegionalLive.usesCancelled(it, fresh, nowMinutes()) }) plan(cancelledAvoided = true)
+    }
+
+    fun plan(cancelledAvoided: Boolean = false) {
+        val s = state.value
+        val c = core ?: return whenOpen { plan() }
         val from = s.from?.let { place(it, s.fromStations) }
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
@@ -338,7 +352,8 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return
         }
         coords(from)?.let(::departFrom)
-        state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        avoided = s.cancelled
+        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle

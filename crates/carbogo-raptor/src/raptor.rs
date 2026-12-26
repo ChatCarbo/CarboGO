@@ -29,6 +29,7 @@
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
 use crate::reverse::Limits;
+use std::collections::HashSet;
 
 pub const UNREACHED: u32 = u32::MAX;
 /// Les courses du lendemain sont prises si elles partent moins de 4 h après
@@ -86,6 +87,8 @@ impl BitSet {
 pub struct Avoid {
     routes: BitSet,
     stops: BitSet,
+    /// Courses supprimées par le réseau : (rang global dans le paquet, jour de service).
+    trips: HashSet<(u32, u32)>,
 }
 
 impl Avoid {
@@ -94,6 +97,7 @@ impl Avoid {
         Avoid {
             routes: BitSet::new(tt.n_routes()),
             stops: BitSet::new(tt.n_stops()),
+            trips: HashSet::new(),
         }
     }
 
@@ -116,6 +120,20 @@ impl Avoid {
 
     pub fn avoid_route(&mut self, r: usize) {
         self.routes.set(r);
+    }
+
+    /// Écarte des courses, chacune pour un jour de service : (rang global, jour du paquet).
+    pub fn avoid_trips(&mut self, trips: impl IntoIterator<Item = (u32, u32)>) {
+        self.trips.extend(trips);
+    }
+
+    /// La course `k` de la route `r` circule-t-elle le jour `day`, sans être écartée ?
+    #[inline]
+    pub(crate) fn trip_runs(&self, tt: &Timetable, r: usize, k: usize, day: u32) -> bool {
+        tt.trip_runs(r, k, day)
+            && !self
+                .trips
+                .contains(&(tt.route_trips_idx[r] + k as u32, day))
     }
 
     pub fn route_avoided(&self, r: usize) -> bool {
@@ -307,6 +325,7 @@ impl<'a> Raptor<'a> {
     /// Première course du jour de service `day + offset` qu'on peut prendre à la
     /// position `p` de la route `r` à partir de l'heure `t` (minutes, repère du
     /// jour de la requête). Renvoie la course et son départ dans ce repère.
+    #[allow(clippy::too_many_arguments)]
     fn earliest_trip(
         &self,
         r: usize,
@@ -315,6 +334,7 @@ impl<'a> Raptor<'a> {
         day: u32,
         offset: i8,
         depart: u32,
+        avoid: &Avoid,
     ) -> Option<(u32, u32)> {
         let tt = self.tt;
         let d = day.checked_add_signed(offset as i32)?;
@@ -343,7 +363,7 @@ impl<'a> Raptor<'a> {
             if offset > 0 && dep > depart as i64 + NEXT_DAY_HORIZON as i64 {
                 return None;
             }
-            if tt.trip_runs(r, k, d) {
+            if avoid.trip_runs(tt, r, k, d) {
                 return Some((k as u32, dep as u32));
             }
         }
@@ -513,7 +533,7 @@ impl<'a> Raptor<'a> {
                             });
                             if cur_dep.is_none_or(|d| prev as i64 <= d)
                                 && let Some((trip, dep)) =
-                                    self.earliest_trip(r, p, prev, q.day, off, q.depart)
+                                    self.earliest_trip(r, p, prev, q.day, off, q.depart, avoid)
                                 && (cur_dep.is_none_or(|d| (dep as i64) < d)
                                     || c.is_some_and(|(same, board, round)| {
                                         // Même course, prise plus loin sur la ligne avec moins
@@ -1238,6 +1258,36 @@ mod tests {
         // Montée interdite en 1 : il faut aller en 0.
         let no_pickup = vec![0, crate::format::NO_PICKUP, 0];
         assert_eq!(plan(no_pickup, [12, 2]), (vec![(0, 480)], 468));
+    }
+
+    /// Course supprimée par le réseau : on prend la suivante, dans les deux sens de recherche,
+    /// et seulement le jour de la suppression.
+    #[test]
+    fn course_supprimee_ecartee() {
+        let b = make(
+            2,
+            &[R {
+                line: 0,
+                stops: vec![0, 1],
+                trips: vec![
+                    (vec![(480, 480), (490, 490)], 3),
+                    (vec![(500, 500), (510, 510)], 3),
+                ],
+                flags: vec![],
+            }],
+            &[],
+            2,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let mut avoid = Avoid::none(&tt);
+        avoid.avoid_trips([(0, 0), (1, 1)]);
+        let arrive = |day| Raptor::new(&tt).route(&one(0, 1, day, 470), &avoid)[0].arrive;
+        assert_eq!((arrive(0), arrive(1)), (510, 490));
+        let rt = crate::ReverseTransfers::new(&tt);
+        let latest = |day| {
+            crate::latest_departure(&tt, &rt, &one(0, 1, day, 0), &avoid, 600, 0).map(|l| l.0)
+        };
+        assert_eq!((latest(0), latest(1)), (Some(500), Some(480)));
     }
 
     /// Même règle après un premier véhicule : attendre sur place plutôt que marcher

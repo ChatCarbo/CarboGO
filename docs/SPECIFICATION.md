@@ -282,6 +282,10 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
 - **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
   l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
+- **Départs supprimés, hors Île-de-France** : une course que le réseau annonce supprimée est écartée de la
+  recherche. Si un trajet du jour déjà affiché en prend une, la liste est recalculée sans elle, avec
+  « Un départ supprimé par le réseau a été écarté des trajets. » Un trajet ouvert ne change pas : le départ y est
+  marqué « supprimé ». En Île-de-France, le départ est seulement marqué « supprimé ».
 - Rafraîchissement seulement quand l'écran est visible, ou pendant « Y aller ». Son rythme dépend du
   départ (`LivePace.kt`) : toutes les 30 s dans les 10 minutes qui le précèdent (chaque minute pendant
   « Y aller », écran éteint) ; pour une correspondance, une fois à la moitié du transport précédent, puis

@@ -176,7 +176,7 @@ pub fn latest_departure(
                     if by >= floor && tt.can_alight(r, p) {
                         for (i, trip) in current.iter_mut().enumerate() {
                             if let Some(k) =
-                                last_trip(tt, r, p, by, q.day, OFFSETS[i], *trip, floor)
+                                last_trip(tt, r, p, by, q.day, OFFSETS[i], *trip, floor, avoid)
                             {
                                 *trip = Some(k);
                             }
@@ -233,6 +233,7 @@ fn last_trip(
     offset: i8,
     current: Option<usize>,
     floor: i32,
+    avoid: &Avoid,
 ) -> Option<usize> {
     let d = day.checked_add_signed(offset.into())?;
     if d >= tt.header.num_days.min(MAX_DAYS) {
@@ -254,5 +255,5 @@ fn last_trip(
     (first..lo)
         .rev()
         .take_while(|&k| arrival(k) >= floor)
-        .find(|&k| tt.trip_runs(r, k, d))
+        .find(|&k| avoid.trip_runs(tt, r, k, d))
 }

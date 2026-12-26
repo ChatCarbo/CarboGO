@@ -91,6 +91,14 @@ pub enum PlaceArg {
 }
 
 #[derive(uniffi::Record)]
+pub struct CancelledTrip {
+    /// Identifiant GTFS, comme dans `LegInfo`.
+    pub trip_id: String,
+    /// Jour de service (depuis 1970) ; vide si le réseau ne le donne pas.
+    pub service_day: Option<u32>,
+}
+
+#[derive(uniffi::Record)]
 pub struct PlanRequest {
     pub from: PlaceArg,
     pub to: PlaceArg,
@@ -106,6 +114,12 @@ pub struct PlanRequest {
     pub avoid_modes: Vec<u32>,
     #[uniffi(default = [])]
     pub avoid_stations: Vec<u32>,
+    /// Courses annoncées supprimées par les réseaux, et le moment de cette lecture (minutes
+    /// locales depuis le 1er janvier 1970).
+    #[uniffi(default = [])]
+    pub cancelled: Vec<CancelledTrip>,
+    #[uniffi(default = 0)]
+    pub cancelled_at: u32,
     #[uniffi(default = 75.0)]
     pub walk_speed: f64,
     #[uniffi(default = 1000.0)]
@@ -535,6 +549,15 @@ fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
         avoid_lines: request.avoid_lines,
         avoid_modes: request.avoid_modes,
         avoid_stations: request.avoid_stations,
+        cancelled: request
+            .cancelled
+            .into_iter()
+            .map(|c| carbogo_core::CancelledTrip {
+                trip_id: c.trip_id,
+                service_day: c.service_day,
+            })
+            .collect(),
+        cancelled_at: request.cancelled_at,
         walk_speed: request.walk_speed,
         max_walk_m: request.max_walk_m,
         departures: request.departures,
@@ -1063,6 +1086,8 @@ mod tests {
                 avoid_lines: vec![],
                 avoid_modes: vec![],
                 avoid_stations: vec![],
+                cancelled: vec![],
+                cancelled_at: 0,
                 walk_speed: 75.0,
                 max_walk_m: 1000.0,
                 departures: 3,

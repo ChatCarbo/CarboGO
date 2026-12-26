@@ -171,6 +171,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(bottom = 8.dp))
     AvoidRecall(s, vm)
     LiveOutage(s)
+    if (s.cancelledAvoided) Hint("Un départ supprimé par le réseau a été écarté des trajets.", Modifier.padding(bottom = 8.dp))
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }

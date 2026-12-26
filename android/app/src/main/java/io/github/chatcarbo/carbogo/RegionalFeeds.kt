@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo
 
 import android.content.Context
+import io.github.chatcarbo.carbogo.core.CancelledTrip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -12,6 +13,8 @@ import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 
 /**
@@ -65,6 +68,8 @@ class RegionalFeeds(private val load: () -> FeedList?) {
     private class Received(val body: ByteArray, val wireBytes: Long)
 
     private val kept = HashMap<String, Kept>()
+    /** Suppressions lues dans chaque fichier, par adresse et préfixe, et l'heure de lecture. */
+    private val dropped = HashMap<Pair<String, String>, Pair<Long, Set<CancelledTrip>>>()
     private var list: FeedList? = null
     private var listUntilMs = 0L
 
@@ -96,6 +101,38 @@ class RegionalFeeds(private val load: () -> FeedList?) {
         }
     }
 
+    /**
+     * Courses que les réseaux lus depuis un quart d'heure annoncent supprimées : pour un bus, toutes
+     * celles du réseau, pas seulement celles des trajets affichés.
+     */
+    fun cancelled(nowMs: Long = System.currentTimeMillis()): Set<CancelledTrip> = synchronized(dropped) {
+        dropped.values.removeAll { (at, _) -> nowMs - at > STALE_S * 1000L }
+        dropped.values.flatMapTo(HashSet()) { it.second }
+    }
+
+    private fun keepCancelled(url: String, wanted: Map<String, FeedList.Place>, feed: GtfsRtFeed, nowMs: Long) {
+        fun trip(id: String, day: String?) = CancelledTrip(
+            id,
+            day?.let { runCatching { LocalDate.parse(it, DateTimeFormatter.BASIC_ISO_DATE).toEpochDay().toUInt() }.getOrNull() },
+        )
+        val found = HashMap<String, Set<CancelledTrip>>()
+        for ((prefix, places) in wanted.entries.groupBy { it.value.prefix }) {
+            // Un train n'a pas le même identifiant dans les horaires de l'app : seuls les trains demandés sont reconnus.
+            found[prefix] = if (places.first().value.train != null) {
+                places.flatMapTo(HashSet()) { (id, p) -> feed.runs[p.train].orEmpty().filter { it.cancelled && it.day != null }.map { trip(id, it.day) } }
+            } else {
+                feed.cancelled.mapTo(HashSet()) { (id, day) -> trip(prefix + id, day) }
+            }
+        }
+        synchronized(dropped) {
+            for ((prefix, trips) in found) {
+                // Trains écartés du calcul : ils ne sont plus demandés, mais restent supprimés.
+                val key = url to if (wanted.values.first().train != null) wanted.keys.sorted().joinToString() else prefix
+                dropped[key] = nowMs to trips
+            }
+        }
+    }
+
     private fun read(url: String, wanted: Map<String, FeedList.Place>, nowMs: Long): Map<String, TripLive> {
         val file = file(url, nowMs)
         val body = file.body ?: return wanted.mapValues { TripLive(error = file.error) }
@@ -106,6 +143,7 @@ class RegionalFeeds(private val load: () -> FeedList?) {
         }.getOrElse { return wanted.mapValues { TripLive(error = Outage.UNREADABLE) } }
         // Un fichier figé annoncerait des retards périmés.
         if (feed.timeS != null && nowMs / 1000 - feed.timeS > STALE_S) return wanted.mapValues { TripLive(error = Outage.STALE) }
+        keepCancelled(url, wanted, feed, nowMs)
         return wanted.mapValues { (_, p) ->
             // Deux réseaux peuvent partager un fichier, avec chacun son préfixe dans l'app.
             TripLive(feed.runs[p.train ?: p.id].orEmpty().map { r -> r.copy(stops = r.stops.map { it.copy(stop = p.prefix + it.stop) }) })
