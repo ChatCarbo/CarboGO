@@ -201,8 +201,8 @@ correspondances (la marche aussi dans Confort). D'abord le meilleur départ de c
 plus trois autres départs de chacune, par heure.
 
 - **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
-  ou retardé, contournement, réservation obligatoire, gare hors forfait Navigo, « Sans réservation » quand
-  d'autres trajets en demandent une, affluence. Le détail les montre tous.
+  ou retardé, contournement, réservation obligatoire (ou « Sans réservation » quand d'autres trajets
+  en demandent une), gare hors forfait Navigo, affluence. Le détail les montre tous.
 - **Feuille** : le trajet en transport qui émet le moins de CO₂ porte une petite feuille, dans l'onglet où il se
   trouve (seulement s'il émet moins qu'au moins un autre).
 - Trajets qui empruntent une ligne interrompue : placés à la fin.

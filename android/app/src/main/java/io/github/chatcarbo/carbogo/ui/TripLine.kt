@@ -57,8 +57,9 @@ fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo
     }
     detour?.let { add(TripNotice(it, NoticeTone.GOOD)) }
     if (s.needsBooking(plan)) add(TripNotice("Réservation obligatoire", inStep = true))
-    if (s.navigoKnown) Navigo.exitStation(plan, station)?.let { add(TripNotice("Hors forfait Navigo : ${it.name}")) }
+    // Avant le forfait : entre deux trains, c'est ce qui départage les trajets de la liste.
     if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice("Sans réservation", NoticeTone.GOOD, inStep = true))
+    if (s.navigoKnown) Navigo.exitStation(plan, station)?.let { add(TripNotice("Hors forfait Navigo : ${it.name}")) }
     when (Crowd.peak(plan.legs)) {
         3 -> add(TripNotice("Trajet chargé"))
         4 -> add(TripNotice("Trajet très chargé"))

@@ -21,6 +21,7 @@ import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.core.StationInfo
 import io.github.chatcarbo.carbogo.ui.CarboGoTheme
 import io.github.chatcarbo.carbogo.ui.DetailHeader
 import io.github.chatcarbo.carbogo.ui.DetailSheet
@@ -80,6 +81,12 @@ class InterfaceTest {
         val s = PlannerState(lines = lines, plans = listOf(train, simple), navigoKnown = false)
         assertEquals("Réservation obligatoire", tripNotices(train, s, { null }).single().text)
         assertEquals("Sans réservation", tripNotices(simple, s, { null }).single().text)
+        // Vers Metz, tous les trains sortent du forfait : la liste, qui montre le premier, doit encore les départager.
+        val outside = StationInfo(11u, "Metz", 49.1, 6.2, false, emptyList(), "Metz", "Metz")
+        assertEquals(
+            listOf("Sans réservation", "Hors forfait Navigo : Metz"),
+            tripNotices(simple, s.copy(navigoKnown = true), { outside }).map { it.text },
+        )
     }
 
     @Test
