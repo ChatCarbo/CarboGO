@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.Measures
+import io.github.chatcarbo.carbogo.NetworkTrust
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import kotlin.math.roundToInt
@@ -149,10 +150,10 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
             if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
     )
     Hint(
-        "Réseaux vérifiés par un vrai trajet : " +
-            (s.verified.takeIf { it.isNotEmpty() }?.let { v -> io.github.chatcarbo.carbogo.NetworkTrust.names(v) } ?: "aucun pour l'instant") +
+        "Vérifiés par un vrai trajet : " +
+            NetworkTrust.names(NetworkTrust.allVerified(s)).ifEmpty { "aucun réseau pour l'instant" } +
             "." +
-            (s.compared.takeIf { it.isNotEmpty() }?.let { v -> " Comparés au calculateur officiel, sur des trajets tirés au hasard : ${io.github.chatcarbo.carbogo.NetworkTrust.names(v)}." } ?: "") +
+            (s.compared.takeIf { it.isNotEmpty() }?.let { v -> " Réseaux comparés au calculateur officiel, sur des trajets tirés au hasard : ${NetworkTrust.names(NetworkTrust.days(v))}." } ?: "") +
             " Les autres sont « au mieux » : l'app reprend les horaires publiés par le réseau, sans les avoir contrôlés à bord. " +
             "Une erreur ? Ouvrez le trajet, puis « Signaler une erreur ».",
     )

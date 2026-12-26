@@ -42,6 +42,8 @@ data class PackInfo(
     val verified: Map<String, LocalDate> = emptyMap(),
     /** Réseaux dont des trajets ont été comparés au calculateur officiel, et jour de la comparaison. */
     val compared: Map<String, LocalDate> = emptyMap(),
+    /** Lignes prises à bord, par identifiant, et jour ou mois de ce trajet, prêt à afficher. */
+    val verifiedLines: Map<String, String> = emptyMap(),
 ) {
     val files: List<DataFile> get() = listOf(network, timetable)
     val downloadSize: Long get() = files.sumOf { it.compressedSize }
@@ -84,6 +86,8 @@ data class PackInfo(
                 attribution = strings(o.optJSONArray("attribution")),
                 verified = days(o.optJSONObject("verified")),
                 compared = days(o.optJSONObject("compared")),
+                verifiedLines = o.optJSONObject("verified_lines")
+                    ?.let { v -> v.keys().asSequence().associateWith { NetworkTrust.date(v.getString(it)) } }.orEmpty(),
             )
         }
 

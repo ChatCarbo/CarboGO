@@ -127,6 +127,11 @@ acceptés : celui du champ `network` ; `Île-de-France` pour IDFM ; `TER`, `Inte
 pour la SNCF. Un nom porté par plusieurs flux est refusé : l'app ne saurait pas lequel a été vérifié. La
 mention part avec le paquet suivant, sans nouvelle version de l'app.
 
+Quand seules quelques lignes ont été prises, on les note une par une dans `[pack.feed.verified_lines]`, avec leur
+identifiant dans le paquet (`line_id` de `network.sqlite`) et le jour du trajet, ou le mois si le jour n'est pas
+connu : `"IDFM:C01727" = "2026-12"`. L'app cite alors la ligne, et le reste du réseau garde sa mention. Une ligne
+que le producteur a renumérotée donne une alerte à la construction.
+
 Un réseau couvert par la comparaison au calculateur officiel se note à part, avec les mêmes noms et la date de
 la comparaison : `compared = { "TAG" = "2026-12-26" }`. Le rapport de la comparaison donne les réseaux des
 trajets de même arrivée. Ne pas noter ainsi un réseau de toute une région, comme les cars, pour quelques trajets

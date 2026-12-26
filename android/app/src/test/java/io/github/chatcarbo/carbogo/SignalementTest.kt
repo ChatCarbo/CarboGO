@@ -52,26 +52,44 @@ class SignalementTest {
 
     private fun plan(vararg used: UInt?) = PlanInfo(485u, 510u, 0u, used.map(::leg), 0u, 0u, 0u)
 
+    private fun state(
+        verified: Map<String, LocalDate> = emptyMap(),
+        compared: Map<String, LocalDate> = emptyMap(),
+        verifiedLines: Map<String, String> = emptyMap(),
+    ) = PlannerState(lines = lines, verified = verified, compared = compared, verifiedLines = verifiedLines)
+
     @Test
     fun `sans vrai trajet confirme, un reseau est au mieux`() {
         val p = plan(null, 1u, 2u, 2u, 3u)
-        assertEquals(NetworkTrust(emptyMap(), emptyMap(), listOf("TER", "TBM", "Île-de-France")), NetworkTrust.of(p, lines, emptyMap(), emptyMap()))
-        val t = NetworkTrust.of(p, lines, mapOf("TER" to jour, "Île-de-France" to jour, "Rémi" to jour), emptyMap())
+        assertEquals(NetworkTrust(emptyMap(), emptyMap(), listOf("TER", "TBM", "Île-de-France")), NetworkTrust.of(p, state()))
+        val t = NetworkTrust.of(p, state(mapOf("TER" to jour, "Île-de-France" to jour, "Rémi" to jour)))
         assertEquals(listOf("TBM"), t.bestEffort)
         assertEquals("TER (20/12/2026), Île-de-France (20/12/2026)", NetworkTrust.names(t.verified))
     }
 
     @Test
     fun `un reseau compare reste a part d'un reseau verifie`() {
-        val verified = mapOf("TER" to jour)
-        val compared = mapOf("TER" to jour, "Île-de-France" to jour)
-        val t = NetworkTrust.of(plan(1u, 2u, 3u), lines, verified, compared)
-        assertEquals(NetworkTrust(verified, mapOf("Île-de-France" to jour), listOf("TBM")), t)
-        val labels = listOf("TER", "Île-de-France", "TBM").map { NetworkTrust.label(it, verified, compared) }
-        assertEquals(listOf("vérifié", "comparé", "au mieux"), labels)
+        val s = state(verified = mapOf("TER" to jour), compared = mapOf("TER" to jour, "Île-de-France" to jour))
+        val t = NetworkTrust.of(plan(1u, 2u, 3u), s)
+        assertEquals(NetworkTrust(mapOf("TER" to "20/12/2026"), mapOf("Île-de-France" to "20/12/2026"), listOf("TBM")), t)
+        assertEquals(listOf("vérifié", "comparé", "au mieux"), listOf(ter, rer, bus).map { NetworkTrust.label(it, s) })
         rule.setContent { CarboGoTheme { NetworkTrustNote(t) } }
         rule.onNodeWithText("Vérifié par un vrai trajet : TER (20/12/2026)").assertIsDisplayed()
         rule.onNodeWithText("Comparé au calculateur officiel : Île-de-France (20/12/2026). Pas encore contrôlé à bord.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `une ligne prise a bord ne verifie pas tout son reseau`() {
+        val autre = LineInfo(4u, "l4", "P3", "Chartres - Le Mans", 6u, 0u, 0u, false, "TER", false)
+        val s = state(compared = mapOf("Île-de-France" to jour), verifiedLines = mapOf("l1" to "décembre 2026", "l3" to "décembre 2026", "absente" to "x"))
+            .copy(lines = lines + (4u to autre))
+        val t = NetworkTrust.of(plan(1u, 4u, 3u), s)
+        assertEquals("TER Paris - Chartres (décembre 2026), RER B (décembre 2026)", NetworkTrust.names(t.verified))
+        assertEquals(emptyMap<String, String>(), t.compared)
+        assertEquals(listOf("TER"), t.bestEffort)
+        assertEquals("vérifié", NetworkTrust.label(ter, s))
+        assertEquals("au mieux", NetworkTrust.label(autre, s))
+        assertEquals(t.verified, NetworkTrust.allVerified(s))
     }
 
     @Test
@@ -96,7 +114,7 @@ class SignalementTest {
         rule.setContent {
             CarboGoTheme {
                 Column {
-                    NetworkTrustNote(NetworkTrust.of(plan(1u, 2u), lines, mapOf("TER" to jour), emptyMap()))
+                    NetworkTrustNote(NetworkTrust.of(plan(1u, 2u), state(mapOf("TER" to jour))))
                     ReportDialog(plan(1u, 2u), s, { if (it == 10u) "Bordeaux · Gare" else "Pessac · Hôpital" }) {}
                 }
             }
