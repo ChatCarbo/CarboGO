@@ -79,15 +79,18 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
           cd android
           set +e
+          # Maven Central refuse par moments les machines de GitHub (HTTP 429) : miroir officiel de Google.
+          miroir=(-I ../.github/scripts/miroir-maven.init.gradle.kts
+            -Pcarbogo.robolectricRepo=https://maven-central.storage-download.googleapis.com/maven2)
           # x86_64 sert seulement à l'émulateur : ni la release ni l'AAB ne la contiennent.
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 2>&1 | tee ../build.log
+          ./gradlew --no-daemon "${miroir[@]}" testDebugUnitTest assembleRelease -Pcarbogo.abis=arm64-v8a,armeabi-v7a,x86_64 2>&1 | tee ../build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -eq 0 ]; then
-            ./gradlew --no-daemon assemblePlay -Pcarbogo.play -Pcarbogo.abis=x86_64 2>&1 | tee ../build.log
+            ./gradlew --no-daemon "${miroir[@]}" assemblePlay -Pcarbogo.play -Pcarbogo.abis=x86_64 2>&1 | tee ../build.log
             status=${PIPESTATUS[0]}
           fi
           if [ "$status" -eq 0 ]; then
-            ./gradlew --no-daemon bundlePlay -Pcarbogo.play 2>&1 | tee ../build.log
+            ./gradlew --no-daemon "${miroir[@]}" bundlePlay -Pcarbogo.play 2>&1 | tee ../build.log
             status=${PIPESTATUS[0]}
           fi
           if [ "$status" -eq 0 ]; then
