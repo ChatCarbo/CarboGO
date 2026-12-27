@@ -105,9 +105,9 @@ internal val LOCATION_PERMISSIONS = arrayOf(
 
 /** Doit rester d'accord avec docs/CONFIDENTIALITE.md. */
 private const val LOCATION_NOTICE =
-    "CarboGO utilise votre position pour montrer les départs autour de vous, partir de là où vous êtes et vous guider pendant « Y aller », " +
+    "CarboGO utilise ta position pour montrer les départs autour de toi, partir de là où tu es et te guider pendant « Y aller », " +
         "même écran éteint ou app en arrière-plan, jusqu'à l'arrivée ou « Arrêter ».\n\n" +
-        "Pour tracer un chemin à pied, le point de départ, donc parfois votre position, est envoyé au service d'itinéraire de l'IGN. " +
+        "Pour tracer un chemin à pied, le point de départ, donc parfois ta position, est envoyé au service d'itinéraire de l'IGN. " +
         "CarboGO n'a ni compte, ni publicité, ni pistage."
 
 /** Hauteur du panneau du bas, en part de l'écran, selon l'écran affiché. */
@@ -140,7 +140,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     if (explainLocation) {
         AlertDialog(
             onDismissRequest = { explainLocation = false },
-            title = { Text("Votre position") },
+            title = { Text("Ta position") },
             text = { Text(LOCATION_NOTICE) },
             confirmButton = {
                 TextButton(onClick = {
@@ -183,8 +183,8 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(
                 "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires des trains " +
-                    "(environ 1 Mo). Ceux de votre région (11 Mo en Île-de-France, 2 à 4 Mo ailleurs) s'ajouteront " +
-                    "dès qu'un trajet ou votre position y mène. Tout est ensuite mis à jour chaque semaine.",
+                    "(environ 1 Mo). Ceux de ta région (11 Mo en Île-de-France, 2 à 4 Mo ailleurs) s'ajouteront " +
+                    "dès qu'un trajet ou ta position y mène. Tout est ensuite mis à jour chaque semaine.",
                 fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(16.dp))
@@ -307,8 +307,8 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
             Text(
                 when {
                     s.dataBusy -> "Téléchargement des nouveaux horaires…"
-                    s.dataNote != null && s.dataNote.startsWith("Vérification impossible") -> s.dataNote + ". Touchez pour réessayer."
-                    else -> "Touchez pour télécharger les horaires de la semaine (environ 16 Mo)."
+                    s.dataNote != null && s.dataNote.startsWith("Vérification impossible") -> s.dataNote + ". Touche pour réessayer."
+                    else -> "Touche pour télécharger les horaires de la semaine (environ 16 Mo)."
                 },
                 fontSize = 13.sp, color = Muted,
             )
@@ -326,7 +326,7 @@ fun frenchDate(d: java.time.LocalDate): String =
 private fun NearbyTitle(s: PlannerState, vm: PlannerViewModel) {
     val alerts = s.lineAlerts.filterKeys { s.lines[it]?.mode != 4u }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("Autour de vous")
+        SectionTitle("Autour de toi")
         if (s.locating) CircularProgressIndicator(Modifier.padding(start = 10.dp).size(16.dp), strokeWidth = 2.dp, color = Forest)
         Spacer(Modifier.weight(1f))
         if (s.realtime && alerts.isEmpty()) {
@@ -469,7 +469,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                 Spacer(Modifier.width(12.dp))
                 val dest = s.to?.let { endpointName(it) }
                 Text(
-                    dest?.let { "Vers $it" } ?: "Où allez-vous ?",
+                    dest?.let { "Vers $it" } ?: "Où vas-tu ?",
                     fontSize = 16.sp,
                     color = if (dest != null) Ink else Muted,
                     fontWeight = if (dest != null) FontWeight.SemiBold else FontWeight.Normal,
@@ -520,14 +520,14 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             s.loading -> item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
             !s.hasLocationPermission -> item {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text("Activez la localisation pour voir les prochains départs autour de vous. Elle sert app ouverte et pendant « Y aller ».", fontSize = 14.sp, color = Ink)
+                    Text("Active la localisation pour voir les prochains départs autour de toi. Elle sert app ouverte et pendant « Y aller ».", fontSize = 14.sp, color = Ink)
                     Spacer(Modifier.height(10.dp))
                     Button(onClick = askLocation) { Text("Activer la localisation") }
                 }
             }
             s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
             s.nearby.isEmpty() -> item {
-                Hint(endedNote(s.endedNearby, LocalDate.now(LOCAL_ZONE)) ?: "Aucun départ dans l'heure et demie autour de vous.", Modifier.padding(vertical = 12.dp))
+                Hint(endedNote(s.endedNearby, LocalDate.now(LOCAL_ZONE)) ?: "Aucun départ dans l'heure et demie autour de toi.", Modifier.padding(vertical = 12.dp))
             }
             else -> {
                 items(if (allNearby) s.nearby else s.nearby.take(NEARBY_ROWS)) { n -> NearbyRow(n, s, vm) }
@@ -586,9 +586,9 @@ private fun NoLocation(issue: LocationIssue?, retry: () -> Unit) {
         Hint(
             when (issue) {
                 LocationIssue.OFF -> "La localisation est coupée dans les réglages du téléphone."
-                LocationIssue.GPS_ONLY -> "Recherche de votre position par GPS seul. Près d'une fenêtre ou dehors, cela peut prendre une à trois minutes."
-                LocationIssue.NOT_FOUND -> "Position introuvable. Réessayez dehors ou près d'une fenêtre."
-                null -> "Recherche de votre position…"
+                LocationIssue.GPS_ONLY -> "Recherche de ta position par GPS seul. Près d'une fenêtre ou dehors, cela peut prendre une à trois minutes."
+                LocationIssue.NOT_FOUND -> "Position introuvable. Réessaie dehors ou près d'une fenêtre."
+                null -> "Recherche de ta position…"
             },
         )
         when (issue) {
@@ -787,7 +787,7 @@ private fun EndpointField(label: String, text: String, chosenName: String?, city
 /** Arrêts des régions pas encore installées, qui s'ajoutent quand on les choisit. */
 private fun LazyListScope.regionStops(s: PlannerState, vm: PlannerViewModel) {
     if (s.regionStops.isEmpty()) return
-    item { Hint("Dans d'autres régions (horaires ajoutés si vous choisissez)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+    item { Hint("Dans d'autres régions (horaires ajoutés si tu choisis)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
     items(s.regionStops, key = { it.area }) { r ->
         Row(
             Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
@@ -871,7 +871,7 @@ internal const val MAP_SIZE =
 
 /** Ce que voit l'hébergeur de la carte (docs/CONFIDENTIALITE.md). */
 internal const val MAP_NOTICE =
-    "GitHub, qui l'héberge, voit votre adresse IP et les carrés téléchargés, d'environ 6 km, jamais votre position précise."
+    "GitHub, qui l'héberge, voit ton adresse IP et les carrés téléchargés, d'environ 6 km, jamais ta position précise."
 
 /** Libellé d'une extrémité pour les en-têtes. */
 fun endpointName(e: Endpoint?): String = when (e) {

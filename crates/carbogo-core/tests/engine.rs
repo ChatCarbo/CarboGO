@@ -168,7 +168,7 @@ fn horaires_expires() {
     let err = e
         .plan(Place::Station(0), Place::Station(1), &opts)
         .unwrap_err();
-    assert!(err.to_string().contains("mettez à jour"));
+    assert!(err.to_string().contains("mets à jour"));
 }
 
 #[test]

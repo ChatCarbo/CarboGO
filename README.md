@@ -2,7 +2,7 @@
 
 # CarboGO
 
-**Vos trajets dans toute la France, CO₂ économisé.**
+**Tes trajets dans toute la France, CO₂ économisé.**
 
 Application Android gratuite pour se déplacer dans les treize régions de France métropolitaine :
 trains, métros, trams, cars et bus de plus de 350 réseaux. Les itinéraires
@@ -62,8 +62,8 @@ Mantes-la-Jolie.</sub>
   cars Rémi et de plus de 70 réseaux urbains.
 - **À éviter** : lignes, modes et gares de son choix.
 - **Affluence estimée** et conseil de placement dans la rame.
-- **Hors ligne** : horaires mis à jour chaque semaine, carte gardée toute seule autour de vous, de
-  vos favoris et de vos trajets.
+- **Hors ligne** : horaires mis à jour chaque semaine, carte gardée toute seule autour de toi, de
+  tes favoris et de tes trajets.
 
 ## Téléphone
 

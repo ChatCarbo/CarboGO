@@ -2,9 +2,9 @@
 
 Version d'essai 2.0.0-beta.1 pour Android · 26 décembre 2026
 
-CarboGO calcule vos trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
+CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
 
-Cette notice décrit la V2, encore en test. Pour la version stable, limitée à l'Île-de-France, lisez la [notice de la V1](https://github.com/ChatCarbo/CarboGO/blob/main/docs/NOTICE.md).
+Cette notice décrit la V2, encore en test. Pour la version stable, limitée à l'Île-de-France, lis la [notice de la V1](https://github.com/ChatCarbo/CarboGO/blob/main/docs/NOTICE.md).
 
 <p align="center">
   <img src="captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="170">
@@ -15,10 +15,10 @@ Cette notice décrit la V2, encore en test. Pour la version stable, limitée à 
 
 ## Bien démarrer
 
-1. Installez « CarboGO beta » depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases/tag/v2.0.0-beta.1). Prenez le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut vous demander d'autoriser l'installation depuis votre navigateur. L'app s'installe à côté de la V1, sans toucher à ses données.
-2. Au premier démarrage, l'app demande quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Vous pouvez aussi garder une région entière. Avec un petit forfait, désactivez « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Rien n'est téléchargé avant votre choix, modifiable ensuite dans Réglages.
-3. Touchez « Activer la localisation » pour voir les départs proches et partir de votre position. Vous pouvez aussi vous en passer et saisir votre départ.
-4. Au premier « Y aller », acceptez les notifications : elles portent les alertes du guidage.
+1. Installe « CarboGO beta » depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases/tag/v2.0.0-beta.1). Prends le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut te demander d'autoriser l'installation depuis ton navigateur. L'app s'installe à côté de la V1, sans toucher à ses données.
+2. Au premier démarrage, l'app demande quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Tu peux aussi garder une région entière. Avec un petit forfait, désactive « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Rien n'est téléchargé avant ton choix, modifiable ensuite dans Réglages.
+3. Touche « Activer la localisation » pour voir les départs proches et partir de ta position. Tu peux aussi t'en passer et saisir ton départ.
+4. Au premier « Y aller », accepte les notifications : elles portent les alertes du guidage.
 
 | Téléphone | Minimum | Conseillé |
 | --- | --- | --- |
@@ -35,23 +35,23 @@ L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 L'app couvre les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion et Mayotte. Les trains de Corse manquent encore.
 
 - **Les trains sont toujours là**, pour toute la France, TGV et OUIGO compris.
-- **Les métros, trams, bus et cars d'une région s'ajoutent tout seuls** quand un trajet, un favori ou votre position y mène. Dans la recherche, ces arrêts sont sous « Dans d'autres régions ». Un lieu se trouve aussi par la grande ville voisine : « aéroport de Bordeaux » donne l'arrêt Aéroport de Mérignac.
+- **Les métros, trams, bus et cars d'une région s'ajoutent tout seuls** quand un trajet, un favori ou ta position y mène. Dans la recherche, ces arrêts sont sous « Dans d'autres régions ». Un lieu se trouve aussi par la grande ville voisine : « aéroport de Bordeaux » donne l'arrêt Aéroport de Mérignac.
 - **Un message suit cet ajout**, qui prend quelques secondes. Les trajets se mettent ensuite à jour tout seuls.
 - **Outre-mer**, les heures sont celles du lieu de départ. Il n'y a ni carte hors ligne ni temps réel.
 
 ## Chercher un trajet
 
-1. À l'accueil, touchez « Où allez-vous ? ».
-2. Écrivez une gare, une station ou une adresse, puis choisissez-la dans la liste. Le champ devient vert quand le lieu est reconnu.
-3. Vérifiez le départ. « Ma position » est proposée si la localisation est active.
-4. Touchez « Voir les itinéraires ».
+1. À l'accueil, touche « Où vas-tu ? ».
+2. Écris une gare, une station ou une adresse, puis choisis-la dans la liste. Le champ devient vert quand le lieu est reconnu.
+3. Vérifie le départ. « Ma position » est proposée si la localisation est active.
+4. Touche « Voir les itinéraires ».
 
-Vous pouvez aussi rester appuyé sur la carte de l'accueil : ce point devient l'arrivée. Pour partir d'une station précise ou y arriver, touchez « Stations de départ » ou « Stations d'arrivée » sous les champs.
+Tu peux aussi rester appuyé sur la carte de l'accueil : ce point devient l'arrivée. Pour partir d'une station précise ou y arriver, touche « Stations de départ » ou « Stations d'arrivée » sous les champs.
 
 ### Choisir l'heure
 
 - « Partir à » et « Arriver à » indiquent si l'heure est celle du départ ou de l'arrivée.
-- Touchez « Aujourd'hui · Maintenant » pour changer l'heure et le jour. Les horaires couvrent environ deux semaines.
+- Touche « Aujourd'hui · Maintenant » pour changer l'heure et le jour. Les horaires couvrent environ deux semaines.
 - « −15m » et « +15m » décalent la recherche. La croix revient à maintenant.
 
 ### Choisir un onglet
@@ -68,15 +68,15 @@ La feuille « Le plus écolo » marque le trajet en transport qui émet le moins
 
 Un trajet à réserver porte « Réservation obligatoire » ; les autres trajets de la même liste portent alors « Sans réservation ». Si les trajets les plus rapides demandent tous une réservation, l'app ajoute jusqu'à trois trajets qui n'en demandent pas.
 
-Pour acheter un billet, ouvrez le trajet et touchez « Réserver sur SNCF Connect ». Le trajet est copié : collez-le dans la barre de recherche de SNCF Connect. CarboGO ne connaît ni les prix ni les places restantes.
+Pour acheter un billet, ouvre le trajet et touche « Réserver sur SNCF Connect ». Le trajet est copié : colle-le dans la barre de recherche de SNCF Connect. CarboGO ne connaît ni les prix ni les places restantes.
 
 ### Éviter une ligne, une gare ou un mode
 
-Touchez « Éviter… » sur l'écran de recherche, puis ajoutez ce que vous ne voulez pas prendre. Ce choix est gardé pour les recherches suivantes. Dans le détail d'un trajet, le bouton « Éviter » (suivi du nom de la ligne, ou « Éviter cette ligne ») ne vaut que pour la recherche en cours ; « Toujours éviter », dans les résultats, le garde.
+Touche « Éviter… » sur l'écran de recherche, puis ajoute ce que tu ne veux pas prendre. Ce choix est gardé pour les recherches suivantes. Dans le détail d'un trajet, le bouton « Éviter » (suivi du nom de la ligne, ou « Éviter cette ligne ») ne vaut que pour la recherche en cours ; « Toujours éviter », dans les résultats, le garde.
 
 ## Lire un trajet
 
-Touchez un trajet pour voir ses étapes. Pour chaque ligne, vous trouvez :
+Touche un trajet pour voir ses étapes. Pour chaque ligne, tu trouves :
 
 - la direction, le nombre d'arrêts et les prochains passages ;
 - la liste des arrêts et leurs heures, à déplier pour suivre le parcours arrêt par arrêt ;
@@ -86,7 +86,7 @@ Touchez un trajet pour voir ses étapes. Pour chaque ligne, vous trouvez :
 
 En Île-de-France, un badge indique si le trajet semble couvert par le forfait Navigo ou passe par une gare hors forfait. Il ne remplace pas la grille tarifaire officielle. « Partager le trajet » envoie les étapes sous forme de texte.
 
-« Pluie probable » apparaît si une partie à pied ou à vélo risque d'être sous la pluie, aujourd'hui ou demain. Vous pouvez couper cet avertissement dans Réglages > Météo.
+« Pluie probable » apparaît si une partie à pied ou à vélo risque d'être sous la pluie, aujourd'hui ou demain. Tu peux couper cet avertissement dans Réglages > Météo.
 
 ### Savoir si un réseau est vérifié
 
@@ -97,23 +97,23 @@ Le détail d'un trajet indique si ses réseaux ont été contrôlés :
 
 ### Signaler une erreur
 
-Dans le détail du trajet, touchez « Signaler une erreur », puis choisissez ce qui ne va pas : horaire faux, arrêt mal placé, ligne manquante ou autre. Vous voyez le texte exact avant tout envoi. « Ouvrir GitHub » prépare un message public, à valider avec un compte gratuit ; « Copier » vous laisse l'envoyer autrement.
+Dans le détail du trajet, touche « Signaler une erreur », puis choisis ce qui ne va pas : horaire faux, arrêt mal placé, ligne manquante ou autre. Tu vois le texte exact avant tout envoi. « Ouvrir GitHub » prépare un message public, à valider avec un compte gratuit ; « Copier » te laisse l'envoyer autrement.
 
 ## Se faire guider avec « Y aller »
 
-La localisation est nécessaire. Ouvrez un trajet, puis touchez « Y aller ».
+La localisation est nécessaire. Ouvre un trajet, puis touche « Y aller ».
 
-- **En transport :** l'app compte les arrêts restants et vous alerte avec « Descends à la prochaine ». Sous terre, sans GPS, elle suit les horaires ; restez attentif aux annonces.
-- **À pied :** un bandeau vert donne la prochaine direction et la distance. Si vous quittez le chemin, l'app le recalcule. Si vous vous éloignez beaucoup du trajet, elle vous propose « Recalculer ».
+- **En transport :** l'app compte les arrêts restants et t'alerte avec « Descends à la prochaine ». Sous terre, sans GPS, elle suit les horaires ; reste attentif aux annonces.
+- **À pied :** un bandeau vert donne la prochaine direction et la distance. Si tu quittes le chemin, l'app le recalcule. Si tu t'éloignes beaucoup du trajet, elle te propose « Recalculer ».
 - **Écran éteint :** le guidage continue, avec une notification permanente.
-- **À l'arrivée :** le guidage s'arrête seul et le CO₂ économisé s'ajoute à votre bilan. Pour arrêter avant, touchez « En route · arrêter le suivi » ou « Arrêter » dans la notification.
+- **À l'arrivée :** le guidage s'arrête seul et le CO₂ économisé s'ajoute à ton bilan. Pour arrêter avant, touche « En route · arrêter le suivi » ou « Arrêter » dans la notification.
 
-Si les alertes n'arrivent pas téléphone dans la poche, ouvrez Réglages, puis « Ne plus limiter CarboGO ». Acceptez ensuite la demande d'Android.
+Si les alertes n'arrivent pas téléphone dans la poche, ouvre Réglages, puis « Ne plus limiter CarboGO ». Accepte ensuite la demande d'Android.
 
 ## Enregistrer ses favoris
 
-- **Un lieu :** dans la liste de recherche, touchez l'étoile à droite d'une gare, puis nommez-la, par exemple « Maison » ou « Travail ». Les quatre premiers lieux s'affichent à l'accueil.
-- **Un trajet vers une gare, depuis une gare ou votre position :** ouvrez-le et touchez l'étoile en haut de l'écran. Il apparaît dans « Trajets favoris ».
+- **Un lieu :** dans la liste de recherche, touche l'étoile à droite d'une gare, puis nomme-la, par exemple « Maison » ou « Travail ». Les quatre premiers lieux s'affichent à l'accueil.
+- **Un trajet vers une gare, depuis une gare ou ta position :** ouvre-le et touche l'étoile en haut de l'écran. Il apparaît dans « Trajets favoris ».
 
 ## Suivre le trafic
 
@@ -122,9 +122,9 @@ Si les alertes n'arrivent pas téléphone dans la poche, ouvrez Réglages, puis 
 
 ## Voir son CO₂ économisé
 
-Touchez « Voir le bilan » à l'accueil pour lire votre total par mois ou par année, par rapport à la voiture. Seuls les trajets suivis avec « Y aller » jusqu'à l'arrivée comptent. Ce sont des estimations, d'après les facteurs de l'ADEME.
+Touche « Voir le bilan » à l'accueil pour lire ton total par mois ou par année, par rapport à la voiture. Seuls les trajets suivis avec « Y aller » jusqu'à l'arrivée comptent. Ce sont des estimations, d'après les facteurs de l'ADEME.
 
-Pour changer d'unité, activez « Compter en litres de prout » dans Réglages. Cette unité ludique ajoute aussi des succès à débloquer.
+Pour changer d'unité, active « Compter en litres de prout » dans Réglages. Cette unité ludique ajoute aussi des succès à débloquer.
 
 ## Régler l'app
 
@@ -133,10 +133,10 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Réglage | À quoi il sert |
 | --- | --- |
 | Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
-| Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir votre propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
+| Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir ta propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |
 | Horaires | Voir leurs dates, les régions ajoutées et les réseaux vérifiés ; autoriser le réseau mobile |
-| Carte hors ligne | Garder la carte autour de vous, ajouter ou retirer une région entière |
+| Carte hors ligne | Garder la carte autour de toi, ajouter ou retirer une région entière |
 | Sauvegarde | Exporter ou importer favoris, réglages et bilan |
 | CO₂ | Choisir l'unité ludique |
 
@@ -147,7 +147,7 @@ La recherche entre gares et arrêts, les horaires prévus et le guidage en trans
 | Fonction | Sans réseau |
 | --- | --- |
 | Trajets et horaires prévus | Oui |
-| Carte | Oui, autour de votre position, de vos favoris et des trajets ouverts, et dans les régions gardées en entier |
+| Carte | Oui, autour de ta position, de tes favoris et des trajets ouverts, et dans les régions gardées en entier |
 | Recherche d'adresse | Non |
 | Chemin à pied dans les rues | Seulement s'il a déjà été chargé, sinon en ligne droite |
 | Temps réel, info trafic à jour, disponibilité des Vélib et Vélo'v | Non |
@@ -156,33 +156,33 @@ La carte d'une région entière se télécharge seulement en Wi-Fi.
 
 ## Changer de téléphone
 
-1. Sur l'ancien téléphone, ouvrez Réglages > Sauvegarde et touchez « Exporter ».
-2. Copiez le fichier sur le nouveau téléphone.
-3. Touchez « Importer » au même endroit. Vos données présentes sont gardées.
+1. Sur l'ancien téléphone, ouvre Réglages > Sauvegarde et touche « Exporter ».
+2. Copie le fichier sur le nouveau téléphone.
+3. Touche « Importer » au même endroit. Tes données présentes sont gardées.
 
-Faites de même pour reprendre dans CarboGO beta vos favoris et votre bilan de la V1.
+Fais de même pour reprendre dans CarboGO beta tes favoris et ton bilan de la V1.
 
 ## Vie privée
 
-Favoris, réglages et bilan restent sur le téléphone, sauf si vous les exportez, partagez un trajet ou transférez vos données vers un nouveau téléphone.
+Favoris, réglages et bilan restent sur le téléphone, sauf si tu les exportes, partages un trajet ou transfères tes données vers un nouveau téléphone.
 
-Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses points de départ et d'arrivée, donc parfois votre position précise, partent à l'IGN. Les adresses que vous saisissez y sont aussi envoyées. Télécharger une région ou un morceau de carte montre à GitHub la zone demandée, un carré d'environ 6 km au plus précis, jamais votre position exacte. SNCF Connect ne reçoit que ce que vous y collez. La liste complète est dans les [règles de confidentialité](CONFIDENTIALITE.md).
+Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses points de départ et d'arrivée, donc parfois ta position précise, partent à l'IGN. Les adresses que tu saisis y sont aussi envoyées. Télécharger une région ou un morceau de carte montre à GitHub la zone demandée, un carré d'environ 6 km au plus précis, jamais ta position exacte. SNCF Connect ne reçoit que ce que tu y colles. La liste complète est dans les [règles de confidentialité](CONFIDENTIALITE.md).
 
 ## Résoudre un problème
 
-| Ce que vous voyez | Que faire |
+| Ce que tu vois | Que faire |
 | --- | --- |
-| « Position introuvable » | Allez dehors ou près d'une fenêtre, puis touchez « Réessayer ». Par GPS seul, comptez une à trois minutes. |
-| « Position inconnue » ou « Position pas encore trouvée » | Activez la localisation, attendez un peu, ou choisissez une gare de départ. |
-| « Horaires pas encore ajoutés » | Touchez « Ajouter » ou « Réessayer », avec Internet. |
-| « Choisis dans la liste » | Touchez un lieu proposé sous les champs : le texte seul ne suffit pas. |
-| « Plus aucun trajet à cette heure » | Touchez « Voir ce trajet » si un prochain départ est proposé, ou retirez un élément à éviter. |
-| « Temps réel indisponible » | Vérifiez la connexion. Les horaires prévus restent valables. |
-| « Horaires expirés » | Installez la version d'essai suivante depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases). |
-| Pas d'alerte pendant le guidage | Autorisez les notifications de CarboGO dans Android, puis touchez « Ne plus limiter CarboGO » dans Réglages. |
+| « Position introuvable » | Va dehors ou près d'une fenêtre, puis touche « Réessayer ». Par GPS seul, compte une à trois minutes. |
+| « Position inconnue » ou « Position pas encore trouvée » | Active la localisation, attends un peu, ou choisis une gare de départ. |
+| « Horaires pas encore ajoutés » | Touche « Ajouter » ou « Réessayer », avec Internet. |
+| « Choisis dans la liste » | Touche un lieu proposé sous les champs : le texte seul ne suffit pas. |
+| « Plus aucun trajet à cette heure » | Touche « Voir ce trajet » si un prochain départ est proposé, ou retire un élément à éviter. |
+| « Temps réel indisponible » | Vérifie la connexion. Les horaires prévus restent valables. |
+| « Horaires expirés » | Installe la version d'essai suivante depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases). |
+| Pas d'alerte pendant le guidage | Autorise les notifications de CarboGO dans Android, puis touche « Ne plus limiter CarboGO » dans Réglages. |
 
 ## Nous écrire
 
-Ouvrez Réglages > À propos > « M'écrire / signaler un problème » : ce bouton mène à une page publique sur GitHub, où un compte gratuit est nécessaire. N'y écrivez rien de personnel. Pour un horaire faux, préférez « Signaler une erreur » dans le détail du trajet.
+Ouvre Réglages > À propos > « M'écrire / signaler un problème » : ce bouton mène à une page publique sur GitHub, où un compte gratuit est nécessaire. N'y écris rien de personnel. Pour un horaire faux, préfère « Signaler une erreur » dans le détail du trajet.
 
-Indiquez la version de l'app, le modèle du téléphone, le trajet cherché et l'heure.
+Indique la version de l'app, le modèle du téléphone, le trajet cherché et l'heure.

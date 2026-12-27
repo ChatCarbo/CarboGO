@@ -96,7 +96,7 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
                     when {
                         picked.size > 1 -> "${picked.size} régions entières : environ $total Mo, téléchargés en Wi-Fi."
                         picked.size == 1 -> "1 région entière : environ $total Mo, téléchargés en Wi-Fi."
-                        auto -> "La carte se remplit au fil de vos déplacements."
+                        auto -> "La carte se remplit au fil de tes déplacements."
                         else -> "Aucune carte gardée : elle s'affichera seulement avec du réseau."
                     },
                     fontSize = 14.sp, color = Ink,

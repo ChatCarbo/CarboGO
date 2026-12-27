@@ -108,7 +108,7 @@ object Backup {
         }
         if (root.optString("app") != APP) throw IllegalArgumentException("ce fichier n'est pas une sauvegarde CarboGO")
         if (root.optInt("format", 0) !in 1..FORMAT) {
-            throw IllegalArgumentException("sauvegarde d'une version plus récente de l'app : mettez CarboGO à jour")
+            throw IllegalArgumentException("sauvegarde d'une version plus récente de l'app : mets CarboGO à jour")
         }
         var missing = 0
         fun station(o: JSONObject?): UInt? {

@@ -204,7 +204,7 @@ internal fun GoButton(permitted: Boolean, checkLocation: () -> Boolean, askLocat
     var refused by remember { mutableStateOf(false) }
     if (refused && !permitted) {
         Text(
-            "Activez la localisation pour suivre le trajet. Si Android ne la propose pas, autorisez-la dans les réglages du téléphone.",
+            "Active la localisation pour suivre le trajet. Si Android ne la propose pas, autorise-la dans les réglages du téléphone.",
             color = MaterialTheme.colorScheme.error,
             fontSize = 13.sp,
         )
@@ -328,7 +328,7 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
         Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Co2Soft, RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Vous êtes arrivé", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+        Text("Tu es arrivé", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
         if (grams > 0) {
             Amount(grams, s, prefix = "Environ ", suffix = " évités, ajoutés au compteur", fontSize = 14.sp, weight = FontWeight.Normal)
             if (s.cowUnit) Hint("soit ${formatCo2(grams)} de CO₂")
@@ -645,12 +645,12 @@ private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
 @Composable
 private fun SncfBooking(search: String?) {
     val context = LocalContext.current
-    Hint("Le train peut être complet." + if (search != null) " Le bouton copie le trajet : collez-le dans la recherche." else "")
+    Hint("Le train peut être complet." + if (search != null) " Le bouton copie le trajet : colle-le dans la recherche." else "")
     StepButton("Réserver sur SNCF Connect") {
         if (search != null) {
             context.getSystemService(android.content.ClipboardManager::class.java)
                 ?.setPrimaryClip(android.content.ClipData.newPlainText("Trajet", search))
-            android.widget.Toast.makeText(context, "Trajet copié : collez-le dans la recherche", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, "Trajet copié : colle-le dans la recherche", android.widget.Toast.LENGTH_LONG).show()
         }
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SNCF_CONNECT))) }
     }

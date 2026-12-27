@@ -126,7 +126,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             }
             PeriodToggle(s.co2YearView, vm::setCo2YearView)
             if (st == null || st.isEmpty) {
-                Hint("Aucun trajet suivi pour l'instant. Choisissez un trajet puis « Y aller » : à l'arrivée, le CO₂ économisé par rapport à la voiture s'ajoute ici.")
+                Hint("Aucun trajet suivi pour l'instant. Choisis un trajet puis « Y aller » : à l'arrivée, le CO₂ économisé par rapport à la voiture s'ajoute ici.")
             } else if (!s.co2YearView) {
                 Co2Total("Économisé en ${monthName(today.monthValue)} ${today.year}", st.month, s)
                 SavedChart("par mois", st.last12.map { it.grams }, st.last12.map { monthName(it.month).take(1).uppercase() }, st.last12.map { "${monthName(it.month)} ${it.year}" })
@@ -321,7 +321,7 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
             ScreenHeader("Compteur de prout", vm)
             ProutHero(day?.savedG ?: 0, s)
             if (day == null || day.trips.isEmpty()) {
-                Hint("Aucun trajet suivi aujourd'hui. Choisissez un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.")
+                Hint("Aucun trajet suivi aujourd'hui. Choisis un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.")
             } else {
                 Text("Aujourd'hui · ${day.trips.size} trajet${if (day.trips.size > 1) "s" else ""} suivi${if (day.trips.size > 1) "s" else ""}", fontSize = 13.sp, color = Muted)
                 Column(
@@ -329,7 +329,7 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val max = maxOf(day.tripG, day.carG)
-                    Co2Bar("Vous", day.tripG, max, Forest, s)
+                    Co2Bar("Toi", day.tripG, max, Forest, s)
                     Co2Bar("En voiture", day.carG, max, Muted, s)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CowIcon(22.dp)
@@ -490,7 +490,7 @@ private fun ProutHero(savedG: Int, s: PlannerState) {
         Column {
             Text(formatLitres(savedG, s.fartLitre), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Co2Green)
             Text("de prout évités aujourd'hui", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text("La vache garde ses gaz quand vous laissez la voiture.", fontSize = 12.sp, color = Muted)
+            Text("La vache garde ses gaz quand tu laisses la voiture.", fontSize = 12.sp, color = Muted)
         }
     }
 }

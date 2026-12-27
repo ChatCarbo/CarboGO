@@ -1,6 +1,6 @@
 # Spécification CarboGO V2 : ce que fait l'app
 
-**Vos trajets dans toute la France, CO₂ économisé.**
+**Tes trajets dans toute la France, CO₂ économisé.**
 
 État au 26/12/2026. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
 branche `v2`, un peu en avance sur la préversion publique 2.0.0-beta.1. Deux pages le complètent :
@@ -445,7 +445,7 @@ conseil pour la dernière descente.
 ## Favoris, évitements, export et import
 
 - **Favoris** : Maison, Travail, autres gares, et trajets (menu du détail), affichés sur
-  l'accueil. **Autour de vous**, en premier : les deux prochains départs de chaque ligne proche, quand la
+  l'accueil. **Autour de toi**, en premier : les deux prochains départs de chaque ligne proche, quand la
   localisation est accordée, avec l'état du trafic. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,

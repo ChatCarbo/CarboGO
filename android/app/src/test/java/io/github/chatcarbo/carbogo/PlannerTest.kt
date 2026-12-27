@@ -428,7 +428,7 @@ class PlannerTest {
         vm.openTrip(FavTrip(null, nation.idx))
         rule.waitForIdle()
         assertEquals(Screen.SEARCH, s.screen)
-        rule.onNodeWithText("Position inconnue : activez la localisation ou choisissez une gare.").assertExists()
+        rule.onNodeWithText("Position inconnue : active la localisation ou choisis une gare.").assertExists()
         rule.onNodeWithText("Activer la localisation").assertExists()
         vm.onLocationPermission(true)
         assertNull("message périmé", s.error)

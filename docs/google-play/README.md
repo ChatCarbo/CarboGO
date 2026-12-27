@@ -15,7 +15,7 @@ vont ni dans ce dépôt, ni dans un ticket.
 | [Pages mémoire de 16 Ko](https://developer.android.com/guide/practices/page-sizes) sur 64 bits | oui, vérifié sur l'AAB |
 | [Signature](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) | clé d'application créée par Google (choix du 23/12/2026) ; la clé du projet sert de clé d'importation |
 | [Règles de confidentialité](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en-GB) en ligne et dans l'app | [docs/CONFIDENTIALITE.md](../CONFIDENTIALITE.md), lien dans Réglages > À propos |
-| Usage de la position expliqué avant la demande d'Android | fenêtre « Votre position » |
+| Usage de la position expliqué avant la demande d'Android | fenêtre « Votre position » (« Ta position » dans la V2) |
 | [Optimisation de batterie](https://developer.android.com/training/monitoring-device-state/doze-standby?hl=en) : demande directe réservée à quelques usages | permission retirée de la version Google Play |
 | [Test fermé](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) : 12 testeurs inscrits 14 jours d'affilée | à faire |
 

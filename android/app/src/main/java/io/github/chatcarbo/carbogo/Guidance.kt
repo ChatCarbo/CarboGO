@@ -75,7 +75,7 @@ object Guidance {
         val overdue = i >= legs.size && ArrivalWatch.endsOnFoot(plan)
         if (overdue) i = legs.lastIndex
         if (i >= legs.size) {
-            return GuideState(legs.lastIndex, "Arrivée", "Vous êtes arrivé à ${formatTime(plan.arrive)}.", alerts = alerts)
+            return GuideState(legs.lastIndex, "Arrivée", "Tu es arrivé à ${formatTime(plan.arrive)}.", alerts = alerts)
         }
         val leg = legs[i]
         val nextRide = legs.drop(i + 1).firstOrNull { it.kind == LegType.RIDE }
@@ -123,7 +123,7 @@ object Guidance {
             LegType.TRANSFER -> GuideState(
                 i,
                 "Correspondance à ${name(leg.fromStation)}",
-                thenRide?.replaceFirstChar { it.uppercase() } ?: "Suivez la signalétique.",
+                thenRide?.replaceFirstChar { it.uppercase() } ?: "Suis la signalétique.",
                 alerts = alerts,
             )
             LegType.BIKE -> GuideState(

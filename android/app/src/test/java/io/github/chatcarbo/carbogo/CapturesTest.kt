@@ -160,7 +160,7 @@ class CapturesTest {
         vm.clearAll()
         vm.back()
         waitFor("accueil") { vm.state.value.screen == Screen.HOME }
-        // Place de la Nation : « Autour de vous » et le guidage ont besoin d'une position.
+        // Place de la Nation : « Autour de toi » et le guidage ont besoin d'une position.
         org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.POST_NOTIFICATIONS)
         val lm = org.robolectric.Shadows.shadowOf(app.getSystemService(android.location.LocationManager::class.java))
         lm.setProviderEnabled(android.location.LocationManager.GPS_PROVIDER, true)
@@ -172,7 +172,7 @@ class CapturesTest {
                 time = System.currentTimeMillis(); elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
             },
         )
-        waitFor("autour de vous") { vm.state.value.nearby.isNotEmpty() }
+        waitFor("autour de toi") { vm.state.value.nearby.isNotEmpty() }
         shot("01-accueil", vm)
 
         // Lundi prochain, 8 h 40 : un jour de semaine ordinaire.

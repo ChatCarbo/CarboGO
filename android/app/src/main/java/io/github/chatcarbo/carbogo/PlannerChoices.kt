@@ -159,7 +159,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return
         }
         val center = search.endpointPoint(e) ?: run {
-            state.update { it.copy(error = "Position inconnue : activez la localisation ou tapez une adresse.") }
+            state.update { it.copy(error = "Position inconnue : active la localisation ou tape une adresse.") }
             return
         }
         search.whenOpen {

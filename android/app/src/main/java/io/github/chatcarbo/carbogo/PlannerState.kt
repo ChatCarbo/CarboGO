@@ -42,7 +42,7 @@ sealed interface Endpoint {
 
 data class GeoPoint(val lat: Double, val lon: Double)
 
-/** Une ligne de « Autour de vous » : prochain départ d'une ligne dans une direction. */
+/** Une ligne de « Autour de toi » : prochain départ d'une ligne dans une direction. */
 data class NearbyDeparture(
     val station: StationInfo,
     val distanceM: Double,
@@ -131,7 +131,7 @@ data class PlannerState(
     val compared: Map<String, LocalDate> = emptyMap(),
     /** Lignes prises à bord, par identifiant, et jour ou mois de ce trajet. */
     val verifiedLines: Map<String, String> = emptyMap(),
-    /** Réseaux installés dont les horaires s'arrêtent, et leur dernier jour ; puis ceux du trajet demandé, et d'autour de vous. */
+    /** Réseaux installés dont les horaires s'arrêtent, et leur dernier jour ; puis ceux du trajet demandé, et d'autour de toi. */
     val ended: Map<String, LocalDate> = emptyMap(),
     val endedTrip: Map<String, LocalDate> = emptyMap(),
     val endedNearby: Map<String, LocalDate> = emptyMap(),

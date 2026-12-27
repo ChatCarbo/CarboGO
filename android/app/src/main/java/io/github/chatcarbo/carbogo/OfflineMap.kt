@@ -258,7 +258,7 @@ class OfflineMap(
 
     private fun fetchMissing(old: State?, wanted: List<MapCell>, pinned: Set<MapCell>, now: Long, keep: () -> Boolean, progress: (Int) -> Unit): Outcome {
         val manifest = MapManifest.parse(fetch("carte-auto.json").toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
-        if (manifest.format != FORMAT) throw BadFile("carte d'un autre format : mettez l'app à jour")
+        if (manifest.format != FORMAT) throw BadFile("carte d'un autre format : mets l'app à jour")
         val assets = installAssets(manifest.assets)
         val index = fetchIndex(manifest.parts)
 

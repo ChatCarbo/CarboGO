@@ -46,7 +46,7 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
     val chosen = if (from) s.fromStations else s.toStations
     Text(if (from) "Stations de départ" else "Stations d'arrivée", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
     Hint(
-        if (chosen.isEmpty()) "Touchez une ou plusieurs stations, sur la carte ou dans la liste. Sans choix, toutes les stations à moins de 1 km comptent."
+        if (chosen.isEmpty()) "Touche une ou plusieurs stations, sur la carte ou dans la liste. Sans choix, toutes les stations à moins de 1 km comptent."
         else "${chosen.size} station${if (chosen.size > 1) "s" else ""} choisie${if (chosen.size > 1) "s" else ""} : l'itinéraire ${if (from) "partira" else "arrivera"} de l'une d'elles.",
     )
     Spacer(Modifier.height(8.dp))
@@ -138,7 +138,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
             }
         }
         if (s.avoidLines.isNotEmpty() || s.avoidStations.isNotEmpty()) {
-            item { Hint("Évités (touchez pour retirer)", Modifier.padding(top = 6.dp)) }
+            item { Hint("Évités (touche pour retirer)", Modifier.padding(top = 6.dp)) }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     s.avoidLines.mapNotNull { s.lines[it] }.forEach { l ->

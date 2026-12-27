@@ -186,10 +186,10 @@ internal fun aboutNotes(s: PlannerState): List<AboutTheme> = listOf(
         listOf(
             AboutItem(
                 "Aucune statistique, aucun compte",
-                "Favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.",
+                "Favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que tu exportes toi-même.",
             ),
             AboutItem("Recherche d'adresses", "Seul le texte saisi est envoyé à l'IGN."),
-            AboutItem("Météo", "Open-Meteo reçoit le secteur du trajet, à environ 10 km près. Vous pouvez la couper dans Réglages."),
+            AboutItem("Météo", "Open-Meteo reçoit le secteur du trajet, à environ 10 km près. Tu peux la couper dans Réglages."),
             AboutItem(
                 "Chemins à pied",
                 "Seuls les points de début et de fin de chaque marche sont envoyés à l'IGN ; les 200 derniers chemins restent en cache sur le téléphone.",
@@ -206,7 +206,7 @@ internal fun AboutTab(s: PlannerState) {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
     Text("CarboGO", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Navy)
-    Hint("Vos trajets en Île-de-France et dans les régions, CO₂ économisé. Version ${BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
+    Hint("Tes trajets en Île-de-France et dans les régions, CO₂ économisé. Version ${BuildConfig.VERSION_NAME}, logiciel libre (AGPL-3.0), développé par ChatCarbo.")
     Button(onClick = { open(GITHUB_ISSUES) }, colors = ButtonDefaults.buttonColors(containerColor = Forest), modifier = Modifier.fillMaxWidth()) {
         Text("M'écrire / signaler un problème")
     }

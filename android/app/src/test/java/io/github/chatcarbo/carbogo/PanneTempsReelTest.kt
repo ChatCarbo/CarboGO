@@ -113,10 +113,10 @@ class PanneTempsReelTest {
     @Test
     fun messages() {
         val relais = Outage.arrivals("erreur 503", personalKey = false)
-        assertTrue(relais, "horaires prévus restent valables" in relais && "votre propre clé PRIM" in relais)
+        assertTrue(relais, "horaires prévus restent valables" in relais && "ta propre clé PRIM" in relais)
         // Sans réseau, une clé ne changerait rien ; avec une clé, inutile d'en proposer une.
         assertFalse("clé" in Outage.arrivals(Outage.OFFLINE, personalKey = false))
-        assertTrue("quota de votre clé" in Outage.arrivals(Outage.QUOTA, personalKey = true))
-        assertTrue("Vérifiez-la" in Outage.traffic(Outage.KEY, personalKey = true))
+        assertTrue("quota de ta clé" in Outage.arrivals(Outage.QUOTA, personalKey = true))
+        assertTrue("Vérifie-la" in Outage.traffic(Outage.KEY, personalKey = true))
     }
 }
