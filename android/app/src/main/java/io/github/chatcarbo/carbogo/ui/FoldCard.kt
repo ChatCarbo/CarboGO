@@ -35,11 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Carte blanche des réglages, d'« À propos » et du premier lancement. */
+/** Carte blanche : réglages, « À propos », premier lancement et trajets proposés. */
 @Composable
-internal fun PlainCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun PlainCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Hairline, shape), content = content)
+    Column(modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Hairline, shape), content = content)
 }
 
 @Composable

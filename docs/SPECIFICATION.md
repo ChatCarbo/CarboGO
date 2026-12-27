@@ -196,7 +196,7 @@ Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul on
 | **Confort** | les trajets avec moins de correspondances que le plus rapide, ou au moins **3 min de marche en moins** à correspondances égales ; l'onglet disparaît s'il n'y en a aucun | correspondances, puis marche, puis heure |
 | **Écolo** | à pied, à vélo, en Vélib, puis les trajets mixtes vélo ou marche + transports | voir [Marche, vélo et Vélib](#marche-vélo-et-vélib) |
 
-**Une ligne par trajet** : la durée en grand, les pastilles des lignes, le départ, l'arrivée et les
+**Un cadre par trajet** : la durée en grand, les pastilles des lignes, le départ, l'arrivée et les
 correspondances (la marche aussi dans Confort). D'abord le meilleur départ de chaque suite de lignes, puis au
 plus trois autres départs de chacune, par heure.
 

@@ -204,7 +204,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 }
             }
         }
-        // Une ligne par trajet ; ceux qui empruntent une ligne interrompue passent à la fin.
+        // Un cadre par trajet ; ceux qui empruntent une ligne interrompue passent à la fin.
         itemsIndexed(rows, key = { _, it -> it.index }) { at, (i, plan) ->
             TripLine(
                 plan,
