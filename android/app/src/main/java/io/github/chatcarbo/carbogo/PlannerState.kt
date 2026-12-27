@@ -259,6 +259,10 @@ data class PlannerState(
     val lineAlerts: Map<UInt, Severity> = emptyMap(),
     /** Gares fermées d'après l'info trafic (TRJ-03) : ni montée ni descente, on marche jusqu'à une gare ouverte. */
     val closedStations: Set<UInt> = emptySet(),
+    /** Lignes et tronçons interrompus ou déviés, en cours ou à venir : écartés des recherches pour ce moment. */
+    val interruptions: List<Interruption> = emptyList(),
+    /** Celles que les trajets proposés contournent : « RER B interrompu entre Antony et Le Guichet », et le message officiel. */
+    val avoidedCuts: List<AvoidedCut> = emptyList(),
     /** Courses que les réseaux annoncent supprimées, évitées par la recherche, et l'heure de lecture (minutes depuis 1970). */
     val cancelled: Set<CancelledTrip> = emptySet(),
     val cancelledAt: UInt = 0u,

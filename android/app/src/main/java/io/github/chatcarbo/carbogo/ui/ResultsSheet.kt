@@ -120,6 +120,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     AvoidRecall(s, vm)
     LiveOutage(s)
     if (s.cancelledAvoided) Hint("Un départ supprimé par le réseau a été écarté des trajets.", Modifier.padding(top = 8.dp))
+    AvoidedCuts(s)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     // Sans trajet ni prochain départ, la recherche a aussi essayé les jours suivants.
     val nothing = s.plans.isEmpty() && s.nextTrip == null && !s.searching && !s.searchingNext
@@ -236,6 +237,18 @@ private fun ModeTab(m: SortMode, on: Boolean, modifier: Modifier, onClick: () ->
     ) {
         Text(m.label, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) Forest else Muted, maxLines = 1)
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(if (on) 3.dp else 1.dp).background(if (on) Forest else Hairline))
+    }
+}
+
+/** Pourquoi le trajet habituel n'est pas là : la ligne interrompue, et le message officiel à déplier. */
+@Composable
+internal fun AvoidedCuts(s: PlannerState) {
+    if (s.avoidedCuts.isEmpty()) return
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        s.avoidedCuts.forEach { cut ->
+            Text(cut.label + if (s.plans.isEmpty()) "." else ". Les trajets proposés l'évitent.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed)
+        }
+        s.avoidedCuts.map { it.disruption }.distinctBy { it.id }.forEach { DisruptionCard(it, line = null) }
     }
 }
 

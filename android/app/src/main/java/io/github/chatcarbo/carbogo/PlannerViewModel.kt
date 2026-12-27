@@ -196,6 +196,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openTraffic() = live.openTraffic()
     fun refreshTraffic(force: Boolean = false) = live.refreshTraffic(force)
+    /** Info trafic lue par ailleurs (tests). */
+    internal fun applyTraffic(t: Traffic?) = live.applyTraffic(t)
     fun setPersonalKey(key: String?) = live.setPersonalKey(key)
     fun setRegionalLive(on: Boolean) = live.setRegionalLive(on)
 

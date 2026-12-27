@@ -98,6 +98,17 @@ pub struct CancelledTrip {
     pub service_day: Option<u32>,
 }
 
+/// Tronçon d'une ligne interrompu ou dévié, de la gare `from_station` vers `to_station`.
+#[derive(uniffi::Record)]
+pub struct ClosedSection {
+    pub line: u32,
+    pub from_station: u32,
+    pub to_station: u32,
+    /// Ligne déviée : on traverse le tronçon à bord, sans desservir ses arrêts. Sinon, trafic
+    /// interrompu : aucun véhicule n'y passe.
+    pub through: bool,
+}
+
 #[derive(uniffi::Record)]
 pub struct PlanRequest {
     pub from: PlaceArg,
@@ -114,6 +125,8 @@ pub struct PlanRequest {
     pub avoid_modes: Vec<u32>,
     #[uniffi(default = [])]
     pub avoid_stations: Vec<u32>,
+    #[uniffi(default = [])]
+    pub closed_sections: Vec<ClosedSection>,
     /// Courses annoncées supprimées par les réseaux, et le moment de cette lecture (minutes
     /// locales depuis le 1er janvier 1970).
     #[uniffi(default = [])]
@@ -541,6 +554,15 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
     }
 }
 
+fn core_section(s: ClosedSection) -> carbogo_core::Section {
+    carbogo_core::Section {
+        line: s.line,
+        from: s.from_station,
+        to: s.to_station,
+        through: s.through,
+    }
+}
+
 fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
     let opts = PlanOptions {
         epoch_day: request.epoch_day,
@@ -549,6 +571,11 @@ fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
         avoid_lines: request.avoid_lines,
         avoid_modes: request.avoid_modes,
         avoid_stations: request.avoid_stations,
+        closed_sections: request
+            .closed_sections
+            .into_iter()
+            .map(core_section)
+            .collect(),
         cancelled: request
             .cancelled
             .into_iter()
@@ -744,6 +771,11 @@ impl CarboGo {
         out.sort_unstable();
         out.dedup();
         out
+    }
+
+    /// Une étape de la ligne `section.line`, qui dessert ces gares, emprunte-t-elle ce tronçon ?
+    pub fn crosses(&self, section: ClosedSection, stations: Vec<u32>) -> bool {
+        self.engine.crosses(&core_section(section), &stations)
     }
 
     /// Gares desservies par au moins une ligne d'un des modes donnés (carte).
@@ -1086,6 +1118,7 @@ mod tests {
                 avoid_lines: vec![],
                 avoid_modes: vec![],
                 avoid_stations: vec![],
+                closed_sections: vec![],
                 cancelled: vec![],
                 cancelled_at: 0,
                 walk_speed: 75.0,

@@ -72,6 +72,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
                 if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive(onlyDue = true)
                 // Suppression apprise dans le détail d'un trajet : la liste se corrige au retour.
                 search.avoidCancelled()
+                search.avoidCuts()
                 // Vélib : disponibilités toutes les minutes, sauf pendant un trajet Vélib suivi (stations figées).
                 val st = state.value
                 if (tick > 0 && tick % 2 == 0 && st.tiles != null && (screen == Screen.RESULTS || screen == Screen.DETAIL) &&
@@ -103,6 +104,13 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         val c = core ?: return
         scope.launch {
             val lines = state.value.lines
+            val cuts = withContext(Dispatchers.Default) {
+                Interruptions.of(t, lines.values.associate { it.id to it.idx }) { line, stop ->
+                    stationsHit(c, line, listOfNotNull(stop.area), listOf(stop.name)).firstOrNull()
+                }
+            }
+            state.update { it.copy(interruptions = cuts) }
+            search.avoidCuts()
             val (closed, notes) = withContext(Dispatchers.Default) {
                 val found = LinkedHashMap<UInt, String>()
                 Closures.closedStops(t).forEach { cs ->
