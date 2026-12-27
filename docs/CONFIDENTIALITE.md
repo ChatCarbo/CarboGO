@@ -42,9 +42,7 @@ position y mène, puis chaque semaine. Par ces horaires, GitHub voit donc, avec 
 t'intéresse, et rien de plus précis : ni la ville, ni le trajet, ni la position. C'est le téléphone qui
 reconnaît la région, avec une liste d'arrêts qu'il a déjà.
 
-« Réserver sur SNCF Connect » ouvre le site ou l'application de SNCF Connect et copie ton trajet
-(gares, date et heure) dans le presse-papiers du téléphone. CarboGO ne l'envoie pas : SNCF Connect
-le reçoit seulement si tu le colles dans sa recherche.
+« Réserver sur SNCF Connect » ouvre le site ou l'application de SNCF Connect. CarboGO n'y envoie rien de ton trajet.
 
 **Signaler une erreur** : la fenêtre montre le texte exact avant tout envoi. Il contient la ligne, le
 réseau, la version de l'app et celle des horaires. Les deux arrêts, la date et l'heure de cette ligne n'y sont

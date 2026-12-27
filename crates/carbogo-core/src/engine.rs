@@ -452,6 +452,17 @@ impl Engine {
         carbogo_raptor::crosses(&self.timetable(), section, stations)
     }
 
+    /// Les lignes à éviter, avec toutes celles des modes à éviter. Le mode vient du réseau :
+    /// `timetable.bin` note un bateau comme un bus ([`Mode::in_timetable`]).
+    fn avoided_lines(&self, lines: &[u32], modes: &[Mode]) -> Vec<u32> {
+        let of_modes = self.network.lines().iter().enumerate();
+        of_modes
+            .filter(|(_, l)| Mode::from_u32(l.mode).is_some_and(|m| modes.contains(&m)))
+            .map(|(i, _)| i as u32)
+            .chain(lines.iter().copied())
+            .collect()
+    }
+
     /// Ce que la recherche évite : lignes, modes, gares et courses supprimées.
     fn avoid(
         &self,
@@ -460,7 +471,8 @@ impl Engine {
         lines: &[u32],
         modes: &[Mode],
     ) -> Result<Avoid> {
-        let mut a = Avoid::new(tt, lines, modes, &opts.avoid_stations);
+        let lines = self.avoided_lines(lines, modes);
+        let mut a = Avoid::new(tt, &lines, &[], &opts.avoid_stations);
         a.avoid_trips(self.cancelled_trips(tt, opts)?);
         a.avoid_sections(tt, &opts.closed_sections);
         Ok(a)
@@ -588,7 +600,8 @@ impl Engine {
             l.extend_from_slice(lines);
             let mut m = base_modes.clone();
             m.extend_from_slice(modes);
-            let mut a = Avoid::new(&tt, &l, &m, &opts.avoid_stations);
+            let l = self.avoided_lines(&l, &m);
+            let mut a = Avoid::new(&tt, &l, &[], &opts.avoid_stations);
             a.avoid_trips(cancelled.iter().copied());
             a.avoid_sections(&tt, &opts.closed_sections);
             a

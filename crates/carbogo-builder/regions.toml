@@ -4237,7 +4237,7 @@ optional = true
 attribution = "Régie de transport Communauté de communes Spelunca-Liamone (U Vagabondu), Licence Ouverte 2.0"
 
 # Outre-mer. Les horaires sont en heure locale, et l'app calcule dans celle du territoire
-# (Territory.kt). Écartés : bateaux de Martinique (pas de mode bateau dans l'app),
+# (Territory.kt). Écartés : bateaux de Martinique (fichier qui finit le 31/12/2026),
 # téléphérique Papang de Saint-Denis (un rythme de passage, pas d'horaires).
 [[pack]]
 id = "fr-reu"

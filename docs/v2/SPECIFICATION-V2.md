@@ -74,7 +74,8 @@ Toulouse (`reservation = 1` sur la ligne). L'app ne donne pas de prix et ne vend
 | Téléphérique Papang (La Réunion) | un rythme de passage, pas d'horaires |
 | Circuits scolaires | réservés aux élèves |
 | Transport à la demande par zone (GTFS-Flex) | pas d'horaire à un arrêt |
-| Bateaux, navettes d'été, flux périmés | hors du périmètre ou inutilisables |
+| Traversées en mer, bacs et bateaux hors des réseaux ci-dessus | à voir un par un ; les bateaux de ces réseaux sont compris |
+| Navettes d'été, flux périmés | hors du périmètre ou inutilisables |
 
 **Choix des flux**
 

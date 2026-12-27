@@ -74,10 +74,13 @@ pub enum Mode {
     Autocar = 8,
     /// TGV INOUI et OUIGO, à réservation obligatoire (paquet `fr-trains`, V2).
     Tgv = 9,
+    /// Bateau : navette fluviale, traversée d'un port (V2). Le builder l'écrit dans
+    /// `network.sqlite` seulement, voir [`Mode::in_timetable`].
+    Bateau = 10,
 }
 
 impl Mode {
-    pub const ALL: [Mode; 10] = [
+    pub const ALL: [Mode; 11] = [
         Mode::Metro,
         Mode::Rer,
         Mode::Transilien,
@@ -88,6 +91,7 @@ impl Mode {
         Mode::Intercites,
         Mode::Autocar,
         Mode::Tgv,
+        Mode::Bateau,
     ];
 
     pub fn from_u32(v: u32) -> Option<Mode> {
@@ -106,6 +110,17 @@ impl Mode {
             Mode::Intercites => "Intercités",
             Mode::Autocar => "Autocar",
             Mode::Tgv => "TGV",
+            Mode::Bateau => "Bateau",
+        }
+    }
+
+    /// Mode écrit dans `timetable.bin`. L'app 2.0.0-beta.1 refuse un fichier qui a un mode
+    /// qu'elle ne connaît pas : un bateau y est noté comme un bus. Le vrai mode est dans
+    /// `network.sqlite`, et c'est lui que le moteur suit.
+    pub fn in_timetable(self) -> Mode {
+        match self {
+            Mode::Bateau => Mode::Bus,
+            m => m,
         }
     }
 }

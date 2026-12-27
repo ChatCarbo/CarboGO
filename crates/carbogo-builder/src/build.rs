@@ -513,7 +513,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             flags: &t.flags,
         })
         .collect();
-    let line_mode = lines.iter().map(|l| l.mode as u32).collect();
+    let line_mode = lines.iter().map(|l| l.mode.in_timetable() as u32).collect();
     let mut trip_sources = Vec::new();
     let timetable = assemble(
         g,

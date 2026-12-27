@@ -2,11 +2,7 @@ package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.ui.graphics.Color
 import io.github.chatcarbo.carbogo.MODE_TGV
-import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.core.LineInfo
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Heure « 8 h 05 » à partir de minutes depuis minuit (peut dépasser 24 h). */
 fun formatTime(minutes: UInt): String {
@@ -19,7 +15,7 @@ fun formatTime(minutes: UInt): String {
 fun formatDuration(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "%d h %02d".format(minutes / 60, minutes % 60)
 
-val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car", "TGV")
+val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car", "TGV", "Bateau")
 
 fun modeName(mode: UInt): String = MODE_NAMES.getOrElse(mode.toInt()) { "?" }
 
@@ -36,6 +32,7 @@ fun lineLabel(l: LineInfo): String {
         8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
         // « TGV INOUI » ou « OUIGO ».
         9 -> l.shortName
+        10 -> boatName(l)
         else -> "${modeName(l.mode)} ${l.shortName}"
     }
     return if (l.replacement) "$base (bus de remplacement)" else base
@@ -83,6 +80,17 @@ fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
     4 -> "Bus ${l.shortName}"
     8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
     6 -> "TER"
+    10 -> boatName(l)
+    else -> l.shortName
+}
+
+/**
+ * « Bateau N1 » ; « Le Passeur » si le nom court n'est pas un numéro (« PASSEUR », « BUSDEMER »).
+ * Un nom long trop long pour une pastille est laissé de côté : « Calypso ».
+ */
+private fun boatName(l: LineInfo): String = when {
+    l.shortName.length <= 4 -> "Bateau ${l.shortName}"
+    l.longName.length in 1..14 -> l.longName
     else -> l.shortName
 }
 
@@ -98,21 +106,3 @@ fun formatWait(minutesUntil: Int, depart: UInt): String = when {
 
 fun formatDistance(m: Double): String =
     if (m < 1000) "${(m / 10).toInt() * 10} m" else "%.1f km".format(m / 1000).replace('.', ',')
-
-/** Gares parisiennes des grandes lignes : leur nom sans « Paris » (« Gare de Lyon ») prêterait à confusion. */
-private val PARIS_TERMINI = setOf(
-    "Gare de Lyon", "Gare de l'Est", "Gare du Nord", "Gare Montparnasse", "Gare d'Austerlitz", "Gare Saint-Lazare", "Bercy",
-)
-
-/**
- * Phrase pour la barre de recherche de SNCF Connect, qui comprend « Lyon Toulouse le 3 mars à 19h »
- * (sncf-connect.com/outils/moteur-de-recherche) : « De Paris à Metz le 28 décembre à 18h40 ».
- */
-fun sncfSearch(from: String?, to: String?, dayOffset: Int, depart: Int, today: LocalDate = LocalDate.now(LOCAL_ZONE)): String? {
-    if (from == null || to == null) return null
-    fun place(name: String) = if (name in PARIS_TERMINI) "Paris" else name
-    val day = today.plusDays(dayOffset + (depart / 1440).toLong())
-    val date = day.format(DateTimeFormatter.ofPattern("d MMMM", Locale.FRANCE))
-    val time = "%dh%02d".format(depart / 60 % 24, depart % 60)
-    return "De ${place(from)} à ${place(to)} le $date à $time"
-}

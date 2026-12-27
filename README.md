@@ -46,11 +46,10 @@ Mantes-la-Jolie.</sub>
 
 ## Fonctions
 
-- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo,
+- **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, bateau, marche, vélo,
   Vélib et Vélo'v.
 - **Toute la France**, avec la Guadeloupe, la Martinique, la Guyane, La Réunion, Mayotte et le Grand Nouméa : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
-- **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » copie le trajet, à
-  coller dans leur barre de recherche.
+- **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » ouvre leur site.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
   pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
@@ -137,6 +136,7 @@ la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
 |---|---|---|---|
 | Voiture moyenne (la référence) | 160 | 256 | 160 |
 | Bus | 122 | 122 | 122 |
+| Bateau (navette fluviale) | 64,3 | absent | 64,3 |
 | Autocar interurbain | 37,56 | 37,56 | 37,6 |
 | TER | 27,69 | 27,69 | 27,7 |
 | Vélib et Vélo'v électriques | 11 | 10,95 | 11 |
@@ -152,7 +152,7 @@ Une fois par mois, GitHub [compare ces valeurs](.github/scripts/verifier-co2.py)
 l'une d'elles change. Une correction arrive ensuite avec les horaires, sans nouvelle version de l'app.
 
 <sub>Deux sources de l'ADEME, lues le 26/12/2026 : [Impact CO₂](https://impactco2.fr/outils/transport), d'où
-viennent nos valeurs sauf la voiture, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
+viennent nos valeurs sauf la voiture et le bateau, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
 plus récent. Fabrication du véhicule comprise. Voiture : valeur de la Base Carbone, par
 passager, sur 1,3 × la distance à vol d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une diesel moyenne. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
 
