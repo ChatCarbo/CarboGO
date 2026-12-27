@@ -64,7 +64,7 @@ Mayotte. La liste des paquets et des réseaux est dans la
 | RER, Transilien | RER A à E, Transilien H, J, K, L, N, P, R, U, V |
 | TER, Intercités de jour, trams-trains | toute la France, d'un bout à l'autre |
 | TGV INOUI, OUIGO | toute la France, avec réservation obligatoire signalée |
-| Bateaux | les lignes régulières des réseaux des paquets : Navibus à Nantes, Bato à Bordeaux, Passeur et Bus de Mer à La Rochelle… |
+| Bateaux | les lignes régulières des réseaux des paquets : Navibus à Nantes, Bato à Bordeaux, Passeur et Bus de Mer à La Rochelle, île d'Yeu (sur réservation), Bréhat, bacs de Seine et de Gironde, Arcachon – Cap Ferret… |
 | Bus et autocars | Île-de-France et plus de 350 réseaux des régions |
 
 Absents : trains de Corse (fichier périmé), trains de nuit, OUIGO Train Classique, ICE, Lyria, circuits

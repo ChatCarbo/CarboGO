@@ -1021,6 +1021,16 @@ agencies = ["SLAM*"]
 optional = true
 attribution = "Région Normandie, agrégat régional (SLAM), Licence Ouverte 2.0"
 
+[[pack.feed]]
+name = "Bacs de Seine"
+network = "Bacs de Seine"
+source = "regional"
+dataset = "66f6af06bdbc7c54b73d08c7"
+resource = 82308
+prefix = "bacs-seine:"
+optional = true
+attribution = "Atoumod (Bacs de Seine), Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-bfc"
 name = "Bourgogne-Franche-Comté (villes et cars Mobigo)"
@@ -1611,7 +1621,7 @@ optional = true
 attribution = "Ouest Vosgien (Neobus), Licence Ouverte 2.0"
 
 # Écartés : C'Bus (Châteaubriant), licence non indiquée ; Ogalo (Saumur), périmé depuis août 2026 ;
-# navettes d'été de Pornic et de Noirmoutier ; bacs de Loire et bateaux.
+# navettes d'été de Pornic et de Noirmoutier ; bacs de Loire.
 [[pack]]
 id = "fr-pdl"
 name = "Pays de la Loire (Nantes, Angers, Le Mans…)"
@@ -1815,7 +1825,19 @@ prefix = "may-bus:"
 optional = true
 attribution = "Zenbus (May'bus), ODbL"
 
-# Écartés : bateaux, et navette d'été des Glénan.
+[[pack.feed]]
+name = "Yeu Continent (île d'Yeu)"
+network = "Yeu Continent"
+source = "regional"
+dataset = "60dbb68115ee71ae81f9ae1b"
+resource = 82641
+prefix = "yeu:"
+optional = true
+# Le fichier marque toutes les traversées « sur réservation ».
+reservation = ["YEU"]
+attribution = "Région Pays de la Loire (Yeu Continent), Licence Ouverte 2.0"
+
+# Écartés : bateau de l'île d'Arz (horaires finis le 31/12/2026), et navette d'été des Glénan.
 [[pack]]
 id = "fr-bre"
 name = "Bretagne (Rennes, Brest, Lorient…)"
@@ -2129,6 +2151,16 @@ resource = 81927
 prefix = "tudbus:"
 optional = true
 attribution = "Région Bretagne (Tudbus), ODbL"
+
+[[pack.feed]]
+name = "Bateau de Bréhat"
+network = "BreizhGo"
+source = "regional"
+dataset = "658626a9a5597d726dc71b48"
+resource = 81479
+prefix = "brehat:"
+optional = true
+attribution = "Région Bretagne (BreizhGo), Licence Ouverte 2.0"
 
 # Écartés : DIGO et Biscabus, réseaux d'été.
 [[pack]]
@@ -2668,6 +2700,26 @@ prefix = "tac-chatellerault:"
 optional = true
 agencies = ["TAC"]
 attribution = "Nouvelle-Aquitaine Mobilités, agrégat régional (TAC), ODbL"
+
+[[pack.feed]]
+name = "Bateliers d'Arcachon"
+network = "Bateliers d'Arcachon"
+source = "regional"
+dataset = "6937ef2d6cf3777e01ff9ab6"
+resource = 84043
+prefix = "arcachon:"
+optional = true
+attribution = "Union des Bateliers Arcachonnais, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Bacs de Gironde"
+network = "Bacs de Gironde"
+source = "regional"
+dataset = "632a56a74561af3796eacfa6"
+resource = 82382
+prefix = "bacs-gironde:"
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Bacs de Gironde), ODbL"
 
 # Sankéo : le second flux du jeu ajoute seulement les circuits scolaires.
 [[pack]]

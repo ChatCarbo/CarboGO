@@ -118,7 +118,8 @@ pub struct Stats {
     pub interpolated_by_distance: usize,
     /// Positions où la montée ou la descente est interdite (pickup/drop_off_type 1).
     pub restricted_positions: usize,
-    /// Positions sur réservation (pickup/drop_off_type 2 ou 3), traitées comme interdites.
+    /// Positions sur réservation (pickup/drop_off_type 2 ou 3), traitées comme interdites,
+    /// sauf sur un bateau à réservation.
     pub on_demand_positions: usize,
     /// Zones d'arrêt de même nom à moins de 400 m de plusieurs gares déjà créées.
     pub ambiguous_merges: Vec<String>,
@@ -303,6 +304,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         stats.interpolated_times += times.interpolated;
         stats.interpolated_by_distance += times.by_distance;
         stats.times_dep_before_arr += times.dep_before_arr;
+        let booked_boat = mode == Mode::Bateau && g.routes[t.route as usize].reservation;
         let flags: Vec<u8> = chunk
             .iter()
             .map(|st| {
@@ -310,8 +312,14 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
                     (st.pickup == 1) as usize + (st.drop_off == 1) as usize;
                 stats.on_demand_positions +=
                     (st.pickup >= 2) as usize + (st.drop_off >= 2) as usize;
-                (if st.pickup != 0 { NO_PICKUP } else { 0 })
-                    | (if st.drop_off != 0 { NO_DROP_OFF } else { 0 })
+                // Traversée sur réservation : le bateau suit son horaire, le voyageur réserve.
+                let forbidden = |t: u8| t == 1 || (t >= 2 && !booked_boat);
+                (if forbidden(st.pickup) { NO_PICKUP } else { 0 })
+                    | (if forbidden(st.drop_off) {
+                        NO_DROP_OFF
+                    } else {
+                        0
+                    })
             })
             .collect();
         trips.push(TripTimes {
@@ -579,12 +587,27 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
         Mode::Intercites => "Intercités".to_string(),
         Mode::Tgv => product.unwrap_or("TGV").to_string(),
         _ if sncf && !known(&r.short_name) => "TER".to_string(),
+        // Bateliers d'Arcachon : aucune ligne n'a de numéro.
+        Mode::Bateau if r.short_name.trim().is_empty() => "Bateau".to_string(),
         _ => r.short_name.clone(),
     };
     let long_name = Some(r.long_name.trim())
         .filter(|n| n.chars().any(char::is_alphanumeric))
         .unwrap_or_default()
         .to_string();
+    // Bacs de Seine : « LA BOUILLE  SAHURS », le tiret manque.
+    let long_name = if mode == Mode::Bateau && long_name.contains("  ") {
+        let ends: Vec<&str> = long_name
+            .split("  ")
+            .map(|p| p.trim_matches([' ', '-']))
+            .filter(|p| !p.is_empty())
+            .collect();
+        ends.join(" - ")
+    } else {
+        long_name
+    };
+    // Bacs de Seine, Bréhat : blanche, la ligne ne se verrait ni sur la carte ni en pastille.
+    let white_boat = mode == Mode::Bateau && r.color == 0xFFFFFF;
     Line {
         gtfs_route: route,
         line_id,
@@ -595,9 +618,10 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
         color: match (mode, product) {
             (Mode::Tgv, Some("OUIGO")) => 0xD6006D,
             (Mode::Tgv, _) => 0x9B2743,
+            _ if white_boat => 0x1F527B,
             _ => r.color,
         },
-        text_color: r.text_color,
+        text_color: if white_boat { 0xFFFFFF } else { r.text_color },
         replacement: false,
         agency,
         network: match mode {

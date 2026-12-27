@@ -89,12 +89,12 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | Centre-Val de Loire (villes et cars Rémi) | 16 | 3 | 486 |  |
 | Hauts-de-France, villes (Lille, Amiens, Valenciennes…) | 35 | 5 | 812 |  |
 | Hauts-de-France, cars interurbains | 5 |  | 411 |  |
-| Normandie (villes et cars Nomad) | 27 | 8 | 482 | 1 |
+| Normandie (villes et cars Nomad) | 28 | 8 | 482 | 9 |
 | Bourgogne-Franche-Comté (villes et cars Mobigo) | 18 | 4 | 494 |  |
 | Grand Est (villes et cars Fluo) | 39 | 12 | 2 150 |  |
-| Pays de la Loire (Nantes, Angers, Le Mans…) | 19 | 8 | 421 | 3 |
-| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 5 |
-| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 41 | 6 | 845 | 6 |
+| Pays de la Loire (Nantes, Angers, Le Mans…) | 20 | 8 | 421 | 4 |
+| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 6 |
+| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 43 | 6 | 845 | 10 |
 | Occitanie (Toulouse, Montpellier, Perpignan…) | 34 | 9 | 986 |  |
 | Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…) | 59 | 11 | 1 560 |  |
 | Lyon et le Rhône (TCL) | 1 | 13 | 189 | 1 |
@@ -106,7 +106,7 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | Guyane (Cayenne) | 1 |  | 8 |  |
 | Mayotte | 1 |  | 2 |  |
 | Nouvelle-Calédonie (Nouméa) | 1 |  | 11 |  |
-| **Total** | **373** | **144** | **13 402** | **22** |
+| **Total** | **377** | **144** | **13 402** | **36** |
 
 Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
 <!-- /réseaux -->
