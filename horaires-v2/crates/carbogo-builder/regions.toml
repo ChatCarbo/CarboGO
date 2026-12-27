@@ -216,6 +216,16 @@ prefix = "nogent-le-rotrou:"
 optional = true
 attribution = "Ville de Nogent-le-Rotrou (Nosbus), ODbL"
 
+[[pack.feed]]
+name = "Val Drouette (Épernon)"
+network = "Val Drouette"
+source = "regional"
+dataset = "6aa3c0dc6f094bde83826c55"
+resource = 84205
+prefix = "val-drouette:"
+optional = true
+attribution = "CC des Portes Euréliennes d'Île-de-France (Val Drouette), Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-hdf"
 name = "Hauts-de-France, villes (Lille, Amiens, Valenciennes…)"
@@ -1671,6 +1681,30 @@ optional = true
 agencies = ["Ycéo"]
 attribution = "Saint-Nazaire agglo - La CARENE (Ycéo), Licence Ouverte 2.0"
 
+# Pris dans l'agrégat régional : pas de flux à jour ailleurs.
+[[pack.feed]]
+name = "Fontelys (Fontenay-le-Comte)"
+network = "Fontelys"
+source = "regional"
+dataset = "632b2a8a8bf5b436bed4f8df"
+resource = 79818
+prefix = "fontelys:"
+optional = true
+agencies = ["SOVETOURS"]
+attribution = "Région des Pays de la Loire, agrégat régional (Fontelys), ODbL"
+
+# Pris dans l'agrégat régional : pas de flux à jour ailleurs.
+[[pack.feed]]
+name = "héoh (Clisson)"
+network = "héoh"
+source = "regional"
+dataset = "632b2a8a8bf5b436bed4f8df"
+resource = 79818
+prefix = "heoh:"
+optional = true
+agencies = ["héoh"]
+attribution = "Région des Pays de la Loire, agrégat régional (héoh), ODbL"
+
 [[pack.feed]]
 name = "TUL (Laval)"
 network = "TUL"
@@ -1841,6 +1875,18 @@ prefix = "breizhgo-22:"
 coach = true
 optional = true
 agencies = ["BreizhGo en Côtes d'Armor"]
+attribution = "Région Bretagne (KorriGo), ODbL"
+
+# Pris dans l'agrégat régional : pas de flux à jour ailleurs.
+[[pack.feed]]
+name = "RIV (Ploërmel)"
+network = "RIV"
+source = "regional"
+dataset = "65af92d12d38ceffacb04812"
+resource = 81559
+prefix = "riv-ploermel:"
+optional = true
+agencies = ["RIV*"]
 attribution = "Région Bretagne (KorriGo), ODbL"
 
 [[pack.feed]]
@@ -2084,8 +2130,7 @@ prefix = "tudbus:"
 optional = true
 attribution = "Région Bretagne (Tudbus), ODbL"
 
-# Écartés : TAC (Châtellerault), périmé depuis juillet 2026 ; DIGO et Biscabus, réseaux d'été ;
-# Charente-Maritime (17), flux absent de l'archive.
+# Écartés : DIGO et Biscabus, réseaux d'été.
 [[pack]]
 id = "fr-naq"
 name = "Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…)"
@@ -2600,6 +2645,29 @@ resource = 79992
 prefix = "sarlat-bus:"
 optional = true
 attribution = "Zenbus (Sarlat Bus), ODbL"
+
+[[pack.feed]]
+name = "Cars Régionaux 17 (Charente-Maritime)"
+network = "Cars Régionaux"
+source = "regional"
+dataset = "632a56a7052625d602eacfa7"
+resource = 82326
+prefix = "cars-17:"
+coach = true
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Cars Régionaux 17), ODbL"
+
+# Pris dans l'agrégat régional : pas de flux à jour ailleurs.
+[[pack.feed]]
+name = "TAC (Châtellerault)"
+network = "TAC"
+source = "regional"
+dataset = "6246416dbd6bdfe8bceb4ce1"
+resource = 82321
+prefix = "tac-chatellerault:"
+optional = true
+agencies = ["TAC"]
+attribution = "Nouvelle-Aquitaine Mobilités, agrégat régional (TAC), ODbL"
 
 # Sankéo : le second flux du jeu ajoute seulement les circuits scolaires.
 [[pack]]
@@ -3725,6 +3793,16 @@ prefix = "navettes-saisonnieres-valmobus:"
 optional = true
 attribution = "Zenbus (Navettes saisonnières Valmobus), ODbL"
 
+[[pack.feed]]
+name = "STAR'T (Thonon-les-Bains)"
+network = "STAR'T"
+source = "regional"
+dataset = "6a32489a813e6bb04d3f5c27"
+resource = 84108
+prefix = "start-thonon:"
+optional = true
+attribution = "Thonon Agglomération (STAR'T), ODbL"
+
 # Lyon a son propre paquet : son flux est sous Licence Mobilités, comme celui d'Île-de-France.
 # Le Grand Lyon demande un compte : la CI le télécharge avant la construction
 # (.github/scripts/telecharger-tcl.sh). Sans ce fichier, les autres paquets se font sans lui.
@@ -4159,7 +4237,7 @@ optional = true
 attribution = "Régie de transport Communauté de communes Spelunca-Liamone (U Vagabondu), Licence Ouverte 2.0"
 
 # Outre-mer. Les horaires sont en heure locale, et l'app calcule dans celle du territoire
-# (Territory.kt). Écartés : bateaux de Martinique (pas de mode bateau dans l'app),
+# (Territory.kt). Écartés : bateaux de Martinique (fichier qui finit le 31/12/2026),
 # téléphérique Papang de Saint-Denis (un rythme de passage, pas d'horaires).
 [[pack]]
 id = "fr-reu"
@@ -4310,6 +4388,16 @@ prefix = "glp-84363:"
 optional = true
 attribution = "STEP (Kar'Îles), Licence Ouverte 2.0"
 
+[[pack.feed]]
+name = "TUNGT (Nord Grande-Terre)"
+network = "TUNGT"
+source = "regional"
+dataset = "66e0260f3a4a422bee0f8a33"
+resource = 83020
+prefix = "glp-83020:"
+optional = true
+attribution = "CA du Nord Grande-Terre (TUNGT), Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-guf"
 name = "Guyane (Cayenne)"
@@ -4341,3 +4429,19 @@ dataset = "69a55f80efa5f1d03cb1e9a0"
 resource = 83891
 prefix = "myt-83891:"
 attribution = "CC du Centre-Ouest (TMCO), Licence Ouverte 2.0"
+
+# Grand Nouméa : Nouméa, Dumbéa, Le Mont-Dore et Païta. Aucun contour de département, donc pas de filtre.
+[[pack]]
+id = "fr-ncl"
+name = "Nouvelle-Calédonie (Nouméa)"
+depends_on = ["fr-trains"]
+min_size_ratio = 0.25
+
+[[pack.feed]]
+name = "Tanéo (Nouméa)"
+network = "Tanéo Nouméa"
+source = "regional"
+dataset = "5ed0810bd421221e098ce41c"
+resource = 84147
+prefix = "ncl-84147:"
+attribution = "SMTU du Grand Nouméa (Tanéo), ODbL"

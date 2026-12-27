@@ -304,7 +304,7 @@ pub struct Gtfs {
 }
 
 /// La métropole et ses abords, puis l'outre-mer : sud, nord, ouest, est.
-const SERVED: [(f64, f64, f64, f64); 5] = [
+const SERVED: [(f64, f64, f64, f64); 6] = [
     (41.0, 52.0, -6.0, 10.0),
     // Guadeloupe et Martinique.
     (14.3, 16.6, -61.9, -60.7),
@@ -312,6 +312,8 @@ const SERVED: [(f64, f64, f64, f64); 5] = [
     // La Réunion, Mayotte.
     (-21.5, -20.8, 55.1, 55.9),
     (-13.1, -12.5, 44.9, 45.4),
+    // Nouvelle-Calédonie.
+    (-22.8, -19.5, 163.5, 168.2),
 ];
 
 /// Position d'un arrêt d'un réseau régional. Certains producteurs inversent latitude et

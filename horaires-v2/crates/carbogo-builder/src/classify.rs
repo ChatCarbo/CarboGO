@@ -121,6 +121,7 @@ pub fn mode_of(route: &Route, agency_name: &str) -> Option<Mode> {
         1 => Some(Mode::Metro),
         2 => rail(rer_name, &sn_up, agency_name),
         3 | 11 => Some(Mode::Bus),
+        4 | 1000 | 1200 => Some(Mode::Bateau),
         5..=7 => Some(Mode::Cable),
         _ => None,
     }
@@ -218,7 +219,7 @@ mod tests {
         assert_eq!(mode_of(&route("TER", 2), ""), Some(Mode::Ter));
         assert_eq!(mode_of(&route("38", 3), ""), Some(Mode::Bus));
         assert_eq!(mode_of(&route("C1", 6), ""), Some(Mode::Cable));
-        assert_eq!(mode_of(&route("X", 4), ""), None);
+        assert_eq!(mode_of(&route("N1", 4), ""), Some(Mode::Bateau));
     }
 
     #[test]

@@ -149,7 +149,7 @@ impl Engine {
             return None;
         }
         let mode = Mode::from_u32(self.network.line(line)?.mode);
-        if matches!(mode, Some(Mode::Bus | Mode::Autocar) | None) {
+        if matches!(mode, Some(Mode::Bus | Mode::Autocar | Mode::Bateau) | None) {
             return None;
         }
         // Prochaine montée : seulement une correspondance, pas la sortie finale.

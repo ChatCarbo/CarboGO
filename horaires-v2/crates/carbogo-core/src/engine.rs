@@ -3,6 +3,7 @@
 
 use crate::network::Network;
 use crate::{Error, Result, walk_minutes};
+pub use carbogo_raptor::Section;
 use carbogo_raptor::{Avoid, Bound, Leg, Limits, Mode, Query, Raptor, ReverseTransfers, Timetable};
 use memmap2::Mmap;
 use std::fs::File;
@@ -48,6 +49,8 @@ pub struct PlanOptions {
     /// Modes à éviter (0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER).
     pub avoid_modes: Vec<u32>,
     pub avoid_stations: Vec<u32>,
+    /// Tronçons de ligne interrompus ou déviés, d'après l'info trafic.
+    pub closed_sections: Vec<Section>,
     /// Courses que les réseaux annoncent supprimées : jamais proposées.
     pub cancelled: Vec<CancelledTrip>,
     /// Moment où ces suppressions ont été lues, en minutes locales depuis le 1er janvier
@@ -116,6 +119,7 @@ impl Default for PlanOptions {
             avoid_lines: Vec::new(),
             avoid_modes: Vec::new(),
             avoid_stations: Vec::new(),
+            closed_sections: Vec::new(),
             cancelled: Vec::new(),
             cancelled_at: 0,
             walk_speed: 75.0,
@@ -443,6 +447,22 @@ impl Engine {
         }
     }
 
+    /// Une étape à bord de `section.line`, qui dessert ces gares, emprunte-t-elle le tronçon interrompu ?
+    pub fn crosses(&self, section: &Section, stations: &[u32]) -> bool {
+        carbogo_raptor::crosses(&self.timetable(), section, stations)
+    }
+
+    /// Les lignes à éviter, avec toutes celles des modes à éviter. Le mode vient du réseau :
+    /// `timetable.bin` note un bateau comme un bus ([`Mode::in_timetable`]).
+    fn avoided_lines(&self, lines: &[u32], modes: &[Mode]) -> Vec<u32> {
+        let of_modes = self.network.lines().iter().enumerate();
+        of_modes
+            .filter(|(_, l)| Mode::from_u32(l.mode).is_some_and(|m| modes.contains(&m)))
+            .map(|(i, _)| i as u32)
+            .chain(lines.iter().copied())
+            .collect()
+    }
+
     /// Ce que la recherche évite : lignes, modes, gares et courses supprimées.
     fn avoid(
         &self,
@@ -451,8 +471,10 @@ impl Engine {
         lines: &[u32],
         modes: &[Mode],
     ) -> Result<Avoid> {
-        let mut a = Avoid::new(tt, lines, modes, &opts.avoid_stations);
+        let lines = self.avoided_lines(lines, modes);
+        let mut a = Avoid::new(tt, &lines, &[], &opts.avoid_stations);
         a.avoid_trips(self.cancelled_trips(tt, opts)?);
+        a.avoid_sections(tt, &opts.closed_sections);
         Ok(a)
     }
 
@@ -578,8 +600,10 @@ impl Engine {
             l.extend_from_slice(lines);
             let mut m = base_modes.clone();
             m.extend_from_slice(modes);
-            let mut a = Avoid::new(&tt, &l, &m, &opts.avoid_stations);
+            let l = self.avoided_lines(&l, &m);
+            let mut a = Avoid::new(&tt, &l, &[], &opts.avoid_stations);
             a.avoid_trips(cancelled.iter().copied());
+            a.avoid_sections(&tt, &opts.closed_sections);
             a
         };
         let lines_of = |j: &carbogo_raptor::Journey| -> Vec<u32> {
@@ -1083,7 +1107,7 @@ impl Engine {
         let (first, last) = self.service_days();
         if epoch_day < first || epoch_day > last {
             return Err(Error::Invalid(format!(
-                "les horaires couvrent les jours {first} à {last} (jours depuis 1970), pas le jour {epoch_day} : mettez à jour les données"
+                "les horaires couvrent les jours {first} à {last} (jours depuis 1970), pas le jour {epoch_day} : mets à jour les données"
             )));
         }
         Ok(epoch_day - first)
@@ -1213,7 +1237,7 @@ impl Engine {
     fn check_departure(&self, tt: &Timetable, dep: &Departure) -> Result<usize> {
         if dep.dataset_id != tt.dataset_id() {
             return Err(Error::Invalid(
-                "course d'un autre paquet horaires : relancez la recherche".into(),
+                "course d'un autre paquet horaires : relance la recherche".into(),
             ));
         }
         let r = self.check_trip(tt, dep.route, dep.trip, dep.pos)?;
