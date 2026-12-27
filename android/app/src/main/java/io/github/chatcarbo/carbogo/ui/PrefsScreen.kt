@@ -45,11 +45,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.chatcarbo.carbogo.Battery
+import io.github.chatcarbo.carbogo.BuildConfig
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.Measures
 import io.github.chatcarbo.carbogo.NetworkTrust
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.Screen
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -58,7 +61,6 @@ import kotlinx.coroutines.withContext
 /** Réglages : carte gardée sur le téléphone, autour de soi et par régions entières. */
 @Composable
 private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
-    Text("Carte hors ligne", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     SwitchRow("Garder la carte autour de moi", s.offlineOn, vm::setOfflineMap)
     if (s.offlineOn) {
         Hint(
@@ -83,25 +85,31 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
 
 /** Réglages : guidage écran éteint (optimisation de batterie). */
 @Composable
-private fun GuidePrefs() {
+private fun GuideCard() {
     val context = LocalContext.current
     // Relu au retour sur l'écran (après la fenêtre du système).
-    var ignoring by remember { androidx.compose.runtime.mutableStateOf(io.github.chatcarbo.carbogo.Battery.ignoring(context)) }
+    var ignoring by remember { mutableStateOf(Battery.ignoring(context)) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ignoring = io.github.chatcarbo.carbogo.Battery.ignoring(context)
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ignoring = Battery.ignoring(context)
         }
         lifecycle.addObserver(obs)
         onDispose { lifecycle.removeObserver(obs) }
     }
-    Text("Guidage", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    if (ignoring) {
-        Hint("CarboGO n'est pas limité par l'optimisation de batterie : les alertes « Descends à la prochaine » partent aussi téléphone dans la poche.")
-    } else {
-        Hint("Certains téléphones coupent le guidage quand l'écran est éteint. Excluez CarboGO de l'optimisation de batterie pour recevoir « Descends à la prochaine » téléphone dans la poche. Le guidage ne tourne que pendant « Y aller ».")
-        if (io.github.chatcarbo.carbogo.BuildConfig.PLAY) Hint("Dans la liste qui s'ouvre, affichez toutes les applications, puis choisissez CarboGO.")
-        OutlinedButton(onClick = { io.github.chatcarbo.carbogo.Battery.request(context) }) { Text("Ne plus limiter CarboGO", color = Navy) }
+    FoldCard(
+        "Guidage",
+        if (ignoring) "Alertes reçues même écran éteint" else "Peut s'arrêter écran éteint",
+        CarboIcons.Flag,
+        if (ignoring) Muted else WarnText,
+    ) {
+        if (ignoring) {
+            Hint("CarboGO n'est pas limité par l'optimisation de batterie : « Descends à la prochaine » arrive aussi téléphone dans la poche.")
+        } else {
+            Hint("Certains téléphones coupent le guidage quand l'écran est éteint. Il ne tourne que pendant « Y aller ».")
+            if (BuildConfig.PLAY) Hint("Dans la liste qui s'ouvre, affichez toutes les applications, puis choisissez CarboGO.")
+            OutlinedButton(onClick = { Battery.request(context) }) { Text("Ne plus limiter CarboGO", color = Navy) }
+        }
     }
 }
 
@@ -114,12 +122,9 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::importData)
     }
-    Text("Sauvegarde", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     Hint(
-        "La sauvegarde Android est désactivée : rien ne quitte le téléphone sans vous. " +
-            "Exportez favoris, éléments à éviter, réglages, compteur de CO₂ et succès dans un fichier JSON, " +
-            "puis importez-le sur un autre téléphone. L'import ajoute aux données présentes sans rien effacer. " +
-            "La clé PRIM personnelle n'est jamais exportée.",
+        "Un fichier avec vos favoris, éléments à éviter, réglages, CO₂ et succès, pour changer de téléphone. " +
+            "L'import n'efface rien. La clé PRIM n'est jamais exportée, et rien ne quitte le téléphone sans vous.",
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
@@ -136,27 +141,10 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
 
 @Composable
 private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
-    Text("Horaires", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    val range = if (s.dataStart != null && s.dataLast != null) {
-        "Horaires du ${frenchDate(s.dataStart)} au ${frenchDate(s.dataLast)}"
-    } else {
-        "Horaires : dates inconnues"
+    if (s.dataStart != null && s.dataLast != null) {
+        Text("Du ${frenchDate(s.dataStart)} au ${frenchDate(s.dataLast)}", fontSize = 14.sp, color = Ink)
     }
-    Text(range, fontSize = 14.sp, color = Ink)
-    Hint("Mis à jour automatiquement chaque semaine, sans nouvelle version de l'app : un nouveau paquet est publié le lundi et le téléphone le télécharge (quelques Mo). Les trains, TGV et OUIGO compris, sont toujours là.")
-    Hint(
-        "Les horaires d'une région (5 Mo au plus, 11 Mo pour l'Île-de-France) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène. " +
-            "GitHub, qui les héberge, voit alors quelle région est téléchargée, jamais votre position ni votre trajet." +
-            if (s.regions.isEmpty()) "" else " Déjà ajoutées : ${s.regions.joinToString(", ")}.",
-    )
-    Hint(
-        "Vérifiés par un vrai trajet : " +
-            NetworkTrust.names(NetworkTrust.allVerified(s)).ifEmpty { "aucun réseau pour l'instant" } +
-            "." +
-            (s.compared.takeIf { it.isNotEmpty() }?.let { v -> " Réseaux comparés au calculateur officiel, sur des trajets tirés au hasard : ${NetworkTrust.names(NetworkTrust.days(v))}." } ?: "") +
-            " Les autres sont « au mieux » : l'app reprend les horaires publiés par le réseau, sans les avoir contrôlés à bord. " +
-            "Une erreur ? Ouvrez le trajet, puis « Signaler une erreur ».",
-    )
+    Hint("Mis à jour chaque semaine, sans nouvelle version de l'app (quelques Mo).")
     SwitchRow("Télécharger aussi sur réseau mobile", s.dataMobile, vm::setDataMobile)
     if (!s.dataMobile) Hint("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.")
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -168,12 +156,26 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
         }
     }
     val checked = if (s.dataCheckedAt > 0) {
-        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.LOCAL_ZONE)
+        val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(LOCAL_ZONE)
         "Dernière vérification : " + frenchDate(t.toLocalDate()) + " à " + t.format(java.time.format.DateTimeFormatter.ofPattern("H'h'mm"))
     } else {
         null
     }
     listOfNotNull(s.dataNote, checked).forEach { Hint(it) }
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 4.dp))
+    Text("Régions", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+    if (s.regions.isNotEmpty()) Text(s.regions.joinToString(", "), fontSize = 14.sp, color = Ink)
+    Hint(
+        "Une région s'ajoute toute seule dès qu'un trajet, un favori ou votre position y mène (5 Mo au plus, 11 Mo pour l'Île-de-France). " +
+            "GitHub, qui l'héberge, voit laquelle, jamais votre position ni votre trajet. Les trains de toute la France sont toujours là.",
+    )
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 4.dp))
+    Text("Fiabilité", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+    Hint(
+        "Vérifiés par un vrai trajet : " + NetworkTrust.names(NetworkTrust.allVerified(s)).ifEmpty { "aucun réseau pour l'instant" } + "." +
+            (s.compared.takeIf { it.isNotEmpty() }?.let { v -> " Comparés au calculateur officiel : ${NetworkTrust.names(NetworkTrust.days(v))}." } ?: "") +
+            " Les autres reprennent les horaires publiés par le réseau, sans contrôle à bord. Une erreur ? Ouvrez le trajet, puis « Signaler une erreur ».",
+    )
 }
 
 /** APK d'essai : mémoire et durées à relever sur un vrai téléphone. */
@@ -187,7 +189,6 @@ private fun MeasuresPrefs(s: PlannerState, vm: PlannerViewModel) {
             delay(2000)
         }
     }
-    Text("Mesures (version d'essai)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     Text(text, fontSize = 14.sp, color = Ink)
     RegionBanner(s.regionAdd, vm::addRegions)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -225,28 +226,50 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
     }
 }
 
+/** Une carte par thème, fermée, avec son état en une ligne : comme « À propos » (retour du 27/12). */
 @Composable
 private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
-    if (io.github.chatcarbo.carbogo.BuildConfig.ESSAI) {
-        MeasuresPrefs(s, vm)
-        HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
+    LinkCard("À éviter", avoidSummary(s), CarboIcons.Clear) { vm.open(Screen.SETTINGS) }
+    FoldCard("Temps réel", liveSummary(s), CarboIcons.Timer) { RealtimePrefs(s, vm) }
+    FoldCard("Horaires", dataSummary(s), CarboIcons.Bus) { DataPrefs(s, vm) }
+    FoldCard("Carte hors ligne", mapSummary(s), CarboIcons.Map) { OfflineMapPrefs(s, vm) }
+    GuideCard()
+    FoldCard("CO₂", if (s.cowUnit) "En litres de prout" else "En grammes et kilos", CarboIcons.Leaf) {
+        SwitchRow("Compter en litres de prout (unité ludique)", s.cowUnit, vm::setCowUnit)
+        // Les succès vont avec l'unité ludique.
+        if (s.cowUnit) SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
     }
-    OutlinedButton(onClick = { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (s.avoidCount > 0) "Lignes, gares et modes à éviter (${s.avoidCount})" else "Lignes, gares et modes à éviter", color = Navy)
-    }
-    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    RealtimePrefs(s, vm)
-    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    GuidePrefs()
-    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    DataPrefs(s, vm)
-    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    OfflineMapPrefs(s, vm)
-    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    BackupPrefs(s, vm)
-    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 8.dp))
-    Text("CO₂", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-    SwitchRow("Compter en litres de prout (unité ludique)", s.cowUnit, vm::setCowUnit)
-    // Les succès vont avec l'unité ludique.
-    if (s.cowUnit) SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
+    FoldCard("Sauvegarde", "Exporter ou importer vos données", CarboIcons.Share) { BackupPrefs(s, vm) }
+    if (BuildConfig.ESSAI) FoldCard("Mesures", "Version d'essai seulement", CarboIcons.Tune) { MeasuresPrefs(s, vm) }
+}
+
+internal fun avoidSummary(s: PlannerState): String = when (s.avoidCount) {
+    0 -> "Lignes, gares ou modes : aucun"
+    1 -> "1 ligne, gare ou mode évité"
+    else -> "${s.avoidCount} lignes, gares ou modes évités"
+}
+
+internal fun liveSummary(s: PlannerState): String {
+    val idfm = s.personalKey || s.relayConfigured
+    return when {
+        idfm && s.regionalLive -> "Activé partout"
+        idfm -> "Île-de-France seulement"
+        s.regionalLive -> "Hors Île-de-France seulement"
+        else -> "Coupé"
+    } + if (s.personalKey) ", avec votre clé PRIM" else ""
+}
+
+internal fun dataSummary(s: PlannerState): String = when {
+    s.dataPending -> "Nouveaux horaires à installer"
+    s.dataLast != null -> "Valables jusqu'au ${frenchDate(s.dataLast)}"
+    else -> "Dates inconnues"
+}
+
+internal fun mapSummary(s: PlannerState): String {
+    val kept = listOfNotNull(
+        "autour de moi".takeIf { s.offlineOn },
+        s.mapChosen.size.takeIf { it > 0 }?.let { if (it == 1) "1 région" else "$it régions" },
+    )
+    val size = s.offlineBytes.takeIf { it > 0 }?.let { " · ${(it + 500_000) / 1_000_000} Mo" } ?: ""
+    return if (kept.isEmpty()) "Aucune, carte avec du réseau seulement" else kept.joinToString(" et ").replaceFirstChar { it.uppercase() } + size
 }

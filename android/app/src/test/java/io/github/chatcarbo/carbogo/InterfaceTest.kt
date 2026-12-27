@@ -27,6 +27,10 @@ import io.github.chatcarbo.carbogo.ui.DetailHeader
 import io.github.chatcarbo.carbogo.ui.DetailSheet
 import io.github.chatcarbo.carbogo.ui.GuideBanner
 import io.github.chatcarbo.carbogo.ui.WhenForm
+import io.github.chatcarbo.carbogo.ui.liveSummary
+import io.github.chatcarbo.carbogo.ui.mapSummary
+import io.github.chatcarbo.carbogo.ui.PrefsScreen
+import io.github.chatcarbo.carbogo.ui.MapChoice
 import io.github.chatcarbo.carbogo.ui.tripNotices
 import io.github.chatcarbo.carbogo.ui.whenLabel
 import org.junit.Assert.assertEquals
@@ -164,5 +168,52 @@ class InterfaceTest {
         rule.onNodeWithText("Descends dans 2 arrêts").assertIsDisplayed()
         rule.onNodeWithText("4 min à pied").assertExists()
         rule.onNodeWithText("Arrêter").assertExists()
+    }
+
+    @Test
+    fun `reglages, une carte fermee par theme avec son etat`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val s = PlannerState(
+            lines = lines, relayConfigured = true, regionalLive = true, offlineOn = true, offlineBytes = 24_000_000,
+            dataStart = LocalDate.of(2026, 12, 26), dataLast = LocalDate.of(2027, 1, 22), regions = listOf("Centre-Val de Loire", "Île-de-France"),
+        )
+        assertEquals("Activé partout", liveSummary(s))
+        assertEquals("Île-de-France seulement", liveSummary(s.copy(regionalLive = false)))
+        assertEquals("Autour de moi · 24 Mo", mapSummary(s))
+        assertEquals("Aucune, carte avec du réseau seulement", mapSummary(PlannerState(offlineOn = false)))
+        rule.setContent { CarboGoTheme { PrefsScreen(s, vm) } }
+        rule.onNodeWithText("Valables jusqu'au 22 janv.").assertIsDisplayed()
+        rule.onNodeWithText("Sauvegarde").assertIsDisplayed()
+        // Rien d'ouvert : ni texte d'aide, ni champ.
+        rule.onNodeWithText("Ma clé PRIM (facultatif)").assertDoesNotExist()
+        capture("11-reglages")
+        rule.onNodeWithText("Temps réel").performClick()
+        rule.onNodeWithText("Ma clé PRIM (facultatif)").assertExists()
+        rule.onNodeWithText("Petit forfait ?", substring = true).assertExists()
+        capture("12-reglages-temps-reel")
+        rule.onNodeWithText("Temps réel").performClick()
+        rule.onNodeWithText("Horaires").performClick()
+        capture("13-reglages-horaires")
+    }
+
+    @Test
+    fun `premier lancement, deux choix et le reste ferme`() {
+        val regions = MapRegion.load(ApplicationProvider.getApplicationContext())
+        rule.setContent { CarboGoTheme { MapChoice(regions) { _, _, _ -> } } }
+        rule.onNodeWithText("Occitanie").assertDoesNotExist()
+        rule.onNodeWithText("Continuer").assertIsDisplayed()
+        // Ce que voit GitHub se lit avant tout choix (docs/CONFIDENTIALITE.md).
+        rule.onNodeWithText("GitHub, qui l'héberge", substring = true).assertIsDisplayed()
+        capture("14-premier-lancement")
+    }
+
+    @Test
+    fun `train a reservation, le bouton dans l'etape`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val s = PlannerState(lines = lines, plans = listOf(plan(ride(2u, 480, 565))), selected = 0, navigoKnown = false, dayOffset = 1)
+        rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { DetailSheet(s, vm) {} } } }
+        rule.onNodeWithText("Le train peut être complet.", substring = true).assertExists()
+        rule.onNodeWithText("Réserver sur SNCF Connect").assertExists()
+        capture("15-reservation")
     }
 }

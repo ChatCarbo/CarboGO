@@ -385,9 +385,14 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     // Ce qui change le voyage reste visible, étape repliée.
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     if (line?.reservation == true) {
-                        Text("Réservation obligatoire", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = WarnText)
                         // Trains seulement : un car à la demande se réserve auprès de son réseau.
-                        if (line.mode == 7u || line.mode == MODE_TGV) SncfBooking(sncfSearch(from?.name, to?.name, s.dayOffset, leg.depart.toInt()))
+                        val train = line.mode == 7u || line.mode == MODE_TGV
+                        PlainCard {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                NoticeRow(TripNotice("Réservation obligatoire"))
+                                if (train) SncfBooking(sncfSearch(from?.name, to?.name, s.dayOffset, leg.depart.toInt()))
+                            }
+                        }
                     }
                     if (!open) {
                         legLive(leg, s, direction)?.match?.let { MatchStatus(it) }
@@ -640,7 +645,7 @@ private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
 @Composable
 private fun SncfBooking(search: String?) {
     val context = LocalContext.current
-    Tip("Le train peut être complet." + if (search != null) " Le bouton copie le trajet : collez-le dans la recherche." else "")
+    Hint("Le train peut être complet." + if (search != null) " Le bouton copie le trajet : collez-le dans la recherche." else "")
     StepButton("Réserver sur SNCF Connect") {
         if (search != null) {
             context.getSystemService(android.content.ClipboardManager::class.java)

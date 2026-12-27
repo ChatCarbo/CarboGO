@@ -180,6 +180,8 @@ class RegionsTest {
         out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-20-choix.png").path) }
         // Petit forfait : temps réel des régions coupé (deuxième interrupteur, après la carte).
         rule.onAllNodes(isToggleable())[1].performScrollTo().performClick()
+        rule.onNodeWithText("Normandie").assertDoesNotExist()
+        rule.onNodeWithText("Garder une région entière").performScrollTo().performClick()
         rule.onNodeWithText("Normandie").performScrollTo().performClick()
         rule.onNodeWithText("1 région entière", substring = true).assertExists()
         out?.let { rule.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(File(it, "region-21-choix-region.png").path) }
@@ -191,6 +193,7 @@ class RegionsTest {
         assertFalse(s().regionalLive || Prefs(app).regionalLive)
         vm.open(Screen.PREFS)
         rule.waitForIdle()
+        rule.onNodeWithText("Carte hors ligne").performScrollTo().performClick()
         rule.onNodeWithText("Garder une région entière…").performScrollTo().performClick()
         shot("22-reglages-cartes")
         rule.onNodeWithContentDescription("Retirer Normandie").performScrollTo().performClick()
@@ -309,6 +312,8 @@ class RegionsTest {
             assertTrue("réseau absent : $it", it in networks)
         }
         vm.open(Screen.PREFS)
+        rule.waitForIdle()
+        rule.onNodeWithText("Mesures").performScrollTo().performClick()
         waitFor("mesures de l'app d'essai") {
             rule.onAllNodes(hasText("Mémoire en ce moment", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }

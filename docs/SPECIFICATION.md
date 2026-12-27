@@ -444,6 +444,9 @@ conseil pour la dernière descente.
   l'accueil. **Autour de vous**, en premier : les deux prochains départs de chaque ligne proche, quand la
   localisation est accordée, avec l'état du trafic. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
+- **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
+  « Valables jusqu'au 22 janv. ») : à éviter, temps réel, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
+  On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
   succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
   permission). Gares notées par leurs zones d'arrêt et lignes par leur identifiant

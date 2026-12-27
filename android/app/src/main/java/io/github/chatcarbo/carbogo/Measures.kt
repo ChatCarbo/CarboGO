@@ -16,6 +16,8 @@ data class Measures(
     val ramMb: Long,
     /** Part de mémoire de l'app en ce moment (PSS). */
     val nowMb: Long,
+    /** De quoi elle est faite, selon Android : (nom, Mo). */
+    val parts: List<Pair<String, Long>>,
     /** Plus haut depuis le lancement (VmHWM), fusion des paquets comprise. */
     val peakMb: Long,
     val storageMb: Long,
@@ -34,6 +36,7 @@ data class Measures(
         "$phone, $ramMb Mo de mémoire",
         "Horaires : trains" + regions.joinToString("") { ", $it" },
         "Mémoire en ce moment : $nowMb Mo",
+        parts.takeIf { it.isNotEmpty() }?.joinToString(", ", "dont ") { (name, mb) -> "$name $mb" },
         "Mémoire au plus haut depuis le lancement : $peakMb Mo",
         "Place des horaires sur le téléphone : $storageMb Mo",
         prepareMs?.let { "Préparation des horaires : ${"%.1f".format(java.util.Locale.FRENCH, it / 1000.0)} s" },
@@ -46,6 +49,16 @@ data class Measures(
     private fun mb(bytes: Long) = "%.2f".format(java.util.Locale.FRENCH, bytes / 1e6)
 
     companion object {
+        /** Catégories d'Android (« App Summary » de dumpsys meminfo). */
+        private val PARTS = listOf(
+            "calcul et carte" to "summary.native-heap",
+            "graphisme" to "summary.graphics",
+            "code" to "summary.code",
+            "Java" to "summary.java-heap",
+            "autre" to "summary.private-other",
+            "système" to "summary.system",
+        )
+
         /** Durées de la dernière préparation et de la dernière ouverture depuis le lancement ([CarboData]). */
         @Volatile var prepareMs: Long? = null
 
@@ -109,6 +122,7 @@ data class Measures(
                 phone = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
                 ramMb = ram.totalMem / 1_000_000,
                 nowMb = now.totalPss / 1000L,
+                parts = PARTS.mapNotNull { (name, key) -> now.getMemoryStat(key)?.toLongOrNull()?.let { name to it / 1000 } },
                 peakMb = peakKb / 1000,
                 storageMb = stored / 1_000_000,
                 prepareMs = prepareMs,

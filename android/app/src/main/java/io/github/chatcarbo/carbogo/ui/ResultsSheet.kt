@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -101,7 +102,9 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     )
     var choosing by remember { mutableStateOf(false) }
     Row(
-        Modifier.heightIn(min = 44.dp).clickable(onClickLabel = "Changer l'heure") { choosing = true },
+        Modifier.padding(vertical = 6.dp).clip(RoundedCornerShape(12.dp)).background(Mist)
+            .clickable(onClickLabel = "Changer l'heure") { choosing = true }
+            .heightIn(min = 44.dp).padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(whenLabel(s), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Forest)

@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -271,29 +272,31 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
 }
 
 /**
- * Interrupteur du temps réel hors Île-de-France, activé d'office : le coût en données est écrit en
- * rouge, pour qu'un petit forfait pense à le couper. Mesures : docs/v2/temps-reel-regions.md.
+ * Temps réel des régions : ce que le téléphone télécharge lui-même, avec un avertissement
+ * pour qu'un petit forfait pense à le couper. Mesures : docs/v2/temps-reel-regions.md.
  */
 @Composable
 internal fun RegionalLiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     SwitchRow("Temps réel hors Île-de-France", on, onChange)
-    Hint("Retards des trains et des bus des autres régions, téléchargés tant qu'un trajet est affiché. En Île-de-France, rien ne change.")
+    Hint("Retards des trains et des bus, téléchargés tant qu'un trajet est affiché.")
     Text(
-        "Petit forfait ? Désactivez-le : il prend souvent moins de 1 Mo en 15 minutes, mais jusqu'à 15 Mo dans quelques villes, comme Bordeaux. " +
-            "Les horaires prévus restent affichés.",
-        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed,
+        "Petit forfait ? Désactivez-le : souvent moins de 1 Mo en 15 minutes, mais jusqu'à 15 Mo dans quelques villes, comme Bordeaux.",
+        fontSize = 13.sp, color = WarnText,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).background(WarnSoft, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
     )
 }
 
-/** Réglages → Temps réel : état du relais et clé PRIM personnelle en secours. */
+/** Réglages → Temps réel : régions, état du relais et clé PRIM personnelle en secours. */
 @Composable
 fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
-    Text("Temps réel", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    RegionalLiveSwitch(s.regionalLive, vm::setRegionalLive)
+    HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 4.dp))
+    Text("Île-de-France", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     Hint(
         when {
-            s.personalKey -> "Votre clé PRIM est utilisée : pour l'Île-de-France, l'app appelle PRIM directement, avec votre propre quota."
-            s.relayConfigured -> "Prochains passages et info trafic par le relais CarboGO, sans compte."
-            else -> "Relais CarboGO pas encore en service : ajoutez votre clé PRIM pour le temps réel."
+            s.personalKey -> "Votre clé PRIM est utilisée, avec votre propre quota."
+            s.relayConfigured -> "Par le relais CarboGO, sans compte."
+            else -> "Relais CarboGO pas encore en service : ajoutez votre clé PRIM."
         },
     )
     var key by remember { mutableStateOf("") }
@@ -304,12 +307,14 @@ fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        // Le bouton n'apparaît qu'avec une clé à enregistrer.
+        trailingIcon = if (key.length >= 16) {
+            { TextButton(onClick = { vm.setPersonalKey(key); key = "" }) { Text("Enregistrer", color = Forest) } }
+        } else {
+            null
+        },
         modifier = Modifier.fillMaxWidth(),
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { vm.setPersonalKey(key); key = "" }, enabled = key.length >= 16) { Text("Enregistrer", color = Navy) }
-        if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text("Retirer ma clé", color = Navy) }
-    }
     Hint("Compte gratuit sur prim.iledefrance-mobilites.fr. La clé reste chiffrée sur ce téléphone et n'est envoyée qu'à PRIM.")
-    RegionalLiveSwitch(s.regionalLive, vm::setRegionalLive)
+    if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text("Retirer ma clé", color = Navy) }
 }
