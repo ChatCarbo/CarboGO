@@ -118,7 +118,7 @@ private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.DETAIL -> 0.64f
     Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
-    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS, Screen.TRAFFIC -> 1f
+    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS, Screen.TRAFFIC, Screen.BOARD -> 1f
 }
 
 @Composable
@@ -278,6 +278,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.PREFS -> PrefsScreen(s, vm)
                 Screen.ACHIEVEMENTS -> AchievementsScreen(s, vm)
                 Screen.TRAFFIC -> TrafficScreen(s, vm)
+                Screen.BOARD -> BoardScreen(s, vm)
             }
         } }
     }
@@ -714,7 +715,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                     if (s.suggestions.isNotEmpty()) item { Hint("Autres arrêts", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                 }
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->
-                    SuggestionRow(st, s.lines, s.navigoKnown, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }) { vm.choose(st) }
+                    SuggestionRow(st, s.lines, s.navigoKnown, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }, onBoard = { vm.openBoard(st) }) { vm.choose(st) }
                     HorizontalDivider(color = Mist)
                 }
                 if (!s.regionStopsFirst) regionStops(s, vm)
@@ -816,13 +817,16 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
             Text(p.label, fontWeight = FontWeight.SemiBold, color = Ink)
             vm.station(p.station)?.let { Hint(cityLabel(it)) }
         }
+        vm.station(p.station)?.let { st ->
+            IconButton(onClick = { vm.openBoard(st) }) { Icon(CarboIcons.Clock, "Horaires de ${st.name}", tint = Forest) }
+        }
         TextButton(onClick = { vm.removePlace(p) }) { Text("Retirer", color = Muted, fontSize = 13.sp) }
     }
     HorizontalDivider(color = Mist)
 }
 
 @Composable
-fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, starred: Boolean, onStar: (() -> Unit)?, onClick: () -> Unit) {
+fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, starred: Boolean, onStar: (() -> Unit)?, onBoard: (() -> Unit)? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.LocationOn, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
@@ -834,6 +838,9 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, 
                 if (bus > 0) Hint("+ $bus bus")
                 if (navigo && !st.navigo) NavigoBadge()
             }
+        }
+        if (onBoard != null) {
+            IconButton(onClick = onBoard) { Icon(CarboIcons.Clock, "Horaires de ${st.name}", tint = Forest) }
         }
         if (onStar != null) {
             IconButton(onClick = onStar) {

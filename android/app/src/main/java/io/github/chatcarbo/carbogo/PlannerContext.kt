@@ -57,6 +57,7 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
     val live = LivePart(this)
     val records = RecordsPart(this)
     val rain = RainPart(this)
+    val board = BoardPart(this)
 
     /** L'app passe à l'heure du lieu de départ. */
     fun departFrom(p: GeoPoint) {
@@ -87,6 +88,7 @@ internal abstract class PlannerPart(private val ctx: PlannerContext) {
     protected val choices get() = ctx.choices
     protected val follow get() = ctx.follow
     protected val live get() = ctx.live
+    protected val board get() = ctx.board
 
     protected fun station(idx: UInt?): StationInfo? = ctx.station(idx)
 
