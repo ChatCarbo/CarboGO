@@ -645,8 +645,8 @@ private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
 @Composable
 private fun SncfBooking() {
     val context = LocalContext.current
-    Hint("Le train peut être complet.")
-    StepButton("Réserver sur SNCF Connect") {
+    Hint("Pour réserver, connecte-toi à SNCF Connect.")
+    StepButton("Ouvrir SNCF Connect") {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SNCF_CONNECT))) }
     }
 }

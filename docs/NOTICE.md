@@ -68,7 +68,7 @@ La feuille « Le plus écolo » marque le trajet en transport qui émet le moins
 
 Un trajet à réserver porte « Réservation obligatoire » ; les autres trajets de la même liste portent alors « Sans réservation ». Si les trajets les plus rapides demandent tous une réservation, l'app ajoute jusqu'à trois trajets qui n'en demandent pas.
 
-Pour acheter un billet, ouvre le trajet et touche « Réserver sur SNCF Connect ». SNCF Connect s'ouvre : tu y choisis ton aller et ton retour. CarboGO ne connaît ni les prix ni les places restantes.
+Pour acheter un billet, ouvre le trajet et touche « Ouvrir SNCF Connect » : tu y choisis ton aller et ton retour. CarboGO ne connaît ni les prix ni les places restantes.
 
 ### Éviter une ligne, une gare ou un mode
 

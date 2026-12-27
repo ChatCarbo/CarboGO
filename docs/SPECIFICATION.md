@@ -228,7 +228,7 @@ plus trois autres départs de chacune, par heure.
   gare hors forfait (montée, gares desservies ou descente), d'après les zones tarifaires
   du GTFS. Ce n'est pas la grille tarifaire officielle.
 - **Réservation** : « Réservation obligatoire » sur les TGV, les OUIGO et les Intercités concernés.
-  « Réserver sur SNCF Connect » ouvre leur site ou leur app, sans rien y envoyer.
+  « Ouvrir SNCF Connect » ouvre leur site ou leur app, sans rien y envoyer.
 - **Confiance dans les horaires**, réseau par réseau : « Vérifié par un vrai trajet », avec sa date (un
   réseau, ou seulement les lignes prises) ; comparé au calculateur officiel ; sinon « Au mieux »,
   c'est-à-dire repris tels que le réseau les publie. Voir la

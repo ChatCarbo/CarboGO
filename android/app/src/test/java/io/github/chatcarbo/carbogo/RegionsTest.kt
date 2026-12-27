@@ -366,11 +366,10 @@ class RegionsTest {
         shot("7-sans-reservation")
         vm.select(withTgv())
         waitFor("détail du TGV") { s().screen == Screen.DETAIL }
-        rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Réserver sur SNCF Connect"))
+        rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasText("Ouvrir SNCF Connect"))
         shot("9-detail-tgv")
-        rule.onNodeWithText("Réserver sur SNCF Connect").performClick()
-        val copied = app.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
-        assertTrue(copied, copied.startsWith("De Paris à Metz le "))
+        rule.onNodeWithText("Ouvrir SNCF Connect").performClick()
+        assertEquals("https://www.sncf-connect.com/", org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity.dataString)
 
         // Hors des cinq régions : Paris – Lyon direct.
         val paris = find("Gare de Lyon")

@@ -49,7 +49,7 @@ Mantes-la-Jolie.</sub>
 - **Tous les transports** : métro, RER, Transilien, TER, tram, câble, bus, bateau, marche, vélo,
   Vélib et Vélo'v.
 - **Toute la France**, avec la Guadeloupe, la Martinique, la Guyane, La Réunion, Mayotte et le Grand Nouméa : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
-- **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Réserver sur SNCF Connect » ouvre leur site.
+- **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Ouvrir SNCF Connect » ouvre leur site.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
   pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
@@ -76,6 +76,56 @@ Mantes-la-Jolie.</sub>
 <sub>D'après nos essais de décembre 2026 sur un OnePlus One de 2014 (32 bits), un Zenfone de 2018, un
 Meizu Note 21 et un Nothing Phone. L'app s'installe dès Android 8, mais les versions 8 et 9 n'ont pas été
 essayées. L'espace libre est une estimation, cinq régions et mises à jour comprises.</sub>
+
+## Réseaux et lignes
+
+Tout ce que l'app sait calculer sans réseau, région par région. Chaque réseau et chaque ligne sont dans la [liste complète](docs/RESEAUX.md).
+
+<!-- réseaux -->
+| Région | Réseaux | Métro, RER, tram, câble | Bus et cars | Bateaux |
+|---|---:|---:|---:|---:|
+| Île-de-France | 1 | 49 | 1 948 |  |
+| Centre-Val de Loire (villes et cars Rémi) | 16 | 3 | 486 |  |
+| Hauts-de-France, villes (Lille, Amiens, Valenciennes…) | 35 | 5 | 812 |  |
+| Hauts-de-France, cars interurbains | 5 |  | 411 |  |
+| Normandie (villes et cars Nomad) | 27 | 8 | 482 | 1 |
+| Bourgogne-Franche-Comté (villes et cars Mobigo) | 18 | 4 | 494 |  |
+| Grand Est (villes et cars Fluo) | 39 | 12 | 2 150 |  |
+| Pays de la Loire (Nantes, Angers, Le Mans…) | 19 | 8 | 421 | 3 |
+| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 5 |
+| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 41 | 6 | 845 | 6 |
+| Occitanie (Toulouse, Montpellier, Perpignan…) | 34 | 9 | 986 |  |
+| Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…) | 59 | 11 | 1 560 |  |
+| Provence-Alpes-Côte d'Azur (Marseille, Nice, Toulon…) | 30 | 11 | 1 240 | 6 |
+| Corse (Ajaccio, Bastia…) | 6 |  | 49 |  |
+| La Réunion | 6 |  | 299 |  |
+| Martinique | 3 |  | 177 |  |
+| Guadeloupe | 4 |  | 84 |  |
+| Guyane (Cayenne) | 1 |  | 8 |  |
+| Mayotte | 1 |  | 2 |  |
+| Nouvelle-Calédonie (Nouméa) | 1 |  | 11 |  |
+| **Total** | **372** | **131** | **13 213** | **21** |
+
+Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
+<!-- /réseaux -->
+
+<sub>Lignes qui circulent dans les quatre semaines du relevé, bus de remplacement non comptés. Un réseau
+présent dans deux régions compte deux fois. Ce qui manque et pourquoi : [spécification V2](docs/v2/SPECIFICATION-V2.md#2-périmètre).</sub>
+
+### Et les autres applis ?
+
+| | Couverture annoncée en France | Itinéraires sans réseau |
+|---|---|---|
+| **CarboGO V2** (en test) | toutes les régions, cinq territoires d'outre-mer et Nouméa : [voir au-dessus](#réseaux-et-lignes) (sans les trains de Corse) | ✅ |
+| [Transit](https://apps.apple.com/FR/app/id498151501) | l'Île-de-France et une trentaine de villes | ✅ |
+| [Moovit](https://apps.apple.com/FR/app/id498477945) | plus de 30 villes | plans seuls |
+| [Citymapper](https://citymapper.com/i/2271/new-cities-launched-across-france) | Paris, Lyon, Toulouse, Lille, Marseille, Nantes, Strasbourg, Bordeaux | [plans et horaires de métro](https://apps.apple.com/FR/app/id469463298) |
+| [Île-de-France Mobilités](https://apps.apple.com/fr/app/%C3%AEle-de-france-mobilit%C3%A9s/id484527651) | Île-de-France | plans seuls |
+| SNCF Connect | les trains de toute la France ; [transports de plusieurs villes](https://www.sncf-connect.com/aide/transport-en-commun), sans chiffre | non annoncé |
+| Google Maps | non chiffrée | [❌](https://support.google.com/maps/answer/6291838?hl=en) |
+
+<sub>D'après les pages des éditeurs, relevées en décembre 2026, sans essai de chaque appli ; une ville annoncée peut
+cacher plusieurs réseaux, et la liste de Citymapper n'est pas datée. Le temps réel de CarboGO ne couvre qu'une partie de ses réseaux.</sub>
 
 ## Comparatif
 
