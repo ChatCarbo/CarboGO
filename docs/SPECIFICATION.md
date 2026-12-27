@@ -2,7 +2,7 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 26/12/2026, version **1.0.4**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
+État au 27/12/2026, version **1.0.5**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
 le code de la branche `main`. La V1 couvre l'Île-de-France et ne reçoit plus que des corrections,
 jusqu'à son acceptation par Google Play. Le développement continue dans la V2, toute la France :
 voir sa [spécification](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md).
@@ -190,7 +190,8 @@ marche, le CO₂ économisé et l'affluence estimée.
   moins un autre).
 - **Ligne de comparaison** sous chaque autre trajet : « + 2 min mais − 58 % de CO₂ » ou
   « + 7 min · 2× plus de CO₂ ».
-- Trajets qui empruntent une ligne interrompue : placés à la fin.
+- Les lignes et tronçons interrompus ne sont pas proposés (voir [Temps réel et perturbations](#temps-réel-et-perturbations)).
+  Un trajet dont PRIM ne précise pas le tronçon coupé est placé à la fin.
 - Évitements actifs rappelés au-dessus de la liste, retirables d'un geste.
 
 ## Détail d'un trajet
@@ -293,8 +294,17 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
 - **Gares non desservies** : évitées à la montée et à la descente pour les recherches du
   jour, et listées dans « État du trafic ». Des arrêts non desservis rendent la ligne
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
-- **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
-  l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
+- **Trafic interrompu** : la ligne, ou seulement le tronçon entre deux gares, est écarté de la recherche
+  pour un départ pendant l'interruption, un autre jour compris. La ligne reste proposée ailleurs. Si le
+  trajet habituel y passait, l'app le dit au-dessus de la liste (« RER B interrompu entre Antony et Le
+  Guichet. Les trajets proposés l'évitent. »), avec le message officiel. Une interruption apprise après la
+  recherche fait recalculer la liste. Les bus de remplacement que l'opérateur annonce sans horaires ne
+  sont pas proposés.
+  - Le tronçon vient de `impactedSections`, l'interruption du texte : PRIM classe « perturbée » une ligne
+    coupée sur un tronçon et ralentie ailleurs. Dans ce cas, les gares du tronçon doivent être celles du
+    texte, et des travaux dont « les horaires tiennent compte » ne sont pas écartés une seconde fois.
+  - Tronçon coupé que PRIM ne précise pas : le trajet passe à la fin, et un contournement est cherché.
+- **Ligne déviée** : elle reste proposée, sans monter ni descendre aux arrêts sautés, dans le sens annoncé.
 - Rafraîchissement seulement quand l'écran est visible, ou pendant « Y aller ». Son rythme dépend du
   départ (`LivePace.kt`) : toutes les 30 s dans les 10 minutes qui le précèdent (chaque minute pendant
   « Y aller », écran éteint) ; pour une correspondance, une fois à la moitié du transport précédent, puis
@@ -574,7 +584,7 @@ conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue d
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 prête à signer |
+| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 prête à signer |
 | 10. Google Play | 1.0.3 installée en test interne ; test fermé en cours d'examen par Google (26/12/2026), puis 12 testeurs pendant 14 jours |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
 

@@ -327,6 +327,10 @@ data class PlannerState(
     val lineAlerts: Map<UInt, Severity> = emptyMap(),
     /** Gares fermées d'après l'info trafic (TRJ-03) : ni montée ni descente, on marche jusqu'à une gare ouverte. */
     val closedStations: Set<UInt> = emptySet(),
+    /** Lignes et tronçons interrompus ou déviés, en cours ou à venir : écartés des recherches pour ce moment. */
+    val interruptions: List<Interruption> = emptyList(),
+    /** Celles que les trajets proposés contournent : « RER B interrompu entre Antony et Le Guichet », et le message officiel. */
+    val avoidedCuts: List<AvoidedCut> = emptyList(),
     /** Suivi : un nouveau chemin ou un nouveau trajet est en cours de calcul depuis la position. */
     val rerouting: Boolean = false,
     /** Les mêmes, pour l'info trafic : « Gabriel Péri (Métro 13) : non desservie jusqu'au 20/12 à 4 h 30 ». */
@@ -1081,13 +1085,60 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
-        avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
+        avoidLines = (s.avoidLines + s.tempAvoidLines + cuts(minutes, dayOffset).filter { it.section == null }.map { it.line }).toList(),
+        closedSections = cuts(minutes, dayOffset).mapNotNull { it.section },
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
     )
 
     /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
     private fun closedNow(dayOffset: Int = _state.value.dayOffset): Set<UInt> =
         if (dayOffset == 0) _state.value.closedStations else emptySet()
+
+    /** Interruptions en cours à l'heure demandée, un autre jour compris : PRIM donne leurs périodes. */
+    private fun cuts(minutes: Int, dayOffset: Int = _state.value.dayOffset): List<Interruption> {
+        val all = _state.value.interruptions
+        if (all.isEmpty()) return all
+        val at = LocalDate.now(PARIS).plusDays(dayOffset.toLong()).atStartOfDay().plusMinutes(minutes.toLong()).format(Traffic.STAMP)
+        return all.filter { it.disruption.activeAt(at) }
+    }
+
+    /** Interruptions prises en compte par la dernière recherche. */
+    private var knownCuts: List<Interruption> = emptyList()
+
+    /** Une interruption apprise ou terminée depuis la recherche change la liste : elle est recalculée. */
+    private fun avoidCuts() {
+        val s = _state.value
+        if (s.screen != Screen.RESULTS) return
+        val now = cuts(s.minutes ?: nowMinutes())
+        if (now == knownCuts) return
+        val changed = (now - knownCuts.toSet() + (knownCuts - now.toSet())).map { it.line }.toSet()
+        val used = (s.plans + s.soberPlans).flatMap { p -> p.legs.mapNotNull { it.line } } + s.avoidedCuts.map { it.line }
+        // Une recherche en cours peut encore ignorer l'interruption : elle repart.
+        if (s.searching || s.plans.isEmpty() || used.any { it in changed }) plan() else knownCuts = now
+    }
+
+    /**
+     * Dit pourquoi le trajet habituel manque : la même recherche sans tenir compte des
+     * interruptions montre celles que la liste évite.
+     */
+    private suspend fun noteCuts(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>) {
+        val cuts = knownCuts.filter { it.cut }
+        if (cuts.isEmpty()) return
+        val noted = withContext(Dispatchers.Default) {
+            val req = request(from, to, minutes, s).copy(avoidLines = (s.avoidLines + s.tempAvoidLines).toList(), closedSections = emptyList())
+            val usual = runCatching { if (s.arriveBy) c.suggestArriveBy(req) else c.suggest(req) }.getOrNull().orEmpty()
+            // Les premiers seulement : un détour par une autre ligne interrompue n'explique rien.
+            usual.take(5).flatMap { it.legs }.mapNotNull { leg -> Interruptions.onLeg(leg, cuts, c::crosses) }
+                .distinctBy { it.line }
+                .mapNotNull { i -> _state.value.lines[i.line]?.let { AvoidedCut(i.line, cutLabel(io.github.chatcarbo.carbogo.ui.lineLabel(it), i), i.disruption) } }
+        }
+        _state.update { st -> if (st.plans !== plans) st else st.copy(avoidedCuts = noted) }
+    }
+
+    private fun cutLabel(line: String, i: Interruption): String {
+        val s = i.section ?: return "$line interrompu"
+        return "$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}"
+    }
 
     fun plan() {
         val s = _state.value
@@ -1107,7 +1158,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        _state.update { it.copy(searching = true, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        knownCuts = cuts(s.minutes ?: nowMinutes())
+        _state.update { it.copy(searching = true, avoidedCuts = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
         // (withContext lève CancellationException au retour d'un travail annulé).
@@ -1130,6 +1182,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 touch()
                 addSober(c, from, to, minutes, s, plans)
                 addDetours(c, from, to, minutes, s, plans)
+                noteCuts(c, from, to, minutes, s, _state.value.plans)
                 refreshLive()
             } catch (e: Exception) {
                 // InternalException : le cœur s'est arrêté net, sur des horaires abîmés par exemple.
@@ -2129,6 +2182,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 if (tick % 10 == 0) refreshTraffic()
                 val screen = _state.value.screen
                 if (tick > 0 && (screen == Screen.RESULTS || screen == Screen.DETAIL)) refreshLive(onlyDue = true)
+                avoidCuts()
                 // Vélib : disponibilités toutes les minutes, sauf pendant un trajet Vélib suivi (stations figées).
                 val st = _state.value
                 if (tick > 0 && tick % 2 == 0 && st.tiles != null && (screen == Screen.RESULTS || screen == Screen.DETAIL) &&
@@ -2149,7 +2203,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun applyTraffic(t: Traffic?) {
+    internal fun applyTraffic(t: Traffic?) {
         _state.update { it.copy(trafficError = rt.trafficError) }
         t ?: return
         val alerts = HashMap<UInt, Severity>()
@@ -2160,6 +2214,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val c = core ?: return
         viewModelScope.launch {
             val lines = _state.value.lines
+            val cuts = withContext(Dispatchers.Default) {
+                Interruptions.of(t, lines.values.associate { it.id to it.idx }) { line, stop ->
+                    stationsHit(c, line, listOfNotNull(stop.area), listOf(stop.name)).firstOrNull()
+                }
+            }
+            _state.update { it.copy(interruptions = cuts) }
+            avoidCuts()
             val (closed, notes) = withContext(Dispatchers.Default) {
                 val found = LinkedHashMap<UInt, String>()
                 Closures.closedStops(t).forEach { cs ->

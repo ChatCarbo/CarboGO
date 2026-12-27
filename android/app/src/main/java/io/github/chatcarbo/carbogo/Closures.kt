@@ -36,7 +36,8 @@ data class ClosedStop(
  * « interrompue » (ChatCarbo, 19/12 : « le trafic de la 13 n'est pas
  * interrompu, il y a juste des stations pas desservies ») : seuls les trajets
  * qui montent ou descendent à ces arrêts sont concernés, et la recherche les
- * évite. Une ligne n'est interrompue que si PRIM vise la ligne entière.
+ * évite. Une ligne n'est interrompue que si PRIM vise la ligne entière ; un tronçon
+ * interrompu la laisse « perturbée » et il est écarté des trajets (voir [Interruptions]).
  */
 object Closures {
     private val EQUIPMENT = Regex("ascenseur|escalator|escalier|sortie|guichet|toilettes|parking|couloir", RegexOption.IGNORE_CASE)
@@ -84,12 +85,16 @@ object Closures {
     /** Gravité à afficher pour une ligne : des arrêts non desservis ne l'interrompent pas (au plus « perturbée »). */
     fun lineSeverity(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): Severity? =
         t.active(lineId, now).maxOfOrNull { (d, impact) ->
-            if (stopLevel(impact) && d.severity == Severity.BLOCKING) Severity.DISTURBED else d.severity
+            if (d.severity == Severity.BLOCKING && !blocksLine(d, impact, lineId)) Severity.DISTURBED else d.severity
         }
 
     /** Perturbations bloquantes de toute la ligne : la seule vraie interruption. */
     fun wholeLineBlocked(t: Traffic, lineId: String, now: ZonedDateTime = ZonedDateTime.now(PARIS)): List<LineImpact> =
-        t.active(lineId, now).filter { (d, impact) -> d.severity == Severity.BLOCKING && !stopLevel(impact) }.map { it.second }
+        t.active(lineId, now).filter { (d, impact) -> blocksLine(d, impact, lineId) }.map { it.second }
+
+    private fun blocksLine(d: Disruption, impact: LineImpact, lineId: String): Boolean =
+        d.severity == Severity.BLOCKING && !stopLevel(impact) &&
+            (Interruptions.effect(d, impact, lineId) == Effect.LINE || Interruptions.partlyCut(d))
 
     /** Le trajet monte ou descend à une gare fermée. */
     fun usesClosed(plan: PlanInfo, closed: Set<UInt>): Boolean =

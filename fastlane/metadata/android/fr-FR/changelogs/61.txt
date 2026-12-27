@@ -1,0 +1,6 @@
+* Trafic interrompu : la ligne ou le tronçon coupé n'est plus proposé, et l'app dit pourquoi.
+* Info trafic : accents lisibles.
+* Horaires : message clair quand ils s'arrêtent avant la date choisie.
+* CO₂ : la voiture compte 160 g par passager et par km (ADEME).
+* Au moins 2 minutes pour changer de ligne au même arrêt.
+* Bus : plus de marche en arrière pour en prendre un.
