@@ -205,7 +205,8 @@ plus trois autres départs de chacune, par heure.
   en demandent une), gare hors forfait Navigo, affluence. Le détail les montre tous.
 - **Feuille** : le trajet en transport qui émet le moins de CO₂ porte une petite feuille, dans l'onglet où il se
   trouve (seulement s'il émet moins qu'au moins un autre).
-- Trajets qui empruntent une ligne interrompue : placés à la fin.
+- Les lignes et tronçons interrompus ne sont pas proposés (voir [Temps réel et perturbations](#temps-réel-et-perturbations)).
+  Un trajet dont PRIM ne précise pas le tronçon coupé est placé à la fin.
 - Évitements actifs rappelés au-dessus de la liste, retirables d'un geste.
 
 ## Détail d'un trajet
@@ -326,8 +327,17 @@ L'info trafic, les gares non desservies et le contournement n'existent qu'en Îl
 - **Gares non desservies** : évitées à la montée et à la descente pour les recherches du
   jour, et listées dans « État du trafic ». Des arrêts non desservis rendent la ligne
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
-- **Contournement** : quand toute une ligne d'un trajet est interrompue, l'app recalcule en
-  l'évitant et place ce trajet en tête, avec « Évite RER B (interrompu) ».
+- **Trafic interrompu** : la ligne, ou seulement le tronçon entre deux gares, est écarté de la recherche
+  pour un départ pendant l'interruption, un autre jour compris. La ligne reste proposée ailleurs. Si le
+  trajet habituel y passait, l'app le dit au-dessus de la liste (« RER B interrompu entre Antony et Le
+  Guichet. Les trajets proposés l'évitent. »), avec le message officiel. Une interruption apprise après la
+  recherche fait recalculer la liste. Les bus de remplacement que l'opérateur annonce sans horaires ne
+  sont pas proposés.
+  - Le tronçon vient de `impactedSections`, l'interruption du texte : PRIM classe « perturbée » une ligne
+    coupée sur un tronçon et ralentie ailleurs. Dans ce cas, les gares du tronçon doivent être celles du
+    texte, et des travaux dont « les horaires tiennent compte » ne sont pas écartés une seconde fois.
+  - Tronçon coupé que PRIM ne précise pas : le trajet passe à la fin, et un contournement est cherché.
+- **Ligne déviée** : elle reste proposée, sans monter ni descendre aux arrêts sautés, dans le sens annoncé.
 - **Départs supprimés, hors Île-de-France** : une course que le réseau annonce supprimée est écartée de la
   recherche. Si un trajet du jour déjà affiché en prend une, la liste est recalculée sans elle, avec
   « Un départ supprimé par le réseau a été écarté des trajets. » Un trajet ouvert ne change pas : le départ y est

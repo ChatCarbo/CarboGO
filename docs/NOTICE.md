@@ -115,7 +115,7 @@ Si les alertes n'arrivent pas téléphone dans la poche, ouvrez Réglages, puis 
 
 ## Suivre le trafic
 
-- **En Île-de-France :** la ligne « Trafic » de l'accueil ouvre les perturbations en cours. Un « i » orange signale une ligne perturbée, un « i » rouge une ligne interrompue. L'app cherche alors un contournement et évite les gares non desservies.
+- **En Île-de-France :** la ligne « Trafic » de l'accueil ouvre les perturbations en cours. Un « i » orange signale une ligne perturbée, un « i » rouge une ligne interrompue. L'app ne propose plus la ligne ou le tronçon interrompu, dit pourquoi au-dessus des trajets, et évite les gares non desservies.
 - **Ailleurs en métropole :** l'app affiche les retards et les suppressions des trains et des réseaux qu'elle suit en direct. Pour les autres, elle écrit « horaire prévu ».
 
 ## Voir son CO₂ économisé

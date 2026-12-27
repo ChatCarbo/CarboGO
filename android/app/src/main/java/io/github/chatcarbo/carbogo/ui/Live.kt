@@ -223,7 +223,7 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
             val ageMin = ((System.currentTimeMillis() - t.updatedMs) / 60_000).coerceAtLeast(0)
             Hint("Info trafic IDFM de ${clock(t.updatedMs / 1000)}" + if (ageMin >= 10) " (il y a $ageMin min)" else "")
             // Bus : seulement ceux des trajets affichés, sinon la liste serait noyée.
-            val myBuses = (s.plans + listOfNotNull(s.selectedPlan)).flatMap { p -> p.legs.mapNotNull { it.line } }.toSet()
+            val myBuses = (s.plans + listOfNotNull(s.selectedPlan)).flatMap { p -> p.legs.mapNotNull { it.line } }.toSet() + s.avoidedCuts.map { it.line }
             val shown = s.lines.values.filter { it.mode != 4u || it.idx in myBuses }
             val rows = shown.flatMap { l -> t.active(l.id).map { (d, _) -> l to d } }
                 .sortedWith(compareByDescending<Pair<LineInfo, Disruption>> { it.second.severity }.thenBy { it.first.mode }.thenBy { it.first.shortName })

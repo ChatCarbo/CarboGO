@@ -3,6 +3,7 @@
 
 use crate::network::Network;
 use crate::{Error, Result, walk_minutes};
+pub use carbogo_raptor::Section;
 use carbogo_raptor::{Avoid, Bound, Leg, Limits, Mode, Query, Raptor, ReverseTransfers, Timetable};
 use memmap2::Mmap;
 use std::fs::File;
@@ -48,6 +49,8 @@ pub struct PlanOptions {
     /// Modes à éviter (0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER).
     pub avoid_modes: Vec<u32>,
     pub avoid_stations: Vec<u32>,
+    /// Tronçons de ligne interrompus ou déviés, d'après l'info trafic.
+    pub closed_sections: Vec<Section>,
     /// Courses que les réseaux annoncent supprimées : jamais proposées.
     pub cancelled: Vec<CancelledTrip>,
     /// Moment où ces suppressions ont été lues, en minutes locales depuis le 1er janvier
@@ -116,6 +119,7 @@ impl Default for PlanOptions {
             avoid_lines: Vec::new(),
             avoid_modes: Vec::new(),
             avoid_stations: Vec::new(),
+            closed_sections: Vec::new(),
             cancelled: Vec::new(),
             cancelled_at: 0,
             walk_speed: 75.0,
@@ -443,6 +447,11 @@ impl Engine {
         }
     }
 
+    /// Une étape à bord de `section.line`, qui dessert ces gares, emprunte-t-elle le tronçon interrompu ?
+    pub fn crosses(&self, section: &Section, stations: &[u32]) -> bool {
+        carbogo_raptor::crosses(&self.timetable(), section, stations)
+    }
+
     /// Ce que la recherche évite : lignes, modes, gares et courses supprimées.
     fn avoid(
         &self,
@@ -453,6 +462,7 @@ impl Engine {
     ) -> Result<Avoid> {
         let mut a = Avoid::new(tt, lines, modes, &opts.avoid_stations);
         a.avoid_trips(self.cancelled_trips(tt, opts)?);
+        a.avoid_sections(tt, &opts.closed_sections);
         Ok(a)
     }
 
@@ -580,6 +590,7 @@ impl Engine {
             m.extend_from_slice(modes);
             let mut a = Avoid::new(&tt, &l, &m, &opts.avoid_stations);
             a.avoid_trips(cancelled.iter().copied());
+            a.avoid_sections(&tt, &opts.closed_sections);
             a
         };
         let lines_of = |j: &carbogo_raptor::Journey| -> Vec<u32> {

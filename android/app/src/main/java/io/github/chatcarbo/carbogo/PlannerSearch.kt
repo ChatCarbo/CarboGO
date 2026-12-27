@@ -307,7 +307,8 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         epochDay = today() + dayOffset.toUInt(),
         minutes = minutes.toUInt(),
         avoidModes = s.avoidModes.toList(),
-        avoidLines = (s.avoidLines + s.tempAvoidLines).toList(),
+        avoidLines = (s.avoidLines + s.tempAvoidLines + cuts(minutes, dayOffset).filter { it.section == null }.map { it.line }).toList(),
+        closedSections = cuts(minutes, dayOffset).mapNotNull { it.section },
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
         cancelled = if (s.regionalLive) s.cancelled.toList() else emptyList(),
         cancelledAt = s.cancelledAt,
@@ -322,6 +323,52 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     /** Gares fermées, prises en compte pour un départ aujourd'hui seulement (l'info trafic décrit le moment présent). */
     private fun closedNow(dayOffset: Int = state.value.dayOffset): Set<UInt> =
         if (dayOffset == 0) state.value.closedStations else emptySet()
+
+    /** Interruptions en cours à l'heure demandée, un autre jour compris : PRIM donne leurs périodes. */
+    fun cuts(minutes: Int, dayOffset: Int = state.value.dayOffset): List<Interruption> {
+        val all = state.value.interruptions
+        if (all.isEmpty()) return all
+        val at = LocalDate.now(LOCAL_ZONE).plusDays(dayOffset.toLong()).atStartOfDay().plusMinutes(minutes.toLong()).format(Traffic.STAMP)
+        return all.filter { it.disruption.activeAt(at) }
+    }
+
+    /** Interruptions prises en compte par la dernière recherche. */
+    private var knownCuts: List<Interruption> = emptyList()
+
+    /** Une interruption apprise ou terminée depuis la recherche change la liste : elle est recalculée. */
+    fun avoidCuts() {
+        val s = state.value
+        if (s.screen != Screen.RESULTS) return
+        val now = cuts(s.minutes ?: nowMinutes())
+        if (now == knownCuts) return
+        val changed = (now - knownCuts.toSet() + (knownCuts - now.toSet())).map { it.line }.toSet()
+        val used = (s.plans + s.soberPlans).flatMap { p -> p.legs.mapNotNull { it.line } } + s.avoidedCuts.map { it.line }
+        // Une recherche en cours peut encore ignorer l'interruption : elle repart.
+        if (s.searching || s.plans.isEmpty() || used.any { it in changed }) plan() else knownCuts = now
+    }
+
+    /**
+     * Dit pourquoi le trajet habituel manque : la même recherche sans tenir compte des
+     * interruptions montre celles que la liste évite.
+     */
+    private suspend fun noteCuts(c: CarboGo, from: PlaceArg, to: PlaceArg, minutes: Int, s: PlannerState, plans: List<PlanInfo>) {
+        val cuts = knownCuts.filter { it.cut }
+        if (cuts.isEmpty()) return
+        val noted = withContext(Dispatchers.Default) {
+            val req = request(from, to, minutes, s).copy(avoidLines = (s.avoidLines + s.tempAvoidLines).toList(), closedSections = emptyList())
+            val usual = runCatching { if (s.arriveBy) c.suggestArriveBy(req) else c.suggest(req) }.getOrNull().orEmpty()
+            // Les premiers seulement : un détour par une autre ligne interrompue n'explique rien.
+            usual.take(5).flatMap { it.legs }.mapNotNull { leg -> Interruptions.onLeg(leg, cuts, c::crosses) }
+                .distinctBy { it.line }
+                .mapNotNull { i -> state.value.lines[i.line]?.let { AvoidedCut(i.line, cutLabel(io.github.chatcarbo.carbogo.ui.lineLabel(it), i), i.disruption) } }
+        }
+        state.update { st -> if (st.plans !== plans) st else st.copy(avoidedCuts = noted) }
+    }
+
+    private fun cutLabel(line: String, i: Interruption): String {
+        val s = i.section ?: return "$line interrompu"
+        return "$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}"
+    }
 
     /** Suppressions prises en compte par la dernière recherche. */
     private var avoided: Set<CancelledTrip> = emptySet()
@@ -354,7 +401,8 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
         coords(from)?.let(::departFrom)
         avoided = s.cancelled
-        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        knownCuts = cuts(s.minutes ?: nowMinutes())
+        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, avoidedCuts = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
@@ -380,6 +428,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 live.touch()
                 addSober(c, from, to, minutes, s, plans)
                 live.addDetours(c, from, to, minutes, s, plans)
+                noteCuts(c, from, to, minutes, s, state.value.plans)
                 live.refreshLive()
             } catch (e: Exception) {
                 // InternalException : le cœur s'est arrêté net, sur des horaires abîmés par exemple.

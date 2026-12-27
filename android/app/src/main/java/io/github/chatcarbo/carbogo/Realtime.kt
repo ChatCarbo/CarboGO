@@ -49,7 +49,18 @@ data class Disruption(
     val message: String,
     /** Périodes au format PRIM, heure de Paris : « 20261214T221500 ». */
     val periods: List<Pair<String, String>>,
-)
+    /** Tronçons touchés, ligne par ligne et dans chaque sens, quand PRIM les donne. */
+    val sections: List<PrimSection> = emptyList(),
+) {
+    /** En cours à ce moment (« 20261214T221500 »). */
+    fun activeAt(stamp: String): Boolean = periods.any { (b, e) -> b <= stamp && stamp <= e }
+}
+
+/** Tronçon d'une ligne donné par PRIM (« impactedSections »), de la gare [from] vers la gare [to]. */
+data class PrimSection(val lineId: String, val from: PrimStop, val to: PrimStop)
+
+/** Numéro IDFM et nom d'une gare, sans la commune que PRIM ajoute (« Le Guichet (Orsay) »). */
+data class PrimStop(val area: String?, val name: String)
 
 /**
  * Perturbation d'une ligne : toute la ligne, ou seulement des arrêts (numéros IDFM
@@ -57,7 +68,14 @@ data class Disruption(
  * (« Gabriel Péri ») : PRIM vise souvent les quais (stop_point), que le paquet ne
  * relie pas encore aux gares, et le nom permet alors de retrouver la gare.
  */
-data class LineImpact(val disruptionId: String, val whole: Boolean, val stops: List<String>, val names: List<String> = emptyList())
+data class LineImpact(
+    val disruptionId: String,
+    val whole: Boolean,
+    val stops: List<String>,
+    val names: List<String> = emptyList(),
+    /** PRIM vise aussi des arrêts, en plus de la ligne entière. */
+    val alsoStops: Boolean = false,
+)
 
 data class Traffic(
     val updatedMs: Long,
@@ -75,7 +93,7 @@ data class Traffic(
         return lines[lineId].orEmpty().mapNotNull { impact ->
             val d = disruptions[impact.disruptionId] ?: return@mapNotNull null
             if (d.severity == Severity.INFO && !includeInfo) return@mapNotNull null
-            if (d.periods.none { (b, e) -> b <= stamp && stamp <= e }) return@mapNotNull null
+            if (!d.activeAt(stamp)) return@mapNotNull null
             d to impact
         }.sortedByDescending { it.first.severity }
     }
@@ -175,13 +193,36 @@ object PrimParse {
     fun plainText(html: String?): String = html.orEmpty()
         .replace(Regex("(?i)<br\\s*/?>"), "\n")
         .replace(Regex("(?i)</p>"), "\n")
-        .replace(Regex("<[^>]*>"), "")
-        .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
-        .replace(Regex("[ \\t]+"), " ")
+        // Une vraie balise : « Antony <> Le Guichet » reste écrit.
+        .replace(Regex("</?[a-zA-Z!][^>]*>"), "")
+        .let(::decodeEntities)
+        .replace(Regex("[ \\t\u00A0]+"), " ")
         .replace(Regex("\\n\\s*\\n+"), "\n")
         .trim()
         .take(1500)
+
+    private val ENTITY = Regex("&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z]{2,8});")
+    private val NAMED = mapOf(
+        "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
+        "agrave" to "à", "acirc" to "â", "ccedil" to "ç", "egrave" to "è", "eacute" to "é", "ecirc" to "ê", "euml" to "ë",
+        "icirc" to "î", "iuml" to "ï", "ocirc" to "ô", "ugrave" to "ù", "ucirc" to "û", "uuml" to "ü", "oelig" to "œ",
+        "Agrave" to "À", "Acirc" to "Â", "Ccedil" to "Ç", "Egrave" to "È", "Eacute" to "É", "Ecirc" to "Ê",
+        "Icirc" to "Î", "Ocirc" to "Ô", "OElig" to "Œ",
+        "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”", "laquo" to "«", "raquo" to "»",
+        "ndash" to "–", "mdash" to "—", "hellip" to "…", "bull" to "•", "middot" to "·", "deg" to "°", "euro" to "€",
+        "rarr" to "→", "larr" to "←", "harr" to "↔",
+    )
+
+    /** « d&#233;placements » -> « déplacements », en une passe : « &amp;lt; » donne « &lt; ». Un code inconnu reste tel quel. */
+    private fun decodeEntities(s: String): String = ENTITY.replace(s) { m ->
+        val code = m.groupValues[1]
+        val point = when {
+            code.startsWith("#x", ignoreCase = true) -> code.drop(2).toIntOrNull(16)
+            code.startsWith("#") -> code.drop(1).toIntOrNull()
+            else -> return@replace NAMED[code] ?: m.value
+        }
+        if (point == null || point == 0 || !Character.isValidCodePoint(point)) m.value else String(Character.toChars(point))
+    }
 
     /** Info trafic globale brute de PRIM (disruptions_bulk v2), clé personnelle. */
     /** Info trafic du relais : la réponse PRIM brute, ou l'ancien format réduit (« v »). */
@@ -211,9 +252,22 @@ object PrimParse {
             disruptions[id] = Disruption(
                 id, severity(d.optString("severity")), d.optString("cause").ifEmpty { null },
                 plainText(d.optString("title")).take(200), plainText(d.optString("message")), periods,
+                sections(d.optJSONArray("impactedSections")),
             )
         }
         return Traffic(updatedMs, disruptions, linesFrom(json.optJSONArray("lines"), disruptions.keys))
+    }
+
+    private fun sections(arr: JSONArray?): List<PrimSection> {
+        arr ?: return emptyList()
+        fun stop(o: JSONObject?) = o?.let {
+            PrimStop(areaNumber(it.optString("id")), it.optString("name").replace(Regex("\\s*\\([^()]*\\)$"), "").trim())
+        }
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val line = lineId(o.optString("lineId")) ?: return@mapNotNull null
+            PrimSection(line, stop(o.optJSONObject("from")) ?: return@mapNotNull null, stop(o.optJSONObject("to")) ?: return@mapNotNull null)
+        }.distinct()
     }
 
     /** Fichier traffic.json du relais. */
@@ -255,6 +309,7 @@ object PrimParse {
             val id = lineId(l.optString("id")) ?: continue
             val byD = LinkedHashMap<String, Pair<Boolean, MutableList<String>>>()
             val names = HashMap<String, MutableList<String>>()
+            val withStops = HashSet<String>()
             val objs = l.optJSONArray("impactedObjects") ?: continue
             for (k in 0 until objs.length()) {
                 val o = objs.optJSONObject(k) ?: continue
@@ -265,6 +320,7 @@ object PrimParse {
                     if (did !in keep) continue
                     val (whole, stops) = byD.getOrPut(did) { false to mutableListOf() }
                     val n = areaNumber(o.optString("id"))
+                    if (type.startsWith("stop")) withStops += did
                     val isWhole = whole || type == "line" || type == "route" || type == "network" || n == null
                     // Quai (stop_point) : son numéro n'est pas celui d'une zone d'arrêt et pourrait
                     // désigner une autre gare ; la gare est retrouvée par le nom.
@@ -277,7 +333,7 @@ object PrimParse {
                     byD[did] = isWhole to stops
                 }
             }
-            if (byD.isNotEmpty()) out[id] = byD.map { (d, v) -> LineImpact(d, v.first, v.second, if (v.first) emptyList() else names[d].orEmpty()) }
+            if (byD.isNotEmpty()) out[id] = byD.map { (d, v) -> LineImpact(d, v.first, v.second, if (v.first) emptyList() else names[d].orEmpty(), v.first && d in withStops) }
         }
         return out
     }
