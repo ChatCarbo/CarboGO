@@ -435,6 +435,20 @@ class PlannerTest {
     }
 
     @Test
+    fun `sur la carte, un véhicule suit le tracé de sa ligne`() {
+        choose(Field.FROM, "Nation")
+        choose(Field.TO, "La Défense")
+        vm.plan()
+        waitFor("trajets") { s.plans.isNotEmpty() && !s.searching }
+        vm.select(0)
+        val rides = s.selectedPlan!!.legs.withIndex().filter { it.value.kind == LegType.RIDE }
+        waitFor("tracés") { s.rideShapes.isNotEmpty() }
+        assertTrue(rides.any { (i, leg) -> s.mapPlan!!.legs[i].path.size > leg.stations.size })
+        // Le guidage compte les arrêts : son trajet ne change pas.
+        rides.forEach { (i, leg) -> assertEquals(leg.stations.size, s.guidedPlan!!.legs[i].path.size) }
+    }
+
+    @Test
     fun `chemin à pied redemandé quand le réseau revient`() {
         val realOpen = WalkRouter.open
         var online = false

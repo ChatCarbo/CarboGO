@@ -34,6 +34,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
      */
     fun loadStreetPaths() {
         val plan = state.value.selectedPlan ?: return
+        loadRideShapes(plan)
         val todo = plan.legs.filter { leg ->
             (leg.kind == LegType.WALK || leg.kind == LegType.BIKE) && leg.path.size >= 2 && leg.distanceM >= 60u &&
                 walkKey(leg)?.let { it !in state.value.streetPaths } == true
@@ -51,6 +52,23 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val street = withContext(Dispatchers.IO) { forwardRoute(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon), heading) } ?: continue
                 state.update { it.copy(streetPaths = it.streetPaths + (key to street.points), streetSteps = it.streetSteps + (key to street.steps)) }
             }
+        }
+    }
+
+    /** Tracé de chaque étape en véhicule : dans les horaires du téléphone, donc aussi sans réseau. */
+    private fun loadRideShapes(plan: PlanInfo) {
+        val c = core ?: return
+        val todo = plan.legs.filter { leg -> rideKey(leg)?.let { it !in state.value.rideShapes } == true }
+        if (todo.isEmpty()) return
+        scope.launch {
+            val found = withContext(Dispatchers.Default) {
+                todo.mapNotNull { leg ->
+                    val key = rideKey(leg) ?: return@mapNotNull null
+                    // Sans tracé lisible, la carte garde la ligne droite.
+                    runCatching { c.rideShape(leg.line!!, leg.stations) }.getOrNull()?.takeIf { it.size >= 2 }?.let { key to it }
+                }
+            }
+            state.update { it.copy(rideShapes = it.rideShapes + found) }
         }
     }
 

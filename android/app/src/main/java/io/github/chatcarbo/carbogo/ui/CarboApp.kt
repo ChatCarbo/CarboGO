@@ -209,7 +209,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             val density = LocalDensity.current
             val sheetPx = with(density) { (maxHeight * (fraction ?: 0.4f)).roundToPx() }
             val mapPlan = when (s.screen) {
-                Screen.RESULTS, Screen.DETAIL -> s.guidedPlan
+                Screen.RESULTS, Screen.DETAIL -> s.mapPlan
                 else -> null
             }
             val picking = s.screen == Screen.PICK
