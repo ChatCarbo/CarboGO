@@ -147,6 +147,9 @@ fun MapPane(
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
+            // Pas de réserve de tuiles déjà vues ni de tuiles d'avance : environ 20 Mo de moins (mesuré le 27/12/2026).
+            m.tileCacheEnabled = false
+            m.prefetchZoomDelta = 0
             m.cameraPosition = CameraPosition.Builder().apply {
                 // Dès la position connue : évite un fond de Paris aussitôt remplacé.
                 if (location != null) target(LatLng(location.lat, location.lon)).zoom(15.0) else target(LatLng(48.8566, 2.3522)).zoom(10.5)
