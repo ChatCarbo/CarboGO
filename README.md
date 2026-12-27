@@ -96,6 +96,7 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 41 | 6 | 845 | 6 |
 | Occitanie (Toulouse, Montpellier, Perpignan…) | 34 | 9 | 986 |  |
 | Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…) | 59 | 11 | 1 560 |  |
+| Lyon et le Rhône (TCL) | 1 | 13 | 189 | 1 |
 | Provence-Alpes-Côte d'Azur (Marseille, Nice, Toulon…) | 30 | 11 | 1 240 | 6 |
 | Corse (Ajaccio, Bastia…) | 6 |  | 49 |  |
 | La Réunion | 6 |  | 299 |  |
@@ -104,12 +105,12 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | Guyane (Cayenne) | 1 |  | 8 |  |
 | Mayotte | 1 |  | 2 |  |
 | Nouvelle-Calédonie (Nouméa) | 1 |  | 11 |  |
-| **Total** | **372** | **131** | **13 213** | **21** |
+| **Total** | **373** | **144** | **13 402** | **22** |
 
 Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
 <!-- /réseaux -->
 
-<sub>Lignes qui circulent dans les quatre semaines du relevé, bus de remplacement non comptés. Un réseau
+<sub>Lignes qui circulent dans les quatre semaines du relevé (deux pour Lyon), bus de remplacement non comptés. Un réseau
 présent dans deux régions compte deux fois. Ce qui manque et pourquoi : [spécification V2](docs/v2/SPECIFICATION-V2.md#2-périmètre).</sub>
 
 ### Et les autres applis ?

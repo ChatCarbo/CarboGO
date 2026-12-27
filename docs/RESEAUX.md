@@ -1,6 +1,6 @@
 # Réseaux et lignes de CarboGO V2
 
-Relevé du 27/12/2026, tiré des horaires eux-mêmes : une ligne est là si elle circule dans les quatre semaines qui suivent. Les bus de remplacement ne sont pas comptés.
+Relevé du 27/12/2026, tiré des horaires eux-mêmes : une ligne est là si elle circule dans les quatre semaines qui suivent (deux pour Lyon). Les bus de remplacement ne sont pas comptés.
 
 Page écrite par `.github/scripts/lister-reseaux.py` : ne pas la modifier à la main.
 
@@ -18,6 +18,7 @@ Page écrite par `.github/scripts/lister-reseaux.py` : ne pas la modifier à la 
 | Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 41 | 6 | 845 | 6 |
 | Occitanie (Toulouse, Montpellier, Perpignan…) | 34 | 9 | 986 |  |
 | Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…) | 59 | 11 | 1 560 |  |
+| Lyon et le Rhône (TCL) | 1 | 13 | 189 | 1 |
 | Provence-Alpes-Côte d'Azur (Marseille, Nice, Toulon…) | 30 | 11 | 1 240 | 6 |
 | Corse (Ajaccio, Bastia…) | 6 |  | 49 |  |
 | La Réunion | 6 |  | 299 |  |
@@ -26,7 +27,7 @@ Page écrite par `.github/scripts/lister-reseaux.py` : ne pas la modifier à la 
 | Guyane (Cayenne) | 1 |  | 8 |  |
 | Mayotte | 1 |  | 2 |  |
 | Nouvelle-Calédonie (Nouméa) | 1 |  | 11 |  |
-| **Total** | **372** | **131** | **13 213** | **21** |
+| **Total** | **373** | **144** | **13 402** | **22** |
 
 Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
 
@@ -1727,6 +1728,18 @@ Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercit�
 <details><summary><b>Transports du Pays Voironnais</b> : 16 lignes</summary>
 
 - **Bus** : 30 · 31 · 32 · 33 · 34 · 38 · 39 · 52 · 53 · 77 · 81 · 83 · 501 · 502 · 503 · 504
+
+</details>
+
+## Lyon et le Rhône (TCL)
+
+<details><summary><b>TCL</b> : 203 lignes</summary>
+
+- **Métro** : A · B · D
+- **Tram** : RX · T1 · T2 · T3 · T4 · T5 · T6 · T7
+- **Câble** : F1 · F2
+- **Bus** : 31 · 32 · 33 · 34 · 35 · 36 · 37 · 38 · 39 · 40 · 41 · 43 · 44 · 45 · 46 · 49 · 50 · 52 · 52EX · 54 · 55 · 57 · 59 · 60 · 61 · 62 · 63 · 64 · 65 · 66 · 67 · 68 · 69 · 70 · 71 · 72 · 76 · 77 · 78 · 79 · 80 · 81 · 82 · 84 · 85 · 86 · 87 · 88 · 89 · 89EX · 90 · 93 · 95 · 96 · 97 · 98 · 98EX · 99EX · 102 · 103 · 104A · 104B · 105 · 106 · 106EX · 107 · 108 · 109 · 110 · 110EX · 111 · 112 · 113 · 114 · 115 · 116 · 117 · 118 · 119 · 120 · 121 · 122 · 123 · 124 · 125 · 126 · 127 · 128 · 130 · 131 · 132 · 133 · 134 · 135 · 136 · 137 · 138 · 139 · 140 · 141 · 142 · 143 · 144 · 145 · 146 · 147 · 148 · 149 · 150 · 151 · 152 · 153 · 154 · 155 · 156 · 161 · 164 · 165 · 204 · 211 · 212 · 213 · 214 · 215 · 216 · 217 · 218 · 219 · 220 · 222 · 230 · 231 · 232 · 235 · 236 · 237 · 239 · 240 · 241 · 243 · 245 · 247 · 248 · 265 · 285 · A32 · A71 · BR60 · BRF1 · BRMC · BRMD · C1 · C2 · C5 · C6 · C8 · C9 · C10 · C12 · C13 · C14 · C15 · C16 · C17 · C18 · C20 · C20EX · C21 · C22 · C22EX · C23 · C24 · C25 · C26 · C27 · C200 · C201 · C202 · C203 · C204 · C205 · N186 · PL1 · PL2 · PL3 · PL4 · T36 · TB11 · TB12
+- **Bateau** : NAVI1
 
 </details>
 
