@@ -29,8 +29,8 @@ fun lineLabel(l: LineInfo): String {
         1, 2 -> "${modeName(l.mode)} ${l.shortName}"
         6 -> "TER"
         7 -> "Intercités"
-        8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
-        // « TGV INOUI » ou « OUIGO ».
+        8 -> coachName(l)
+        // « TGV INOUI », « OUIGO » ou « Trenitalia ».
         9 -> l.shortName
         10 -> boatName(l)
         else -> "${modeName(l.mode)} ${l.shortName}"
@@ -78,10 +78,28 @@ fun hexColor(c: UInt): String = "#%06X".format(c.toInt() and 0xFFFFFF)
 fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
     1 -> "RER ${l.shortName}"
     4 -> "Bus ${l.shortName}"
-    8 -> if (isTer(l)) "Car TER" else "Car ${l.shortName}"
+    8 -> coachName(l)
     6 -> "TER"
     10 -> boatName(l)
     else -> l.shortName
+}
+
+/** « Car 410 », « Car TER » ; « FlixBus 710 » dit déjà que c'est un car. */
+private fun coachName(l: LineInfo): String = when {
+    isTer(l) -> "Car TER"
+    l.shortName.startsWith("FlixBus") -> l.shortName
+    else -> "Car ${l.shortName}"
+}
+
+private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
+
+/** Où réserver : nom et adresse du site ; null pour un réseau à appeler. */
+fun bookingSite(l: LineInfo): Pair<String, String>? = when (l.network) {
+    "Trenitalia" -> "Trenitalia" to "https://www.trenitalia.com/"
+    "FlixBus" -> "FlixBus" to "https://www.flixbus.fr/"
+    "Corsica Linea" -> "Corsica Linea" to "https://www.corsicalinea.com/"
+    "Yeu Continent" -> "Yeu Continent" to "https://www.yeu-continent.fr/"
+    else -> if (l.mode == 7u || l.mode == MODE_TGV) "SNCF Connect" to SNCF_CONNECT else null
 }
 
 /**

@@ -588,7 +588,8 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
     let known = |s: &str| !s.is_empty() && s != "INCONNU";
     let short_name = match mode {
         Mode::Intercites => "Intercités".to_string(),
-        Mode::Tgv => product.unwrap_or("TGV").to_string(),
+        Mode::Tgv if sncf => product.unwrap_or("TGV").to_string(),
+        Mode::Tgv => r.network.clone(),
         _ if sncf && !known(&r.short_name) => "TER".to_string(),
         // Bateliers d'Arcachon : aucune ligne n'a de numéro.
         Mode::Bateau if r.short_name.trim().is_empty() => "Bateau".to_string(),
@@ -598,6 +599,12 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
         .filter(|n| n.chars().any(char::is_alphanumeric))
         .unwrap_or_default()
         .to_string();
+    // Trenitalia : « Paris-Gare-de-Lyon/Lyon-Perrache-Voyageurs ».
+    let long_name = if mode == Mode::Tgv && !sncf {
+        long_name.replace("-Voyageurs", "").replace('/', " - ")
+    } else {
+        long_name
+    };
     // Bacs de Seine : « LA BOUILLE  SAHURS », le tiret manque.
     let long_name = if mode == Mode::Bateau && long_name.contains("  ") {
         let ends: Vec<&str> = long_name
@@ -629,7 +636,7 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
         agency,
         network: match mode {
             Mode::Intercites => "Intercités".to_string(),
-            Mode::Tgv => product.unwrap_or("TGV").to_string(),
+            Mode::Tgv if sncf => product.unwrap_or("TGV").to_string(),
             _ => r.network.clone(),
         },
         reservation: r.reservation || mode == Mode::Tgv,
