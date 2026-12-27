@@ -36,7 +36,7 @@ jobs:
           pane=android/app/src/main/java/io/github/chatcarbo/carbogo/ui/MapPane.kt
           g() { (cd android && ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts -Pcarbogo.essai=$1 -Pcarbogo.abis=x86_64 $2); }
           g dbg assembleDebug && cp android/app/build/outputs/apk/debug/*x86_64*.apk dbg.apk
-          for v in pub sanscache sanscarte; do
+          for v in pub sanscache; do
             git checkout -q -- $pane
             [ $v = sanscache ] && sed -i 's/^        mapView.getMapAsync { m ->$/&\n            m.tileCacheEnabled = false; m.prefetchZoomDelta = 0/' $pane && grep -c tileCacheEnabled $pane
             [ $v = sanscarte ] && sed -i 's/    if (androidx.compose.ui.platform.LocalInspectionMode.current) {/    if (System.currentTimeMillis() > 0) {/' $pane && grep -c currentTimeMillis $pane
@@ -44,4 +44,4 @@ jobs:
             "$s" sign --ks jetable.jks --ks-pass pass:android --out $v.apk android/app/build/outputs/apk/release/*x86_64*-unsigned.apk
           done
       - name: Mesurer
-        run: sudo apt-get install -y -q imagemagick > /dev/null; bash .github/mesure-memoire/mesurer.sh sortie dbg pub sanscache sanscarte
+        run: sudo apt-get install -y -q imagemagick > /dev/null; bash .github/mesure-memoire/mesurer.sh sortie dbg pub sanscache

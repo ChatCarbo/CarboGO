@@ -20,6 +20,7 @@ sleep 30
 aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
 declare -A P
 ouvrir() { # variante attente
+  local v
   for v in $noms; do "$adb" shell am force-stop "${P[$v]:-rien}"; done; sleep 2
   "$adb" emu geo fix 2.3522 48.8566 > /dev/null
   "$adb" shell am start -W -n "${P[$1]}/io.github.chatcarbo.carbogo.MainActivity" > /dev/null
