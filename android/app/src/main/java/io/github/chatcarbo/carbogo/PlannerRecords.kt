@@ -84,7 +84,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     }
                     val c = core ?: throw IllegalStateException("horaires absents")
                     Backup.import(c, prefs, ledger, text, today).text() +
-                        if (regionsReady) "" else " Une région n'a pas pu être ajoutée : connectez-vous à Internet et recommencez l'import."
+                        if (regionsReady) "" else " Une région n'a pas pu être ajoutée : connecte-toi à Internet et recommence l'import."
                 } catch (e: Exception) {
                     "Import impossible : ${e.message ?: e}"
                 }
@@ -102,6 +102,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     achievementNotif = prefs.achievementNotif,
                     dataMobile = prefs.dataMobile,
                     regionalLive = prefs.regionalLive,
+                    rainOn = prefs.rain,
                     co2 = ledger.stats(today),
                     today = ledger.day(today),
                     achievements = ledger.achievements(today),

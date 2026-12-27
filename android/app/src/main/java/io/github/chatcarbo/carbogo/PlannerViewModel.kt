@@ -51,6 +51,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch { data.start() }
         viewModelScope.launch { map.start() }
+        viewModelScope.launch { ctx.rain.start() }
         // « Arrêter » dans la notification de guidage.
         viewModelScope.launch {
             var seen = GuideNotes.stopRequests.value
@@ -200,6 +201,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     internal fun applyTraffic(t: Traffic?) = live.applyTraffic(t)
     fun setPersonalKey(key: String?) = live.setPersonalKey(key)
     fun setRegionalLive(on: Boolean) = live.setRegionalLive(on)
+    fun setRain(on: Boolean) = ctx.rain.setRain(on)
 
     // ---------------------------------------------------------------- horaires, régions, carte hors ligne
 

@@ -35,7 +35,7 @@ class YAllerTest {
         CarboGoTheme { Column { GoButton(permitted, { permitted }, { demandes++; permitted = true }) { departs++ } } }
     }
 
-    private fun message() = rule.onNodeWithText("Activez la localisation pour suivre le trajet", substring = true)
+    private fun message() = rule.onNodeWithText("Active la localisation pour suivre le trajet", substring = true)
 
     @Test
     fun sans_localisation_le_dit_puis_part_une_fois_autorisee() {

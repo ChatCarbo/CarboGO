@@ -1094,7 +1094,7 @@ impl Engine {
         let (first, last) = self.service_days();
         if epoch_day < first || epoch_day > last {
             return Err(Error::Invalid(format!(
-                "les horaires couvrent les jours {first} à {last} (jours depuis 1970), pas le jour {epoch_day} : mettez à jour les données"
+                "les horaires couvrent les jours {first} à {last} (jours depuis 1970), pas le jour {epoch_day} : mets à jour les données"
             )));
         }
         Ok(epoch_day - first)
@@ -1224,7 +1224,7 @@ impl Engine {
     fn check_departure(&self, tt: &Timetable, dep: &Departure) -> Result<usize> {
         if dep.dataset_id != tt.dataset_id() {
             return Err(Error::Invalid(
-                "course d'un autre paquet horaires : relancez la recherche".into(),
+                "course d'un autre paquet horaires : relance la recherche".into(),
             ));
         }
         let r = self.check_trip(tt, dep.route, dep.trip, dep.pos)?;

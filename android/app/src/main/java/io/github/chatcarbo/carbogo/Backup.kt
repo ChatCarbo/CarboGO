@@ -73,6 +73,7 @@ object Backup {
             .put("achievement_notif", prefs.achievementNotif)
             .put("data_mobile", prefs.dataMobile)
             .put("regional_live", prefs.regionalLive)
+            .put("rain", prefs.rain)
         prefs.sort?.let { settings.put("sort", it) }
         return JSONObject()
             .put("app", APP)
@@ -107,7 +108,7 @@ object Backup {
         }
         if (root.optString("app") != APP) throw IllegalArgumentException("ce fichier n'est pas une sauvegarde CarboGO")
         if (root.optInt("format", 0) !in 1..FORMAT) {
-            throw IllegalArgumentException("sauvegarde d'une version plus récente de l'app : mettez CarboGO à jour")
+            throw IllegalArgumentException("sauvegarde d'une version plus récente de l'app : mets CarboGO à jour")
         }
         var missing = 0
         fun station(o: JSONObject?): UInt? {
@@ -179,6 +180,7 @@ object Backup {
             if (s.has("achievement_notif")) prefs.achievementNotif = s.optBoolean("achievement_notif")
             if (s.has("data_mobile")) prefs.dataMobile = s.optBoolean("data_mobile")
             if (s.has("regional_live")) prefs.regionalLive = s.optBoolean("regional_live", true)
+            if (s.has("rain")) prefs.rain = s.optBoolean("rain", true)
             s.optString("sort").takeIf { it.isNotEmpty() }?.let { prefs.sort = it }
         }
 

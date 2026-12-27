@@ -391,7 +391,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 // Un favori touché depuis l'accueil : la recherche s'ouvre pour montrer pourquoi, et choisir une gare.
                 state.update {
                     it.copy(
-                        error = if (s.hasLocationPermission) "Position pas encore trouvée : attendez un peu ou choisissez une gare." else "Position inconnue : activez la localisation ou choisissez une gare.",
+                        error = if (s.hasLocationPermission) "Position pas encore trouvée : attends un peu ou choisis une gare." else "Position inconnue : active la localisation ou choisis une gare.",
                         screen = if (it.screen == Screen.HOME) Screen.SEARCH else it.screen,
                         editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(),
                     )
@@ -436,7 +436,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val msg = if (e is CarboException) e.message.orEmpty() else "La recherche a échoué."
                 val expired = "horaires couvrent" in msg
                 val text = if (expired) {
-                    "Horaires expirés pour cette date : les données couvrent 14 jours. Mettez à jour les données ou choisissez une date plus proche."
+                    "Horaires expirés pour cette date : les données couvrent 14 jours. Mets à jour les données ou choisis une date plus proche."
                 } else {
                     msg
                 }

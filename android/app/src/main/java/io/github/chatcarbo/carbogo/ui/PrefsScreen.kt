@@ -64,7 +64,7 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     SwitchRow("Garder la carte autour de moi", s.offlineOn, vm::setOfflineMap)
     if (s.offlineOn) {
         Hint(
-            "La carte autour de votre position, de vos favoris et des trajets que vous ouvrez se télécharge toute seule, " +
+            "La carte autour de ta position, de tes favoris et des trajets que tu ouvres se télécharge toute seule, " +
                 (if (s.dataMobile) "en Wi-Fi ou en réseau mobile." else "en Wi-Fi.") + " Ailleurs, elle s'affiche avec du réseau.",
         )
         Hint(MAP_SIZE)
@@ -107,7 +107,7 @@ private fun GuideCard() {
             Hint("CarboGO n'est pas limité par l'optimisation de batterie : « Descends à la prochaine » arrive aussi téléphone dans la poche.")
         } else {
             Hint("Certains téléphones coupent le guidage quand l'écran est éteint. Il ne tourne que pendant « Y aller ».")
-            if (BuildConfig.PLAY) Hint("Dans la liste qui s'ouvre, affichez toutes les applications, puis choisissez CarboGO.")
+            if (BuildConfig.PLAY) Hint("Dans la liste qui s'ouvre, affiche toutes les applications, puis choisis CarboGO.")
             OutlinedButton(onClick = { Battery.request(context) }) { Text("Ne plus limiter CarboGO", color = Navy) }
         }
     }
@@ -123,8 +123,8 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
         uri?.let(vm::importData)
     }
     Hint(
-        "Un fichier avec vos favoris, éléments à éviter, réglages, CO₂ et succès, pour changer de téléphone. " +
-            "L'import n'efface rien. La clé PRIM n'est jamais exportée, et rien ne quitte le téléphone sans vous.",
+        "Un fichier avec tes favoris, éléments à éviter, réglages, CO₂ et succès, pour changer de téléphone. " +
+            "L'import n'efface rien. La clé PRIM n'est jamais exportée, et rien ne quitte le téléphone sans toi.",
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedButton(
@@ -166,15 +166,15 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Régions", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     if (s.regions.isNotEmpty()) Text(s.regions.joinToString(", "), fontSize = 14.sp, color = Ink)
     Hint(
-        "Une région s'ajoute toute seule dès qu'un trajet, un favori ou votre position y mène (5 Mo au plus, 11 Mo pour l'Île-de-France). " +
-            "GitHub, qui l'héberge, voit laquelle, jamais votre position ni votre trajet. Les trains de toute la France sont toujours là.",
+        "Une région s'ajoute toute seule dès qu'un trajet, un favori ou ta position y mène (5 Mo au plus, 11 Mo pour l'Île-de-France). " +
+            "GitHub, qui l'héberge, voit laquelle, jamais ta position ni ton trajet. Les trains de toute la France sont toujours là.",
     )
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 4.dp))
     Text("Fiabilité", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     Hint(
         "Vérifiés par un vrai trajet : " + NetworkTrust.names(NetworkTrust.allVerified(s)).ifEmpty { "aucun réseau pour l'instant" } + "." +
             (s.compared.takeIf { it.isNotEmpty() }?.let { v -> " Comparés au calculateur officiel : ${NetworkTrust.names(NetworkTrust.days(v))}." } ?: "") +
-            " Les autres reprennent les horaires publiés par le réseau, sans contrôle à bord. Une erreur ? Ouvrez le trajet, puis « Signaler une erreur ».",
+            " Les autres reprennent les horaires publiés par le réseau, sans contrôle à bord. Une erreur ? Ouvre le trajet, puis « Signaler une erreur ».",
     )
 }
 
@@ -231,6 +231,11 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
 private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     LinkCard("À éviter", avoidSummary(s), CarboIcons.Clear) { vm.open(Screen.SETTINGS) }
     FoldCard("Temps réel", liveSummary(s), CarboIcons.Timer) { RealtimePrefs(s, vm) }
+    FoldCard("Météo", if (s.rainOn) "Pluie signalée sur les trajets" else "Coupée", CarboIcons.Rain) {
+        SwitchRow("Signaler la pluie probable", s.rainOn, vm::setRain)
+        Hint("Pour les parties à pied et à vélo, aujourd'hui et demain. Rien ne s'affiche s'il ne doit pas pleuvoir.")
+        Hint("Open-Meteo reçoit le secteur du trajet, à environ 10 km près : ni ta position précise, ni le trajet.")
+    }
     FoldCard("Horaires", dataSummary(s), CarboIcons.Bus) { DataPrefs(s, vm) }
     FoldCard("Carte hors ligne", mapSummary(s), CarboIcons.Map) { OfflineMapPrefs(s, vm) }
     GuideCard()
@@ -239,7 +244,7 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
         // Les succès vont avec l'unité ludique.
         if (s.cowUnit) SwitchRow("Notification à chaque succès", s.achievementNotif, vm::setAchievementNotif)
     }
-    FoldCard("Sauvegarde", "Exporter ou importer vos données", CarboIcons.Share) { BackupPrefs(s, vm) }
+    FoldCard("Sauvegarde", "Exporter ou importer tes données", CarboIcons.Share) { BackupPrefs(s, vm) }
     if (BuildConfig.ESSAI) FoldCard("Mesures", "Version d'essai seulement", CarboIcons.Tune) { MeasuresPrefs(s, vm) }
 }
 
@@ -256,7 +261,7 @@ internal fun liveSummary(s: PlannerState): String {
         idfm -> "Île-de-France seulement"
         s.regionalLive -> "Hors Île-de-France seulement"
         else -> "Coupé"
-    } + if (s.personalKey) ", avec votre clé PRIM" else ""
+    } + if (s.personalKey) ", avec ta clé PRIM" else ""
 }
 
 internal fun dataSummary(s: PlannerState): String = when {

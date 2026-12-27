@@ -1,6 +1,6 @@
 # Spécification CarboGO V2 : ce que fait l'app
 
-**Vos trajets dans toute la France, CO₂ économisé.**
+**Tes trajets dans toute la France, CO₂ économisé.**
 
 État au 26/12/2026. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
 branche `v2`, un peu en avance sur la préversion publique 2.0.0-beta.1. Deux pages le complètent :
@@ -202,7 +202,11 @@ plus trois autres départs de chacune, par heure.
 
 - **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
   ou retardé, contournement, réservation obligatoire (ou « Sans réservation » quand d'autres trajets
-  en demandent une), gare hors forfait Navigo, affluence. Le détail les montre tous.
+  en demandent une), gare hors forfait Navigo, pluie, affluence. Le détail les montre tous.
+- **Pluie** : « Pluie probable à l'arrivée » (au départ, ou « vers 9:00 »), si au moins 2 min à pied ou à vélo
+  tombent dans un quart d'heure pluvieux ; le détail ajoute la durée dehors, « Y aller » le dit à l'étape. Aujourd'hui
+  et demain seulement. Seuil : 0,1 mm en un quart d'heure et une probabilité de 50 % sur l'heure (Open-Meteo).
+  Sans réseau ou sans pluie, rien ne s'affiche. L'attente à l'arrêt n'est pas comptée.
 - **Feuille** : le trajet en transport qui émet le moins de CO₂ porte une petite feuille, dans l'onglet où il se
   trouve (seulement s'il émet moins qu'au moins un autre).
 - Les lignes et tronçons interrompus ne sont pas proposés (voir [Temps réel et perturbations](#temps-réel-et-perturbations)).
@@ -451,11 +455,11 @@ conseil pour la dernière descente.
 ## Favoris, évitements, export et import
 
 - **Favoris** : Maison, Travail, autres gares, et trajets (menu du détail), affichés sur
-  l'accueil. **Autour de vous**, en premier : les deux prochains départs de chaque ligne proche, quand la
+  l'accueil. **Autour de toi**, en premier : les deux prochains départs de chaque ligne proche, quand la
   localisation est accordée, avec l'état du trafic. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
-  « Valables jusqu'au 22 janv. ») : à éviter, temps réel, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
+  « Valables jusqu'au 22 janv. ») : à éviter, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
   succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
@@ -556,7 +560,7 @@ Quotas PRIM obtenus d'IDFM : 1 000 000 d'appels par jour sur « Prochains passag
 
 | Permission | Usage |
 |---|---|
-| `INTERNET`, `ACCESS_NETWORK_STATE` | temps réel, adresses, chemin piéton, Vélib et Vélo'v, carte, horaires |
+| `INTERNET`, `ACCESS_NETWORK_STATE` | temps réel, adresses, chemin piéton, Vélib et Vélo'v, météo, carte, horaires |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | demandées au premier usage ; app ouverte et « Y aller » seulement |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `WAKE_LOCK` | guidage « Y aller » (verrou de 3 h au plus) |
 | `POST_NOTIFICATIONS` | guidage et succès, demandée au premier « Y aller » (Android 13+) |
@@ -637,6 +641,7 @@ reste à faire sont dans la [spécification V2](v2/SPECIFICATION-V2.md#9-avancem
   ([Licence Mobilités](https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf)),
   validations du réseau ferré (ODbL, certains trimestres Etalab).
 - ADEME : Base Empreinte et équivalents, via Impact CO₂ (Licence Ouverte).
+- Open-Meteo : prévisions de pluie (CC BY 4.0), gratuites pour une app sans publicité ni abonnement.
 - Géoplateforme IGN : géocodage et itinéraire piéton.
 - Vélib Métropole : flux GBFS public (ODbL).
 - Vélo'v, Métropole de Lyon et JCDecaux : flux GBFS public (Licence Ouverte 2.0).

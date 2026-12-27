@@ -101,7 +101,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     it.copy(
                         streetPaths = it.streetPaths + (key to points),
                         streetSteps = it.streetSteps + (key to street?.steps.orEmpty()),
-                        followNote = if (street != null) "Chemin recalculé depuis votre position." else "Chemin indisponible : direction en ligne droite.",
+                        followNote = if (street != null) "Chemin recalculé depuis ta position." else "Chemin indisponible : direction en ligne droite.",
                     )
                 }
             } finally {
@@ -596,7 +596,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                         plans = plans,
                         selected = best,
                         tiles = search.tiles(from, to, minutes),
-                        followNote = "Nouveau trajet depuis votre position.",
+                        followNote = "Nouveau trajet depuis ta position.",
                     )
                 }
                 // Nouveau trajet : nouvelles alertes, partant d'aujourd'hui.

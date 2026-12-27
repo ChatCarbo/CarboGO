@@ -22,10 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Crowd
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.Navigo
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.Severity
@@ -33,11 +35,22 @@ import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.StationInfo
 import io.github.chatcarbo.carbogo.duration
+import io.github.chatcarbo.carbogo.rainOn
+import java.time.LocalDate
 
 enum class NoticeTone { ALERT, WARN, GOOD }
 
-/** Un avertissement sur un trajet. [inStep] : le détail le montre déjà à l'étape concernée. */
-data class TripNotice(val text: String, val tone: NoticeTone = NoticeTone.WARN, val inStep: Boolean = false)
+/**
+ * Un avertissement sur un trajet. [inStep] : le détail le montre déjà à l'étape concernée.
+ * [more] : ce que le détail ajoute au texte de la liste.
+ */
+data class TripNotice(
+    val text: String,
+    val tone: NoticeTone = NoticeTone.WARN,
+    val inStep: Boolean = false,
+    val more: String = "",
+    val icon: ImageVector = Icons.Filled.Warning,
+)
 
 /**
  * Avertissements d'un trajet, le plus important d'abord. La liste n'en montre qu'un, le premier ;
@@ -60,14 +73,26 @@ fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo
     // Avant le forfait : entre deux trains, c'est ce qui départage les trajets de la liste.
     if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice("Sans réservation", NoticeTone.GOOD, inStep = true))
     if (s.navigoKnown) Navigo.exitStation(plan, station)?.let { add(TripNotice("Hors forfait Navigo : ${it.name}")) }
+    rainNotice(plan, s)?.let(::add)
     when (Crowd.peak(plan.legs)) {
         3 -> add(TripNotice("Trajet chargé"))
         4 -> add(TripNotice("Trajet très chargé"))
     }
 }
 
+/** « Pluie probable à l'arrivée », et dans le détail « : 4 min dehors ». Rien s'il ne doit pas pleuvoir. */
+fun rainNotice(plan: PlanInfo, s: PlannerState): TripNotice? {
+    val spell = rainOn(plan, LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong()), LOCAL_ZONE, s.rain) ?: return null
+    val where = when {
+        spell.atStart -> "au départ"
+        spell.atEnd -> "à l'arrivée"
+        else -> "vers ${formatTime(spell.minute.toUInt())}"
+    }
+    return TripNotice("Pluie probable $where", more = " : ${formatDuration(spell.minutes)} dehors", icon = CarboIcons.Rain)
+}
+
 @Composable
-fun NoticeRow(n: TripNotice) {
+fun NoticeRow(n: TripNotice, full: Boolean = false) {
     val color = when (n.tone) {
         NoticeTone.ALERT -> AlertRed
         NoticeTone.WARN -> WarnText
@@ -75,10 +100,10 @@ fun NoticeRow(n: TripNotice) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (n.tone != NoticeTone.GOOD) {
-            Icon(Icons.Filled.Warning, null, tint = color, modifier = Modifier.size(15.dp))
+            Icon(n.icon, null, tint = color, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(n.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color)
+        Text(if (full) n.text + n.more else n.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color)
     }
 }
 
@@ -91,7 +116,7 @@ fun NoticeBox(notices: List<TripNotice>) {
             .background(if (calm) GreenSoft else WarnSoft, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) { notices.forEach { NoticeRow(it) } }
+    ) { notices.forEach { NoticeRow(it, full = true) } }
 }
 
 /**

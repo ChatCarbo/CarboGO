@@ -426,15 +426,15 @@ object Outage {
     private fun cause(reason: String, personalKey: Boolean): String = when {
         reason == OFFLINE -> " : pas de connexion Internet."
         !personalKey -> " pour le moment."
-        reason == QUOTA -> " : le quota de votre clé PRIM est atteint."
-        reason == KEY -> " : votre clé PRIM est refusée."
+        reason == QUOTA -> " : le quota de ta clé PRIM est atteint."
+        reason == KEY -> " : ta clé PRIM est refusée."
         else -> " : PRIM ne répond pas."
     }
 
     private fun advice(reason: String, personalKey: Boolean): String = when {
         reason == OFFLINE -> ""
-        !personalKey -> " Vous pouvez saisir votre propre clé PRIM (gratuite) dans Réglages → Temps réel."
-        reason == KEY -> " Vérifiez-la dans Réglages → Temps réel."
+        !personalKey -> " Tu peux saisir ta propre clé PRIM (gratuite) dans Réglages → Temps réel."
+        reason == KEY -> " Vérifie-la dans Réglages → Temps réel."
         else -> ""
     }
 }

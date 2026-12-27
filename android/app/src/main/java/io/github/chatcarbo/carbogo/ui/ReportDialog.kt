@@ -94,15 +94,15 @@ internal fun ReportDialog(plan: PlanInfo, s: PlannerState, stop: (UInt?) -> Stri
                 Text("Texte transmis", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                 Text(report.text, fontSize = 13.sp, color = Ink, modifier = Modifier.fillMaxWidth().background(Mist, RoundedCornerShape(10.dp)).padding(10.dp))
                 Hint(
-                    "« Ouvrir GitHub » lui transmet ce texte. Il devient un ticket public seulement si vous le validez là-bas, " +
-                        "avec un compte GitHub gratuit. N'y ajoutez rien de personnel.",
+                    "« Ouvrir GitHub » lui transmet ce texte. Il devient un ticket public seulement si tu le valides là-bas, " +
+                        "avec un compte GitHub gratuit. N'y ajoute rien de personnel.",
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 val opened = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(report.url))) }.isSuccess
-                if (opened) onClose() else Toast.makeText(context, "Aucun navigateur : utilisez « Copier »", Toast.LENGTH_LONG).show()
+                if (opened) onClose() else Toast.makeText(context, "Aucun navigateur : utilise « Copier »", Toast.LENGTH_LONG).show()
             }) { Text("Ouvrir GitHub", color = Forest) }
         },
         dismissButton = {

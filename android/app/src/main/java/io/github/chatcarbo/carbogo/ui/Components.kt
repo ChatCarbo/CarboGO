@@ -322,7 +322,7 @@ fun RegionBanner(add: RegionAdd?, onRetry: () -> Unit, modifier: Modifier = Modi
                         RegionAdd.Status.WAITING_WIFI ->
                             "${megabytes(add.size)} à télécharger : au prochain Wi-Fi, ou maintenant."
                         RegionAdd.Status.FAILED ->
-                            if (add.reason == "hors ligne") "Vous êtes hors ligne. Sans eux, il peut manquer des bus et des cars ; les trains sont là."
+                            if (add.reason == "hors ligne") "Tu es hors ligne. Sans eux, il peut manquer des bus et des cars ; les trains sont là."
                             else "Ajout impossible : ${add.reason}. Il peut manquer des bus et des cars ; les trains sont là."
                     },
                     fontSize = 13.sp, color = Muted,

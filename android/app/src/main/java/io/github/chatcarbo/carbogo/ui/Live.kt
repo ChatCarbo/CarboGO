@@ -212,12 +212,12 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
             }
             val t = s.traffic
             if (!s.realtime) {
-                Hint("Temps réel non configuré : ajoutez votre clé PRIM dans Réglages → Temps réel.")
+                Hint("Temps réel non configuré : ajoute ta clé PRIM dans Réglages → Temps réel.")
                 return@Column
             }
             s.trafficError?.let { Text(Outage.traffic(it, s.personalKey), fontSize = 14.sp, color = AlertRed) }
             if (t == null) {
-                if (s.trafficError == null) Hint("Info trafic pas encore reçue. Vérifiez la connexion puis « Actualiser ».")
+                if (s.trafficError == null) Hint("Info trafic pas encore reçue. Vérifie la connexion puis « Actualiser ».")
                 return@Column
             }
             val ageMin = ((System.currentTimeMillis() - t.updatedMs) / 60_000).coerceAtLeast(0)
@@ -265,7 +265,7 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                     }
                 }
             }
-            Hint("Bus : seules les lignes de vos trajets en cours sont affichées.")
+            Hint("Bus : seules les lignes de tes trajets en cours sont affichées.")
             LicenceMobilitesHint("Info trafic", "PRIM, Île-de-France Mobilités", IDFM_PRIM)
         }
     }
@@ -280,7 +280,7 @@ internal fun RegionalLiveSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     SwitchRow("Temps réel hors Île-de-France", on, onChange)
     Hint("Retards des trains et des bus, téléchargés tant qu'un trajet est affiché.")
     Text(
-        "Petit forfait ? Désactivez-le : souvent moins de 1 Mo en 15 minutes, mais jusqu'à 15 Mo dans quelques villes, comme Bordeaux.",
+        "Petit forfait ? Désactive-le : souvent moins de 1 Mo en 15 minutes, mais jusqu'à 15 Mo dans quelques villes, comme Bordeaux.",
         fontSize = 13.sp, color = WarnText,
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp).background(WarnSoft, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
     )
@@ -294,9 +294,9 @@ fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
     Text("Île-de-France", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     Hint(
         when {
-            s.personalKey -> "Votre clé PRIM est utilisée, avec votre propre quota."
+            s.personalKey -> "Ta clé PRIM est utilisée, avec ton propre quota."
             s.relayConfigured -> "Par le relais CarboGO, sans compte."
-            else -> "Relais CarboGO pas encore en service : ajoutez votre clé PRIM."
+            else -> "Relais CarboGO pas encore en service : ajoute ta clé PRIM."
         },
     )
     var key by remember { mutableStateOf("") }

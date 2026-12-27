@@ -137,7 +137,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             if (ready || withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) {
                 if (ready) prefs.dataCheckedAt = System.currentTimeMillis()
                 load(null)
-                state.update { it.copy(dataBusy = false, dataNote = if (core == null) "Horaires illisibles : réessayez" else null) }
+                state.update { it.copy(dataBusy = false, dataNote = if (core == null) "Horaires illisibles : réessaie" else null) }
             } else {
                 val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: "aucun paquet pour cette version"
                 state.update { it.copy(dataBusy = false, dataNote = "Téléchargement impossible : $why") }
@@ -202,7 +202,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             it.copy(
                 dataPending = false,
                 dataBusy = false,
-                dataNote = if (kept) "Installation impossible : vérifiez la place libre sur le téléphone" else "Nouveaux horaires installés",
+                dataNote = if (kept) "Installation impossible : vérifie la place libre sur le téléphone" else "Nouveaux horaires installés",
             )
         }
     }

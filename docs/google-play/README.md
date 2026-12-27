@@ -15,7 +15,7 @@ vont ni dans ce dépôt, ni dans un ticket.
 | [Pages mémoire de 16 Ko](https://developer.android.com/guide/practices/page-sizes) sur 64 bits | oui, vérifié sur l'AAB |
 | [Signature](https://support.google.com/googleplay/android-developer/answer/9842756?hl=en) | clé d'application créée par Google (choix du 23/12/2026) ; la clé du projet sert de clé d'importation |
 | [Règles de confidentialité](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en-GB) en ligne et dans l'app | [docs/CONFIDENTIALITE.md](../CONFIDENTIALITE.md), lien dans Réglages > À propos |
-| Usage de la position expliqué avant la demande d'Android | fenêtre « Votre position » |
+| Usage de la position expliqué avant la demande d'Android | fenêtre « Votre position » (« Ta position » dans la V2) |
 | [Optimisation de batterie](https://developer.android.com/training/monitoring-device-state/doze-standby?hl=en) : demande directe réservée à quelques usages | permission retirée de la version Google Play |
 | [Test fermé](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) : 12 testeurs inscrits 14 jours d'affilée | à faire |
 
@@ -87,6 +87,7 @@ déclarer ce qui part à l'IGN. Ces réponses sont volontairement prudentes.
 | Création de compte | Non |
 | Moyen de demander la suppression | Non : rien n'est conservé par CarboGO |
 | **Position exacte** | collectée et partagée (IGN) ; pas de traitement éphémère déclaré, l'IGN ayant ses propres règles ; facultative ; finalité : fonctionnement de l'application |
+| **Position approximative** (V2, météo) | collectée et partagée (Open-Meteo, secteurs d'environ 10 km, journaux gardés 90 jours au plus) ; facultative ; finalité : fonctionnement de l'application |
 | **Historique des recherches dans l'application** (adresses saisies) | collecté ; pas « partagé », car envoyé à l'IGN sur action de l'utilisateur ; facultatif ; finalité : fonctionnement de l'application |
 | Tout le reste (contacts, identifiants, diagnostics, activité…) | Non |
 
