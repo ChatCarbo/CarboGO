@@ -1,6 +1,8 @@
 package io.github.chatcarbo.carbogo.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,30 +58,36 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text("Cartes et temps réel", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
-                Hint("La carte peut rester sur le téléphone, pour la voir même sans réseau. Modifiable à tout moment dans Réglages.")
-                Spacer(Modifier.height(12.dp))
-                SwitchRow("Garder la carte autour de moi", auto) { auto = it }
-                Hint("Votre quartier, vos favoris et vos trajets. $MAP_SIZE")
-                Spacer(Modifier.height(12.dp))
-                RegionalLiveSwitch(live) { live = it }
-                Spacer(Modifier.height(16.dp))
-                Text("Garder aussi une région entière", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
-                Hint(REGION_NOTICE)
+                Hint("Modifiable à tout moment dans Réglages.")
                 Spacer(Modifier.height(4.dp))
-                for (r in regions) {
-                    val on = r.id in picked
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .toggleable(on, role = Role.Checkbox) { picked = if (it) picked + r.id else picked - r.id },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = on, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Forest), modifier = Modifier.padding(end = 12.dp))
-                        Text(r.name, fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
-                        Text(r.sizeLabel, fontSize = 14.sp, color = Ink)
+                ChoiceCard {
+                    SwitchRow("Garder la carte autour de moi", auto) { auto = it }
+                    Hint("Pour la voir sans réseau : quartier, favoris et trajets. En général 10 à 25 Mo.")
+                }
+                ChoiceCard { RegionalLiveSwitch(live) { live = it } }
+                // Fermé : un choix rare ne doit pas remplir l'écran.
+                FoldCard(
+                    "Garder une région entière",
+                    if (picked.isEmpty()) "Facultatif, avec ses bus et ses cars" else "${picked.size} choisie${if (picked.size > 1) "s" else ""}",
+                    CarboIcons.Map,
+                ) {
+                    for (r in regions) {
+                        val on = r.id in picked
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .toggleable(on, role = Role.Checkbox) { picked = if (it) picked + r.id else picked - r.id },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Forest), modifier = Modifier.padding(end = 12.dp))
+                            Text(r.name, fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+                            Text(r.sizeLabel, fontSize = 14.sp, color = Muted)
+                        }
                     }
-                    HorizontalDivider()
                 }
             }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -104,6 +111,11 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
             }
         }
     }
+}
+
+@Composable
+private fun ChoiceCard(content: @Composable ColumnScope.() -> Unit) {
+    PlainCard { Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), content = content) }
 }
 
 private const val REGION_NOTICE =

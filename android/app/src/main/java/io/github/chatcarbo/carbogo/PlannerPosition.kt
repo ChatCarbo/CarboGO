@@ -157,11 +157,14 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 val seen = HashSet<Pair<UInt, UInt>>()
                 c.nearby(p.lat, p.lon, 800.0, 6u).flatMap { n ->
                     val deps = try {
-                        c.departures(n.station.idx, day, now.toUInt(), 90u, 1u)
+                        c.departures(n.station.idx, day, now.toUInt(), 90u, 2u)
                     } catch (e: CarboException) {
                         emptyList()
                     }
-                    deps.map { d -> NearbyDeparture(n.station, n.distanceM, d.line, d.direction, d.depart.toInt()) }
+                    deps.groupBy { it.line to it.direction }.values.map { same ->
+                        val d = same.first()
+                        NearbyDeparture(n.station, n.distanceM, d.line, d.direction, d.depart.toInt(), same.getOrNull(1)?.depart?.toInt())
+                    }
                 }
                     .sortedBy { it.distanceM }
                     .filter { seen.add(it.line to it.direction) }

@@ -19,6 +19,9 @@ data class GuideState(
     /** En véhicule : arrêts restant avant la descente (null hors véhicule). */
     val stopsLeft: Int? = null,
     val alerts: List<GuideAlert> = emptyList(),
+    /** Consigne en grand sur la carte (« Descends dans 3 arrêts »), et le lieu en dessous. */
+    val headline: String = title,
+    val place: String = text,
 )
 
 /**
@@ -87,6 +90,12 @@ object Guidance {
                         "${line(leg.line)} ${dir(leg)}",
                         "Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}" + (if (wait > 0) " (dans $wait min)" else " (maintenant)") + quay(leg) + place(leg),
                         alerts = alerts,
+                        headline = when {
+                            wait >= 60 -> "Monte à ${formatTime(leg.depart)}"
+                            wait > 0 -> "Monte dans $wait min"
+                            else -> "Monte maintenant"
+                        },
+                        place = listOf(name(leg.fromStation), dir(leg)).filter { it.isNotEmpty() }.joinToString(", ") + quay(leg) + place(leg),
                     )
                 } else {
                     val late = delay(leg)
@@ -105,7 +114,10 @@ object Guidance {
                     if (soon && key !in fired && now - late <= leg.arrive.toInt() + 1) {
                         alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide?.let { " · $it" } ?: ""))
                     }
-                    GuideState(i, "${line(leg.line)} ${dir(leg)}", text, stopsLeft = left, alerts = alerts)
+                    GuideState(i, "${line(leg.line)} ${dir(leg)}", text, stopsLeft = left, alerts = alerts,
+                        headline = if (left <= 1) "Descends à la prochaine" else "Descends dans $left arrêts",
+                        place = to,
+                    )
                 }
             }
             LegType.TRANSFER -> GuideState(

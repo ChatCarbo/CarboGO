@@ -102,3 +102,21 @@ const val SOFT_MAX_MIN = 90
  */
 fun ecoloNeedsStart(fromIsHere: Boolean, hasLocation: Boolean, tilesKnown: Boolean, searching: Boolean): Boolean =
     (fromIsHere && !hasLocation) || (!tilesKnown && !searching)
+
+/** Départs suivants d'une même suite de lignes montrés dans la liste. */
+private const val LATER_ROWS = 3
+
+/**
+ * Lignes d'un onglet, une par trajet : d'abord le meilleur départ de chaque suite de lignes, dans
+ * l'ordre de l'onglet, puis leurs autres départs par heure. Les trajets interrompus restent à la fin.
+ */
+fun tripRows(
+    groups: List<List<IndexedValue<PlanInfo>>>,
+    arriveBy: Boolean = false,
+    blocked: (PlanInfo) -> Boolean = { false },
+): List<IndexedValue<PlanInfo>> {
+    // « Arriver à » : les départs les plus tardifs, les plus proches de l'heure voulue, d'abord.
+    val byTime = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.depart.toInt() }
+    val later = groups.flatMap { it.drop(1).sortedWith(byTime).take(LATER_ROWS) }.sortedWith(byTime)
+    return (groups.map { it.first() } + later).sortedBy { blocked(it.value) }
+}

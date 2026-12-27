@@ -145,18 +145,6 @@ fun NavigoBadge(station: String? = null) {
     }
 }
 
-/** Trajet entièrement couvert par le forfait Navigo. */
-@Composable
-fun NavigoCoveredBadge() {
-    Box(
-        Modifier
-            .border(1.5.dp, Co2Green, RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text("Couvert par le forfait Navigo", color = Co2Green, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 /**
  * Panneau du bas posé sur la carte. `fraction` null = hauteur du contenu.
  * Avec `onResize`, la poignée devient active : un appui bascule la taille, un
@@ -235,32 +223,6 @@ fun FloatingRound(description: String, onClick: () -> Unit, modifier: Modifier =
         modifier = modifier.size(48.dp).semantics { contentDescription = description },
     ) {
         Box(contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-/** Frise proportionnelle d'un trajet : marche en pointillés, véhicules à la couleur de la ligne. */
-@Composable
-fun PlanBar(plan: PlanInfo, lines: Map<UInt, LineInfo>, modifier: Modifier = Modifier) {
-    val total = (plan.arrive - plan.depart).toFloat().coerceAtLeast(1f)
-    Row(modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        plan.legs.forEach { leg ->
-            val w = ((leg.arrive - leg.depart).toFloat() / total).coerceAtLeast(0.04f)
-            val line = leg.line?.let(lines::get)
-            if (leg.kind == LegType.RIDE && line != null) {
-                Box(Modifier.weight(w).fillMaxHeight().background(lineColor(line), RoundedCornerShape(4.dp)))
-            } else {
-                Canvas(Modifier.weight(w).fillMaxHeight()) {
-                    drawLine(
-                        Color(0xFF9AA8BC),
-                        Offset(0f, size.height / 2),
-                        Offset(size.width, size.height / 2),
-                        strokeWidth = 3.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(1f, 6.dp.toPx())),
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -511,21 +473,6 @@ fun Amount(
         }
     } else {
         Text(prefix + formatCo2(grams) + (if (short) " CO₂" else " de CO₂") + suffix, fontSize = fontSize, fontWeight = weight, color = color)
-    }
-}
-
-/** Pastille verte « − 1,0 kg CO₂ ». */
-@Composable
-fun Co2Badge(grams: Int, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(10.dp), color = Co2Soft, modifier = modifier) {
-        Text(
-            "− ${formatCo2(grams)} CO₂",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Co2Green,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
     }
 }
 

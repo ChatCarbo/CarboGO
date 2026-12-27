@@ -18,6 +18,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,45 +69,30 @@ import androidx.compose.ui.graphics.graphicsLayer
 import io.github.chatcarbo.carbogo.monthName
 import java.time.LocalDate
 
-/** Carte de l'accueil : semaine, mois, depuis le début ; un appui ouvre « Mon CO₂ ». */
+/** Accueil : le CO₂ économisé sur une ligne ; un appui ouvre « Mon CO₂ ». */
 @Composable
-fun Co2HomeCard(s: PlannerState, vm: PlannerViewModel) {
+fun Co2HomeLine(s: PlannerState, vm: PlannerViewModel) {
     val st = s.co2
-    Surface(onClick = vm::openCo2, shape = RoundedCornerShape(18.dp), color = Co2Soft, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("CO₂ économisé", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Co2Green, modifier = Modifier.weight(1f))
-                Text("Voir le bilan ›", fontSize = 13.sp, color = Co2Green)
-            }
-            if (st == null && s.loading) {
-                Text("", fontSize = 13.sp, minLines = 2)
-            } else if (st == null || st.isEmpty) {
-                Text("Suivez un trajet avec « Y aller » : le CO₂ économisé par rapport à la voiture s'ajoutera ici.", fontSize = 13.sp, color = Co2Green)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Co2Figure("Cette semaine", st.week, s, Modifier.weight(1f))
-                    Co2Figure("Ce mois", st.month, s, Modifier.weight(1f))
-                    Co2Figure("Depuis le début", st.total, s, Modifier.weight(1f))
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = vm::openCo2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (s.cowUnit) CowIcon(20.dp) else Icon(CarboIcons.Leaf, null, tint = Forest, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            when {
+                st == null && s.loading -> ""
+                st == null || st.isEmpty -> "Le CO₂ économisé avec « Y aller » s'ajoutera ici"
+                else -> {
+                    val month = st.month > 0
+                    val g = if (month) st.month else st.total
+                    (if (s.cowUnit) "${formatPets(g, s.fartLitre)} évités" else "${formatCo2(g)} de CO₂ économisés") +
+                        if (month) " ce mois-ci" else " depuis le début"
                 }
-                if (st.month > 0) Text("Ce mois-ci : ${Co2Equivalent.forTrip(st.month)}", fontSize = 13.sp, color = Co2Green)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Co2Figure(label: String, grams: Int, s: PlannerState, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, fontSize = 12.sp, color = Co2Green, maxLines = 1)
-        if (s.cowUnit) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CowIcon(16.dp)
-                Spacer(Modifier.width(3.dp))
-                Text(formatPets(grams, s.fartLitre), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
-            }
-        } else {
-            Text(formatCo2(grams), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
-        }
+            },
+            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Co2Green, modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Forest)
     }
 }
 

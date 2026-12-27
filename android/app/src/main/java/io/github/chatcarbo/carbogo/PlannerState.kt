@@ -49,6 +49,8 @@ data class NearbyDeparture(
     val line: UInt,
     val direction: UInt,
     val depart: Int,
+    /** Départ suivant de la même ligne dans la même direction. */
+    val then: Int? = null,
 )
 
 /** Station proche d'un point, avec la marche estimée. */
