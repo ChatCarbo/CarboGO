@@ -46,3 +46,8 @@ jobs:
         with:
           name: traces
           path: traces.bin.zst
+      - name: Le fichier dans le journal
+        # Pour le reprendre sans accès aux artefacts : base64 entre les deux marques.
+        run: |
+          sha256sum traces.bin.zst
+          echo DEBUT; base64 -w 2000 traces.bin.zst; echo FIN
