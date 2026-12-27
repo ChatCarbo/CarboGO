@@ -1,6 +1,8 @@
 //! Bout en bout : mini GTFS -> paquets -> recherche et itinéraires.
 
-use carbogo_core::{CarPosition, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions};
+use carbogo_core::{
+    CarPosition, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions, Section,
+};
 use chrono::NaiveDate;
 
 fn engine() -> (tempfile::TempDir, Engine) {
@@ -132,6 +134,39 @@ fn eviter_le_rer() {
     assert_eq!(plans[0].arrive, 8 * 60 + 9);
 }
 
+/// Un bateau est noté comme un bus dans `timetable.bin` : éviter les bus ne doit pas
+/// l'écarter, éviter les bateaux si.
+#[test]
+fn prendre_ou_eviter_le_bateau() {
+    let (_d, e) = engine();
+    let boats = |avoid_modes: Vec<u32>| {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 10 * 60 + 50,
+            avoid_modes,
+            ..Default::default()
+        };
+        let (from, to) = (station(&e, "Quai"), station(&e, "Gare de Lyon"));
+        let place = Place::Station;
+        let mut plans = e.plan(place(from), place(to), &opts).unwrap();
+        plans.extend(e.suggest(place(from), place(to), &opts).unwrap());
+        plans.retain(|p| {
+            p.legs.iter().any(|l| {
+                l.line
+                    .is_some_and(|i| e.network.line(i).unwrap().mode == 10)
+            })
+        });
+        plans
+    };
+    let plans = boats(vec![]);
+    assert!(!plans.is_empty());
+    let c = e.co2(&plans[0]);
+    let (m, g) = c.legs[plans[0].legs.iter().position(|l| l.line.is_some()).unwrap()];
+    assert!((g - m / 1000.0 * 64.3).abs() < 0.01, "{g} g pour {m} m");
+    assert!(!boats(vec![4]).is_empty(), "éviter les bus garde le bateau");
+    assert!(boats(vec![10]).is_empty(), "éviter les bateaux l'écarte");
+}
+
 #[test]
 fn depart_d_un_point_gps() {
     let (_d, e) = engine();
@@ -168,7 +203,7 @@ fn horaires_expires() {
     let err = e
         .plan(Place::Station(0), Place::Station(1), &opts)
         .unwrap_err();
-    assert!(err.to_string().contains("mettez à jour"));
+    assert!(err.to_string().contains("mets à jour"));
 }
 
 #[test]
@@ -257,6 +292,63 @@ fn suggestions_toutes_possibilites_bus_a_la_fin() {
             assert!(!(a.depart == b.depart && a.arrive == b.arrive && short(a) == short(b)));
         }
     }
+}
+
+/// 27/12 : RER B interrompu entre Antony et Le Guichet, l'app proposait encore d'y passer.
+#[test]
+fn troncon_interrompu_jamais_propose() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let gdl = station(&e, "Gare de Lyon");
+    let line = |name: &str| {
+        e.network
+            .lines()
+            .iter()
+            .find(|l| l.short_name == name && l.mode != 4)
+            .unwrap()
+            .idx
+    };
+    let (m1, rer_a) = (line("1"), line("A"));
+    let cut = |line, through| Section {
+        line,
+        from: gdl,
+        to: nation,
+        through,
+    };
+    let rides = |from, to, closed_sections: Vec<Section>| -> Vec<u32> {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 7 * 60 + 59,
+            closed_sections,
+            ..Default::default()
+        };
+        let plans = e
+            .suggest(Place::Station(from), Place::Station(to), &opts)
+            .unwrap();
+        plans
+            .iter()
+            .flat_map(|p| p.legs.iter().filter_map(|l| l.line))
+            .collect()
+    };
+    assert!(rides(chatelet, nation, vec![]).contains(&rer_a));
+    // Le tronçon du RER A est interrompu : le métro 1 reste, pas le RER A.
+    let left = rides(chatelet, nation, vec![cut(rer_a, false)]);
+    assert!(left.contains(&m1) && !left.contains(&rer_a), "{left:?}");
+    // Le reste du RER A roule toujours.
+    assert!(rides(chatelet, gdl, vec![cut(rer_a, false)]).contains(&rer_a));
+    // Les deux lignes interrompues : plus aucun véhicule vers Nation avant le soir.
+    let none = rides(chatelet, nation, vec![cut(rer_a, false), cut(m1, false)]);
+    assert!(!none.contains(&rer_a) && !none.contains(&m1), "{none:?}");
+    // Ligne déviée entre Châtelet et Nation : on traverse, sans desservir Gare de Lyon.
+    let detour = Section {
+        line: rer_a,
+        from: chatelet,
+        to: nation,
+        through: true,
+    };
+    assert!(rides(chatelet, nation, vec![detour]).contains(&rer_a));
+    assert!(!rides(chatelet, gdl, vec![detour]).contains(&rer_a));
 }
 
 #[test]

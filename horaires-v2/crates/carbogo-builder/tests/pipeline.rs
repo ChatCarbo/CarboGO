@@ -67,10 +67,11 @@ fn lignes_et_paquets() {
         .find(|l| l.short_name == "A" && l.mode == Mode::Bus)
         .unwrap();
     assert!(bus_a.replacement, "bus de remplacement du RER A");
-    assert!(
-        m.lines.iter().all(|l| l.short_name != "V1"),
-        "type de ligne non pris en charge ignoré"
-    );
+    // Un bateau reste un bateau dans le réseau, mais `timetable.bin` le note comme un bus :
+    // l'app 2.0.0-beta.1 refuserait un mode inconnu.
+    let boat = m.lines.iter().position(|l| l.short_name == "V1").unwrap();
+    assert_eq!(m.lines[boat].mode, Mode::Bateau);
+    assert_eq!(m.timetable.line_mode[boat], Mode::Bus as u32);
 }
 
 #[test]
@@ -226,7 +227,7 @@ fn affluence_et_quais() {
         )
         .unwrap();
     assert_eq!(period, "2026-12-09/2026-12-12");
-    // Quais de Gare de Lyon : métro 1 et RER A (la navette fluviale est ignorée).
+    // Quais de Gare de Lyon : métro 1, RER A et navette fluviale.
     let quais: i64 = db
         .query_row(
             "SELECT COUNT(*) FROM quays WHERE station_idx = ?1",
@@ -234,7 +235,7 @@ fn affluence_et_quais() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(quais, 2);
+    assert_eq!(quais, 3);
     // Pas de quai dans une gare desservie seulement par des bus.
     assert!(m.quays.iter().all(|q| {
         m.stations[q.station as usize]
