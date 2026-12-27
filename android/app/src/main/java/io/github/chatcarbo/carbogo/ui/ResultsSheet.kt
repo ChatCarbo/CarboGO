@@ -64,6 +64,19 @@ import io.github.chatcarbo.carbogo.walkMinutes
 /** Aucun trajet : on dit pourquoi, et on propose le premier possible. */
 @Composable
 private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
+    val (outside, far) = s.noService.partition { it.outside }
+    if (outside.isNotEmpty()) {
+        Text(
+            "CarboGO ne couvre pas encore cet endroit : ${outside.joinToString(" et ") { it.name }}.",
+            fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 12.dp),
+        )
+        Hint(
+            "L'app n'y a aucun horaire de bus ni de train. Télécharger une carte n'y changera rien. Les arrêts dessinés sur la carte font partie du fond : ils ne se choisissent pas.",
+            Modifier.padding(vertical = 8.dp),
+        )
+        return
+    }
+    far.forEach { Hint("Aucun arrêt connu à moins de 2 km : ${it.name}. Choisis un lieu plus proche d'un arrêt.", Modifier.padding(top = 12.dp)) }
     val next = s.nextTrip
     val trains = s.lines.values.any { it.mode == io.github.chatcarbo.carbogo.MODE_TGV }
     Hint(

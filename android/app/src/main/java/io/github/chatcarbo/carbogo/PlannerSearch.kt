@@ -354,7 +354,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
         coords(from)?.let(::departFrom)
         avoided = s.cancelled
-        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, noService = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle
@@ -372,9 +372,12 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 }
                 state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, searchingNext = plans.isEmpty(), detours = emptyMap(), live = emptyMap(), liveError = null) }
                 if (plans.isEmpty()) {
-                    val next = nextTrip(c, from, to, s)
-                    state.update { it.copy(nextTrip = next, searchingNext = false) }
-                    if (next == null) data.checkIntact()
+                    val without = regions.withoutService(listOfNotNull(s.from, s.to).mapNotNull { e -> endpointPoint(e)?.let { placeName(e) to it } })
+                    // Hors de tout réseau connu, chercher les jours suivants ou relire les horaires ne changerait rien.
+                    val outside = without.any { it.outside }
+                    val next = if (outside) null else nextTrip(c, from, to, s)
+                    state.update { it.copy(noService = without, nextTrip = next, searchingNext = false) }
+                    if (next == null && !outside) data.checkIntact()
                 }
                 plans = addFree(c, from, to, minutes, s, plans)
                 live.touch()
@@ -395,6 +398,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 if (!expired) data.checkIntact()
             }
         }
+    }
+
+    /** Nom d'un lieu dans une phrase : la ville d'une adresse suffit. */
+    private fun placeName(e: Endpoint): String = when (e) {
+        Endpoint.Here -> "ta position"
+        is Endpoint.At -> e.station.label
+        is Endpoint.Place -> e.address.city.ifBlank { e.address.label }
     }
 
     /**

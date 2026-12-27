@@ -182,6 +182,8 @@ data class PlannerState(
     val plans: List<PlanInfo> = emptyList(),
     /** Sans aucun trajet à l'heure demandée : le premier trouvé ensuite, ou null. */
     val nextTrip: NextTrip? = null,
+    /** Lieux du trajet sans arrêt autour, quand aucun trajet n'est trouvé : l'app dit pourquoi. */
+    val noService: List<NoService> = emptyList(),
     /** Recherche de `nextTrip` en cours. */
     val searchingNext: Boolean = false,
     /** Sobre : vélo ou marche (≤ 30 min) jusqu'à une gare, puis transports ; le moins de CO₂ d'abord. */

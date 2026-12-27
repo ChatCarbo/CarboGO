@@ -10,6 +10,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -231,6 +232,36 @@ class RegionsTest {
         } finally {
             Territory.restore(null)
         }
+    }
+
+    /** Nouméa n'est dans aucun paquet : l'app le dit, au lieu d'un « Aucun trajet trouvé » qui fait chercher une carte. */
+    @Test
+    fun `un lieu sans horaires, et un lieu trop loin d'un arrêt`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        needRegions(app)
+        val vm = PlannerViewModel(app)
+        val s = { vm.state.value }
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
+        }
+        waitFor("chargement") { !s().loading && !s().dataBusy && s().dataNote != null }
+        fun plan(from: Address, to: Address) {
+            vm.startSearch(Field.FROM)
+            vm.chooseAddress(from)
+            vm.startSearch(Field.TO)
+            vm.chooseAddress(to)
+            vm.setWhen(1, 8 * 60)
+            waitFor("recherche finie") { s().regionAdd == null && !s().searching && !s().searchingNext && s().noService.isNotEmpty() }
+            assertTrue(s().plans.isEmpty())
+        }
+        val noumea = Address("Rue de Sébastopol", "98800 Nouméa", -22.2711, 166.4416, city = "Nouméa")
+        plan(noumea, Address("Route de l'Anse Vata", "98800 Nouméa", -22.3000, 166.4470, city = "Nouméa"))
+        assertEquals(listOf(NoService("Nouméa", outside = true)), s().noService)
+        rule.onNodeWithText("CarboGO ne couvre pas encore cet endroit : Nouméa.").assertIsDisplayed()
+        shot("31-noumea")
+        // Au large de la Camargue : des arrêts existent dans la région, mais aucun à pied.
+        plan(Address("Au large", "", 43.25, 4.50), Address("Anse Vata", "98800 Nouméa", -22.3000, 166.4470, city = "Nouméa"))
+        assertEquals(listOf(NoService("Au large", outside = false), NoService("Nouméa", outside = true)), s().noService)
     }
 
     /** Version publiée : la région se télécharge. Hors ligne d'abord, puis « Réessayer » avec le réseau revenu. */

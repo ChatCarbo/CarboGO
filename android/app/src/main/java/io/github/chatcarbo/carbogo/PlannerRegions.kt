@@ -24,6 +24,12 @@ data class RegionAdd(
 /** Arrêt d'une région pas encore installée, proposé par la recherche. */
 data class RegionStop(val area: String, val name: String, val city: String, val label: String, val network: String, val region: String, val lat: Double, val lon: Double)
 
+/** Lieu demandé sans aucun arrêt autour ; [outside] : il n'y en a pas non plus dans toute la contrée, comme à Nouméa. */
+data class NoService(val name: String, val outside: Boolean)
+
+/** Sans arrêt à moins de cette distance, l'app ne couvre pas du tout cet endroit. */
+private const val OUTSIDE_M = 50_000.0
+
 /** Un arrêt à moins de cette distance d'un lieu y « mène » : une bonne vingtaine de minutes à pied. */
 private const val NEAR_M = 2000.0
 
@@ -75,6 +81,16 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val i = index ?: return emptySet()
         if (points.isEmpty()) return emptySet()
         return withContext(Dispatchers.Default) { points.flatMap { i.near(it.lat, it.lon, NEAR_M) }.toSet() } - installed
+    }
+
+    /** Parmi ces lieux, ceux que n'approche aucun arrêt, ni installé ni dans une région à ajouter. */
+    suspend fun withoutService(places: List<Pair<String, GeoPoint>>): List<NoService> {
+        val i = index ?: return emptyList()
+        val c = core ?: return emptyList()
+        fun none(p: GeoPoint, radiusM: Double) = c.nearby(p.lat, p.lon, radiusM, 1u).isEmpty() && i.near(p.lat, p.lon, radiusM).isEmpty()
+        return withContext(Dispatchers.Default) {
+            places.filter { (_, p) -> none(p, NEAR_M) }.map { (name, p) -> NoService(name, outside = none(p, OUTSIDE_M)) }.distinct()
+        }
     }
 
     /** Un favori vient d'être ajouté. */
