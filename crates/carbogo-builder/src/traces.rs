@@ -578,4 +578,18 @@ mod tests {
         assert!(tracks.between(Kind::Train, up, down).is_none());
         assert!(tracks.between(Kind::Train, (47.0, 2.0), down).is_some());
     }
+
+    #[test]
+    fn traces_livres_avec_le_programme() {
+        let length = |p: &[Point]| p.windows(2).map(|w| distance_m(w[0], w[1])).sum::<f64>();
+        // Paris Gare de Lyon à Lyon Part-Dieu : par la ligne à grande vitesse (427 km), pas
+        // par Dijon (512 km).
+        let (paris, lyon) = ((48.8443, 2.3743), (45.7605, 4.8596));
+        let tgv = between(Kind::Tgv, paris, lyon).unwrap();
+        assert!((415e3..440e3).contains(&length(&tgv)), "{}", length(&tgv));
+        assert!(length(&between(Kind::Train, paris, lyon).unwrap()) > 480e3);
+        // Navibus N1, à Nantes : la Loire tourne entre la gare maritime et Trentemoult.
+        let boat = between(Kind::Boat, (47.2056, -1.5731), (47.1939, -1.5881)).unwrap();
+        assert!(boat.len() > 5, "{boat:?}");
+    }
 }
