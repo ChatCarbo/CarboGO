@@ -26,11 +26,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.GuideState
+import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.Rain
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.rainyMinutes
+import java.time.LocalDate
 
 /** « Y aller » : une seule consigne, en grand, en haut de la carte (la notification dit la même chose). */
 @Composable
@@ -106,15 +110,19 @@ private fun NextStep(leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
             )
         }
         LegType.TRANSFER -> StepRow(CarboIcons.Walk, "Correspondance, $time")
-        LegType.BIKE -> StepRow(CarboIcons.Bike, "$time à vélo")
-        LegType.WALK -> StepRow(CarboIcons.Walk, "$time à pied")
+        LegType.BIKE -> StepRow(CarboIcons.Bike, "$time à vélo", rain = rainAhead(leg, s))
+        LegType.WALK -> StepRow(CarboIcons.Walk, "$time à pied", rain = rainAhead(leg, s))
     }
 }
 
+private fun rainAhead(leg: LegInfo, s: PlannerState): Boolean =
+    rainyMinutes(leg, LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong()), LOCAL_ZONE, s.rain).size >= Rain.MIN_MINUTES
+
 @Composable
-private fun StepRow(icon: ImageVector, text: String) {
+private fun StepRow(icon: ImageVector, text: String, rain: Boolean = false) {
     Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Navy, modifier = Modifier.width(22.dp))
-        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(start = 10.dp))
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(start = 10.dp).weight(1f))
+        if (rain) NoticeRow(TripNotice("Pluie probable", icon = CarboIcons.Rain))
     }
 }

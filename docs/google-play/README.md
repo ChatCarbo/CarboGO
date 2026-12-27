@@ -87,6 +87,7 @@ déclarer ce qui part à l'IGN. Ces réponses sont volontairement prudentes.
 | Création de compte | Non |
 | Moyen de demander la suppression | Non : rien n'est conservé par CarboGO |
 | **Position exacte** | collectée et partagée (IGN) ; pas de traitement éphémère déclaré, l'IGN ayant ses propres règles ; facultative ; finalité : fonctionnement de l'application |
+| **Position approximative** (V2, météo) | collectée et partagée (Open-Meteo, secteurs d'environ 10 km, journaux gardés 90 jours au plus) ; facultative ; finalité : fonctionnement de l'application |
 | **Historique des recherches dans l'application** (adresses saisies) | collecté ; pas « partagé », car envoyé à l'IGN sur action de l'utilisateur ; facultatif ; finalité : fonctionnement de l'application |
 | Tout le reste (contacts, identifiants, diagnostics, activité…) | Non |
 

@@ -231,6 +231,11 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
 private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     LinkCard("À éviter", avoidSummary(s), CarboIcons.Clear) { vm.open(Screen.SETTINGS) }
     FoldCard("Temps réel", liveSummary(s), CarboIcons.Timer) { RealtimePrefs(s, vm) }
+    FoldCard("Météo", if (s.rainOn) "Pluie signalée sur les trajets" else "Coupée", CarboIcons.Rain) {
+        SwitchRow("Signaler la pluie probable", s.rainOn, vm::setRain)
+        Hint("Pour les parties à pied et à vélo, aujourd'hui et demain. Rien ne s'affiche s'il ne doit pas pleuvoir.")
+        Hint("Open-Meteo reçoit le secteur du trajet, à environ 10 km près : ni votre position précise, ni le trajet.")
+    }
     FoldCard("Horaires", dataSummary(s), CarboIcons.Bus) { DataPrefs(s, vm) }
     FoldCard("Carte hors ligne", mapSummary(s), CarboIcons.Map) { OfflineMapPrefs(s, vm) }
     GuideCard()

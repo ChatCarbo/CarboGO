@@ -52,6 +52,7 @@ internal enum class Licence(val label: String, val url: String, val ink: Color, 
     MOBILITES("Licence Mobilités", LICENCE_MOBILITES, Navy, Color(0xFFE1EAF7)),
     ODBL("ODbL", "https://opendatacommons.org/licenses/odbl/1-0/", Color(0xFF7A4700), Color(0xFFFCEBCF)),
     OUVERTE("Licence Ouverte", "https://www.etalab.gouv.fr/licence-ouverte-open-licence/", Forest, GreenSoft),
+    CC_BY("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/deed.fr", Navy, Color(0xFFE1EAF7)),
     AGPL("AGPL-3.0", "https://www.gnu.org/licenses/agpl-3.0.html", Color(0xFF4B3B78), Color(0xFFECE8F5)),
     ;
 
@@ -139,6 +140,10 @@ internal fun aboutSources(s: PlannerState): List<AboutTheme> {
             ),
         ),
         AboutTheme(
+            "Météo", "Open-Meteo", CarboIcons.Rain,
+            listOf(AboutItem("Pluie probable", "Prévisions d'Open-Meteo.com, à partir des modèles de services météo nationaux, dont Météo-France.", listOf(Licence.CC_BY))),
+        ),
+        AboutTheme(
             "CO₂", "ADEME", CarboIcons.Leaf,
             listOf(
                 AboutItem(
@@ -184,6 +189,7 @@ internal fun aboutNotes(s: PlannerState): List<AboutTheme> = listOf(
                 "Favoris, réglages, compteur de CO₂ et succès restent sur ce téléphone, sauf dans le fichier que vous exportez vous-même.",
             ),
             AboutItem("Recherche d'adresses", "Seul le texte saisi est envoyé à l'IGN."),
+            AboutItem("Météo", "Open-Meteo reçoit le secteur du trajet, à environ 10 km près. Vous pouvez la couper dans Réglages."),
             AboutItem(
                 "Chemins à pied",
                 "Seuls les points de début et de fin de chaque marche sont envoyés à l'IGN ; les 200 derniers chemins restent en cache sur le téléphone.",

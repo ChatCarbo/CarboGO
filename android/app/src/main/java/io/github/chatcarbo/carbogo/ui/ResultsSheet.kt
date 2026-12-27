@@ -176,7 +176,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     },
                 ).filter { duration(it.plan) <= SOFT_MAX_MIN }.sortedBy { duration(it.plan) }
                 itemsIndexed(soft, key = { _, it -> "ecolo-" + it.label }) { i, it ->
-                    TripLine(it.plan, main = i == 0, detail = it.note, notice = null, onClick = it.open) {
+                    TripLine(it.plan, main = i == 0, detail = it.note, notice = rainNotice(it.plan, s), onClick = it.open) {
                         Icon(it.icon, null, tint = Forest, modifier = Modifier.size(22.dp))
                         Text(it.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     }

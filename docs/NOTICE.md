@@ -86,6 +86,8 @@ Touchez un trajet pour voir ses étapes. Pour chaque ligne, vous trouvez :
 
 En Île-de-France, un badge indique si le trajet semble couvert par le forfait Navigo ou passe par une gare hors forfait. Il ne remplace pas la grille tarifaire officielle. « Partager le trajet » envoie les étapes sous forme de texte.
 
+« Pluie probable » apparaît si une partie à pied ou à vélo risque d'être sous la pluie, aujourd'hui ou demain. Vous pouvez couper cet avertissement dans Réglages > Météo.
+
 ### Savoir si un réseau est vérifié
 
 Le détail d'un trajet indique si ses réseaux ont été contrôlés :

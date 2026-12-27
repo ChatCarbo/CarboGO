@@ -90,6 +90,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("regional_live", true)
         set(v) = sp.edit().putBoolean("regional_live", v).apply()
 
+    /** Demander à Open-Meteo s'il va pleuvoir sur les trajets ([Rain]). */
+    var rain: Boolean
+        get() = sp.getBoolean("rain", true)
+        set(v) = sp.edit().putBoolean("rain", v).apply()
+
     /** Fuseau du dernier lieu de départ ([Territory]). */
     var zone: String?
         get() = sp.getString("zone", null)

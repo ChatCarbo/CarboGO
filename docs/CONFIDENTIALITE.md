@@ -1,7 +1,7 @@
 # Règles de confidentialité de CarboGO
 
 Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
-Dernière mise à jour : 24 décembre 2026.
+Dernière mise à jour : 27 décembre 2026.
 
 CarboGO n'a ni compte, ni publicité, ni statistiques, ni pistage. Les trajets sont calculés sur
 le téléphone. Certaines fonctions ont besoin d'Internet : cette page dit ce qu'elles envoient, et à qui.
@@ -29,6 +29,7 @@ comme point de départ. Votre position n'est jamais envoyée aux développeurs d
 | Prochains passages et info trafic, si vous avez saisi votre propre clé PRIM | Île-de-France Mobilités | numéros des arrêts et votre clé |
 | Info trafic | relais de CarboGO, hébergé par Cloudflare | aucune donnée sur vous |
 | Fond de carte en ligne, hors des secteurs gardés sur le téléphone | OpenFreeMap | zone de carte affichée |
+| Pluie probable, pour un trajet d'aujourd'hui ou de demain | Open-Meteo | les secteurs où vous marchez ou roulez à vélo, arrondis à environ 10 km : voir ci-dessous |
 | Vélib, pour un trajet à Paris et autour | Vélib Métropole | aucune donnée sur vous |
 | Vélo'v, pour un trajet à Lyon et autour | Métropole de Lyon | aucune donnée sur vous |
 | Horaires des trains | GitHub | aucune donnée sur vous |
@@ -57,6 +58,10 @@ peuvent indiquer la zone, à quelques kilomètres près, où vous habitez, trava
 Garder une région entière ne montre que le nom de cette région, par ses carrés et ses horaires.
 Vous pouvez la couper dans Réglages → Carte hors ligne : la carte s'affiche alors en ligne, et
 OpenFreeMap voit la zone affichée.
+
+**Météo** : Open-Meteo reçoit, avec votre adresse IP, des coordonnées arrondies à environ 10 km : jamais votre
+position précise, ni l'adresse, ni l'heure du trajet. Il indique pouvoir garder ces demandes dans ses journaux
+90 jours au plus. Vous pouvez couper cette fonction dans Réglages → Météo : plus rien n'est alors envoyé.
 
 Comme pour tout accès à Internet, chaque service voit aussi l'adresse IP de l'appareil. Toutes les
 connexions sont chiffrées (HTTPS). Rien n'est vendu, ni utilisé pour la publicité.

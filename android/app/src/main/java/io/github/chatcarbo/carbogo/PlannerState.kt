@@ -115,6 +115,10 @@ data class PlannerState(
     val dataMobile: Boolean = false,
     /** Temps réel hors Île-de-France, que le voyageur peut couper pour ménager son forfait. */
     val regionalLive: Boolean = true,
+    /** Pluie probable signalée sur les trajets, que le voyageur peut couper. */
+    val rainOn: Boolean = true,
+    /** Quarts d'heure pluvieux (numérotés depuis 1970) par secteur, pour les trajets affichés. */
+    val rain: Map<RainCell, Set<Long>> = emptyMap(),
     /** Régions installées, en plus des trains. */
     val regions: List<String> = emptyList(),
     /** Région en cours d'ajout, ou qui n'a pas pu l'être. */
