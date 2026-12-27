@@ -3,6 +3,7 @@
 
 use crate::network::Network;
 use crate::{Error, Result, walk_minutes};
+pub use carbogo_raptor::Section;
 use carbogo_raptor::{Avoid, Bound, Leg, Limits, Mode, Query, Raptor, ReverseTransfers, Timetable};
 use memmap2::Mmap;
 use std::fs::File;
@@ -48,6 +49,8 @@ pub struct PlanOptions {
     /// Modes à éviter (0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER).
     pub avoid_modes: Vec<u32>,
     pub avoid_stations: Vec<u32>,
+    /// Tronçons de ligne interrompus ou déviés, d'après l'info trafic.
+    pub closed_sections: Vec<Section>,
     /// Vitesse de marche en mètres par minute (75 = 4,5 km/h).
     pub walk_speed: f64,
     /// Distance de marche maximale au départ et à l'arrivée.
@@ -111,6 +114,7 @@ impl Default for PlanOptions {
             avoid_lines: Vec::new(),
             avoid_modes: Vec::new(),
             avoid_stations: Vec::new(),
+            closed_sections: Vec::new(),
             walk_speed: 75.0,
             max_walk_m: 1000.0,
             departures: 3,
@@ -421,6 +425,18 @@ impl Engine {
         }
     }
 
+    /// Une étape à bord de `section.line`, qui dessert ces gares, emprunte-t-elle le tronçon interrompu ?
+    pub fn crosses(&self, section: &Section, stations: &[u32]) -> bool {
+        carbogo_raptor::crosses(&self.timetable(), section, stations)
+    }
+
+    /// Ce que la recherche évite : lignes, modes, gares et tronçons.
+    fn avoid(&self, tt: &Timetable, opts: &PlanOptions, lines: &[u32], modes: &[Mode]) -> Avoid {
+        let mut a = Avoid::new(tt, lines, modes, &opts.avoid_stations);
+        a.avoid_sections(tt, &opts.closed_sections);
+        a
+    }
+
     /// Calcule les trajets : le plus rapide, ceux avec moins de correspondances,
     /// puis quelques départs suivants. Triés par heure d'arrivée.
     pub fn plan(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
@@ -431,7 +447,7 @@ impl Engine {
             .iter()
             .filter_map(|&m| Mode::from_u32(m))
             .collect();
-        let avoid = Avoid::new(&tt, &opts.avoid_lines, &modes, &opts.avoid_stations);
+        let avoid = self.avoid(&tt, opts, &opts.avoid_lines, &modes);
         let query = Query {
             origins: self.endpoints(&from, opts),
             targets: self.endpoints(&to, opts),
@@ -503,7 +519,9 @@ impl Engine {
             l.extend_from_slice(lines);
             let mut m = base_modes.clone();
             m.extend_from_slice(modes);
-            Avoid::new(&tt, &l, &m, &opts.avoid_stations)
+            let mut a = Avoid::new(&tt, &l, &m, &opts.avoid_stations);
+            a.avoid_sections(&tt, &opts.closed_sections);
+            a
         };
         let lines_of = |j: &carbogo_raptor::Journey| -> Vec<u32> {
             j.rides()
@@ -760,7 +778,7 @@ impl Engine {
                 max_transfers: opts.max_transfers,
             };
             for modes in [&no_bus, &base_modes] {
-                let avoid = Avoid::new(&tt, &opts.avoid_lines, modes, &opts.avoid_stations);
+                let avoid = self.avoid(&tt, opts, &opts.avoid_lines, modes);
                 for j in raptor.route(&query, &avoid) {
                     let soft: u32 = j
                         .legs
@@ -853,7 +871,7 @@ impl Engine {
             .iter()
             .filter_map(|&m| Mode::from_u32(m))
             .collect();
-        let avoid = Avoid::new(&tt, &opts.avoid_lines, &modes, &opts.avoid_stations);
+        let avoid = self.avoid(&tt, opts, &opts.avoid_lines, &modes);
         let mut query = Query {
             origins: self.endpoints(from, opts),
             targets: self.endpoints(to, opts),

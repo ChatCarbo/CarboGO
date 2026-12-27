@@ -1,0 +1,6 @@
+* Service interrupted: the app no longer suggests the closed line or section, and says why.
+* Traffic messages: accents now display correctly.
+* Timetables: a clear message when they end before the chosen date.
+* CO₂: a car counts as 160 g per passenger and per km (ADEME).
+* At least 2 minutes to change lines at the same stop.
+* Buses: no more walking backwards to catch one.

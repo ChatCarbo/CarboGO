@@ -29,6 +29,7 @@
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
 use crate::reverse::Limits;
+use std::collections::{HashMap, HashSet};
 
 pub const UNREACHED: u32 = u32::MAX;
 /// Les courses du lendemain sont prises si elles partent moins de 4 h après
@@ -81,11 +82,35 @@ impl BitSet {
     }
 }
 
+/// Tronçon d'une ligne touché par une perturbation, dans un sens : de la gare `from` vers
+/// la gare `to` (indices `station_idx`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Section {
+    pub line: u32,
+    pub from: u32,
+    pub to: u32,
+    /// `false` : trafic interrompu, aucun véhicule ne parcourt le tronçon. `true` : ligne
+    /// déviée, on reste à bord d'un bout à l'autre, mais les arrêts situés entre les deux
+    /// gares ne sont pas desservis.
+    pub through: bool,
+}
+
+/// Effet des tronçons touchés sur une route, position par position.
+#[derive(Debug, Clone)]
+struct Closed {
+    /// Le véhicule ne va pas de cette position à la suivante.
+    cut: BitSet,
+    /// Ni montée ni descente à cette position.
+    skip: BitSet,
+}
+
 /// Ce qu'il faut éviter pendant une recherche.
 #[derive(Debug, Clone)]
 pub struct Avoid {
     routes: BitSet,
     stops: BitSet,
+    /// Routes dont un tronçon est interrompu ou dévié.
+    closed: HashMap<u32, Closed>,
 }
 
 impl Avoid {
@@ -94,6 +119,7 @@ impl Avoid {
         Avoid {
             routes: BitSet::new(tt.n_routes()),
             stops: BitSet::new(tt.n_stops()),
+            closed: HashMap::new(),
         }
     }
 
@@ -118,12 +144,177 @@ impl Avoid {
         self.routes.set(r);
     }
 
+    /// Écarte des tronçons de ligne interrompus ou déviés ; le reste de la ligne reste proposé.
+    ///
+    /// L'ordre des gares vient des routes de la ligne qui passent par les deux bouts. Il sert
+    /// aussi aux routes plus courtes ou qui sautent des gares : un train qui va au-delà du
+    /// tronçon sans s'arrêter à ses bouts est coupé aussi. Si aucune route ne relie les deux
+    /// bouts, les horaires tiennent déjà compte de l'interruption : rien n'est écarté.
+    pub fn avoid_sections(&mut self, tt: &Timetable, sections: &[Section]) {
+        if sections.is_empty() {
+            return;
+        }
+        let mut routes: HashMap<u32, Vec<usize>> =
+            sections.iter().map(|s| (s.line, Vec::new())).collect();
+        for (r, line) in tt.route_line.iter().enumerate() {
+            if let Some(of_line) = routes.get_mut(line) {
+                of_line.push(r);
+            }
+        }
+        for section in sections {
+            let of_line = &routes[&section.line];
+            for (rank, bounds) in orders(tt, of_line, section) {
+                for &r in of_line {
+                    self.close(tt, r, &rank, bounds, section.through);
+                }
+            }
+        }
+    }
+
+    fn close(
+        &mut self,
+        tt: &Timetable,
+        r: usize,
+        rank: &HashMap<u32, usize>,
+        (a, b): (usize, usize),
+        through: bool,
+    ) {
+        let ranks: Vec<Option<usize>> = stations(tt, r).map(|s| rank.get(&s).copied()).collect();
+        let hit: Vec<usize> = (0..ranks.len())
+            .filter(|&p| {
+                let next = ranks.get(p + 1).copied().flatten();
+                let Some(here) = ranks[p] else { return false };
+                if through {
+                    // Seulement dans ce sens : le bus de sens inverse suit un autre trajet.
+                    let before = p.checked_sub(1).and_then(|q| ranks[q]);
+                    let forward =
+                        next.is_some_and(|n| n > here) || before.is_some_and(|q| q < here);
+                    forward && a < here && here < b
+                } else {
+                    next.is_some_and(|n| here < n && here.max(a) < n.min(b))
+                }
+            })
+            .collect();
+        if hit.is_empty() {
+            return;
+        }
+        let closed = self.closed.entry(r as u32).or_insert_with(|| Closed {
+            cut: BitSet::new(ranks.len()),
+            skip: BitSet::new(ranks.len()),
+        });
+        for p in hit {
+            if through {
+                closed.skip.set(p);
+            } else {
+                closed.cut.set(p);
+            }
+        }
+    }
+
+    /// Tronçons touchés de la route `r`, s'il y en a.
+    #[inline]
+    pub(crate) fn closed_on(&self, r: usize) -> ClosedRoute<'_> {
+        ClosedRoute(if self.closed.is_empty() {
+            None
+        } else {
+            self.closed.get(&(r as u32))
+        })
+    }
+
     pub fn route_avoided(&self, r: usize) -> bool {
         self.routes.get(r)
     }
 
     pub fn stop_avoided(&self, s: usize) -> bool {
         self.stops.get(s)
+    }
+}
+
+/// Gares d'une route, dans l'ordre de passage.
+fn stations<'t>(tt: &'t Timetable, r: usize) -> impl Iterator<Item = u32> + 't {
+    let stop_station = tt.stop_station;
+    tt.route_stops(r)
+        .iter()
+        .map(move |&s| stop_station[s as usize])
+}
+
+/// Ordre des gares de la ligne autour du tronçon, d'après chaque route `of_line` qui passe par
+/// ses deux bouts : rang de chaque gare, et rangs des deux bouts.
+fn orders(
+    tt: &Timetable,
+    of_line: &[usize],
+    section: &Section,
+) -> Vec<(HashMap<u32, usize>, (usize, usize))> {
+    let mut seen: HashSet<Vec<u32>> = HashSet::new();
+    let mut out = Vec::new();
+    for &reference in of_line {
+        let order: Vec<u32> = stations(tt, reference).collect();
+        let Some((a, b)) = span(&order, section.from, section.to) else {
+            continue;
+        };
+        if seen.contains(&order) {
+            continue;
+        }
+        let mut rank: HashMap<u32, usize> = HashMap::new();
+        for (i, &s) in order.iter().enumerate() {
+            // Ligne en boucle : le passage qui est sur le tronçon l'emporte.
+            let e = rank.entry(s).or_insert(i);
+            if (a..=b).contains(&i) && !(a..=b).contains(e) {
+                *e = i;
+            }
+        }
+        seen.insert(order);
+        out.push((rank, (a, b)));
+    }
+    out
+}
+
+/// Un véhicule qui dessert `served`, dans cet ordre, emprunte-t-il ce tronçon interrompu ?
+pub fn crosses(tt: &Timetable, section: &Section, served: &[u32]) -> bool {
+    let of_line: Vec<usize> = (0..tt.n_routes())
+        .filter(|&r| tt.route_line[r] == section.line)
+        .collect();
+    orders(tt, &of_line, section).iter().any(|(rank, (a, b))| {
+        served.windows(2).any(|w| {
+            matches!((rank.get(&w[0]), rank.get(&w[1])), (Some(x), Some(y))
+                if x < y && x.max(a) < y.min(b))
+        })
+    })
+}
+
+/// Positions de `from` puis de `to` plus loin sur la route, au plus près l'une de l'autre.
+fn span(order: &[u32], from: u32, to: u32) -> Option<(usize, usize)> {
+    let mut start = None;
+    let mut best: Option<(usize, usize)> = None;
+    for (i, &s) in order.iter().enumerate() {
+        if s == to
+            && let Some(a) = start
+            && best.is_none_or(|(x, y)| i - a < y - x)
+        {
+            best = Some((a, i));
+        }
+        if s == from {
+            start = Some(i);
+        }
+    }
+    best
+}
+
+/// Tronçons touchés d'une route pendant son balayage (voir [`Avoid::avoid_sections`]).
+#[derive(Clone, Copy)]
+pub(crate) struct ClosedRoute<'a>(Option<&'a Closed>);
+
+impl ClosedRoute<'_> {
+    /// Aucun véhicule ne va de la position `p` à la suivante.
+    #[inline]
+    pub(crate) fn cut_after(self, p: usize) -> bool {
+        self.0.is_some_and(|c| c.cut.get(p))
+    }
+
+    /// Arrêt non desservi par cette route.
+    #[inline]
+    pub(crate) fn skipped(self, p: usize) -> bool {
+        self.0.is_some_and(|c| c.skip.get(p))
     }
 }
 
@@ -457,6 +648,7 @@ impl<'a> Raptor<'a> {
                 let start = self.route_from[r] as usize;
                 self.route_from[r] = u32::MAX;
                 let stops = tt.route_stops(r);
+                let closed = avoid.closed_on(r);
                 // Course courante de chaque jour de service (veille, jour même,
                 // lendemain) : (course, position de montée, tour du label de montée).
                 let mut current: [Option<(u32, u32, u8)>; 3] = [None; 3];
@@ -465,6 +657,13 @@ impl<'a> Raptor<'a> {
                     if avoid.stop_avoided(s) {
                         // Gare évitée : on ne la traverse pas non plus, la course est coupée ici.
                         current = [None; 3];
+                        continue;
+                    }
+                    if p > 0 && closed.cut_after(p - 1) {
+                        // Tronçon interrompu : personne n'arrive de la position d'avant.
+                        current = [None; 3];
+                    }
+                    if closed.skipped(p) {
                         continue;
                     }
                     if tt.can_alight(r, p) {
@@ -845,6 +1044,81 @@ mod tests {
         assert_eq!(arrive(485, 0, 480), Some(505), "par E, à pied");
         // Le premier véhicule se prend sans délai.
         assert_eq!(arrive(485, 1, 485), Some(496));
+    }
+
+    /// Une ligne à plusieurs routes : omnibus 0-1-2-3-4, direct 0-4, partiel 1-2, branche 2-5.
+    #[test]
+    fn troncon_ferme_sur_toutes_les_routes_de_la_ligne() {
+        let mut d = TimetableData {
+            num_days: 1,
+            stop_station: (0..6).collect(),
+            calendars: vec![1],
+            line_mode: vec![Mode::Rer as u32],
+            route_stops_idx: vec![0],
+            route_trips_idx: vec![0],
+            route_times_idx: vec![0],
+            stop_routes_idx: vec![0; 7],
+            transfers_idx: vec![0; 7],
+            ..Default::default()
+        };
+        let routes: [&[u32]; 5] = [
+            &[0, 1, 2, 3, 4],
+            &[0, 4],
+            &[1, 2],
+            &[2, 5],
+            &[4, 3, 2, 1, 0],
+        ];
+        for (r, stops) in routes.iter().enumerate() {
+            d.route_line.push(0);
+            d.route_stops.extend(*stops);
+            d.trip_calendar.push(0);
+            for p in 0..stops.len() as u16 {
+                d.arrivals.push(480 + 5 * p);
+                d.departures.push(480 + 5 * p);
+            }
+            d.route_stops_idx.push(d.route_stops.len() as u32);
+            d.route_trips_idx.push(r as u32 + 1);
+            d.route_times_idx.push(d.arrivals.len() as u32);
+        }
+        for s in 0..6u32 {
+            for (r, stops) in routes.iter().enumerate() {
+                if let Some(p) = stops.iter().position(|&x| x == s) {
+                    d.stop_routes.push(StopRoute {
+                        route: r as u32,
+                        pos: p as u32,
+                    });
+                }
+            }
+            d.stop_routes_idx[s as usize + 1] = d.stop_routes.len() as u32;
+        }
+        let b = AlignedBytes::new(&d.to_bytes());
+        let tt = Timetable::from_bytes(b.as_bytes()).unwrap();
+        let section = |from, to, through| Section {
+            line: 0,
+            from,
+            to,
+            through,
+        };
+        let goes = |s: Section, from: u32, to: u32| {
+            let mut avoid = Avoid::none(&tt);
+            avoid.avoid_sections(&tt, &[s]);
+            let query = Query {
+                day: 0,
+                ..q(from, to, 470)
+            };
+            !Raptor::new(&tt).route(&query, &avoid).is_empty()
+        };
+        // Interrompu de 1 à 3 : ni l'omnibus, ni le partiel, ni le direct qui le traverse.
+        let cut = section(1, 3, false);
+        assert!(!goes(cut, 0, 2) && !goes(cut, 1, 2) && !goes(cut, 0, 4) && !goes(cut, 1, 3));
+        // Avant, après, sur la branche et dans l'autre sens, la ligne roule.
+        assert!(goes(cut, 0, 1) && goes(cut, 3, 4) && goes(cut, 2, 5) && goes(cut, 3, 1));
+        // Déviation de 1 à 3 : seul l'arrêt 2 n'est plus desservi, dans ce sens.
+        let detour = section(1, 3, true);
+        assert!(goes(detour, 0, 4) && goes(detour, 1, 3) && goes(detour, 3, 2));
+        assert!(!goes(detour, 0, 2));
+        // Aucune route ne va de 5 à 0 : rien n'est écarté.
+        assert!(goes(section(5, 0, false), 2, 5) && goes(section(5, 0, false), 0, 4));
     }
 
     #[test]

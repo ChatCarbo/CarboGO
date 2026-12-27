@@ -197,6 +197,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     )
     AvoidRecall(s, vm)
     LiveOutage(s)
+    AvoidedCuts(s)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     when {
         s.searching && s.plans.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
@@ -391,6 +392,18 @@ fun Amount(
         }
     } else {
         Text(prefix + formatCo2(grams) + (if (short) " CO₂" else " de CO₂") + suffix, fontSize = fontSize, fontWeight = weight, color = color)
+    }
+}
+
+/** Pourquoi le trajet habituel n'est pas là : la ligne interrompue, et le message officiel à déplier. */
+@Composable
+internal fun AvoidedCuts(s: PlannerState) {
+    if (s.avoidedCuts.isEmpty()) return
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        s.avoidedCuts.forEach { cut ->
+            Text(cut.label + if (s.plans.isEmpty()) "." else ". Les trajets proposés l'évitent.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed)
+        }
+        s.avoidedCuts.map { it.disruption }.distinctBy { it.id }.forEach { DisruptionCard(it, line = null) }
     }
 }
 

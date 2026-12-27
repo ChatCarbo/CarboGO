@@ -155,10 +155,17 @@ pub fn latest_departure(
                 let last = std::mem::replace(&mut route_to[r], u32::MAX) as usize;
                 // Course courante de chaque jour de service (veille, jour même, lendemain).
                 let mut current: [Option<usize>; 3] = [None; 3];
+                let closed = avoid.closed_on(r);
                 for (p, &s) in tt.route_stops(r)[..=last].iter().enumerate().rev() {
                     let s = s as usize;
                     if avoid.stop_avoided(s) {
                         current = [None; 3];
+                        continue;
+                    }
+                    if closed.cut_after(p) {
+                        current = [None; 3];
+                    }
+                    if closed.skipped(p) {
                         continue;
                     }
                     if tt.can_board(r, p) {

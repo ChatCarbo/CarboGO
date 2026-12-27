@@ -5,7 +5,7 @@
 use carbogo_raptor::format::AlignedBytes;
 use carbogo_raptor::synth::{Params, Rng, network};
 use carbogo_raptor::{
-    Avoid, Bound, Leg, Query, Raptor, ReverseTransfers, SAME_STOP_CHANGE, Timetable,
+    Avoid, Bound, Leg, Query, Raptor, ReverseTransfers, SAME_STOP_CHANGE, Section, Timetable,
     latest_departure,
 };
 
@@ -15,6 +15,13 @@ const INF: u32 = u32::MAX;
 /// RAPTOR : pas deux correspondances à pied d'affilée, et un temps minimum pour changer
 /// de véhicule au même arrêt).
 fn brute_force(tt: &Timetable, q: &Query) -> u32 {
+    brute_force_closed(tt, q, &[])
+}
+
+/// Tronçon touché : route, position de début, position de fin, traversé sans arrêt.
+type ClosedSpan = (usize, usize, usize, bool);
+
+fn brute_force_closed(tt: &Timetable, q: &Query, closed: &[ClosedSpan]) -> u32 {
     let n = tt.n_stops();
     let mut origin = vec![INF; n];
     for &(s, w) in &q.origins {
@@ -52,6 +59,17 @@ fn brute_force(tt: &Timetable, q: &Query) -> u32 {
                     let mut boarded = false;
                     for p in 0..stops.len() {
                         let s = stops[p] as usize;
+                        let hit = |f: fn(usize, usize, usize) -> bool, through: bool| {
+                            closed
+                                .iter()
+                                .any(|&(x, a, b, t)| x == r && t == through && f(p, a, b))
+                        };
+                        if hit(|p, a, b| a < p && p <= b, false) {
+                            boarded = false;
+                        }
+                        if hit(|p, a, b| a < p && p < b, true) {
+                            continue;
+                        }
                         if boarded && tt.can_alight(r, p) {
                             let a = tt.arrivals[tt.time_index(r, k, p)] as i64 + off;
                             if a >= 0 && (a as u32) < veh[s] {
@@ -417,5 +435,91 @@ fn recherche_inversee_egale_tous_les_departs_essayes() {
     assert!(
         found > 200 && none > 20,
         "{found} trouvés, {horizon} avec le lendemain, {none} sans trajet"
+    );
+}
+
+/// Tronçons interrompus ou déviés : même arrivée que la relaxation exhaustive, dans les deux
+/// sens de recherche, et le reste des lignes toujours proposé.
+#[test]
+fn troncons_fermes_egalent_la_relaxation() {
+    let params = Params {
+        stops: 40,
+        routes: 30,
+        stops_per_route: (3, 9),
+        trips_per_route: (3, 15),
+        transfers_per_stop: 2,
+        days: 3,
+    };
+    let (mut changed, mut same) = (0, 0);
+    for seed in 0..60 {
+        let bytes = AlignedBytes::new(&network(&params, seed).to_bytes());
+        let tt = Timetable::from_bytes_checked(bytes.as_bytes()).unwrap();
+        let transfers = ReverseTransfers::new(&tt);
+        let mut raptor = Raptor::new(&tt);
+        let mut rng = Rng::new(seed + 9000);
+        // Le réseau d'essai a une ligne par route et une gare par arrêt.
+        let mut spans: Vec<ClosedSpan> = Vec::new();
+        for r in 0..tt.n_routes() {
+            let stops = tt.route_stops(r);
+            let once = |p: usize| stops.iter().filter(|&&s| s == stops[p]).count() == 1;
+            let a = rng.range(0, stops.len() as u32 - 1) as usize;
+            let b = rng.range(a as u32 + 1, stops.len() as u32) as usize;
+            if (0..stops.len()).all(once) {
+                spans.push((r, a, b, rng.range(0, 2) == 0));
+            }
+        }
+        let sections: Vec<Section> = spans
+            .iter()
+            .map(|&(r, a, b, through)| Section {
+                line: tt.route_line[r],
+                from: tt.stop_station[tt.route_stops(r)[a] as usize],
+                to: tt.stop_station[tt.route_stops(r)[b] as usize],
+                through,
+            })
+            .collect();
+        let mut avoid = Avoid::none(&tt);
+        avoid.avoid_sections(&tt, &sections);
+        for _ in 0..25 {
+            let q = Query {
+                origins: vec![(rng.range(0, 40), rng.range(0, 5))],
+                targets: vec![(rng.range(0, 40), rng.range(0, 5))],
+                day: rng.range(0, 3),
+                depart: rng.range(0, 700),
+                max_transfers: 20,
+            };
+            let expected = brute_force_closed(&tt, &q, &spans);
+            let res = raptor.route(&q, &avoid);
+            let got = res.iter().map(|j| j.arrive).min().unwrap_or(INF);
+            assert_eq!(got, expected, "graine {seed}, requête {q:?}");
+            for j in &res {
+                check_journey(&tt, &q, j);
+                check_rides(&tt, &q, j);
+            }
+            if expected == INF {
+                continue;
+            }
+            if brute_force(&tt, &q) == expected {
+                same += 1;
+            } else {
+                changed += 1;
+            }
+            // « Arriver à » : partir au départ trouvé arrive bien à l'heure.
+            if expected < 1200 {
+                let (depart, _) =
+                    latest_departure(&tt, &transfers, &q, &avoid, expected, 0).unwrap();
+                let at = |depart| {
+                    let q = Query {
+                        depart,
+                        ..q.clone()
+                    };
+                    brute_force_closed(&tt, &q, &spans)
+                };
+                assert!(at(depart) <= expected && at(depart + 1) > expected);
+            }
+        }
+    }
+    assert!(
+        changed > 100 && same > 100,
+        "{changed} changés, {same} identiques"
     );
 }

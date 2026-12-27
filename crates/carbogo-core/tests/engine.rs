@@ -1,6 +1,8 @@
 //! Bout en bout : mini GTFS -> paquets -> recherche et itinéraires.
 
-use carbogo_core::{CarPosition, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions};
+use carbogo_core::{
+    CarPosition, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanOptions, Section,
+};
 use chrono::NaiveDate;
 
 fn engine() -> (tempfile::TempDir, Engine) {
@@ -257,6 +259,63 @@ fn suggestions_toutes_possibilites_bus_a_la_fin() {
             assert!(!(a.depart == b.depart && a.arrive == b.arrive && short(a) == short(b)));
         }
     }
+}
+
+/// 27/12 : RER B interrompu entre Antony et Le Guichet, l'app proposait encore d'y passer.
+#[test]
+fn troncon_interrompu_jamais_propose() {
+    let (_d, e) = engine();
+    let chatelet = station(&e, "Châtelet");
+    let nation = station(&e, "Nation");
+    let gdl = station(&e, "Gare de Lyon");
+    let line = |name: &str| {
+        e.network
+            .lines()
+            .iter()
+            .find(|l| l.short_name == name && l.mode != 4)
+            .unwrap()
+            .idx
+    };
+    let (m1, rer_a) = (line("1"), line("A"));
+    let cut = |line, through| Section {
+        line,
+        from: gdl,
+        to: nation,
+        through,
+    };
+    let rides = |from, to, closed_sections: Vec<Section>| -> Vec<u32> {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 7 * 60 + 59,
+            closed_sections,
+            ..Default::default()
+        };
+        let plans = e
+            .suggest(Place::Station(from), Place::Station(to), &opts)
+            .unwrap();
+        plans
+            .iter()
+            .flat_map(|p| p.legs.iter().filter_map(|l| l.line))
+            .collect()
+    };
+    assert!(rides(chatelet, nation, vec![]).contains(&rer_a));
+    // Le tronçon du RER A est interrompu : le métro 1 reste, pas le RER A.
+    let left = rides(chatelet, nation, vec![cut(rer_a, false)]);
+    assert!(left.contains(&m1) && !left.contains(&rer_a), "{left:?}");
+    // Le reste du RER A roule toujours.
+    assert!(rides(chatelet, gdl, vec![cut(rer_a, false)]).contains(&rer_a));
+    // Les deux lignes interrompues : plus aucun véhicule vers Nation avant le soir.
+    let none = rides(chatelet, nation, vec![cut(rer_a, false), cut(m1, false)]);
+    assert!(!none.contains(&rer_a) && !none.contains(&m1), "{none:?}");
+    // Ligne déviée entre Châtelet et Nation : on traverse, sans desservir Gare de Lyon.
+    let detour = Section {
+        line: rer_a,
+        from: chatelet,
+        to: nation,
+        through: true,
+    };
+    assert!(rides(chatelet, nation, vec![detour]).contains(&rer_a));
+    assert!(!rides(chatelet, gdl, vec![detour]).contains(&rer_a));
 }
 
 #[test]

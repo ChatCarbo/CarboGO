@@ -63,6 +63,8 @@ Mantes-la-Jolie.</sub>
 2 minutes pour changer de ligne au même arrêt, pas de marche en arrière pour prendre un bus, et moins de
 demandes de temps réel loin du départ.
 
+À partir de la 1.0.5 : une ligne ou un tronçon interrompu n'est plus proposé, et l'app dit pourquoi.
+
 ## Téléphone
 
 À partir de la 1.0.3 :
