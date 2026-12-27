@@ -31,7 +31,7 @@ pisteur et compatible avec F-Droid.
 
 ## 2. Périmètre
 
-22 paquets, 415 flux, 360 réseaux. La liste exacte, avec les sources et les licences, est dans
+22 paquets, 415 flux, plus de 350 réseaux. La liste exacte, avec les sources et les licences, est dans
 [regions.toml](../../crates/carbogo-builder/regions.toml). Tailles compressées, sur 28 jours à partir du
 24/12/2026 sauf mention contraire ; les horaires publiés chaque semaine couvrent 14 jours.
 
