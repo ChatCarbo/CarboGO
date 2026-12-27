@@ -25,6 +25,8 @@ pub struct Co2Factors {
     pub tgv: f64,
     /// Autocar interurbain thermique.
     pub coach: f64,
+    /// Navette fluviale (Base Carbone, facteur 28259, donnée de 2009).
+    pub boat: f64,
     /// Vélo personnel et Vélib mécanique (fabrication seule).
     pub bike: f64,
     /// Vélib électrique.
@@ -48,6 +50,7 @@ impl Default for Co2Factors {
             intercites: 8.98,
             tgv: 2.93,
             coach: 37.56,
+            boat: 64.3,
             bike: 0.17,
             ebike: 11.0,
             fart_litre: 18.0,
@@ -70,6 +73,7 @@ impl Co2Factors {
                 "intercites" => &mut self.intercites,
                 "tgv" => &mut self.tgv,
                 "coach" => &mut self.coach,
+                "boat" => &mut self.boat,
                 "bike" => &mut self.bike,
                 "ebike" => &mut self.ebike,
                 "fart_litre" => &mut self.fart_litre,
@@ -95,6 +99,7 @@ impl Co2Factors {
             Mode::Tgv => self.tgv,
             Mode::Tram | Mode::Cable => self.tram,
             Mode::Bus => self.bus,
+            Mode::Bateau => self.boat,
         }
     }
 

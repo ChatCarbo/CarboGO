@@ -2,7 +2,7 @@
 
 Version d'essai 2.0.0-beta.1 pour Android · 26 décembre 2026
 
-CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
+CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, bateaux, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
 
 Cette notice décrit la V2, encore en test. Pour la version stable, limitée à l'Île-de-France, lis la [notice de la V1](https://github.com/ChatCarbo/CarboGO/blob/main/docs/NOTICE.md).
 
@@ -32,7 +32,7 @@ L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 
 ## Voyager dans toute la France
 
-L'app couvre les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion et Mayotte. Les trains de Corse manquent encore.
+L'app couvre les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion, Mayotte et le Grand Nouméa. Les trains de Corse manquent encore.
 
 - **Les trains sont toujours là**, pour toute la France, TGV et OUIGO compris.
 - **Les métros, trams, bus et cars d'une région s'ajoutent tout seuls** quand un trajet, un favori ou ta position y mène. Dans la recherche, ces arrêts sont sous « Dans d'autres régions ». Un lieu se trouve aussi par la grande ville voisine : « aéroport de Bordeaux » donne l'arrêt Aéroport de Mérignac.
@@ -72,7 +72,7 @@ La feuille « Le plus écolo » marque le trajet en transport qui émet le moins
 
 Un trajet à réserver porte « Réservation obligatoire » ; les autres trajets de la même liste portent alors « Sans réservation ». Si les trajets les plus rapides demandent tous une réservation, l'app ajoute jusqu'à trois trajets qui n'en demandent pas.
 
-Pour acheter un billet, ouvre le trajet et touche « Réserver sur SNCF Connect ». Le trajet est copié : colle-le dans la barre de recherche de SNCF Connect. CarboGO ne connaît ni les prix ni les places restantes.
+Pour acheter un billet, ouvre le trajet et touche « Ouvrir SNCF Connect » : tu y choisis ton aller et ton retour. CarboGO ne connaît ni les prix ni les places restantes.
 
 ### Éviter une ligne, une gare ou un mode
 
@@ -170,7 +170,7 @@ Fais de même pour reprendre dans CarboGO beta tes favoris et ton bilan de la V1
 
 Favoris, réglages et bilan restent sur le téléphone, sauf si tu les exportes, partages un trajet ou transfères tes données vers un nouveau téléphone.
 
-Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses points de départ et d'arrivée, donc parfois ta position précise, partent à l'IGN. Les adresses que tu saisis y sont aussi envoyées. Télécharger une région ou un morceau de carte montre à GitHub la zone demandée, un carré d'environ 6 km au plus précis, jamais ta position exacte. SNCF Connect ne reçoit que ce que tu y colles. La liste complète est dans les [règles de confidentialité](CONFIDENTIALITE.md).
+Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses points de départ et d'arrivée, donc parfois ta position précise, partent à l'IGN. Les adresses que tu saisis y sont aussi envoyées. Télécharger une région ou un morceau de carte montre à GitHub la zone demandée, un carré d'environ 6 km au plus précis, jamais ta position exacte. La liste complète est dans les [règles de confidentialité](CONFIDENTIALITE.md).
 
 ## Résoudre un problème
 

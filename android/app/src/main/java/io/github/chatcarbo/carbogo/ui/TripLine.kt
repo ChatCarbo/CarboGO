@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -120,7 +120,7 @@ fun NoticeBox(notices: List<TripNotice>) {
 }
 
 /**
- * Un trajet de la liste : la durée en grand, les lignes, les heures, et un avertissement au plus.
+ * Un trajet de la liste, dans son cadre : la durée en grand, les lignes, les heures, et un avertissement au plus.
  * [main] : le meilleur de l'onglet, en vert.
  */
 @Composable
@@ -134,10 +134,13 @@ fun TripLine(
 ) {
     val minutes = duration(plan)
     val color = if (main) Forest else Ink
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+    PlainCard(Modifier.padding(top = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Duration(minutes, color, Modifier.width(76.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -152,7 +155,6 @@ fun TripLine(
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
         }
-        HorizontalDivider(color = Hairline)
     }
 }
 

@@ -17,7 +17,7 @@ CREATE TABLE lines (
     line_id TEXT NOT NULL UNIQUE,     -- ex. "IDFM:C01371"
     short_name TEXT NOT NULL,
     long_name TEXT NOT NULL,
-    mode INTEGER NOT NULL,            -- 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités, 8 autocar, 9 TGV
+    mode INTEGER NOT NULL,            -- 0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER, 7 Intercités, 8 autocar, 9 TGV, 10 bateau
     color INTEGER NOT NULL,           -- 0xRRGGBB
     text_color INTEGER NOT NULL,
     sort_order INTEGER NOT NULL,
@@ -95,7 +95,7 @@ CREATE TABLE crowd (                  -- affluence estimée en gare (validations
 ) WITHOUT ROWID;
 
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
-    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, tgv, coach, bike, ebike
+    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, tgv, coach, boat, bike, ebike
     g_per_km REAL NOT NULL
 );
 "#;
@@ -115,6 +115,8 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("intercites", 8.98),
     ("tgv", 2.93),
     ("coach", 37.56),
+    // Base Carbone, relevé le 27/12/2026 : navette fluviale (facteur 28259).
+    ("boat", 64.3),
     ("bike", 0.17),
     ("ebike", 11.0),
     // g de CO₂e par « litre de prout de vache » (pas des g/km ; voir carbogo-core co2.rs).

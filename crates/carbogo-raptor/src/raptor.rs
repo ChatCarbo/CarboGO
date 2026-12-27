@@ -129,6 +129,7 @@ impl Avoid {
     /// `lines` : indices `line_idx` ; `stations` : indices `station_idx` de `network.sqlite`.
     pub fn new(tt: &Timetable, lines: &[u32], modes: &[Mode], stations: &[u32]) -> Self {
         let mut a = Avoid::none(tt);
+        let lines: HashSet<u32> = lines.iter().copied().collect();
         for r in 0..tt.n_routes() {
             let line = tt.route_line[r];
             if lines.contains(&line) || tt.route_mode(r).is_some_and(|m| modes.contains(&m)) {

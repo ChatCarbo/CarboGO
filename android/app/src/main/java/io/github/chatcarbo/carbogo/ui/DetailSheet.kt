@@ -390,7 +390,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         PlainCard {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 NoticeRow(TripNotice("Réservation obligatoire"))
-                                if (train) SncfBooking(sncfSearch(from?.name, to?.name, s.dayOffset, leg.depart.toInt()))
+                                if (train) SncfBooking()
                             }
                         }
                     }
@@ -639,19 +639,14 @@ private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
 
 /**
  * Billet d'un train à réservation : CarboGO n'a que l'horaire, SNCF Connect a le prix et les places.
- * SNCF Connect ne documente aucun lien qui préremplit la recherche, mais sa barre de recherche
- * comprend une phrase : on la copie, le voyageur la colle.
+ * Le trajet n'est pas copié : SNCF Connect ne documente que des phrases pour un aller, et le retour
+ * se perdait (retour du 27/12). Chacun y choisit son aller et son retour.
  */
 @Composable
-private fun SncfBooking(search: String?) {
+private fun SncfBooking() {
     val context = LocalContext.current
-    Hint("Le train peut être complet." + if (search != null) " Le bouton copie le trajet : colle-le dans la recherche." else "")
-    StepButton("Réserver sur SNCF Connect") {
-        if (search != null) {
-            context.getSystemService(android.content.ClipboardManager::class.java)
-                ?.setPrimaryClip(android.content.ClipData.newPlainText("Trajet", search))
-            android.widget.Toast.makeText(context, "Trajet copié : colle-le dans la recherche", android.widget.Toast.LENGTH_LONG).show()
-        }
+    Hint("Pour réserver, connecte-toi à SNCF Connect.")
+    StepButton("Ouvrir SNCF Connect") {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SNCF_CONNECT))) }
     }
 }
