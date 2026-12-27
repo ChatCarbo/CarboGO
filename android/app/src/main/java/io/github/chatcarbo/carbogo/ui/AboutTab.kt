@@ -135,6 +135,7 @@ internal fun aboutSources(s: PlannerState): List<AboutTheme> {
                     "© contributeurs OpenStreetMap, schéma OpenMapTiles (CC-BY 4.0), tuiles construites avec Planetiler, style Liberty d'OpenFreeMap.",
                     listOf(Licence.ODBL),
                 ),
+                AboutItem("Tracé des trains et des bateaux", "© contributeurs OpenStreetMap.", listOf(Licence.ODBL)),
                 AboutItem("Ville de chaque arrêt", "Contours Admin Express (IGN, 2018) et noms de l'INSEE.", listOf(Licence.OUVERTE)),
                 AboutItem("Adresses et chemins à pied", "Géoplateforme de l'IGN (Base Adresse Nationale et service d'itinéraire)."),
             ),
