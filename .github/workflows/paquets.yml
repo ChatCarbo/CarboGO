@@ -18,6 +18,7 @@ on:
       - '.github/workflows/paquets.yml'
       - '.github/scripts/publier-paquets.sh'
       - '.github/scripts/telecharger-tcl.sh'
+      - '.github/scripts/lister-reseaux.py'
   workflow_dispatch:
     inputs:
       days:
@@ -83,6 +84,12 @@ jobs:
           if [ -f out/alertes.txt ]; then
             while IFS= read -r l; do echo "::warning title=Paquets V2::$l"; done < out/alertes.txt
           fi
+      - name: Liste des réseaux et des lignes
+        # Lyon demande un compte, que seule cette tâche a : docs/RESEAUX.md et le tableau du README
+        # se reprennent dans ce journal.
+        run: |
+          python3 .github/scripts/lister-reseaux.py out README.md docs/RESEAUX.md
+          cat docs/RESEAUX.md
       - name: Texte de la release
         run: |
           bash .github/scripts/publier-paquets.sh notes out > out/notes.md

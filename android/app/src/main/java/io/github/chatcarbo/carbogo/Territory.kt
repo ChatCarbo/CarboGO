@@ -17,6 +17,7 @@ object Territory {
         Place(MapBox(south = 2.0, west = -54.8, north = 6.0, east = -51.4), ZoneId.of("America/Cayenne")),
         Place(MapBox(south = -21.6, west = 55.0, north = -20.6, east = 56.0), ZoneId.of("Indian/Reunion")),
         Place(MapBox(south = -13.2, west = 44.8, north = -12.4, east = 45.5), ZoneId.of("Indian/Mayotte")),
+        Place(MapBox(south = -23.0, west = 163.5, north = -19.5, east = 168.2), ZoneId.of("Pacific/Noumea")),
     )
 
     @Volatile

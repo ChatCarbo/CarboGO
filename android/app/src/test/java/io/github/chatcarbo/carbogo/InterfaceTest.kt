@@ -212,8 +212,8 @@ class InterfaceTest {
         val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
         val s = PlannerState(lines = lines, plans = listOf(plan(ride(2u, 480, 565))), selected = 0, navigoKnown = false, dayOffset = 1)
         rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { DetailSheet(s, vm) {} } } }
-        rule.onNodeWithText("Le train peut être complet.", substring = true).assertExists()
-        rule.onNodeWithText("Réserver sur SNCF Connect").assertExists()
+        rule.onNodeWithText("Pour réserver, connecte-toi à SNCF Connect.").assertExists()
+        rule.onNodeWithText("Ouvrir SNCF Connect").assertExists()
         capture("15-reservation")
     }
 }

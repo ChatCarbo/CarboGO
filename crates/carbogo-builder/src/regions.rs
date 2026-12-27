@@ -287,6 +287,7 @@ mod tests {
             "fr-glp",
             "fr-guf",
             "fr-myt",
+            "fr-ncl",
         ] {
             assert!(ids.contains(&id), "{id}");
         }

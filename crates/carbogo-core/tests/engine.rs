@@ -134,6 +134,39 @@ fn eviter_le_rer() {
     assert_eq!(plans[0].arrive, 8 * 60 + 9);
 }
 
+/// Un bateau est noté comme un bus dans `timetable.bin` : éviter les bus ne doit pas
+/// l'écarter, éviter les bateaux si.
+#[test]
+fn prendre_ou_eviter_le_bateau() {
+    let (_d, e) = engine();
+    let boats = |avoid_modes: Vec<u32>| {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 10 * 60 + 50,
+            avoid_modes,
+            ..Default::default()
+        };
+        let (from, to) = (station(&e, "Quai"), station(&e, "Gare de Lyon"));
+        let place = Place::Station;
+        let mut plans = e.plan(place(from), place(to), &opts).unwrap();
+        plans.extend(e.suggest(place(from), place(to), &opts).unwrap());
+        plans.retain(|p| {
+            p.legs.iter().any(|l| {
+                l.line
+                    .is_some_and(|i| e.network.line(i).unwrap().mode == 10)
+            })
+        });
+        plans
+    };
+    let plans = boats(vec![]);
+    assert!(!plans.is_empty());
+    let c = e.co2(&plans[0]);
+    let (m, g) = c.legs[plans[0].legs.iter().position(|l| l.line.is_some()).unwrap()];
+    assert!((g - m / 1000.0 * 64.3).abs() < 0.01, "{g} g pour {m} m");
+    assert!(!boats(vec![4]).is_empty(), "éviter les bus garde le bateau");
+    assert!(boats(vec![10]).is_empty(), "éviter les bateaux l'écarte");
+}
+
 #[test]
 fn depart_d_un_point_gps() {
     let (_d, e) = engine();
