@@ -223,6 +223,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
         val from = areas(before.from)
         val to = areas(before.to)
+        val boardAreas = before.board?.let { previous.stationAreas(it.station.idx) }
         val fromStations = stations(before.fromStations)
         val toStations = stations(before.toStations)
         val avoidStations = stations(before.tempAvoidStations)
@@ -254,6 +255,11 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             // Un trajet ouvert pendant la seconde du changement : retour à la liste, recalculée.
             Screen.RESULTS, Screen.DETAIL -> search.plan()
             Screen.SEARCH -> search.refreshSuggestions()
+            // La gare a changé de numéro ; disparue, retour à la recherche.
+            Screen.BOARD -> boardAreas?.let(find)?.let { station(it) }.let {
+                if (it != null) board.open(it) else open(Screen.SEARCH)
+                search.refreshSuggestions()
+            }
             else -> {}
         }
     }

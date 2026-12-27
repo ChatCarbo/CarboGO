@@ -48,6 +48,10 @@ L'app couvre les treize régions de France métropolitaine, la Guadeloupe, la Ma
 
 Tu peux aussi rester appuyé sur la carte de l'accueil : ce point devient l'arrivée. Pour partir d'une station précise ou y arriver, touche « Stations de départ » ou « Stations d'arrivée » sous les champs.
 
+### Voir les horaires d'une gare
+
+Dans la liste de recherche, touche l'horloge à droite d'une gare, d'un arrêt ou d'un lieu favori. Tu vois les trois prochains départs de chaque ligne, dans chaque direction, sans localisation ni réseau. Ce sont les horaires prévus, sans le temps réel. Les départs dans plus de deux heures sont sous « Voir les départs plus tard ». « Aller à cette gare » lance la recherche d'un trajet.
+
 ### Choisir l'heure
 
 - « Partir à » et « Arriver à » indiquent si l'heure est celle du départ ou de l'arrivée.
@@ -146,7 +150,7 @@ La recherche entre gares et arrêts, les horaires prévus et le guidage en trans
 
 | Fonction | Sans réseau |
 | --- | --- |
-| Trajets et horaires prévus | Oui |
+| Trajets, horaires prévus et horaires d'une gare | Oui |
 | Carte | Oui, autour de ta position, de tes favoris et des trajets ouverts, et dans les régions gardées en entier |
 | Recherche d'adresse | Non |
 | Chemin à pied dans les rues | Seulement s'il a déjà été chargé, sinon en ligne droite |

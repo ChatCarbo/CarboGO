@@ -46,6 +46,7 @@ object CarboIcons {
         stroke("Trophy", "M8 4h8v5a4 4 0 0 1-8 0z", "M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4", "M12 13v4M8 20h8")
     }
     val Timer: ImageVector by lazy { stroke("Timer", "M12 7a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M12 11v3l2 1", "M10 3h4") }
+    val Clock: ImageVector by lazy { stroke("Clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7v5l3 2") }
     val Share: ImageVector by lazy {
         stroke("Share", "M18 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M6 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M18 15a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M8.6 13.5l6.8 4M15.4 6.5l-6.8 4")
     }

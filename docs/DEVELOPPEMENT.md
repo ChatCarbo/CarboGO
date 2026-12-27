@@ -247,6 +247,10 @@ depuis `main` ; une valeur corrigée ici n'atteint les téléphones qu'après la
 python3 .github/scripts/verifier-co2.py crates/carbogo-builder/src/network.rs rapport.md
 ```
 
+**Horaires d'une gare** (`PlannerBoard.kt`, `ui/BoardScreen.kt`) : `Engine::departures` sur 24 h, trois départs par
+ligne et par direction, recalculés toutes les 30 s à l'heure de la gare. L'idée vient de l'onglet « Stops » de
+[Transito](https://git.sr.ht/~mil/transito) (Miles Alan, GPL-3.0 ou ultérieure), sans reprise de code.
+
 **« Arriver à » par recherche inversée** (23/12/2026) : une passe RAPTOR qui remonte le temps depuis
 l'heure voulue (`carbogo-raptor/src/reverse.rs`) donne le départ le plus tardif et l'heure limite à
 chaque arrêt. Les recherches suivantes ignorent les arrêts atteints après cette heure. L'idée vient

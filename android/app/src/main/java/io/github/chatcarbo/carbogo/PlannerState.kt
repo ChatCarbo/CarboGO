@@ -31,7 +31,7 @@ data class Tiles(
     val bikeShare: BikeShare? = null,
 )
 
-enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC, BOARD }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -165,6 +165,8 @@ data class PlannerState(
     /** Incrémenté à chaque appui sur « Me localiser » : la carte se recentre tout de suite. */
     val recenter: Int = 0,
     val nearby: List<NearbyDeparture> = emptyList(),
+    /** Gare dont les horaires sont ouverts depuis la recherche. */
+    val board: StationBoard? = null,
     // Recherche
     val from: Endpoint? = null,
     val to: Endpoint? = null,

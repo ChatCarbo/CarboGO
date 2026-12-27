@@ -68,6 +68,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setForeground(on: Boolean) {
         live.setForeground(on)
         position.setForeground(on)
+        if (on) ctx.board.start() else ctx.board.stop()
         if (on) {
             data.checkData(force = false)
             map.check()
@@ -93,9 +94,15 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     /** Retour arrière ; renvoie false si l'on est déjà à l'accueil. */
     fun back(): Boolean {
         val s = ctx.state.value
+        if (s.screen == Screen.BOARD) {
+            // La saisie et ses propositions sont encore là : on reprend la recherche où elle en était.
+            ctx.board.stop()
+            ctx.state.update { it.copy(screen = Screen.SEARCH, board = null) }
+            return true
+        }
         val target = when (s.screen) {
             Screen.HOME -> return false
-            Screen.SEARCH -> Screen.HOME
+            Screen.SEARCH, Screen.BOARD -> Screen.HOME
             Screen.RESULTS -> Screen.SEARCH
             Screen.DETAIL -> {
                 follow.stopFollowing()
@@ -139,6 +146,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun nextRides(leg: LegInfo): List<NextRideInfo> = search.nextRides(leg)
     fun openTrip(t: FavTrip) = search.openTrip(t)
     fun plan() = search.plan()
+    fun openBoard(s: StationInfo) = ctx.board.open(s)
     fun reopenSearch() = search.reopenSearch()
     fun resetTime() = search.resetTime()
     fun select(i: Int) = search.select(i)
