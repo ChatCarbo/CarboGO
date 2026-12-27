@@ -23,6 +23,7 @@ class TerritoryTest {
             GeoPoint(16.2411, -61.5331) to "America/Guadeloupe",
             GeoPoint(4.9372, -52.3260) to "America/Cayenne",
             GeoPoint(-12.7806, 45.2279) to "Indian/Mayotte",
+            GeoPoint(-22.2758, 166.4580) to "Pacific/Noumea",
         )
         zones.forEach { (p, z) -> assertEquals(z, Territory.zoneAt(p).id) }
     }

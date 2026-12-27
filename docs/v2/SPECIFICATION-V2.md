@@ -31,7 +31,7 @@ pisteur et compatible avec F-Droid.
 
 ## 2. Périmètre
 
-21 paquets, 406 flux, plus de 350 réseaux. La liste exacte, avec les sources et les licences, est dans
+22 paquets, 415 flux, 360 réseaux. La liste exacte, avec les sources et les licences, est dans
 [regions.toml](../../crates/carbogo-builder/regions.toml). Tailles compressées, sur 28 jours à partir du
 24/12/2026 sauf mention contraire ; les horaires publiés chaque semaine couvrent 14 jours.
 
@@ -39,25 +39,26 @@ pisteur et compatible avec F-Droid.
 |---|---|---|---|
 | `fr-trains` | trains de toute la France : TER, Intercités de jour, TGV INOUI, OUIGO, trams-trains | 1 | 1,2 Mo |
 | `fr-idfm` | Île-de-France : métro, RER, Transilien, tram, câble, bus | 1 | 10,7 Mo |
-| `fr-cvl` | Centre-Val de Loire : Rémi et réseaux urbains | 15 | 1,6 Mo |
+| `fr-cvl` | Centre-Val de Loire : Rémi et réseaux urbains | 16 | 1,6 Mo |
 | `fr-hdf` | Hauts-de-France, villes, dont Ilévia (Lille) | 37 | 2,2 Mo |
 | `fr-hdfcars` | Hauts-de-France, cars interurbains | 11 | 1,2 Mo |
 | `fr-nor` | Normandie : Nomad et réseaux urbains | 27 | 1,9 Mo |
 | `fr-bfc` | Bourgogne-Franche-Comté : Mobigo et réseaux urbains | 18 | 1,6 Mo |
 | `fr-ges` | Grand Est : Fluo et réseaux urbains | 39 | 3,8 Mo |
-| `fr-pdl` | Pays de la Loire : Aléop et réseaux urbains, dont Naolib (Nantes) | 17 | 2,3 Mo |
-| `fr-bre` | Bretagne : BreizhGo et réseaux urbains, dont STAR (Rennes) | 28 | 2,4 Mo |
-| `fr-naq` | Nouvelle-Aquitaine : cars de la Région et réseaux urbains, dont TBM (Bordeaux) | 49 | 3,8 Mo |
+| `fr-pdl` | Pays de la Loire : Aléop et réseaux urbains, dont Naolib (Nantes) | 19 | 2,3 Mo |
+| `fr-bre` | Bretagne : BreizhGo et réseaux urbains, dont STAR (Rennes) | 29 | 2,4 Mo |
+| `fr-naq` | Nouvelle-Aquitaine : cars de la Région et réseaux urbains, dont TBM (Bordeaux) | 51 | 3,8 Mo |
 | `fr-occ` | Occitanie : liO et réseaux urbains, dont Tisséo (Toulouse) et TaM (Montpellier) | 37 | 3,8 Mo |
-| `fr-ara` | Auvergne-Rhône-Alpes sans Lyon : Cars Région et réseaux urbains, dont TAG (Grenoble) | 71 | 4,6 Mo |
+| `fr-ara` | Auvergne-Rhône-Alpes sans Lyon : Cars Région et réseaux urbains, dont TAG (Grenoble) | 72 | 4,6 Mo |
 | `fr-lyon` | Lyon et le Rhône : TCL | 1 | 1,5 Mo (14 jours) |
 | `fr-paca` | Provence-Alpes-Côte d'Azur : ZOU ! et réseaux urbains, dont Marseille et Nice | 32 | 4,9 Mo |
 | `fr-cor` | Corse : cars, Bastia, Ajaccio | 7 | 0,1 Mo |
 | `fr-reu` | La Réunion | 6 | 0,9 Mo |
 | `fr-mtq` | Martinique | 3 | 0,6 Mo |
-| `fr-glp` | Guadeloupe | 4 | 0,3 Mo |
+| `fr-glp` | Guadeloupe | 5 | 0,3 Mo |
 | `fr-guf` | Guyane | 1 | 0,1 Mo |
 | `fr-myt` | Mayotte | 1 | moins de 0,1 Mo |
+| `fr-ncl` | Nouvelle-Calédonie : Tanéo (Grand Nouméa) | 1 | moins de 0,1 Mo |
 
 **Trains à réservation.** Les TGV INOUI et les OUIGO sont compris et toujours proposés, avec la mention
 « Réservation obligatoire ». Elle vaut aussi pour les Intercités Paris – Clermont et Paris – Limoges –
