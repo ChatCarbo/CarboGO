@@ -27,6 +27,8 @@ pub struct Co2Factors {
     pub coach: f64,
     /// Navette fluviale (Base Carbone, facteur 28259, donnée de 2009).
     pub boat: f64,
+    /// Bateau en mer : navette entre îles de Mayotte (Base Carbone, facteur 28250).
+    pub ferry: f64,
     /// Vélo personnel et Vélib mécanique (fabrication seule).
     pub bike: f64,
     /// Vélib électrique.
@@ -51,6 +53,7 @@ impl Default for Co2Factors {
             tgv: 2.93,
             coach: 37.56,
             boat: 64.3,
+            ferry: 310.0,
             bike: 0.17,
             ebike: 11.0,
             fart_litre: 18.0,
@@ -74,6 +77,7 @@ impl Co2Factors {
                 "tgv" => &mut self.tgv,
                 "coach" => &mut self.coach,
                 "boat" => &mut self.boat,
+                "ferry" => &mut self.ferry,
                 "bike" => &mut self.bike,
                 "ebike" => &mut self.ebike,
                 "fart_litre" => &mut self.fart_litre,

@@ -33,6 +33,8 @@ pub struct Line {
     /// Réseau affiché hors Île-de-France (« Rémi », « TER ») ; vide sinon.
     pub network: String,
     pub reservation: bool,
+    /// Bateau en mer : son CO₂ est plus élevé.
+    pub sea: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -210,6 +212,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
                     agency,
                     network: r.network.clone(),
                     reservation: r.reservation,
+                    sea: false,
                 });
             }
         }
@@ -630,6 +633,7 @@ fn outer_line(route: u32, r: &Route, mode: Mode, product: Option<&str>, agency: 
             _ => r.network.clone(),
         },
         reservation: r.reservation || mode == Mode::Tgv,
+        sea: r.sea && mode == Mode::Bateau,
     }
 }
 

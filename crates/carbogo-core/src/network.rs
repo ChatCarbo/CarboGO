@@ -4,7 +4,7 @@
 use crate::{Result, distance_m};
 use carbogo_raptor::Mode;
 use rusqlite::{Connection, OpenFlags};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -46,6 +46,8 @@ pub struct Network {
     stations: Vec<Station>,
     grid: HashMap<(i32, i32), Vec<u32>>,
     co2: crate::co2::Co2Factors,
+    /// Lignes de bateau en mer, au facteur « ferry ».
+    sea_lines: HashSet<u32>,
     /// Noms des gares découpés en mots normalisés, pour la recherche.
     search_names: Vec<Vec<String>>,
     /// Villes en mots normalisés (une fois chacune), et celle de chaque gare.
@@ -426,6 +428,13 @@ impl Network {
             Vec::new()
         };
         let co2 = crate::co2::Co2Factors::default().with(&rows);
+        let sea_lines = if has_table(&db, "sea_lines")? {
+            db.prepare("SELECT line_idx FROM sea_lines")?
+                .query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        } else {
+            HashSet::new()
+        };
         let search_names = stations.iter().map(|s| words(&s.name)).collect();
         let mut cities: Vec<Vec<String>> = Vec::new();
         let mut known: HashMap<&str, u32> = HashMap::new();
@@ -550,6 +559,7 @@ impl Network {
             stations,
             grid,
             co2,
+            sea_lines,
             search_names,
             cities,
             station_city,
@@ -603,6 +613,14 @@ impl Network {
     }
 
     /// Facteurs d'émission (g CO₂e par voyageur-km).
+    /// g de CO₂e par voyageur et par km sur cette ligne.
+    pub fn line_g_per_km(&self, line: &Line) -> f64 {
+        if self.sea_lines.contains(&line.idx) {
+            return self.co2.ferry;
+        }
+        Mode::from_u32(line.mode).map_or(0.0, |m| self.co2.for_mode(m))
+    }
+
     pub fn co2(&self) -> &crate::co2::Co2Factors {
         &self.co2
     }

@@ -1367,20 +1367,19 @@ impl Engine {
     /// entre le départ et l'arrivée × 1,3.
     pub fn co2(&self, plan: &JourneyPlan) -> PlanCo2 {
         let f = self.network.co2();
-        let legs: Vec<(f64, f64)> =
-            plan.legs
-                .iter()
-                .map(|l| {
-                    let m = crate::co2::path_m(&l.path);
-                    let g = match (l.kind, l.line.and_then(|i| self.network.line(i))) {
-                        (LegKind::Ride, Some(line)) => Mode::from_u32(line.mode)
-                            .map_or(0.0, |mode| m / 1000.0 * f.for_mode(mode)),
-                        (LegKind::Bike, _) => m / 1000.0 * f.bike,
-                        _ => 0.0,
-                    };
-                    (m, g)
-                })
-                .collect();
+        let legs: Vec<(f64, f64)> = plan
+            .legs
+            .iter()
+            .map(|l| {
+                let m = crate::co2::path_m(&l.path);
+                let g = match (l.kind, l.line.and_then(|i| self.network.line(i))) {
+                    (LegKind::Ride, Some(line)) => m / 1000.0 * self.network.line_g_per_km(line),
+                    (LegKind::Bike, _) => m / 1000.0 * f.bike,
+                    _ => 0.0,
+                };
+                (m, g)
+            })
+            .collect();
         let trip_g = legs.iter().map(|l| l.1).sum();
         let first = plan.legs.first().and_then(|l| l.path.first());
         let last = plan.legs.last().and_then(|l| l.path.last());

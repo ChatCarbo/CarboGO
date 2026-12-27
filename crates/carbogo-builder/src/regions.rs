@@ -97,6 +97,10 @@ pub struct Feed {
     /// Numéros des lignes à réservation obligatoire.
     #[serde(default)]
     pub reservation: Vec<String>,
+    /// Numéros des bateaux qui traversent la mer, un bassin ou un estuaire : leur CO₂ est celui
+    /// d'une navette entre îles, pas d'une navette fluviale. « * » les prend tous.
+    #[serde(default)]
+    pub sea: Vec<String>,
     /// Mention légale : producteur et licence.
     pub attribution: String,
     /// Réseaux vérifiés par un vrai trajet, et jour de ce trajet : `{ "TER" = "2026-12-20" }`.

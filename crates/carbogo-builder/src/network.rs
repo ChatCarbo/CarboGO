@@ -95,8 +95,12 @@ CREATE TABLE crowd (                  -- affluence estimée en gare (validations
 ) WITHOUT ROWID;
 
 CREATE TABLE co2_factors (            -- g CO₂e par voyageur-km (ADEME, Base Empreinte)
-    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, tgv, coach, boat, bike, ebike
+    key TEXT PRIMARY KEY,             -- car, metro, rail, tram, bus, ter, intercites, tgv, coach, boat, ferry, bike, ebike
     g_per_km REAL NOT NULL
+);
+
+CREATE TABLE sea_lines (              -- bateaux en mer : facteur « ferry » au lieu de « boat »
+    line_idx INTEGER PRIMARY KEY
 );
 "#;
 
@@ -117,6 +121,9 @@ pub const CO2_FACTORS: &[(&str, f64)] = &[
     ("coach", 37.56),
     // Base Carbone, relevé le 27/12/2026 : navette fluviale (facteur 28259).
     ("boat", 64.3),
+    // Même relevé : navette inter-îles Petite Terre - Grande Terre (facteur 28250), faute d'un
+    // facteur valide pour un ferry de métropole. Choix de ChatCarbo.
+    ("ferry", 310.0),
     ("bike", 0.17),
     ("ebike", 11.0),
     // g de CO₂e par « litre de prout de vache » (pas des g/km ; voir carbogo-core co2.rs).
@@ -165,6 +172,10 @@ pub fn write(
                 l.network,
                 l.reservation
             ])?;
+        }
+        let mut st = tx.prepare("INSERT INTO sea_lines VALUES (?1)")?;
+        for (i, _) in m.lines.iter().enumerate().filter(|(_, l)| l.sea) {
+            st.execute([i as i64])?;
         }
         let mut st = tx.prepare("INSERT INTO stations VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")?;
         let mut sl = tx.prepare("INSERT INTO station_lines VALUES (?1, ?2)")?;

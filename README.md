@@ -188,7 +188,8 @@ la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
 |---|---|---|---|
 | Voiture moyenne (la référence) | 160 | 256 | 160 |
 | Bus | 122 | 122 | 122 |
-| Bateau (navette fluviale) | 64,3 | absent | 64,3 |
+| Bateau en mer (navette entre îles) | 310 | absent | 310 |
+| Bateau (navette fluviale ou portuaire) | 64,3 | absent | 64,3 |
 | Autocar interurbain | 37,56 | 37,56 | 37,6 |
 | TER | 27,69 | 27,69 | 27,7 |
 | Vélib et Vélo'v électriques | 11 | 10,95 | 11 |
@@ -204,9 +205,9 @@ Une fois par mois, GitHub [compare ces valeurs](.github/scripts/verifier-co2.py)
 l'une d'elles change. Une correction arrive ensuite avec les horaires, sans nouvelle version de l'app.
 
 <sub>Deux sources de l'ADEME, lues le 26/12/2026 : [Impact CO₂](https://impactco2.fr/outils/transport), d'où
-viennent nos valeurs sauf la voiture et le bateau, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
+viennent nos valeurs sauf la voiture et les bateaux, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
 plus récent. Fabrication du véhicule comprise. Voiture : valeur de la Base Carbone, par
-passager, sur 1,3 × la distance à vol d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une diesel moyenne. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
+passager, sur 1,3 × la distance à vol d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une diesel moyenne. Bateau en mer : aucun chiffre valide pour la métropole, nous prenons celui de la navette entre les deux îles de Mayotte. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
 
 ## Avancement
 

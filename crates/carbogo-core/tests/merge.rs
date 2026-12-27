@@ -468,6 +468,10 @@ fn du_bus_a_l_embarcadere() {
         );
         if boat {
             edit("routes.txt", "Chartres,3", "Chartres,4");
+            let regions = d.path().join("regions.toml");
+            let t = std::fs::read_to_string(&regions).unwrap();
+            let t = t.replace("file = \"remi\"\n", "file = \"remi\"\nsea = [\"*\"]\n");
+            std::fs::write(&regions, t).unwrap();
         }
         build(d.path(), "a", monday(), &["fr-idfm", "fr-cvl"]);
         let (net, tt) = (d.path().join("network.sqlite"), d.path().join("tt.bin"));
@@ -482,7 +486,17 @@ fn du_bus_a_l_embarcadere() {
         .unwrap();
         let e = Engine::open(&net, &tt).unwrap();
         let p = plans(&e, "Nation", "Voves", monday(), 11 * 60);
-        p.first().map(|p| rides(&e, p))
+        p.first().map(|p| {
+            // Bateau en mer : 310 g par km, même après la fusion des paquets.
+            let (m, g) = *e
+                .co2(p)
+                .legs
+                .iter()
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            assert!((g - m / 1000.0 * 310.0).abs() < 0.01, "{g} g pour {m} m");
+            rides(&e, p)
+        })
     };
     assert_eq!(at(true), Some(vec!["12".into(), "1".into()]));
     assert_eq!(at(false), None);

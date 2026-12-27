@@ -373,7 +373,8 @@ thermique, calculé hors ligne.
 | TER | 27,69 |
 | Intercités | 8,98 |
 | TGV, OUIGO | 2,93 |
-| Bateau | 64,3 (navette fluviale, donnée de 2009) |
+| Bateau (fleuve, port, rade) | 64,3 (navette fluviale, donnée de 2009) |
+| Bateau en mer, bassin ou estuaire (`sea` dans `regions.toml`) | 310 (navette Petite Terre - Grande Terre, à Mayotte : aucun facteur valide en métropole) |
 | Autocar interurbain | 37,56 |
 | Métro | 4,44 |
 | Tramway, tram-train, câble | 4,28 |
@@ -382,7 +383,7 @@ thermique, calculé hors ligne.
 | Marche | 0 |
 
 Source : ADEME, Base Empreinte, via Impact CO₂ (relevés des 14 et 23/12/2026) ; voiture :
-Base Carbone, facteur 43809 (relevé du 26/12/2026) ; bateau : facteur 28259 (relevé du 27/12/2026). Les facteurs sont
+Base Carbone, facteur 43809 (relevé du 26/12/2026) ; bateaux : facteurs 28259 et 28250 (relevé du 27/12/2026). Les facteurs sont
 dans `network.sqlite` et suivent le paquet de données.
 
 - Trajet : somme, par étape, de la distance le long du tracé × facteur du mode.

@@ -710,7 +710,9 @@ fn write_network(
          CREATE TABLE IF NOT EXISTS stop_points (
              station_idx INTEGER NOT NULL, stop_id TEXT NOT NULL,
              PRIMARY KEY (station_idx, stop_id)
-         ) WITHOUT ROWID;",
+         ) WITHOUT ROWID;
+         -- Absente d'un socle construit avant les bateaux en mer.
+         CREATE TABLE IF NOT EXISTS sea_lines (line_idx INTEGER PRIMARY KEY);",
     )?;
     // Ville absente d'un socle plus ancien.
     if !has_column(&db, "stations", "city")? {
@@ -808,6 +810,12 @@ fn write_network(
             add(&mut v[1], o.line);
             true
         })?;
+        if has_table(src, "sea_lines")? {
+            copy("sea_lines", "line_idx", &|v| {
+                add(&mut v[0], o.line);
+                true
+            })?;
+        }
         copy("line_shapes", "line_idx, seq, polyline", &|v| {
             add(&mut v[0], o.line);
             true

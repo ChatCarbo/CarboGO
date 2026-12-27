@@ -398,6 +398,7 @@ fn read_feed(
             || (feed.source == SourceKind::Regional
                 && (r.route_type == ON_DEMAND_BUS
                     || is_on_demand_name(&r.short_name, &r.long_name)));
+        r.sea = listed(&feed.sea, r);
         r.network = feed.network.clone();
         if feed.coach && matches!(r.route_type, 3 | 700..=716) {
             r.route_type = 200;

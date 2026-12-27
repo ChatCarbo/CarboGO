@@ -515,7 +515,7 @@ fn bateaux() {
     let t = std::fs::read_to_string(&regions).unwrap();
     let t = t.replace(
         "file = \"filibus\"\n",
-        "file = \"filibus\"\nreservation = [\"YEU\"]\n",
+        "file = \"filibus\"\nreservation = [\"YEU\"]\nsea = [\"YEU\"]\n",
     );
     std::fs::write(&regions, t).unwrap();
     pack(d.path(), day(0), false).unwrap();
@@ -531,6 +531,13 @@ fn bateaux() {
             "Bateau|LA BOUILLE - SAHURS|10|1F527B|FFFFFF|0",
             "YEU|Fromentine - Île d'Yeu|10|112233|FFFFFF|1"
         ]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name FROM lines JOIN sea_lines USING (line_idx)"
+        ),
+        ["YEU"]
     );
     let tt = std::fs::read(d.path().join("out/timetable-cvl.bin")).unwrap();
     let tt = AlignedBytes::new(&tt);

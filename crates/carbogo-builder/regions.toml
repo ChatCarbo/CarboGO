@@ -1832,6 +1832,7 @@ source = "regional"
 dataset = "60dbb68115ee71ae81f9ae1b"
 resource = 82641
 prefix = "yeu:"
+sea = ["*"]
 optional = true
 # Le fichier marque toutes les traversées « sur réservation ».
 reservation = ["YEU"]
@@ -2159,6 +2160,7 @@ source = "regional"
 dataset = "658626a9a5597d726dc71b48"
 resource = 81479
 prefix = "brehat:"
+sea = ["*"]
 optional = true
 attribution = "Région Bretagne (BreizhGo), Licence Ouverte 2.0"
 
@@ -2685,6 +2687,7 @@ source = "regional"
 dataset = "632a56a7052625d602eacfa7"
 resource = 82326
 prefix = "cars-17:"
+sea = ["Fouras - Aix"]
 coach = true
 optional = true
 attribution = "Nouvelle-Aquitaine Mobilités (Cars Régionaux 17), ODbL"
@@ -2708,6 +2711,7 @@ source = "regional"
 dataset = "6937ef2d6cf3777e01ff9ab6"
 resource = 84043
 prefix = "arcachon:"
+sea = ["*"]
 optional = true
 attribution = "Union des Bateliers Arcachonnais, Licence Ouverte 2.0"
 
@@ -2718,6 +2722,7 @@ source = "regional"
 dataset = "632a56a74561af3796eacfa6"
 resource = 82382
 prefix = "bacs-gironde:"
+sea = ["*"]
 optional = true
 attribution = "Nouvelle-Aquitaine Mobilités (Bacs de Gironde), ODbL"
 
@@ -3891,6 +3896,8 @@ source = "regional"
 dataset = "5b3b3de988ee38708ada1789"
 resource = 81969
 prefix = "la-metropole-mobilite:"
+# Navettes du Vieux-Port vers la Pointe Rouge et l'Estaque ; le ferry-boat reste dans le port.
+sea = ["1", "2"]
 agencies = ["Aix leb*", "Aix lec*", "Allauch", "Aubagne", "Cassis*", "Côte Bleue", "Envia", "Est Étang", "Gémenos", "La Ciotat", "Marseille", "Métropole lecar", "Ouest Étang", "Salon"]
 attribution = "Métropole d'Aix-Marseille-Provence (La Métropole Mobilité), Licence Ouverte 2.0"
 
