@@ -9,6 +9,7 @@ pub mod crowd;
 mod engine;
 pub mod merge;
 mod network;
+pub mod shape;
 mod stops;
 
 pub use co2::Co2Factors;
