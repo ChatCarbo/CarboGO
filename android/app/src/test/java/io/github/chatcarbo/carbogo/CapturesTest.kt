@@ -52,7 +52,7 @@ class CapturesTest {
         while (!cond()) {
             if (System.currentTimeMillis() > end) {
                 val st = vmRef?.state?.value
-                throw AssertionError("délai dépassé : $what ; loading=${st?.loading} error=${st?.error} searching=${st?.searching}")
+                throw AssertionError("délai dépassé : $what ; loading=${st?.loading} error=${st?.error} searching=${st?.searching} suggestions=${st?.suggestions?.take(5)?.map { it.name }}")
             }
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             Thread.sleep(50)
@@ -72,9 +72,11 @@ class CapturesTest {
             rule.onRoot().captureRoboImage(File(out, "$name.$suffix.png").path)
         }
         // Trajet affiché sur la carte, pour docs/captures/carte.mjs.
+        val rides = vm.state.value.selectedPlan?.legs.orEmpty().mapNotNull(::rideKey)
+        if (vm.state.value.screen == Screen.RESULTS || vm.state.value.screen == Screen.DETAIL) waitFor("tracés") { rides.all { it in vm.state.value.rideShapes } }
         val s = vm.state.value
         val plan = when (s.screen) {
-            Screen.RESULTS, Screen.DETAIL -> s.guidedPlan
+            Screen.RESULTS, Screen.DETAIL -> s.mapPlan
             else -> null
         }
         val legs = JSONArray()
@@ -96,15 +98,21 @@ class CapturesTest {
             Screen.PICK -> 0.5
             else -> 1.0
         }
-        File(out, "$name.json").writeText(
-            JSONObject().put("legs", legs).put("sheet", fraction).toString(),
-        )
+        val info = JSONObject().put("legs", legs).put("sheet", fraction)
+        if (s.screen == Screen.HOME) s.location?.let { info.put("here", JSONArray(listOf(it.lon, it.lat))) }
+        File(out, "$name.json").writeText(info.toString())
     }
 
-    private fun find(vm: PlannerViewModel, name: String): StationInfo {
-        vm.edit(Field.TO, name)
-        waitFor("recherche $name") { vm.state.value.suggestions.isNotEmpty() }
-        return vm.state.value.suggestions.first()
+    private fun find(vm: PlannerViewModel, name: String, field: Field = Field.TO): StationInfo {
+        // Champ vidé d'abord : « Ma position » s'y trouve peut-être déjà.
+        vm.edit(field, "")
+        vm.edit(field, name)
+        var found: StationInfo? = null
+        waitFor("recherche $name", 20_000) {
+            found = vm.state.value.suggestions.firstOrNull { name in it.name }
+            found != null
+        }
+        return found!!
     }
 
     /** Historique d'exemple pour les écrans CO₂ et Succès (aucune donnée réelle). */
@@ -180,11 +188,10 @@ class CapturesTest {
         var offset = 1
         while (today.plusDays(offset.toLong()).dayOfWeek != DayOfWeek.MONDAY) offset++
         val from = System.getProperty("carbogo.from") ?: "Nation"
-        val to = System.getProperty("carbogo.to") ?: "Montparnasse"
+        val to = System.getProperty("carbogo.to") ?: "Trocadéro"
         vm.startSearch(Field.FROM)
-        val a = find(vm, from)
-        vm.edit(Field.FROM, from); waitFor("départ") { vm.state.value.suggestions.isNotEmpty() }
-        vm.choose(vm.state.value.suggestions.first())
+        val a = find(vm, from, Field.FROM)
+        vm.choose(a)
         val b = find(vm, to)
         vm.choose(b)
         waitFor("trajets") { !vm.state.value.searching }
@@ -197,8 +204,8 @@ class CapturesTest {
         rule.waitForIdle()
         val s = vm.state.value
         val tabs = vm.tabs()
-        println("CAPTURES ${a.name} -> ${b.name} plans=${s.plans.size} rapide=${tabs.rapide.size} confort=${tabs.confort.size} sober=${s.soberPlans.size} tiles=${s.tiles}")
-        s.plans.forEach { p -> println("  ${p.depart}-${p.arrive} tr=${p.transfers} co2=${p.co2G} lignes=${p.legs.mapNotNull { l -> l.line?.let { s.lines[it]?.shortName } }}") }
+        println("CAPTURES ${a.name} -> ${b.name} plans=${s.plans.size} rapide=${tabs.rapide.size} confort=${tabs.confort.size} sober=${s.soberPlans.size}")
+        (tabs.confort.flatten().map { it.value } + s.plans).forEach { p -> println("  ${p.depart}-${p.arrive} tr=${p.transfers} co2=${p.co2G} lignes=${p.legs.mapNotNull { l -> l.line?.let { s.lines[it]?.shortName } }}") }
         vm.chooseSort(SortMode.RAPIDE)
         shot("02-rapide", vm)
         if (tabs.confort.isNotEmpty()) {
@@ -220,6 +227,13 @@ class CapturesTest {
         shot("09-y-aller", vm)
         vm.stopFollowing()
         vm.back()
+
+        // Départ maintenant, avec un relais injoignable (-Pcarbogo.relayUrl=http://127.0.0.1:9).
+        if (BuildConfig.RELAY_URL.isNotEmpty()) {
+            vm.setWhen(0, minuteOfDay())
+            waitFor("temps réel indisponible") { !vm.state.value.searching && vm.state.value.liveError != null }
+            shot("08-panne", vm)
+        }
 
         vm.openCo2()
         shot("06-co2", vm)

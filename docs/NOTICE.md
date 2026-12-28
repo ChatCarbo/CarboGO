@@ -7,9 +7,9 @@ CarboGO calcule tes trajets dans toute la France directement sur le téléphone 
 Cette notice décrit la V2, encore en test. Pour la version stable, limitée à l'Île-de-France, lis la [notice de la V1](https://github.com/ChatCarbo/CarboGO/blob/main/docs/NOTICE.md).
 
 <p align="center">
-  <img src="captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="170">
-  <img src="captures/telephone-rapide.jpg" alt="Résultats : onglet Rapide" width="170">
-  <img src="captures/telephone-detail.jpg" alt="Détail d'un trajet : arrêts et heures de passage" width="170">
+  <img src="captures/01-accueil.png" alt="Accueil : favoris, départs autour de toi et CO₂ économisé" width="170">
+  <img src="captures/02-rapide.png" alt="Résultats : onglet Rapide" width="170">
+  <img src="captures/05-detail.png" alt="Détail d'un trajet : prochains passages, où monter et arrêts" width="170">
   <img src="captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="170">
 </p>
 

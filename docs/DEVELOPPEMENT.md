@@ -398,9 +398,7 @@ propose de les télécharger au premier lancement.
 
 ## Captures d'écran
 
-Les captures `telephone-*.jpg` viennent d'un vrai téléphone. Les autres captures du README
-sont faites sans émulateur : `CapturesTest` lance la vraie app
-sous Robolectric, avec le cœur Rust compilé pour l'ordinateur et le paquet de `out/`. La
+Les captures du README sont faites sans émulateur : `CapturesTest` lance la vraie app sous Robolectric, avec le cœur Rust compilé pour l'ordinateur et le paquet de `out/`. La
 carte MapLibre ne s'affiche pas hors du téléphone : [`docs/captures/carte.mjs`](captures/carte.mjs)
 peint ensuite dessous la carte hors ligne de la release `carte-v1` (MapLibre GL JS dans
 Chromium) et le trajet.
@@ -409,6 +407,8 @@ Chromium) et le trajet.
 cd android
 ./gradlew testDebugUnitTest -x cargoNdk -Pcarbogo.captures --tests '*CapturesTest*'
 # -Pcarbogo.from=… -Pcarbogo.to=… pour un autre trajet ; captures brutes dans docs/captures/brut/
+# -Pcarbogo.relayUrl=http://127.0.0.1:9 (relais injoignable) pour la capture 08-panne
+# 05-detail-etape est publiée sous le nom 05-detail
 cd .. && npm i --prefix /tmp/carte-js maplibre-gl pmtiles playwright
 node docs/captures/carte.mjs docs/captures/brut <carte-idf dézippée> /tmp/carte-js/node_modules <sortie>
 ```

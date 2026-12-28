@@ -101,6 +101,13 @@ window.dessiner = async (nom, info) => {
     const bas = innerHeight * info.sheet;
     map.fitBounds(b, { padding: { left: 40, right: 40, top: 80, bottom: bas + 20 }, animate: false });
   }
+  if (info.here) {
+    // Accueil : carte centrée sur la position, avec le point de l'app.
+    map.addSource('ici', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: info.here } } });
+    map.addLayer({ id: 'ici-halo', type: 'circle', source: 'ici', paint: { 'circle-radius': 16, 'circle-color': '#13897E', 'circle-opacity': 0.18 } });
+    map.addLayer({ id: 'ici-point', type: 'circle', source: 'ici', paint: { 'circle-radius': 6, 'circle-color': '#13897E', 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 3 } });
+    map.jumpTo({ center: info.here, zoom: 15 });
+  }
   await new Promise((ok) => map.once('idle', ok));
 };
 window.pret = true;
