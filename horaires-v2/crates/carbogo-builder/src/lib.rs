@@ -9,6 +9,7 @@ pub mod network;
 pub mod packs;
 pub mod regions;
 pub mod report;
+pub mod traces;
 pub mod validations;
 pub mod zones;
 

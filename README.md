@@ -172,6 +172,7 @@ Horaires et temps réel : Île-de-France Mobilités
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
 Vélib : Vélib Métropole (ODbL). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
+Tracé des trains et de bateaux dans les horaires de la V2 : © contributeurs OpenStreetMap (ODbL).
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.
 

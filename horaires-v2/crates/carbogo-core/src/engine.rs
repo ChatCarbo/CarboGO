@@ -1334,6 +1334,20 @@ impl Engine {
         })
     }
 
+    /// Tracé d'une étape en véhicule pour la carte, le long des tracés de sa ligne, par les
+    /// gares desservies (`JourneyLeg::stations`).
+    pub fn ride_shape(&self, line: u32, stations: &[u32]) -> Result<Vec<(f64, f64)>> {
+        let shapes: Vec<_> = (self.network.line_shapes(line)?.iter())
+            .map(|s| crate::shape::decode(s))
+            .collect();
+        let stops: Vec<_> = stations
+            .iter()
+            .filter(|&&s| self.network.station(s).is_some())
+            .map(|&s| self.station_pos(s))
+            .collect();
+        Ok(crate::shape::along(&shapes, &stops))
+    }
+
     /// Gares voisines joignables à pied depuis une gare, avec la durée de marche.
     pub fn walks_from(&self, station: u32) -> Vec<(u32, u32)> {
         let tt = self.timetable();
