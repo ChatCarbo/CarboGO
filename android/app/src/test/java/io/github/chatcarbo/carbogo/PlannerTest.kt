@@ -157,9 +157,9 @@ class PlannerTest {
         assertFalse("même allure, rien à refaire", s.searching)
 
         val core = CarboData.open(app)!!
-        val saved = Backup.export(core, Prefs(app), Co2Ledger(app))
+        val saved = Backup.export(core, Prefs(app), Co2Ledger(app), VisitedLog(app))
         Prefs(app).walkPace = WalkPace.RAPIDE
-        Backup.import(core, Prefs(app), Co2Ledger(app), saved, LocalDate.now(PARIS))
+        Backup.import(core, Prefs(app), Co2Ledger(app), VisitedLog(app), saved, LocalDate.now(PARIS))
         assertEquals(WalkPace.LENTE, Prefs(app).walkPace)
     }
 
