@@ -89,12 +89,12 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | Centre-Val de Loire (villes et cars Rémi) | 16 | 3 | 486 |  |
 | Hauts-de-France, villes (Lille, Amiens, Valenciennes…) | 35 | 5 | 812 |  |
 | Hauts-de-France, cars interurbains | 5 |  | 411 |  |
-| Normandie (villes et cars Nomad) | 27 | 8 | 482 | 1 |
+| Normandie (villes et cars Nomad) | 28 | 8 | 482 | 9 |
 | Bourgogne-Franche-Comté (villes et cars Mobigo) | 18 | 4 | 494 |  |
 | Grand Est (villes et cars Fluo) | 39 | 12 | 2 150 |  |
-| Pays de la Loire (Nantes, Angers, Le Mans…) | 19 | 8 | 421 | 3 |
-| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 5 |
-| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 41 | 6 | 845 | 6 |
+| Pays de la Loire (Nantes, Angers, Le Mans…) | 20 | 8 | 421 | 4 |
+| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 6 |
+| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 43 | 6 | 845 | 10 |
 | Occitanie (Toulouse, Montpellier, Perpignan…) | 34 | 9 | 986 |  |
 | Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…) | 59 | 11 | 1 560 |  |
 | Lyon et le Rhône (TCL) | 1 | 13 | 189 | 1 |
@@ -106,7 +106,7 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | Guyane (Cayenne) | 1 |  | 8 |  |
 | Mayotte | 1 |  | 2 |  |
 | Nouvelle-Calédonie (Nouméa) | 1 |  | 11 |  |
-| **Total** | **373** | **144** | **13 402** | **22** |
+| **Total** | **377** | **144** | **13 402** | **36** |
 
 Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
 <!-- /réseaux -->
@@ -188,7 +188,8 @@ la transition écologique. Le calcul se fait sur le téléphone, sans réseau.
 |---|---|---|---|
 | Voiture moyenne (la référence) | 160 | 256 | 160 |
 | Bus | 122 | 122 | 122 |
-| Bateau (navette fluviale) | 64,3 | absent | 64,3 |
+| Bateau en mer (navette entre îles) | 310 | absent | 310 |
+| Bateau (navette fluviale ou portuaire) | 64,3 | absent | 64,3 |
 | Autocar interurbain | 37,56 | 37,56 | 37,6 |
 | TER | 27,69 | 27,69 | 27,7 |
 | Vélib et Vélo'v électriques | 11 | 10,95 | 11 |
@@ -204,9 +205,9 @@ Une fois par mois, GitHub [compare ces valeurs](.github/scripts/verifier-co2.py)
 l'une d'elles change. Une correction arrive ensuite avec les horaires, sans nouvelle version de l'app.
 
 <sub>Deux sources de l'ADEME, lues le 26/12/2026 : [Impact CO₂](https://impactco2.fr/outils/transport), d'où
-viennent nos valeurs sauf la voiture et le bateau, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
+viennent nos valeurs sauf la voiture et les bateaux, et la [Base Carbone](https://www.data.gouv.fr/dataservices/api-base-carbone), facteur valide le
 plus récent. Fabrication du véhicule comprise. Voiture : valeur de la Base Carbone, par
-passager, sur 1,3 × la distance à vol d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une diesel moyenne. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
+passager, sur 1,3 × la distance à vol d'oiseau ; Impact CO₂ donne 256 g pour une personne seule dans une diesel moyenne. Bateau en mer : aucun chiffre valide pour la métropole, nous prenons celui de la navette entre les deux îles de Mayotte. Ce sont des estimations : [méthode](docs/SPECIFICATION.md).</sub>
 
 ## Avancement
 

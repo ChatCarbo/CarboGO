@@ -45,7 +45,9 @@ def lire(dossier):
             nom = reseau or SANS_RESEAU.get(p["id"], p["name"])
             # Un train n'a pas de numéro qui parle au voyageur : son parcours.
             train = re.sub(r"^\d+\+?\. ?", "", long) if mode in (6, 7, 9) else ""
-            reseaux[nom][mode].append(train or court or long)
+            # Bateliers d'Arcachon : « Bateau » tient lieu de numéro.
+            sans_numero = court == "Bateau" and long
+            reseaux[nom][mode].append(train or sans_numero or court or long)
         paquets.append((p["id"], p["name"], reseaux))
     return paquets
 

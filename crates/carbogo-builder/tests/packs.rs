@@ -1,6 +1,7 @@
 //! Paquets régionaux de bout en bout, sur de petits flux écrits par le test.
 
 use carbogo_builder::packs::{Manifest, Outcome, PackOptions, run};
+use carbogo_raptor::format::{AlignedBytes, Timetable};
 use chrono::{Days, NaiveDate};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -469,6 +470,92 @@ fn types_etendus_scolaire_et_a_la_demande() {
         ),
         ["501|4|0", "807|4|1"]
     );
+}
+
+/// Bateaux : sans numéro ni couleur lisible, et une traversée sur réservation reste proposée.
+#[test]
+fn bateaux() {
+    let d = setup();
+    let dir = d.path().join("filibus");
+    feed(
+        &dir,
+        "20270601",
+        &[
+            ("1", "Embarcadère nord", 48.4440, 1.4900),
+            ("2", "Embarcadère sud", 48.4500, 1.5200),
+        ],
+        &[
+            ("A", "", "LA BOUILLE  SAHURS", 4),
+            ("B", "YEU", "Fromentine - Île d'Yeu", 4),
+        ],
+        &[
+            ("1", "A", "Sud", &["1", "2"]),
+            ("2", "B", "Sud", &["1", "2"]),
+        ],
+    );
+    // Ligne A blanche ; les deux lignes sur réservation, mais seule B est déclarée comme telle.
+    let edit = |name: &str, columns: &str, extra: &dyn Fn(&str) -> &'static str| {
+        let t = std::fs::read_to_string(dir.join(name)).unwrap();
+        let (head, body) = t.split_once('\n').unwrap();
+        let body: String = body
+            .lines()
+            .map(|l| format!("{l},{}\n", extra(l)))
+            .collect();
+        std::fs::write(dir.join(name), format!("{head},{columns}\n{body}")).unwrap();
+    };
+    edit("routes.txt", "route_color,route_text_color", &|l| {
+        if l.starts_with('A') {
+            "FFFFFF,000000"
+        } else {
+            "112233,FFFFFF"
+        }
+    });
+    edit("stop_times.txt", "pickup_type,drop_off_type", &|_| "3,3");
+    let regions = d.path().join("regions.toml");
+    let t = std::fs::read_to_string(&regions).unwrap();
+    let t = t.replace(
+        "file = \"filibus\"\n",
+        "file = \"filibus\"\nreservation = [\"YEU\"]\nsea = [\"YEU\"]\n",
+    );
+    std::fs::write(&regions, t).unwrap();
+    pack(d.path(), day(0), false).unwrap();
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name, long_name, mode, printf('%06X', color),
+                    printf('%06X', text_color), reservation
+             FROM lines WHERE network = 'Filibus' ORDER BY line_id"
+        ),
+        [
+            "Bateau|LA BOUILLE - SAHURS|10|1F527B|FFFFFF|0",
+            "YEU|Fromentine - Île d'Yeu|10|112233|FFFFFF|1"
+        ]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name FROM lines JOIN sea_lines USING (line_idx)"
+        ),
+        ["YEU"]
+    );
+    let tt = std::fs::read(d.path().join("out/timetable-cvl.bin")).unwrap();
+    let tt = AlignedBytes::new(&tt);
+    let tt = Timetable::from_bytes(tt.as_bytes()).unwrap();
+    // On embarque pour Yeu ; la ligne A, à la demande sans être déclarée, reste écartée.
+    let boat = |name: &str| {
+        let line: u32 = db
+            .query_row(
+                "SELECT line_idx FROM lines WHERE short_name = ?1",
+                [name],
+                |r| r.get(0),
+            )
+            .unwrap();
+        (0..tt.n_routes())
+            .any(|r| tt.route_line[r] == line && tt.can_board(r, 0) && tt.can_alight(r, 1))
+    };
+    assert!(boat("YEU"));
+    assert!(!boat("Bateau"));
 }
 
 /// Un lycée pour terminus ne fait pas un circuit scolaire : l'offre décide.

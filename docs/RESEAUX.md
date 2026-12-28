@@ -10,12 +10,12 @@ Page écrite par `.github/scripts/lister-reseaux.py` : ne pas la modifier à la 
 | Centre-Val de Loire (villes et cars Rémi) | 16 | 3 | 486 |  |
 | Hauts-de-France, villes (Lille, Amiens, Valenciennes…) | 35 | 5 | 812 |  |
 | Hauts-de-France, cars interurbains | 5 |  | 411 |  |
-| Normandie (villes et cars Nomad) | 27 | 8 | 482 | 1 |
+| Normandie (villes et cars Nomad) | 28 | 8 | 482 | 9 |
 | Bourgogne-Franche-Comté (villes et cars Mobigo) | 18 | 4 | 494 |  |
 | Grand Est (villes et cars Fluo) | 39 | 12 | 2 150 |  |
-| Pays de la Loire (Nantes, Angers, Le Mans…) | 19 | 8 | 421 | 3 |
-| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 5 |
-| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 41 | 6 | 845 | 6 |
+| Pays de la Loire (Nantes, Angers, Le Mans…) | 20 | 8 | 421 | 4 |
+| Bretagne (Rennes, Brest, Lorient…) | 26 | 5 | 748 | 6 |
+| Nouvelle-Aquitaine (Bordeaux, Limoges, Poitiers…) | 43 | 6 | 845 | 10 |
 | Occitanie (Toulouse, Montpellier, Perpignan…) | 34 | 9 | 986 |  |
 | Auvergne-Rhône-Alpes (Grenoble, Saint-Étienne, Clermont-Ferrand…) | 59 | 11 | 1 560 |  |
 | Lyon et le Rhône (TCL) | 1 | 13 | 189 | 1 |
@@ -27,7 +27,7 @@ Page écrite par `.github/scripts/lister-reseaux.py` : ne pas la modifier à la 
 | Guyane (Cayenne) | 1 |  | 8 |  |
 | Mayotte | 1 |  | 2 |  |
 | Nouvelle-Calédonie (Nouméa) | 1 |  | 11 |  |
-| **Total** | **373** | **144** | **13 402** | **22** |
+| **Total** | **377** | **144** | **13 402** | **36** |
 
 Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
 
@@ -384,6 +384,11 @@ Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercit�
 - **Métro** : Métro
 - **Bus** : 10 · 11 · 13 · 14 · 15 · 20 · 22 · 26 · 27 · 28 · 33 · 35 · 36 · 37 · 38 · 41 · 42 · 43 · 44 · 51 · 100 · 102 · 305 · 310 · 311 · 313 · 314 · 315 · 330 · 331 · 332 · 333 · 334 · 335 · 340 · 361 · 529 · 530 · A · Astuce Pro · B · C · D1 · D2 · F · F1 · F2 · F3 · F4 · F5 · F6 · F7 · F8 · F9 · Filo'r Z2 · Filo'r Z3 · Filo'r Z4 · G · I · Noctambus · T1 · T2 · T3 · T4 · T5
 - **Bateau** : Calypso
+
+</details>
+<details><summary><b>Bacs de Seine</b> : 8 lignes</summary>
+
+- **Bateau** : B1 · B2 · B3 · B4 · B5 · B6 · B7 · B8
 
 </details>
 <details><summary><b>Bagnoles</b> : 1 ligne</summary>
@@ -897,6 +902,11 @@ Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercit�
 - **Bus** : 4 · 5 · 6 · 7 · 8 · 9 · H1 · H2 · H3 · NBR · NCV
 
 </details>
+<details><summary><b>Yeu Continent</b> : 1 ligne</summary>
+
+- **Bateau** : YEU
+
+</details>
 <details><summary><b>Yolé</b> : 4 lignes</summary>
 
 - **Bus** : 1 · 2 · 3 · 4
@@ -917,9 +927,10 @@ Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercit�
 - **Bus** : 2 · 3 · 4 · 6 · 10 · 11 · 12 · 13 · 15 · 16 · 17 · 18 · 19 · 20 · 21 · 22 · 23 · 24 · 25 · 26 · 27 · 28 · 32 · 91 · 92 · 93 · 94 · 96 · 97 · D · N1 · N2
 
 </details>
-<details><summary><b>BreizhGo</b> : 141 lignes</summary>
+<details><summary><b>BreizhGo</b> : 142 lignes</summary>
 
 - **Cars** : 201 · 202 · 204 · 205 · 206 · 208 · 210 · 212 · 214 · 217 · 222 · 223 · 225 · 227 · 228 · 229 · 231 · 500 · 501 · 502 · 503 · 504 · 505 · 506 · 507 · 510 · 511 · 512 · 513 · 514 · 515 · 516 · 518 · 519 · 521 · 522 · 570 · 571 · 580 · 581 · 590 · 591 · 601 · 602 · 603 · 604 · 605 · 606 · 607 · 608 · 609 · 610 · 611 · 612 · 614 · 615 · 616 · 617 · 618 · 619 · 620 · 911 · 912 · 913 · 914 · 915 · 916 · 920 · 920 TAD · 921 · 922 · 923 · 924 · 925 · 926 · 926 TAD · 927 · 929 · 931 · 932 · 933 · 934 · 935 · 936 · 937 · 938 · 939 · 941 · 942 · 943 · 945 · 946 · 951 · 952 · 953 · 954 · 955 · 956 · 957 · 958 · 959 · 960 · 961 · 962 · 980 · 981 · 9111 · 9114 · 9131 · 9132 · 9141 · 9161 · 9221 · 9261 · 9340 · 9342 · 9349 · 9371 · 9372 · 9379 · 9451 · 9469 · 9511 · 9512 · 9513 · 9514 · 9515 · 9521 · 9531 · 9541 · 9564 · 9611 · 9612 · 9619 · 9621 · 9622 · 9629 · 9801 · 9802 · 9803 · 9804
+- **Bateau** : 1
 
 </details>
 <details><summary><b>Coralie</b> : 16 lignes</summary>
@@ -1050,6 +1061,16 @@ Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercit�
 <details><summary><b>Alégo</b> : 6 lignes</summary>
 
 - **Bus** : 1 · 2 · 3 · 4 · 8 · 9
+
+</details>
+<details><summary><b>Bacs de Gironde</b> : 2 lignes</summary>
+
+- **Bateau** : L1 · L2
+
+</details>
+<details><summary><b>Bateliers d'Arcachon</b> : 2 lignes</summary>
+
+- **Bateau** : ARCACHON vers CAP FERRET · CAP FERRET vers ARCACHON
 
 </details>
 <details><summary><b>Baïa</b> : 13 lignes</summary>

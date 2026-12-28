@@ -155,6 +155,8 @@ pub struct Route {
     pub network: String,
     /// Réservation obligatoire.
     pub reservation: bool,
+    /// Bateau en mer (voir `Feed::sea`).
+    pub sea: bool,
 }
 
 #[derive(Debug, Clone)]

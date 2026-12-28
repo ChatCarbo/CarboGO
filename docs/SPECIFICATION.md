@@ -64,7 +64,7 @@ Mayotte. La liste des paquets et des réseaux est dans la
 | RER, Transilien | RER A à E, Transilien H, J, K, L, N, P, R, U, V |
 | TER, Intercités de jour, trams-trains | toute la France, d'un bout à l'autre |
 | TGV INOUI, OUIGO | toute la France, avec réservation obligatoire signalée |
-| Bateaux | les lignes régulières des réseaux des paquets : Navibus à Nantes, Bato à Bordeaux, Passeur et Bus de Mer à La Rochelle… |
+| Bateaux | les lignes régulières des réseaux des paquets : Navibus à Nantes, Bato à Bordeaux, Passeur et Bus de Mer à La Rochelle, île d'Yeu (sur réservation), Bréhat, bacs de Seine et de Gironde, Arcachon – Cap Ferret… |
 | Bus et autocars | Île-de-France et plus de 350 réseaux des régions |
 
 Absents : trains de Corse (fichier périmé), trains de nuit, OUIGO Train Classique, ICE, Lyria, circuits
@@ -373,7 +373,8 @@ thermique, calculé hors ligne.
 | TER | 27,69 |
 | Intercités | 8,98 |
 | TGV, OUIGO | 2,93 |
-| Bateau | 64,3 (navette fluviale, donnée de 2009) |
+| Bateau (fleuve, port, rade) | 64,3 (navette fluviale, donnée de 2009) |
+| Bateau en mer, bassin ou estuaire (`sea` dans `regions.toml`) | 310 (navette Petite Terre - Grande Terre, à Mayotte : aucun facteur valide en métropole) |
 | Autocar interurbain | 37,56 |
 | Métro | 4,44 |
 | Tramway, tram-train, câble | 4,28 |
@@ -382,7 +383,7 @@ thermique, calculé hors ligne.
 | Marche | 0 |
 
 Source : ADEME, Base Empreinte, via Impact CO₂ (relevés des 14 et 23/12/2026) ; voiture :
-Base Carbone, facteur 43809 (relevé du 26/12/2026) ; bateau : facteur 28259 (relevé du 27/12/2026). Les facteurs sont
+Base Carbone, facteur 43809 (relevé du 26/12/2026) ; bateaux : facteurs 28259 et 28250 (relevé du 27/12/2026). Les facteurs sont
 dans `network.sqlite` et suivent le paquet de données.
 
 - Trajet : somme, par étape, de la distance le long du tracé × facteur du mode.

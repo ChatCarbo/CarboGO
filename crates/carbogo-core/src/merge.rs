@@ -31,6 +31,9 @@ const SAME_STATION_M: f64 = 150.0;
 const RAIL_LINK_M: f64 = 400.0;
 /// Marche entre deux arrêts de réseaux différents, sans train.
 const BUS_LINK_M: f64 = 200.0;
+/// Marche entre un embarcadère et un arrêt d'un autre réseau : à Royan, le bus s'arrête à
+/// 202 m du bac. Au-delà, on marcherait d'une rive à l'autre de la Seine.
+const BOAT_LINK_M: f64 = 250.0;
 /// Correspondance la plus courte entre deux paquets : leurs quais ne sont connus qu'à
 /// peu près, mieux vaut ne pas promettre moins.
 const MIN_LINK_MIN: u32 = 3;
@@ -60,6 +63,7 @@ struct Station {
     lat: f64,
     lon: f64,
     rail: bool,
+    boat: bool,
     /// Réseaux qui la desservent ; vide pour le socle.
     networks: HashSet<String>,
 }
@@ -120,6 +124,7 @@ impl Pack {
                     lat: r.get(1)?,
                     lon: r.get(2)?,
                     rail: false,
+                    boat: false,
                     networks: HashSet::new(),
                 })
             })?
@@ -128,6 +133,7 @@ impl Pack {
             let (mode, network) = &lines[l as usize];
             let st = &mut stations[s as usize];
             st.rail |= is_rail(*mode);
+            st.boat |= *mode == Some(Mode::Bateau);
             st.networks.insert(network.clone());
         }
         let quays = db
@@ -602,6 +608,7 @@ fn link(
     struct Place<'a> {
         at: (f64, f64),
         rail: bool,
+        boat: bool,
         pack: usize,
         networks: &'a HashSet<String>,
     }
@@ -609,6 +616,7 @@ fn link(
         Place {
             at: (s.lat, s.lon),
             rail: s.rail,
+            boat: s.boat,
             pack,
             networks: &s.networks,
         }
@@ -635,6 +643,8 @@ fn link(
             }
             let reach = if pa.rail || pb.rail {
                 RAIL_LINK_M
+            } else if pa.boat || pb.boat {
+                BOAT_LINK_M
             } else {
                 BUS_LINK_M
             };
@@ -700,7 +710,9 @@ fn write_network(
          CREATE TABLE IF NOT EXISTS stop_points (
              station_idx INTEGER NOT NULL, stop_id TEXT NOT NULL,
              PRIMARY KEY (station_idx, stop_id)
-         ) WITHOUT ROWID;",
+         ) WITHOUT ROWID;
+         -- Absente d'un socle construit avant les bateaux en mer.
+         CREATE TABLE IF NOT EXISTS sea_lines (line_idx INTEGER PRIMARY KEY);",
     )?;
     // Ville absente d'un socle plus ancien.
     if !has_column(&db, "stations", "city")? {
@@ -798,6 +810,12 @@ fn write_network(
             add(&mut v[1], o.line);
             true
         })?;
+        if has_table(src, "sea_lines")? {
+            copy("sea_lines", "line_idx", &|v| {
+                add(&mut v[0], o.line);
+                true
+            })?;
+        }
         copy("line_shapes", "line_idx, seq, polyline", &|v| {
             add(&mut v[0], o.line);
             true
