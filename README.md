@@ -50,6 +50,7 @@ Mantes-la-Jolie.</sub>
   Vélib et Vélo'v.
 - **Toute la France**, avec la Guadeloupe, la Martinique, la Guyane, La Réunion, Mayotte et le Grand Nouméa : les trains sont toujours là ; le reste d'une région (métro, bus, cars) s'ajoute tout seul dès qu'un trajet, un favori ou la position y mène.
 - **TGV et OUIGO** de toute la France, avec les trajets sans réservation à côté. « Ouvrir SNCF Connect » ouvre leur site.
+- **Trenitalia, FlixBus et Corsica Linea** en France, avec un lien vers le site où réserver.
 - **Trois onglets** : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à
   pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
@@ -109,6 +110,8 @@ Tout ce que l'app sait calculer sans réseau, région par région. Chaque résea
 | **Total** | **377** | **144** | **13 402** | **36** |
 
 Trains de toute la France : 454 lignes TER, 226 lignes de cars TER, 11 Intercités, 78 TGV INOUI et OUIGO.
+
+Autres compagnies, sur réservation : Trenitalia (24 lignes), FlixBus (309 lignes), Corsica Linea (1 ligne).
 <!-- /réseaux -->
 
 <sub>Lignes qui circulent dans les quatre semaines du relevé (deux pour Lyon), bus de remplacement non comptés. Un réseau
@@ -133,7 +136,7 @@ cacher plusieurs réseaux, et la liste de Citymapper n'est pas datée. Le temps 
 
 | | CarboGO V2 (en test) | Île-de-France Mobilités | SNCF Connect | Google Maps |
 |---|---|---|---|---|
-| Zone | France métropolitaine : trains, TGV et OUIGO, bus et cars de plus de 350 réseaux (Corse sans ses trains) | Île-de-France | France et Europe | monde |
+| Zone | France métropolitaine : trains, TGV, OUIGO, Trenitalia, FlixBus, bus et cars de plus de 350 réseaux (Corse sans ses trains) | Île-de-France | France et Europe | monde |
 | Itinéraires sans réseau | ✅ | plans seuls | non annoncé | ❌ |
 | Temps réel | Île-de-France, trains et plus de 70 réseaux des régions | ✅ | ✅ | ✅ |
 | CO₂ du trajet | ✅ | non annoncé | ✅ | non annoncé |

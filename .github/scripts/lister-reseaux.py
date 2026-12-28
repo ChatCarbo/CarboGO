@@ -21,6 +21,8 @@ MODES = [
 ]
 GROUPES = [("Métro, RER, tram, câble", (0, 1, 2, 3, 5)), ("Bus et cars", (4, 8)), ("Bateaux", (10,))]
 TRAINS = "fr-trains"
+# Dans le paquet des trains, mais à part dans le décompte.
+COMPAGNIES = ("Trenitalia", "FlixBus", "Corsica Linea")
 SANS_RESEAU = {"fr-idfm": "Île-de-France Mobilités"}
 
 
@@ -71,8 +73,14 @@ def resume(paquets):
     yield f"| **Total** | **{sum(len(r) for _, r in regions)}** | " + " | ".join(f"**{nombre(t)}**" for t in totaux) + " |"
     for i, _, reseaux in paquets:
         if i == TRAINS:
+            autres = {r: reseaux.pop(r) for r in COMPAGNIES if r in reseaux}
             yield (f"\nTrains de toute la France : {compte(reseaux, (6,))} lignes TER, {compte(reseaux, (8,))} lignes de "
                    f"cars TER, {compte(reseaux, (7,))} Intercités, {compte(reseaux, (9,))} TGV INOUI et OUIGO.")
+            if autres:
+                noms = [f"{r} ({nombre(compte({r: v}, range(11)))} ligne{'s' * (compte({r: v}, range(11)) > 1)})"
+                        for r, v in autres.items()]
+                yield f"\nAutres compagnies, sur réservation : {', '.join(noms)}."
+            reseaux.update(autres)
 
 
 def detail(paquets, jour):

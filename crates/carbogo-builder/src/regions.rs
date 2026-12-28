@@ -97,6 +97,19 @@ pub struct Feed {
     /// Numéros des lignes à réservation obligatoire.
     #[serde(default)]
     pub reservation: Vec<String>,
+    /// Flux de plusieurs pays : on ne garde que les arrêts de France (métropole).
+    #[serde(default)]
+    pub france_only: bool,
+    /// Trains à grande vitesse d'une autre compagnie que la SNCF.
+    #[serde(default)]
+    pub high_speed: bool,
+    /// Nom affiché à la place du numéro du flux : `{ "Corse DSP" = "Corsica Linea" }`.
+    #[serde(default)]
+    pub names: BTreeMap<String, String>,
+    /// Mots à remplacer dans les noms d'arrêt, dans l'ordre et sans tenir compte de la casse :
+    /// `[["Bus Station", "gare routière"]]`.
+    #[serde(default)]
+    pub stop_words: Vec<(String, String)>,
     /// Numéros des bateaux qui traversent la mer, un bassin ou un estuaire : leur CO₂ est celui
     /// d'une navette entre îles, pas d'une navette fluviale. « * » les prend tous.
     #[serde(default)]

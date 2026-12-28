@@ -3,6 +3,7 @@ package io.github.chatcarbo.carbogo
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.ui.badgeLines
 import io.github.chatcarbo.carbogo.ui.badgeText
+import io.github.chatcarbo.carbogo.ui.bookingSite
 import io.github.chatcarbo.carbogo.ui.lineLabel
 import io.github.chatcarbo.carbogo.ui.lineTitle
 import io.github.chatcarbo.carbogo.ui.networkLabel
@@ -48,6 +49,23 @@ class NomsTerTest {
         val remi = ligne(1u, "2.10", "Vendôme - Paris", 8u, "Rémi")
         assertEquals("Car 2.10", badgeText(remi))
         assertEquals("Réseau Rémi", networkLabel(remi))
+    }
+
+    /** Trenitalia, FlixBus et Corsica Linea se réservent chacun sur leur site, pas sur SNCF Connect. */
+    @Test
+    fun les_autres_compagnies_ont_leur_site() {
+        val train = ligne(1u, "Trenitalia", "Paris-Gare-de-Lyon - Marseille-St-Charles", MODE_TGV, "Trenitalia")
+        assertEquals("Trenitalia", badgeText(train))
+        assertEquals("Trenitalia", bookingSite(train)?.first)
+        val car = ligne(2u, "FlixBus 710", "Paris-Lyon-Marseille", 8u, "FlixBus")
+        assertEquals("FlixBus 710", badgeText(car))
+        assertEquals("FlixBus 710", lineLabel(car))
+        assertEquals("FlixBus", bookingSite(car)?.first)
+        val bateau = ligne(3u, "Corsica Linea", "Lignes Corse <--> Continent DSP", 10u, "Corsica Linea")
+        assertEquals("Corsica Linea", badgeText(bateau))
+        assertEquals("Corsica Linea", bookingSite(bateau)?.first)
+        assertEquals("SNCF Connect", bookingSite(ligne(4u, "OUIGO", "Paris - Lyon", MODE_TGV, "OUIGO"))?.first)
+        assertNull(bookingSite(ligne(5u, "2.10", "Vendôme - Paris", 8u, "Rémi")))
     }
 
     @Test

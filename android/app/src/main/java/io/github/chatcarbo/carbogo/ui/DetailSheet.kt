@@ -385,12 +385,12 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     // Ce qui change le voyage reste visible, étape repliée.
                     if (line?.replacement == true) Hint("Bus de remplacement")
                     if (line?.reservation == true) {
-                        // Trains seulement : un car à la demande se réserve auprès de son réseau.
-                        val train = line.mode == 7u || line.mode == MODE_TGV
+                        // Un car à la demande se réserve auprès de son réseau.
+                        val site = bookingSite(line)
                         PlainCard {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 NoticeRow(TripNotice("Réservation obligatoire"))
-                                if (train) SncfBooking()
+                                site?.let { (name, url) -> Booking(name, url) }
                             }
                         }
                     }
@@ -635,18 +635,16 @@ private fun StepButton(text: String, onClick: () -> Unit) {
     }
 }
 
-private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
-
 /**
- * Billet d'un train à réservation : CarboGO n'a que l'horaire, SNCF Connect a le prix et les places.
+ * Billet à réserver : CarboGO n'a que l'horaire, la compagnie a le prix et les places.
  * Le trajet n'est pas copié : SNCF Connect ne documente que des phrases pour un aller, et le retour
  * se perdait (retour du 27/12). Chacun y choisit son aller et son retour.
  */
 @Composable
-private fun SncfBooking() {
+private fun Booking(site: String, url: String) {
     val context = LocalContext.current
-    Hint("Pour réserver, connecte-toi à SNCF Connect.")
-    StepButton("Ouvrir SNCF Connect") {
-        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(SNCF_CONNECT))) }
+    Hint("Pour réserver, connecte-toi à $site.")
+    StepButton("Ouvrir $site") {
+        runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
 }

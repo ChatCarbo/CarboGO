@@ -89,6 +89,9 @@ pub fn is_on_demand_name(short_name: &str, long_name: &str) -> bool {
     })
 }
 
+/// Type GTFS étendu d'un train à grande vitesse, donné par `Feed::high_speed`.
+pub const HIGH_SPEED: u32 = 101;
+
 /// Mode d'une course, selon la source de sa ligne. Chez SNCF, il dépend de la course
 /// et pas de la ligne : une même ligne TER mêle des trains et des cars.
 pub fn trip_mode(route: &Route, agency_name: &str, first_stop_id: &str) -> Option<Mode> {
@@ -99,6 +102,7 @@ pub fn trip_mode(route: &Route, agency_name: &str, first_stop_id: &str) -> Optio
         // sont des autocars, en changeant le type de la ligne (200).
         SourceKind::Regional => match route.route_type {
             200..=209 => Some(Mode::Autocar),
+            HIGH_SPEED => Some(Mode::Tgv),
             2 | 100..=117 => Some(Mode::Ter),
             _ => mode_of(route, agency_name),
         },

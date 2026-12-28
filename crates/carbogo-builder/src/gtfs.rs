@@ -293,6 +293,8 @@ pub struct Gtfs {
     /// Tracés `shapes.txt` (lat, lon) triés, s'ils existent.
     pub shapes: Vec<Vec<(f64, f64)>>,
     pub has_frequencies: bool,
+    /// Heures données en temps universel (Trenitalia, FlixBus) : voir [`Gtfs::utc_to_paris`].
+    pub utc: bool,
     /// Courses de frequencies.txt (horaires-types, sans départs exacts).
     pub frequency_trip: Vec<bool>,
     /// Courses écartées à la lecture (horaire illisible, stop_sequence en double).
@@ -370,6 +372,20 @@ fn parse_date(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s, "%Y%m%d").ok()
 }
 
+/// Écart de Paris avec le temps universel, en heures, `seconds` après minuit UTC : 2 du
+/// dernier dimanche de mars à 1 h UTC au dernier dimanche d'octobre à 1 h UTC, sinon 1.
+fn paris_offset(day: NaiveDate, seconds: u32) -> u32 {
+    use chrono::Datelike;
+    let last_sunday = |month: u32| {
+        let end = NaiveDate::from_ymd_opt(day.year(), month, 31).expect("mois de 31 jours");
+        end - chrono::Days::new(end.weekday().num_days_from_sunday() as u64)
+    };
+    let hour = |d: NaiveDate, s: u32| d.num_days_from_ce() as i64 * 86_400 + s as i64;
+    let now = hour(day, seconds);
+    let summer = hour(last_sunday(3), 3600)..hour(last_sunday(10), 3600);
+    if summer.contains(&now) { 2 } else { 1 }
+}
+
 impl Gtfs {
     /// Lit le GTFS d'Île-de-France Mobilités.
     pub fn load(path: &Path) -> Result<Gtfs> {
@@ -384,7 +400,9 @@ impl Gtfs {
         if let Some(t) = src.csv("agency.txt")? {
             let id = t.opt("agency_id");
             let name = t.col("agency_name")?;
+            let zone = t.opt("agency_timezone");
             t.for_each(|r| {
+                g.utc |= matches!(r.os(zone), "UTC" | "Etc/UTC");
                 g.agencies.insert(
                     r.os(id).to_string(),
                     Agency {
@@ -830,6 +848,106 @@ impl Gtfs {
         }
     }
 
+    /// Passe à l'heure de Paris un flux en temps universel, pour les `days` jours qui suivent
+    /// `start`. L'écart d'une course est celui de son départ : si l'heure change pendant ces
+    /// jours, chaque course est dédoublée, avant et après.
+    pub fn utc_to_paris(&mut self, start: NaiveDate, days: u32) {
+        // La veille aussi : une course de nuit déborde sur le premier jour.
+        let dates: Vec<NaiveDate> = start
+            .pred_opt()
+            .into_iter()
+            .chain(start.iter_days())
+            .take(days as usize + 1)
+            .collect();
+        let mut first = vec![u32::MAX; self.trips.len()];
+        for s in &self.stop_times {
+            if let Some(t) = s.dep.or(s.arr) {
+                let f = &mut first[s.trip as usize];
+                *f = (*f).min(t);
+            }
+        }
+        let running: Vec<Vec<NaiveDate>> = self
+            .services
+            .iter()
+            .map(|s| dates.iter().copied().filter(|d| s.runs_on(*d)).collect())
+            .collect();
+        // Une course par écart, avec un calendrier réduit à ses jours.
+        let mut services: HashMap<(u32, Vec<NaiveDate>), u32> = HashMap::new();
+        let mut copies: Vec<Vec<(u32, u32)>> = vec![Vec::new(); self.trips.len()];
+        let old = std::mem::take(&mut self.services);
+        for i in 0..copies.len() {
+            let service = self.trips[i].service;
+            for hours in [1, 2] {
+                let on: Vec<NaiveDate> = running[service as usize]
+                    .iter()
+                    .copied()
+                    .filter(|d| first[i] != u32::MAX && paris_offset(*d, first[i]) == hours)
+                    .collect();
+                if on.is_empty() {
+                    continue;
+                }
+                let new = *services.entry((service, on.clone())).or_insert_with(|| {
+                    self.services.push(Service {
+                        added: on,
+                        ..Service::default()
+                    });
+                    self.services.len() as u32 - 1
+                });
+                if copies[i].is_empty() {
+                    self.trips[i].service = new;
+                    copies[i].push((i as u32, hours));
+                } else {
+                    let mut t = self.trips[i].clone();
+                    t.service = new;
+                    t.id.push_str("#ete-hiver");
+                    copies[i].push((self.trips.len() as u32, hours));
+                    self.trips.push(t);
+                    for v in [
+                        &mut self.frequency_trip,
+                        &mut self.invalid_trip,
+                        &mut self.outside_trip,
+                        &mut self.ended_trip,
+                    ] {
+                        if let Some(&x) = v.get(i) {
+                            v.push(x);
+                        }
+                    }
+                }
+            }
+        }
+        // Une course qui ne roule pas ces jours-là garde son calendrier, sans être décalée.
+        for (i, c) in copies.iter().enumerate() {
+            if c.is_empty() {
+                let s = self.trips[i].service;
+                let new = *services.entry((s, Vec::new())).or_insert_with(|| {
+                    self.services.push(old[s as usize].clone());
+                    self.services.len() as u32 - 1
+                });
+                self.trips[i].service = new;
+            }
+        }
+        let mut shifted = Vec::with_capacity(self.stop_times.len());
+        for s in &self.stop_times {
+            let c = &copies[s.trip as usize];
+            if c.is_empty() {
+                shifted.push(*s);
+            }
+            for &(trip, hours) in c {
+                let later = |t: Option<u32>| t.map(|t| t + hours * 3600);
+                shifted.push(StopTime {
+                    trip,
+                    arr: later(s.arr),
+                    dep: later(s.dep),
+                    ..*s
+                });
+            }
+        }
+        // Les passages d'une course restent groupés.
+        shifted.sort_by_key(|s| s.trip);
+        self.stop_times = shifted;
+        self.utc = false;
+    }
+
     /// Retire les lignes refusées par `keep` (selon leur rang), avec leurs courses.
     pub fn retain_routes(&mut self, keep: &[bool]) {
         fn retain<T>(v: &mut Vec<T>, keep: &[bool]) {
@@ -1007,6 +1125,68 @@ impl Diagnostics {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// L'heure de Paris change le 28 mars 2027 à 1 h UTC, et le 31 octobre.
+    #[test]
+    fn heure_de_paris() {
+        let d = |m, j| NaiveDate::from_ymd_opt(2027, m, j).unwrap();
+        for (day, hour, want) in [
+            (d(1, 5), 12, 1),
+            (d(3, 28), 0, 1),
+            (d(3, 28), 1, 2),
+            (d(3, 27), 26, 2),
+            (d(7, 1), 0, 2),
+            (d(10, 31), 0, 2),
+            (d(10, 31), 1, 1),
+        ] {
+            assert_eq!(paris_offset(day, hour * 3600), want, "{day} {hour} h");
+        }
+        // Une course de tous les jours à 8 h UTC : 9 h jusqu'au 27 mars, 10 h ensuite.
+        let time = |stop, h: u32| StopTime {
+            trip: 0,
+            seq: stop,
+            stop,
+            arr: Some(h * 3600),
+            dep: Some(h * 3600),
+            pickup: 0,
+            drop_off: 0,
+            dist: None,
+        };
+        let mut g = Gtfs {
+            trips: vec![Trip {
+                id: "a".into(),
+                route: 0,
+                service: 0,
+                shape: None,
+                number: None,
+            }],
+            services: vec![Service {
+                weekdays: [true; 7],
+                start: Some(d(1, 1)),
+                end: Some(d(12, 31)),
+                ..Service::default()
+            }],
+            stop_times: vec![time(0, 8), time(1, 11)],
+            invalid_trip: vec![false],
+            ..Gtfs::default()
+        };
+        g.utc_to_paris(d(3, 22), 14);
+        assert_eq!((g.trips.len(), g.invalid_trip.len()), (2, 2));
+        for (day, want) in [(d(3, 22), 9), (d(3, 27), 9), (d(3, 28), 10), (d(4, 4), 10)] {
+            let run: Vec<u32> = (0..2)
+                .filter(|&t| g.services[g.trips[t].service as usize].runs_on(day))
+                .map(|t| t as u32)
+                .collect();
+            assert_eq!(run.len(), 1, "{day}");
+            let dep: Vec<u32> = g
+                .stop_times
+                .iter()
+                .filter(|s| s.trip == run[0])
+                .map(|s| s.dep.unwrap() / 3600)
+                .collect();
+            assert_eq!(dep, [want, want + 3], "{day}");
+        }
+    }
 
     /// C25 : heures valides, absentes et illisibles distinguées.
     #[test]

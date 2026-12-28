@@ -64,11 +64,13 @@ Mayotte. La liste des paquets et des réseaux est dans la
 | RER, Transilien | RER A à E, Transilien H, J, K, L, N, P, R, U, V |
 | TER, Intercités de jour, trams-trains | toute la France, d'un bout à l'autre |
 | TGV INOUI, OUIGO | toute la France, avec réservation obligatoire signalée |
+| Trenitalia, FlixBus, Corsica Linea | leurs trajets entre deux arrêts de France, avec réservation obligatoire signalée |
 | Bateaux | les lignes régulières des réseaux des paquets : Navibus à Nantes, Bato à Bordeaux, Passeur et Bus de Mer à La Rochelle, île d'Yeu (sur réservation), Bréhat, bacs de Seine et de Gironde, Arcachon – Cap Ferret… |
 | Bus et autocars | Île-de-France et plus de 350 réseaux des régions |
 
 Absents : trains de Corse (fichier périmé), trains de nuit, OUIGO Train Classique, ICE, Lyria, circuits
-scolaires, transport à la demande par zone, traversées en mer et bacs hors de ces réseaux.
+scolaires, transport à la demande par zone, traversées en mer et bacs hors de ces réseaux,
+BlaBlaCar Bus (dix jours d'horaires à la fois), Eurostar et Renfe (surtout l'étranger).
 
 Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de taxis
 (choix du projet). Pas de prix des billets.
@@ -227,8 +229,10 @@ plus trois autres départs de chacune, par heure.
 - En Île-de-France, « Couvert par le forfait Navigo », ou un avertissement qui nomme la première
   gare hors forfait (montée, gares desservies ou descente), d'après les zones tarifaires
   du GTFS. Ce n'est pas la grille tarifaire officielle.
-- **Réservation** : « Réservation obligatoire » sur les TGV, les OUIGO et les Intercités concernés.
-  « Ouvrir SNCF Connect » ouvre leur site ou leur app, sans rien y envoyer.
+- **Réservation** : « Réservation obligatoire » sur les TGV, les OUIGO, les Intercités concernés, Trenitalia, FlixBus,
+  Corsica Linea et le bateau de l'île d'Yeu.
+  « Ouvrir SNCF Connect » ouvre leur site ou leur app, sans rien y envoyer ; les autres compagnies ont
+  un bouton vers leur propre site.
 - **Confiance dans les horaires**, réseau par réseau : « Vérifié par un vrai trajet », avec sa date (un
   réseau, ou seulement les lignes prises) ; comparé au calculateur officiel ; sinon « Au mieux »,
   c'est-à-dire repris tels que le réseau les publie. Voir la
