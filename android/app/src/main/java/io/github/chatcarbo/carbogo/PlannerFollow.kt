@@ -163,6 +163,9 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private var followStartedAt = 0L
     private val arrival = ArrivalWatch()
 
+    /** Gares du trajet vues de près depuis « Y aller » : gardées même si le trajet est recalculé ensuite. */
+    private val seenStations = LinkedHashMap<UInt, VisitedStation>()
+
     /**
      * Distance (m) entre la position connue et l'arrivée du trajet choisi, à
      * « Y aller », s'il est déjà arrivé : l'app demande d'abord (« Tu es déjà à … »).
@@ -210,6 +213,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         followListener = FixListener { onFollowFix(it) }
         followStartedAt = System.currentTimeMillis()
         arrival.reset()
+        seenStations.clear()
         lastGpsAt = 0L
         gpsHeadingAt = 0L
         state.update { it.copy(following = true, followNote = WAITING_GPS, offRoute = false, arrivedSavedG = null, error = null, guideExpanded = false) }
@@ -496,6 +500,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val plan = s.guidedPlan ?: return
         val points = plan.legs.flatMap { it.path }.map { GeoPoint(it.lat, it.lon) }
         if (points.isEmpty()) return
+        noteStations(original, p)
         // Arrivée, sur une position reçue depuis « Y aller » (pas sur la dernière position
         // connue avant le départ du suivi).
         val lastLeg = s.guide?.leg == plan.legs.lastIndex
@@ -549,7 +554,26 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
     }
 
-    /** Arrivée : le trajet s'ajoute au compteur, les succès sont vérifiés. */
+    /**
+     * Collection : retient les gares du trajet proches de la position, et les ajoute dès qu'on a
+     * roulé. Être passé devant la gare de départ sans prendre le train ne compte pas. Sous terre,
+     * sans GPS, c'est l'arrivée qui les ajoute.
+     */
+    private fun noteStations(plan: PlanInfo, p: GeoPoint) {
+        for (idx in VisitedLog.stationsOf(plan, state.value.lines)) {
+            if (idx in seenStations) continue
+            val st = station(idx) ?: continue
+            if (distanceM(p, GeoPoint(st.lat, st.lon)) < ArrivalWatch.RIDE_M) visit(idx)?.let { seenStations[idx] = it }
+        }
+        if (seenStations.isNotEmpty() && fastAt > 0L) visited.add(seenStations.values.toList())
+    }
+
+    private fun visit(idx: UInt): VisitedStation? {
+        val st = station(idx) ?: return null
+        return VisitedStation(core?.stationAreas(idx).orEmpty(), st.label, st.city, LocalDate.now(LOCAL_ZONE).toEpochDay())
+    }
+
+    /** Arrivée : le trajet s'ajoute au compteur, ses gares à la collection, les succès sont vérifiés. */
     private fun arrived(plan: PlanInfo) {
         val s = state.value
         val now = LocalTime.now(LOCAL_ZONE)
@@ -572,6 +596,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             lines = plan.legs.mapNotNull { leg -> leg.line?.let { s.lines[it] }?.let { if (isTer(it)) "TER" else it.shortName } },
         )
         val unlocked = ledger.add(record)
+        visited.add(seenStations.values + VisitedLog.stationsOf(plan, s.lines).mapNotNull(::visit))
         stopFollowing()
         // Les chemins de ce trajet ne servent plus (ils restent dans le cache local).
         state.update { it.copy(streetPaths = emptyMap(), streetSteps = emptyMap()) }

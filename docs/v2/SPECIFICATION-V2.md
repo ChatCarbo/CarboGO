@@ -251,6 +251,7 @@ V1. Ses horaires embarqués vont jusqu'au 21/01/2027.
 | Arrêt qui demande le moins de marche, 2 min au même arrêt, courses supprimées écartées | dans `v2`, après la beta.1 |
 | Mention « comparé », recherche par ville voisine, 11 lignes de Grenoble ajoutées | dans `v2`, après la beta.1 |
 | Horaires d'une gare choisie dans la recherche, calculés sur le téléphone | dans `v2`, après la beta.1 |
+| Liste des gares visitées avec « Y aller » | dans `v2`, après la beta.1 |
 | Horaires publiés chaque lundi | en place, première publication attendue le 28/12/2026 |
 
 **Reste à faire**

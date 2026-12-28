@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 et après : le compteur de CO₂ reste sur le téléphone (ni cloud, ni transfert).
+<!-- Android 12 et après : le compteur de CO₂ et les gares visitées restent sur le téléphone (ni cloud, ni transfert).
      Favoris et réglages ne partent pas dans le cloud ; ils suivent seulement un transfert
      direct vers un nouveau téléphone. L'export manuel (Réglages, Sauvegarde) reste possible. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="carbogo_co2.xml" />
+        <exclude domain="sharedpref" path="carbogo_gares.xml" />
         <exclude domain="sharedpref" path="secret.xml" />
         <!-- Favoris (« Maison », « Travail »…) : « rien ne quitte le téléphone » (C41). -->
         <exclude domain="sharedpref" path="carbogo.xml" />
@@ -23,6 +24,7 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="carbogo_co2.xml" />
+        <exclude domain="sharedpref" path="carbogo_gares.xml" />
         <exclude domain="sharedpref" path="secret.xml" />
         <!-- Fichiers téléchargés ou tirés de l'APK, recréés au besoin (C41) : paquet
              horaires installé ou en attente, carte hors ligne, info trafic. -->

@@ -253,7 +253,7 @@ Vélib.
 |---|---|
 | À pied | vol d'oiseau × 1,3 à 4,5 km/h |
 | Vélo (personnel) | vol d'oiseau × 1,3 à **12 km/h**, plus 2 min pour détacher et attacher le vélo |
-| Vélib | marche jusqu'à une station de départ, vélo à 12 km/h, marche depuis la station d'arrivée |
+| Vélib | marche jusqu'à une station de départ, vélo à 12 km/h (**14 km/h** en électrique), marche depuis la station d'arrivée |
 | Mixte | vélo ou marche jusqu'à une gare, puis transports ; au plus **30 min** de vélo et de marche en tout (correspondances à pied entre deux gares comprises, pas les changements de quai) ; 2 min comptées pour garer le vélo ; au plus 4 propositions, une par suite de lignes et par mode d'accès |
 
 **Vélib** autour de Paris et **Vélo'v** autour de Lyon, seulement si les deux bouts du trajet sont dans
@@ -263,8 +263,15 @@ accepte les retours et a au moins une place. Conventions annoncées comme telles
 pour prendre le vélo, 1 min pour le rendre, 3 min de plus si la station n'a qu'un vélo
 ou qu'une place. Données : flux GBFS publics de Vélib Métropole (ODbL) et de la Métropole
 de Lyon (Licence Ouverte 2.0), lus directement par le téléphone ; stations gardées un
-jour, disponibilités relues au plus chaque minute, pas pendant un trajet Vélib suivi. Le CO₂ prend le facteur du vélo
-électrique quand il ne reste aucun vélo mécanique au départ.
+jour, disponibilités relues au plus chaque minute, pas pendant un trajet Vélib suivi.
+
+**Mécanique ou électrique** (Réglages → Vélib et Vélo'v) : « Peu importe » (par défaut) prend un vélo
+mécanique, ou un électrique s'il ne reste que cela à la station ; « Mécanique » et « Électrique » ne
+gardent que les stations qui ont ce type de vélo. Le nombre de vélos, la durée et le CO₂ sont ceux du type
+retenu. S'il n'y a que l'autre type à proximité, l'onglet le dit (« Vélib : pas de vélo électrique à
+proximité. »). Sans réseau, le type choisi est supposé disponible. Le choix ne touche pas le vélo personnel.
+Les 14 km/h viennent d'[un million de trajets Vélib](https://alc.io/fr/posts/2025-11-22-data-velib/), où
+l'électrique va 15 % plus vite que le mécanique.
 
 Les trajets mixtes ne sont pas calculés en « Arriver à ».
 
@@ -437,6 +444,15 @@ L'écran « Succès » affiche le nombre obtenu (« 5 sur 6 »), la date de chaq
 une barre de progression pour les autres ; une notification salue chaque nouveau succès
 (désactivable). Les seuils sont des choix de jeu, pas des données scientifiques.
 
+**Gares visitées** (« Mon CO₂ ») : liste cochée des gares et stations où l'on est monté, a changé ou est
+descendu pendant « Y aller », la plus récente d'abord, avec la date du premier passage. Ni points, ni
+objectif. Bus, cars et bateaux n'y comptent pas.
+
+- Les gares du trajet s'ajoutent à l'arrivée. Une gare vue à moins de 150 m s'ajoute dès que l'on a roulé
+  à plus de 20 km/h, même si le trajet est ensuite recalculé ou arrêté ; sous terre, sans GPS, seule l'arrivée compte.
+- Une gare est reconnue par ses zones d'arrêt et gardée avec son nom : elle s'affiche même sans sa région.
+- Gardée sur le téléphone, hors des sauvegardes d'Android, avec « Effacer la liste ».
+
 ## Affluence et placement dans la rame
 
 En Île-de-France seulement.
@@ -468,12 +484,12 @@ conseil pour la dernière descente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
   « Valables jusqu'au 22 janv. ») : à éviter, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
-- **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
-  succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
+- **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂,
+  succès et gares visitées dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
   permission). Gares notées par leurs zones d'arrêt et lignes par leur identifiant
   GTFS, pour rester valables d'un paquet à l'autre. L'import fusionne sans rien effacer :
-  trajets réunis sans doublon, chaque jour garde le plus grand total, chaque succès sa
-  date la plus ancienne ; les réglages du fichier sont repris. La clé PRIM n'est jamais
+  trajets réunis sans doublon, chaque jour garde le plus grand total, chaque succès et chaque
+  gare visitée sa date la plus ancienne ; les réglages du fichier sont repris. La clé PRIM n'est jamais
   exportée. Si une gare de la sauvegarde est dans une région absente, l'app installe d'abord la région.
 
 ## Données hors ligne

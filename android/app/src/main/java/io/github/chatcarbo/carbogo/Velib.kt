@@ -36,6 +36,18 @@ enum class BikeShare(val label: String, val operator: String, val licence: Strin
     }
 }
 
+/** Type de vélo voulu en libre-service (Réglages → Vélib et Vélo'v). */
+enum class BikeKind(val label: String) {
+    ANY("Peu importe"),
+    MECHANICAL("Mécanique"),
+    ELECTRIC("Électrique"),
+    ;
+
+    companion object {
+        fun of(name: String?): BikeKind = entries.firstOrNull { it.name == name } ?: ANY
+    }
+}
+
 /** Station de vélos en libre-service (flux GBFS station_information). */
 data class VelibStation(val id: String, val name: String, val lat: Double, val lon: Double, val capacity: Int) {
     val point: GeoPoint get() = GeoPoint(lat, lon)
@@ -50,6 +62,13 @@ data class VelibStatus(
     val returning: Boolean,
 ) {
     val bikes: Int get() = mechanical + ebike
+
+    /** Vélos libres du type voulu. */
+    fun count(kind: BikeKind): Int = when (kind) {
+        BikeKind.ANY -> bikes
+        BikeKind.MECHANICAL -> mechanical
+        BikeKind.ELECTRIC -> ebike
+    }
 }
 
 /**
@@ -64,9 +83,10 @@ data class VelibTrip(
     val to: VelibStation,
     val fromStatus: VelibStatus?,
     val toStatus: VelibStatus?,
-    /** Vélo électrique (aucun mécanique libre au départ). */
+    /** Vélo électrique : demandé, ou aucun mécanique libre au départ. */
     val electric: Boolean,
     val service: BikeShare = BikeShare.VELIB,
+    val kind: BikeKind = BikeKind.ANY,
 )
 
 /**
@@ -192,11 +212,14 @@ fun savedCo2G(car: Double, trip: Double): Int {
  * Calcul hors ligne d'un trajet à Vélib (ou à vélo personnel), à vol
  * d'oiseau × 1,3 comme le trajet À pied : marche à 75 m/min (4,5 km/h), vélo à
  * 200 m/min (12 km/h, vitesse moyenne en ville, feux compris ; retour TRJ-01 du
- * 18/12 : à 15 km/h, 15 min là où Citymapper en compte 22).
+ * 18/12 : à 15 km/h, 15 min là où Citymapper en compte 22). Vélo électrique en
+ * libre-service : 14 km/h, soit les 15 % de plus relevés sur un million de trajets
+ * Vélib (9,65 et 11,14 km/h à vol d'oiseau, https://alc.io/fr/posts/2025-11-22-data-velib/).
  */
 object BikePlanner {
     private const val WALK_M_MIN = 75.0
     const val BIKE_M_MIN = 200.0
+    const val EBIKE_M_MIN = 14_000.0 / 60
     private const val DETOUR = 1.3
     /** Distance à pied maximale jusqu'à une station, et nombre de stations essayées de chaque côté. */
     private const val MAX_WALK_M = 800.0
@@ -205,7 +228,7 @@ object BikePlanner {
     private const val DOCK_MIN = 1
 
     private fun walkMin(d: Double) = kotlin.math.ceil(d * DETOUR / WALK_M_MIN).toInt()
-    private fun bikeMin(d: Double) = kotlin.math.ceil(d * DETOUR / BIKE_M_MIN).toInt().coerceAtLeast(1)
+    private fun bikeMin(d: Double, speed: Double = BIKE_M_MIN) = kotlin.math.ceil(d * DETOUR / speed).toInt().coerceAtLeast(1)
 
     private fun leg(kind: LegType, a: GeoPoint, b: GeoPoint, depart: Int, minutes: Int, co2PerKm: Double, fromSt: UInt?, toSt: UInt?): LegInfo {
         val d = distanceM(a, b) * DETOUR
@@ -238,7 +261,8 @@ object BikePlanner {
     }
 
     /**
-     * Meilleur trajet à Vélib : stations de départ qui louent et ont un vélo,
+     * Meilleur trajet à Vélib : stations de départ qui louent et ont un vélo du type voulu
+     * ([kind] ; sans préférence, l'électrique seulement s'il n'y a plus de mécanique),
      * stations d'arrivée qui acceptent les retours et ont une place. Une seule
      * place ou un seul vélo compte 3 minutes de plus (risque qu'il soit pris).
      * Null si aucune station n'est à moins de 800 m de chaque bout, ou si le
@@ -258,6 +282,7 @@ object BikePlanner {
         fromSt: UInt?,
         toSt: UInt?,
         service: BikeShare = BikeShare.VELIB,
+        kind: BikeKind = BikeKind.ANY,
     ): VelibTrip? {
         if (stations.isEmpty() || distanceM(a, b) < 500) return null
         val live = status.isNotEmpty()
@@ -267,20 +292,26 @@ object BikePlanner {
             .sortedBy { it.second }
             .take(CANDIDATES)
             .toList()
-        val starts = near(a) { it.renting && it.bikes > 0 }
+        val starts = near(a) { it.renting && it.count(kind) > 0 }
         val ends = near(b) { it.returning && it.docks > 0 }
+        fun electricAt(s: VelibStation) = when (kind) {
+            BikeKind.ANY -> status[s.id]?.let { it.mechanical == 0 && it.ebike > 0 } == true
+            else -> kind == BikeKind.ELECTRIC
+        }
+        fun rideMin(s: VelibStation, e: VelibStation) =
+            bikeMin(distanceM(s.point, e.point), if (electricAt(s)) EBIKE_M_MIN else BIKE_M_MIN) + 2 * DOCK_MIN
         var best: Triple<VelibStation, VelibStation, Int>? = null
         for ((s, ds) in starts) for ((e, de) in ends) {
             if (s.id == e.id) continue
-            val penalty = (if (live && (status[s.id]?.bikes ?: 0) < 2) 3 else 0) + (if (live && (status[e.id]?.docks ?: 0) < 2) 3 else 0)
-            val total = walkMin(ds) + bikeMin(distanceM(s.point, e.point)) + 2 * DOCK_MIN + walkMin(de) + penalty
+            val penalty = (if (live && (status[s.id]?.count(kind) ?: 0) < 2) 3 else 0) + (if (live && (status[e.id]?.docks ?: 0) < 2) 3 else 0)
+            val total = walkMin(ds) + rideMin(s, e) + walkMin(de) + penalty
             if (best == null || total < best.third) best = Triple(s, e, total)
         }
         val (s, e, _) = best ?: return null
         val st = status[s.id]
-        val electric = st != null && st.mechanical == 0 && st.ebike > 0
+        val electric = electricAt(s)
         val w1 = walkMin(distanceM(a, s.point))
-        val ride = bikeMin(distanceM(s.point, e.point)) + 2 * DOCK_MIN
+        val ride = rideMin(s, e)
         val w2 = walkMin(distanceM(e.point, b))
         val total = w1 + ride + w2
         val start = if (arriveBy) (at - total).coerceAtLeast(0) else at
@@ -292,6 +323,6 @@ object BikePlanner {
         val rideG = distanceM(s.point, e.point) * DETOUR / 1000 * (if (electric) ebikeCo2 else mechanicalCo2)
         val co2 = kotlin.math.round(rideG).toUInt()
         val plan = PlanInfo(legs.first().depart, legs.last().arrive, 0u, legs, co2, carG.toUInt(), saved(carG, rideG).toUInt())
-        return VelibTrip(plan, s, e, st, status[e.id], electric, service)
+        return VelibTrip(plan, s, e, st, status[e.id], electric, service, kind)
     }
 }
