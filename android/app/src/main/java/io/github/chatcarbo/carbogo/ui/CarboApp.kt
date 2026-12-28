@@ -118,7 +118,7 @@ private fun sheetFraction(screen: Screen): Float? = when (screen) {
     Screen.DETAIL -> 0.64f
     Screen.PICK -> 0.5f
     Screen.SETTINGS -> 0.86f
-    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS, Screen.TRAFFIC, Screen.BOARD -> 1f
+    Screen.CO2, Screen.PETS, Screen.ACHIEVEMENTS, Screen.PREFS, Screen.TRAFFIC, Screen.BOARD, Screen.VISITED -> 1f
 }
 
 @Composable
@@ -279,6 +279,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.ACHIEVEMENTS -> AchievementsScreen(s, vm)
                 Screen.TRAFFIC -> TrafficScreen(s, vm)
                 Screen.BOARD -> BoardScreen(s, vm)
+                Screen.VISITED -> VisitedScreen(s, vm)
             }
         } }
     }

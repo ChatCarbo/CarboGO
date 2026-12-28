@@ -20,6 +20,7 @@ fun minuteOfDay(): Int = LocalTime.now(LOCAL_ZONE).let { it.hour * 60 + it.minut
 internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
     val prefs = Prefs(app).also { it.migrateDefaults() }
     val ledger = Co2Ledger(app)
+    val visited = VisitedLog(app)
 
     init {
         CarboData.watchCrashes(app)
@@ -76,6 +77,7 @@ internal abstract class PlannerPart(private val ctx: PlannerContext) {
     protected val scope get() = ctx.scope
     protected val prefs get() = ctx.prefs
     protected val ledger get() = ctx.ledger
+    protected val visited get() = ctx.visited
     protected val state get() = ctx.state
     protected var core by ctx::core
 

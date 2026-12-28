@@ -31,7 +31,7 @@ data class Tiles(
     val bikeShare: BikeShare? = null,
 )
 
-enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC, BOARD }
+enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC, BOARD, VISITED }
 
 /** Départ ou arrivée : la position du téléphone ou une gare. */
 sealed interface Endpoint {
@@ -218,6 +218,8 @@ data class PlannerState(
     // CO₂ et suivi du trajet (« Y aller »)
     val co2: Co2Stats? = null,
     val co2YearView: Boolean = false,
+    /** Gares où l'on est passé, la plus récente d'abord ; lues à l'ouverture de « Mon CO₂ ». */
+    val visited: List<VisitedStation> = emptyList(),
     val following: Boolean = false,
     /** Message affiché pendant le suivi (« Trajet recalculé… »). */
     val followNote: String? = null,

@@ -123,7 +123,7 @@ private fun BackupPrefs(s: PlannerState, vm: PlannerViewModel) {
         uri?.let(vm::importData)
     }
     Hint(
-        "Un fichier avec tes favoris, éléments à éviter, réglages, CO₂ et succès, pour changer de téléphone. " +
+        "Un fichier avec tes favoris, éléments à éviter, réglages, CO₂, succès et gares visitées, pour changer de téléphone. " +
             "L'import n'efface rien. La clé PRIM n'est jamais exportée, et rien ne quitte le téléphone sans toi.",
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

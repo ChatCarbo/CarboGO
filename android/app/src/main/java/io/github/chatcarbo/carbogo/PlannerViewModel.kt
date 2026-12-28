@@ -109,7 +109,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 Screen.RESULTS
             }
             Screen.CO2 -> Screen.HOME
-            Screen.PETS, Screen.ACHIEVEMENTS -> Screen.CO2
+            Screen.PETS, Screen.ACHIEVEMENTS, Screen.VISITED -> Screen.CO2
             Screen.TRAFFIC -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
             Screen.PREFS -> if (s.plans.isNotEmpty()) Screen.RESULTS else Screen.HOME
             Screen.PICK -> Screen.SEARCH
@@ -237,6 +237,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun openCo2() = records.openCo2()
     fun openFromNotification(target: String?) = records.openFromNotification(target)
     fun openPets() = records.openPets()
+    fun clearVisited() = records.clearVisited()
     fun resetCo2() = records.resetCo2()
     fun setAchievementNotif(on: Boolean) = records.setAchievementNotif(on)
     fun setCo2YearView(year: Boolean) = records.setCo2YearView(year)
