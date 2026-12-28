@@ -63,7 +63,7 @@ pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour les ver
 Les suivantes utilisent `construire-carte.sh <dossier> auto` : toute la France métropolitaine,
 découpée en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v2`.
 
-Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
+Sur GitHub, le workflow **Données** fait la même chose chaque lundi à partir de 3 h 23 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
 affiche le rapport dans le
 résumé de l'exécution et publie le paquet sur la release `donnees-v<format>` (`donnees-v2` depuis l'audit de décembre 2026)
@@ -77,8 +77,12 @@ résumé de l'exécution et publie le paquet sur la release `donnees-v<format>` 
   les anciennes versions de l'app ne savent pas lire. Elles gardent alors leur
   release, et les nouvelles passent à `donnees-v2`.
 
-GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans commit :
-un e-mail prévient, il suffit de réactiver le workflow dans l'onglet Actions.
+GitHub lance souvent les tâches planifiées avec des heures de retard, et peut en sauter. La tâche
+repasse donc toutes les 3 heures le lundi, puis une fois par jour, et s'arrête aussitôt si les horaires
+de la semaine sont déjà en ligne. Si la construction échoue à partir du mardi, GitHub envoie un e-mail.
+
+GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans activité :
+un e-mail prévient, il suffit de réactiver chaque workflow dans l'onglet Actions (« Enable workflow »).
 
 ### Horaires de la V2 (toute la France)
 
@@ -86,11 +90,12 @@ Le workflow **Paquets V2** ([`paquets.yml`](../.github/workflows/paquets.yml)) c
 sans intervention les horaires de la V2 sur la release `donnees-v3`. La V1 ne les lit pas, et sa
 release `donnees-v2` n'en dépend pas.
 
-- Le lundi à 4 h 30 UTC, tous les paquets : trains, Île-de-France et régions, 14 jours.
-- Le mardi à la même heure, seulement ceux qui n'ont pas été renouvelés la veille ; rien sinon.
+- Le lundi à partir de 4 h 23 UTC, tous les paquets : trains, Île-de-France et régions, 14 jours.
+- Toutes les 3 heures le lundi, puis une fois par jour, seulement ceux qui n'ont pas encore été
+  renouvelés cette semaine ; rien sinon.
 - Un paquet qui échoue, ou trop petit par rapport au précédent (`min_size_ratio`), garde sa version
-  publiée tant qu'elle est valable. S'il en manque encore le mardi, la tâche échoue après avoir publié
-  les autres : GitHub envoie alors un e-mail.
+  publiée tant qu'elle est valable. S'il en manque encore le mardi ou le vendredi, la tâche échoue
+  après avoir publié les autres : GitHub envoie alors un e-mail.
 - Le texte de la release cite toutes les sources et leurs licences. Une source sans licence connue
   bloque la publication.
 

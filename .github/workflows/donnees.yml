@@ -5,13 +5,20 @@
 # Le paquet couvre 14 jours : publié chaque lundi, il chevauche le précédent d'une
 # semaine, ce qui laisse sept jours au téléphone pour le récupérer.
 #
+# GitHub lance les tâches planifiées avec des heures de retard, ou en saute : plusieurs passages
+# sont donc prévus. Le premier qui réussit publie ; les suivants voient que les horaires de la
+# semaine sont en ligne et s'arrêtent aussitôt. Un échec du lundi se rattrape au passage suivant ;
+# à partir du mardi, la tâche échoue et GitHub envoie un e-mail.
+#
 # Attention : GitHub suspend les tâches planifiées d'un dépôt public après 60 jours
-# sans aucun commit. Un e-mail prévient ; il suffit alors de relancer la tâche
+# sans activité. Un e-mail prévient ; il suffit alors de relancer la tâche
 # (onglet Actions > Données > Enable workflow).
 name: Données
 on:
   schedule:
-    - cron: '30 3 * * 1'   # lundi 3 h 30 UTC (4 h 30 ou 5 h 30 à Paris)
+    # Jamais à l'heure pile, où GitHub est le plus chargé.
+    - cron: '23 3-21/3 * * 1'     # lundi, toutes les 3 heures à partir de 3 h 23 UTC
+    - cron: '23 3 * * 2,3,4,5,6,0'  # puis chaque jour, si besoin
   workflow_dispatch:
     inputs:
       days:
@@ -30,7 +37,28 @@ permissions:
   contents: write
 
 jobs:
+  choisir:
+    runs-on: ubuntu-latest
+    outputs:
+      faire: ${{ steps.choix.outputs.faire }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Horaires de la semaine déjà en ligne ?
+        id: choix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          faire=oui
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && bash .github/scripts/publier-donnees.sh a-jour; then
+            faire=non
+          fi
+          echo "faire=$faire" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: choisir
+    if: needs.choisir.outputs.faire == 'oui'
+    # Le lundi, le passage suivant réessaie : pas d'e-mail.
+    continue-on-error: ${{ github.event.schedule == '23 3-21/3 * * 1' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

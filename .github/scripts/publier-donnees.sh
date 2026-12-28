@@ -6,7 +6,22 @@
 # - Le manifeste est envoyé en dernier : il ne désigne que des fichiers déjà en ligne.
 # - Garde-fou : on refuse un paquet deux fois plus petit que le précédent
 #   (GTFS tronqué), et on ne garde que la version publiée et la précédente.
+#
+#   publier-donnees.sh a-jour   réussit si les horaires en ligne datent de cette semaine
 set -euo pipefail
+
+if [ "${1:-}" = a-jour ]; then
+  fmt=$(sed -n 's/^pub const DATA_FORMAT: u32 = \([0-9]*\);.*/\1/p' "$(dirname "$0")/../../crates/carbogo-builder/src/lib.rs")
+  lundi=$(date -d "-$(($(date +%u) - 1)) days" +%F)
+  tmp=$(mktemp -d)
+  # Au moindre doute, on republie.
+  gh release download "donnees-v$fmt" -p manifest.json -O "$tmp/m.json" || exit 1
+  debut=$(jq -r '.service_start // ""' "$tmp/m.json")
+  echo "Horaires en ligne à partir du ${debut:-?}, semaine du $lundi." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  [[ "$debut" > "$lundi" || "$debut" = "$lundi" ]]
+  exit
+fi
+
 out=${1:-out}
 fmt=$(jq -r .format "$out/manifest.json")
 version=$(jq -r .version "$out/manifest.json")

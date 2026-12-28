@@ -1,11 +1,12 @@
 # Horaires de la V2 (toute la France), construits et publiés sans intervention sur la release
 # « donnees-v3 » : l'app V2, « CarboGO beta » comprise, y prend les trains et les régions choisies.
 #
-# - Le lundi, tous les paquets. Celui qui échoue, ou qui est anormalement petit, garde sa
-#   version précédente tant qu'elle est valable.
-# - Le mardi, une seconde chance pour les seuls paquets qui n'ont pas été renouvelés la veille ;
-#   rien à faire si tout s'est bien passé. La tâche n'échoue, et GitHub n'envoie un e-mail, que
-#   s'il en manque encore après cela.
+# - GitHub lance les tâches planifiées avec des heures de retard, ou en saute : plusieurs
+#   passages sont donc prévus. Chacun ne construit que les paquets pas encore renouvelés cette
+#   semaine, soit tous au premier passage du lundi, et rien quand tout est en ligne.
+# - Un paquet qui échoue, ou qui est anormalement petit, garde sa version précédente tant qu'elle
+#   est valable. S'il en manque encore le mardi ou le vendredi, la tâche échoue et GitHub envoie
+#   un e-mail.
 #
 # Rien n'est publié hors de `main`, et tout ce qui sert ici est dans `main` : le programme est
 # dans horaires-v2/ (voir docs/DEVELOPPEMENT.md). Les horaires de la V1 (donnees.yml, release
@@ -13,8 +14,10 @@
 name: Paquets V2
 on:
   schedule:
-    - cron: '30 4 * * 1'   # lundi 4 h 30 UTC, une heure après donnees.yml
-    - cron: '30 4 * * 2'   # mardi, même heure : ce qui a manqué le lundi
+    # Jamais à l'heure pile, où GitHub est le plus chargé ; une heure après donnees.yml.
+    - cron: '23 4-22/3 * * 1'   # lundi, toutes les 3 heures à partir de 4 h 23 UTC
+    - cron: '23 4 * * 2,5'      # mardi et vendredi, avec un e-mail s'il en manque encore
+    - cron: '23 4 * * 3,4,6,0'  # les autres jours, si besoin
   pull_request:
     paths:
       - 'horaires-v2/**'
@@ -51,11 +54,10 @@ jobs:
         id: choix
         env:
           GH_TOKEN: ${{ github.token }}
-          CRON: ${{ github.event.schedule }}
         run: |
           faire=oui
           seulement=
-          if [ "$CRON" = '30 4 * * 2' ]; then
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             bash .github/scripts/publier-paquets.sh precedent precedent.json
             seulement=$(bash .github/scripts/publier-paquets.sh manquants precedent.json)
             [ -n "$seulement" ] || faire=non
@@ -152,13 +154,14 @@ jobs:
         run: bash .github/scripts/publier-paquets.sh publier out
       - name: Paquets en échec
         # GitHub n'envoie un e-mail que si la tâche échoue : on le fait après la publication
-        # des autres paquets, qui n'en souffre pas, et pas le lundi, puisque le mardi réessaie.
+        # des autres paquets, qui n'en souffre pas, et seulement le mardi et le vendredi : les
+        # autres passages réessaient sans déranger.
         env:
           CRON: ${{ github.event.schedule }}
         run: |
           if grep -E "construction échouée|n'est plus valable que|retiré du manifeste" out/alertes.txt; then
-            if [ "$CRON" = '30 4 * * 1' ]; then
-              echo "::warning title=Paquets V2::Au moins un paquet n'a pas pu être renouvelé : nouvel essai demain."
+            if [ -n "$CRON" ] && [ "$CRON" != '23 4 * * 2,5' ]; then
+              echo "::warning title=Paquets V2::Au moins un paquet n'a pas pu être renouvelé : nouvel essai au prochain passage."
               exit 0
             fi
             echo "::error title=Paquets V2::Au moins un paquet n'a pas pu être renouvelé (voir les alertes)."
