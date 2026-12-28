@@ -3,14 +3,9 @@ package io.github.chatcarbo.carbogo.ui
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.junit.runner.RunWith
 import org.maplibre.android.style.expressions.Expression
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /** Noms de la carte en français : « 5e Arrondissement », pas « 5th Arrondissement » (retour du 28/12). */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = android.app.Application::class)
 class NomsCarteTest {
     /** Champ de texte du style Liberty, tel quel. */
     private fun liberty(name: String) =
