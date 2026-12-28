@@ -141,6 +141,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Réglage | À quoi il sert |
 | --- | --- |
 | Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
+| Marche | Choisir ton allure : lente, normale ou rapide. Les correspondances en tiennent compte |
 | Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir ta propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |
 | Horaires | Voir leurs dates, les régions ajoutées et les réseaux vérifiés ; autoriser le réseau mobile |

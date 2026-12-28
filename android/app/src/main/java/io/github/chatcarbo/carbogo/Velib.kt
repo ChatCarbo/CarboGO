@@ -210,14 +210,13 @@ fun savedCo2G(car: Double, trip: Double): Int {
 
 /**
  * Calcul hors ligne d'un trajet à Vélib (ou à vélo personnel), à vol
- * d'oiseau × 1,3 comme le trajet À pied : marche à 75 m/min (4,5 km/h), vélo à
+ * d'oiseau × 1,3 comme le trajet À pied : marche à l'allure choisie ([WalkPace]), vélo à
  * 200 m/min (12 km/h, vitesse moyenne en ville, feux compris ; retour TRJ-01 du
  * 18/12 : à 15 km/h, 15 min là où Citymapper en compte 22). Vélo électrique en
  * libre-service : 14 km/h, soit les 15 % de plus relevés sur un million de trajets
  * Vélib (9,65 et 11,14 km/h à vol d'oiseau, https://alc.io/fr/posts/2025-11-22-data-velib/).
  */
 object BikePlanner {
-    private const val WALK_M_MIN = 75.0
     const val BIKE_M_MIN = 200.0
     const val EBIKE_M_MIN = 14_000.0 / 60
     private const val DETOUR = 1.3
@@ -227,7 +226,6 @@ object BikePlanner {
     /** Convention : une minute pour décrocher le vélo, une pour le raccrocher. */
     private const val DOCK_MIN = 1
 
-    private fun walkMin(d: Double) = kotlin.math.ceil(d * DETOUR / WALK_M_MIN).toInt()
     private fun bikeMin(d: Double, speed: Double = BIKE_M_MIN) = kotlin.math.ceil(d * DETOUR / speed).toInt().coerceAtLeast(1)
 
     private fun leg(kind: LegType, a: GeoPoint, b: GeoPoint, depart: Int, minutes: Int, co2PerKm: Double, fromSt: UInt?, toSt: UInt?): LegInfo {
@@ -283,6 +281,7 @@ object BikePlanner {
         toSt: UInt?,
         service: BikeShare = BikeShare.VELIB,
         kind: BikeKind = BikeKind.ANY,
+        pace: WalkPace = WalkPace.NORMALE,
     ): VelibTrip? {
         if (stations.isEmpty() || distanceM(a, b) < 500) return null
         val live = status.isNotEmpty()
@@ -304,15 +303,15 @@ object BikePlanner {
         for ((s, ds) in starts) for ((e, de) in ends) {
             if (s.id == e.id) continue
             val penalty = (if (live && (status[s.id]?.count(kind) ?: 0) < 2) 3 else 0) + (if (live && (status[e.id]?.docks ?: 0) < 2) 3 else 0)
-            val total = walkMin(ds) + rideMin(s, e) + walkMin(de) + penalty
+            val total = pace.minutes(ds) + rideMin(s, e) + pace.minutes(de) + penalty
             if (best == null || total < best.third) best = Triple(s, e, total)
         }
         val (s, e, _) = best ?: return null
         val st = status[s.id]
         val electric = electricAt(s)
-        val w1 = walkMin(distanceM(a, s.point))
+        val w1 = pace.minutes(distanceM(a, s.point))
         val ride = rideMin(s, e)
-        val w2 = walkMin(distanceM(e.point, b))
+        val w2 = pace.minutes(distanceM(e.point, b))
         val total = w1 + ride + w2
         val start = if (arriveBy) (at - total).coerceAtLeast(0) else at
         val legs = buildList {

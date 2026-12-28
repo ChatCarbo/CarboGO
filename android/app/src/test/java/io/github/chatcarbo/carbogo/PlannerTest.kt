@@ -132,6 +132,37 @@ class PlannerTest {
     /** Versailles : loin de tous les trajets de ces tests. */
     private val far = GeoPoint(48.8010, 2.1300)
 
+    /** Changer l'allure dans les réglages recalcule les trajets au retour, et elle suit dans la sauvegarde. */
+    @Test
+    fun allureDeMarche() {
+        vm.startSearch(Field.FROM)
+        vm.chooseAddress(address)
+        choose(Field.TO, "Louvre Rivoli")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        val normal = plans()
+        val onFoot = { s.tiles!!.walk!!.let { it.arrive - it.depart } }
+        val normalOnFoot = onFoot()
+        val walk = { p: PlanInfo -> p.legs.first().let { (it.arrive - it.depart).toInt() } }
+        assertEquals(LegType.WALK, normal.first().legs.first().kind)
+        vm.open(Screen.PREFS)
+        vm.setWalkPace(WalkPace.LENTE)
+        assertTrue(vm.back())
+        assertTrue("trajets recalculés", s.searching)
+        val slow = plans()
+        assertTrue("${walk(slow.first())} min", walk(slow.first()) > walk(normal.first()))
+        assertTrue(slow.minOf { it.arrive } >= normal.minOf { it.arrive })
+        assertTrue(onFoot() > normalOnFoot)
+        vm.open(Screen.PREFS)
+        assertTrue(vm.back())
+        assertFalse("même allure, rien à refaire", s.searching)
+
+        val core = CarboData.open(app)!!
+        val saved = Backup.export(core, Prefs(app), Co2Ledger(app), VisitedLog(app))
+        Prefs(app).walkPace = WalkPace.RAPIDE
+        Backup.import(core, Prefs(app), Co2Ledger(app), VisitedLog(app), saved, LocalDate.now(PARIS))
+        assertEquals(WalkPace.LENTE, Prefs(app).walkPace)
+    }
+
     @Test
     fun `chercher, ouvrir un trajet, inverser, revenir à l'accueil`() {
         search("Nation", "La Défense")

@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("rain", true)
         set(v) = sp.edit().putBoolean("rain", v).apply()
 
+    /** Allure de marche des recherches. */
+    var walkPace: WalkPace
+        get() = WalkPace.of(sp.getString("walk_pace", null)) ?: WalkPace.NORMALE
+        set(v) = sp.edit().putString("walk_pace", v.name).apply()
+
     /** Type de vélo voulu en Vélib et en Vélo'v. */
     var bikeKind: BikeKind
         get() = BikeKind.of(sp.getString("bike_kind", null))

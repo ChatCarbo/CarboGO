@@ -28,6 +28,7 @@ fn bench(c: &mut Criterion) {
             day: 1,
             depart: rng.range(400, 700),
             max_transfers: 4,
+            walk_pct: 100,
         })
         .collect();
     let mut i = 0;

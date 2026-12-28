@@ -820,6 +820,7 @@ mod tests {
                         day: rng.range(0, tt.header.num_days),
                         depart: rng.range(0, 1500),
                         max_transfers: 3,
+                        walk_pct: 100,
                     };
                     let _ = r.route(&q, &crate::Avoid::none(&tt));
                 }

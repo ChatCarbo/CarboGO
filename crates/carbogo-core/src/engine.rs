@@ -4,7 +4,9 @@
 use crate::network::Network;
 use crate::{Error, Result, walk_minutes};
 pub use carbogo_raptor::Section;
-use carbogo_raptor::{Avoid, Bound, Leg, Limits, Mode, Query, Raptor, ReverseTransfers, Timetable};
+use carbogo_raptor::{
+    Avoid, Bound, Leg, Limits, Mode, NORMAL_WALK, Query, Raptor, ReverseTransfers, Timetable,
+};
 use memmap2::Mmap;
 use std::fs::File;
 use std::path::Path;
@@ -56,13 +58,16 @@ pub struct PlanOptions {
     /// Moment où ces suppressions ont été lues, en minutes locales depuis le 1er janvier
     /// 1970 : une suppression sans date vise le passage le plus proche.
     pub cancelled_at: u32,
-    /// Vitesse de marche en mètres par minute (75 = 4,5 km/h).
+    /// Vitesse de marche en mètres par minute (75 = 4,5 km/h), correspondances comprises.
     pub walk_speed: f64,
     /// Distance de marche maximale au départ et à l'arrivée.
     pub max_walk_m: f64,
     /// Nombre de départs successifs à proposer en plus du front de Pareto.
     pub departures: u32,
 }
+
+/// Allure normale (4,5 km/h), à laquelle le builder calcule les correspondances des paquets.
+const WALK_M_MIN: f64 = 75.0;
 
 /// Bornes des paramètres d'une recherche (C35) : au-delà, l'entrée est refusée
 /// plutôt que de donner un résultat vide ou un calcul démesuré.
@@ -85,6 +90,12 @@ pub fn valid_point(lat: f64, lon: f64) -> bool {
 }
 
 impl PlanOptions {
+    /// Durée des correspondances à pied, en % de celle du paquet ([`Query::walk_pct`]).
+    fn walk_pct(&self) -> u32 {
+        let pct = f64::from(NORMAL_WALK) * WALK_M_MIN / self.walk_speed;
+        pct.round().clamp(1.0, 10_000.0) as u32
+    }
+
     /// Vérifie les paramètres (vitesse, rayon, heures, bornes) ; voir `MAX_*`.
     pub fn validate(&self) -> Result<()> {
         let bad = |m: &str| Err(Error::Invalid(format!("paramètre invalide : {m}")));
@@ -122,7 +133,7 @@ impl Default for PlanOptions {
             closed_sections: Vec::new(),
             cancelled: Vec::new(),
             cancelled_at: 0,
-            walk_speed: 75.0,
+            walk_speed: WALK_M_MIN,
             max_walk_m: 1000.0,
             departures: 3,
         }
@@ -534,6 +545,7 @@ impl Engine {
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
+            walk_pct: opts.walk_pct(),
         };
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(Vec::new());
@@ -590,6 +602,7 @@ impl Engine {
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
+            walk_pct: opts.walk_pct(),
         };
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(Vec::new());
@@ -859,6 +872,7 @@ impl Engine {
                 day,
                 depart: opts.minutes,
                 max_transfers: opts.max_transfers,
+                walk_pct: opts.walk_pct(),
             };
             for modes in [&no_bus, &base_modes] {
                 let avoid = self.avoid(&tt, opts, &opts.avoid_lines, modes)?;
@@ -961,6 +975,7 @@ impl Engine {
             day,
             depart: earliest,
             max_transfers: opts.max_transfers,
+            walk_pct: opts.walk_pct(),
         };
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(None);
@@ -1348,7 +1363,7 @@ impl Engine {
         Ok(crate::shape::along(&shapes, &stops))
     }
 
-    /// Gares voisines joignables à pied depuis une gare, avec la durée de marche.
+    /// Gares voisines joignables à pied depuis une gare, avec la durée de marche à 4,5 km/h.
     pub fn walks_from(&self, station: u32) -> Vec<(u32, u32)> {
         let tt = self.timetable();
         let mut best: std::collections::BTreeMap<u32, u32> = Default::default();
@@ -1765,6 +1780,23 @@ mod tests {
             arrive: 490,
             transfers: 0,
         }
+    }
+
+    /// Vitesse de l'app → durée des correspondances du paquet, calculées à 4,5 km/h.
+    #[test]
+    fn allure_des_correspondances() {
+        let pct = |km_h: f64| {
+            PlanOptions {
+                walk_speed: km_h * 1000.0 / 60.0,
+                ..Default::default()
+            }
+            .walk_pct()
+        };
+        assert_eq!((pct(3.5), pct(4.5), pct(5.5)), (129, 100, 82));
+        assert_eq!(
+            (pct(0.001), PlanOptions::default().walk_pct()),
+            (10_000, 100)
+        );
     }
 
     /// C04 : deux trajets aux mêmes heures par des courses différentes restent ;

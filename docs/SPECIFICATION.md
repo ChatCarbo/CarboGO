@@ -176,7 +176,8 @@ suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
   (`transfer_type` = 3) appliquées ; courses de `frequencies.txt` écartées et signalées
   dans le rapport du builder.
 - Correspondances à pied : `transfers.txt` du GTFS d'abord ; en repli, ligne droite × 1,3
-  à 4,5 km/h entre gares proches.
+  à 4,5 km/h entre gares proches. Ces durées, fixées dans les paquets, sont adaptées à l'allure
+  choisie au moment de la recherche (voir [Marche, vélo et Vélib](#marche-vélo-et-vélib)).
 - Changer de véhicule **au même arrêt** (même quai) prend au moins **2 min** ; rien n'est
   ajouté pour le premier véhicule, ni après une correspondance à pied.
 - Une **gare évitée** n'accepte ni montée, ni descente, ni correspondance, et une course
@@ -249,9 +250,14 @@ plus trois autres départs de chacune, par heure.
 Tous dans l'onglet **Écolo**, jusqu'à 1 h 30 de trajet pour la marche, le vélo et le
 Vélib.
 
+**Allure de marche** (Réglages → Marche) : lente (3,5 km/h), normale (4,5 km/h, par défaut) ou rapide
+(5,5 km/h). Elle compte pour rejoindre un arrêt, pour les correspondances à pied et pour les trajets à
+pied. Une correspondance de 4 min en prend 6 à l'allure lente ; les 2 min au même arrêt ne changent pas.
+Changer d'allure recalcule les trajets affichés en quittant les réglages.
+
 | Mode | Calcul |
 |---|---|
-| À pied | vol d'oiseau × 1,3 à 4,5 km/h |
+| À pied | vol d'oiseau × 1,3 à l'allure choisie |
 | Vélo (personnel) | vol d'oiseau × 1,3 à **12 km/h**, plus 2 min pour détacher et attacher le vélo |
 | Vélib | marche jusqu'à une station de départ, vélo à 12 km/h (**14 km/h** en électrique), marche depuis la station d'arrivée |
 | Mixte | vélo ou marche jusqu'à une gare, puis transports ; au plus **30 min** de vélo et de marche en tout (correspondances à pied entre deux gares comprises, pas les changements de quai) ; 2 min comptées pour garer le vélo ; au plus 4 propositions, une par suite de lignes et par mode d'accès |
@@ -482,7 +488,7 @@ conseil pour la dernière descente.
   localisation est accordée, avec l'état du trafic. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
-  « Valables jusqu'au 22 janv. ») : à éviter, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
+  « Valables jusqu'au 22 janv. ») : à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂,
   succès et gares visitées dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune

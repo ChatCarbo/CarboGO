@@ -312,6 +312,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         avoidStations = (s.avoidStations + s.tempAvoidStations + closedNow(dayOffset)).toList(),
         cancelled = if (s.regionalLive) s.cancelled.toList() else emptyList(),
         cancelledAt = s.cancelledAt,
+        walkSpeed = s.walkPace.metersPerMinute,
     )
 
     /** La même recherche sans les lignes à réservation obligatoire, sauf celles de [keep]. */
@@ -331,6 +332,12 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val at = LocalDate.now(LOCAL_ZONE).plusDays(dayOffset.toLong()).atStartOfDay().plusMinutes(minutes.toLong()).format(Traffic.STAMP)
         return all.filter { it.disruption.activeAt(at) }
     }
+
+    /** Allure de marche de la dernière recherche. */
+    private var plannedPace = WalkPace.NORMALE
+
+    /** Les trajets affichés ont été calculés à une autre allure que celle des réglages. */
+    fun paceChanged() = state.value.let { it.plans.isNotEmpty() && it.walkPace != plannedPace }
 
     /** Interruptions prises en compte par la dernière recherche. */
     private var knownCuts: List<Interruption> = emptyList()
@@ -402,6 +409,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         coords(from)?.let(::departFrom)
         avoided = s.cancelled
         knownCuts = cuts(s.minutes ?: nowMinutes())
+        plannedPace = s.walkPace
         state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, avoidedCuts = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap(), rideShapes = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
@@ -501,12 +509,12 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     fun selectSober(k: Int) = select(SOBER_SELECTED - k)
 
-    /** Trajet entièrement à pied, estimé à vol d'oiseau × 1,3 à 4,5 km/h, jusqu'à 1 h 30. */
+    /** Trajet entièrement à pied, estimé à vol d'oiseau × 1,3 à l'allure choisie, jusqu'à 1 h 30. */
     private fun walkPlan(from: PlaceArg, to: PlaceArg, at: Int, arriveBy: Boolean): PlanInfo? {
         val a = coords(from) ?: return null
         val b = coords(to) ?: return null
         val d = distanceM(a, b)
-        val walk = kotlin.math.ceil(d * 1.3 / 75.0).toInt().coerceAtLeast(1)
+        val walk = state.value.walkPace.minutes(d).coerceAtLeast(1)
         val minutes = if (arriveBy) (at - walk).coerceAtLeast(0) else at
         val leg = LegInfo(
             kind = LegType.WALK,
@@ -533,7 +541,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         is PlaceArg.Station -> station(p.idx)?.let { GeoPoint(it.lat, it.lon) }
     }
 
-    /** À pied (4,5 km/h), Vélo (12 km/h) et Vélib, montrés dans l'onglet Écolo. Pas de taxi ni de trottinette (choix du projet). */
+    /** À pied (allure choisie), Vélo (12 km/h) et Vélib, montrés dans l'onglet Écolo. Pas de taxi ni de trottinette (choix du projet). */
     fun tiles(from: PlaceArg, to: PlaceArg, minutes: Int, arriveBy: Boolean = false): Tiles? {
         val a = coords(from) ?: return null
         val b = coords(to) ?: return null
@@ -573,7 +581,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             fun trip(kind: BikeKind) = BikePlanner.velib(
                 a, b, minutes, arriveBy, stations, status,
                 co2Factors?.bike ?: 0.17, co2Factors?.ebike ?: 11.0, car, ::savedG,
-                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx, service, kind,
+                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx, service, kind, s.walkPace,
             )
             val kind = s.bikeKind
             val trip = trip(kind)

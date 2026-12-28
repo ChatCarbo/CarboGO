@@ -76,6 +76,7 @@ object Backup {
             .put("data_mobile", prefs.dataMobile)
             .put("regional_live", prefs.regionalLive)
             .put("rain", prefs.rain)
+            .put("walk_pace", prefs.walkPace.name)
             .put("bike_kind", prefs.bikeKind.name)
         prefs.sort?.let { settings.put("sort", it) }
         return JSONObject()
@@ -185,6 +186,7 @@ object Backup {
             if (s.has("data_mobile")) prefs.dataMobile = s.optBoolean("data_mobile")
             if (s.has("regional_live")) prefs.regionalLive = s.optBoolean("regional_live", true)
             if (s.has("rain")) prefs.rain = s.optBoolean("rain", true)
+            WalkPace.of(s.optString("walk_pace"))?.let { prefs.walkPace = it }
             if (s.has("bike_kind")) prefs.bikeKind = BikeKind.of(s.optString("bike_kind"))
             s.optString("sort").takeIf { it.isNotEmpty() }?.let { prefs.sort = it }
         }

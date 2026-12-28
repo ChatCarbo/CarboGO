@@ -10,13 +10,13 @@
 //! après son heure limite ne mène à rien, il n'est pas exploré.
 
 use crate::format::{MAX_DAYS, Timetable, Transfer};
-use crate::raptor::{Avoid, BitSet, MAX_TRANSFERS, OFFSETS, Query, SAME_STOP_CHANGE};
+use crate::raptor::{Avoid, BitSet, MAX_TRANSFERS, OFFSETS, Query, SAME_STOP_CHANGE, at_pace};
 
 /// Aucune heure ne convient à cet arrêt.
 const NEVER: i32 = -1;
 
 /// Heures limites à chaque arrêt pour arriver à temps. Valables pour toute
-/// recherche qui évite au moins autant, vers les mêmes arrivées (ou une partie),
+/// recherche à la même allure, qui évite au moins autant, vers les mêmes arrivées (ou une partie),
 /// et qui part au plus tôt `keep` minutes avant le départ trouvé.
 #[derive(Debug, Clone)]
 pub struct Limits {
@@ -206,7 +206,7 @@ pub fn latest_departure(
             }
             for tr in transfers.to_stop(s) {
                 let from = tr.to as usize;
-                let t = t.saturating_sub(minutes(tr.minutes));
+                let t = t.saturating_sub(minutes(at_pace(tr.minutes, q.walk_pct)));
                 if t >= earliest && t > limits.alight[from] && !avoid.stop_avoided(from) {
                     limits.alight[from] = t;
                     improved.set(from);
