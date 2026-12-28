@@ -4,3 +4,4 @@
 * CO₂: a car counts as 160 g per passenger and per km (ADEME).
 * At least 2 minutes to change lines at the same stop.
 * Buses: no more walking backwards to catch one.
+* Near you: the closest station is no longer hidden by bus stops.
