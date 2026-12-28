@@ -110,7 +110,7 @@ class PlannerTest {
         lm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
     }
 
-    private fun fix(p: GeoPoint) {
+    private fun fix(p: GeoPoint, speed: Float? = null) {
         // Android n'envoie une position que 2 s au moins après la précédente.
         ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
         lm.simulateLocation(
@@ -118,6 +118,7 @@ class PlannerTest {
                 latitude = p.lat
                 longitude = p.lon
                 accuracy = 8f
+                speed?.let { this.speed = it }
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
             },
@@ -284,6 +285,45 @@ class PlannerTest {
         assertEquals(plan!!.savedCo2G.toInt(), s.arrivedSavedG)
         assertEquals(1, s.today!!.trips.size)
         assertNotNull(s.co2)
+
+        // Collection : les gares du trajet, sans les arrêts de bus ; gardées par l'export et l'import.
+        val expected = VisitedLog.stationsOf(plan, s.lines).map { vm.station(it)!!.label }.toSet()
+        val log = VisitedLog(app)
+        assertTrue(expected.isNotEmpty())
+        assertEquals(expected, log.all().map { it.label }.toSet())
+        vm.openCo2()
+        assertEquals(log.all(), s.visited)
+        val c = CarboData.open(app)!!
+        val saved = Backup.export(c, Prefs(app), Co2Ledger(app), log)
+        vm.clearVisited()
+        assertTrue(log.all().isEmpty())
+        val today = LocalDate.now(LOCAL_ZONE)
+        val summary = Backup.import(c, Prefs(app), Co2Ledger(app), log, saved, today)
+        assertEquals(expected.size, summary.visited)
+        assertEquals(s.visited.size, 0)
+        assertEquals(expected, log.all().map { it.label }.toSet())
+        assertEquals(0, Backup.import(c, Prefs(app), Co2Ledger(app), log, saved, today).visited)
+    }
+
+    @Test
+    fun `gare vue de près, comptée seulement après avoir roulé`() {
+        gps()
+        vm.onLocationPermission(true)
+        search("Nation", "La Défense")
+        val ridden = s.plans.indexOfFirst { p -> VisitedLog.stationsOf(p, s.lines).size >= 2 }
+        assertTrue("trajet sur rails", ridden >= 0)
+        vm.select(ridden)
+        rule.onNodeWithText("Y aller").performClick()
+        waitFor("suivi") { s.following && s.guide != null }
+        val stations = VisitedLog.stationsOf(s.selectedPlan!!, s.lines).map { vm.station(it)!! }
+        val log = VisitedLog(app)
+        val first = GeoPoint(stations[0].lat, stations[0].lon)
+        fix(first)
+        assertTrue("devant la gare, sans prendre le train", log.all().isEmpty())
+        fix(GeoPoint((first.lat + stations[1].lat) / 2, (first.lon + stations[1].lon) / 2), speed = 15f)
+        // Trajet arrêté en route : la gare de départ reste dans la collection.
+        vm.stopFollowing()
+        assertEquals(listOf(stations[0].label), log.all().map { it.label })
     }
 
     @Test
