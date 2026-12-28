@@ -52,6 +52,9 @@ MODES = {
     "bus": Mode("Bus", 122.0, "busthermique", 122.42, 122.0, MOTEUR, "Autobus", "Gazole"),
     # Impact CO₂ n'a pas de bateau. Donnée de 2009, la seule valide pour une navette en métropole.
     "boat": Mode("Bateau (navette)", 64.3, "", None, 64.3, "Transport de personnes > Fluvial", "Navette fluviale"),
+    # Aucun ferry de métropole valide : la navette entre les deux îles de Mayotte, la plus proche.
+    "ferry": Mode("Bateau en mer", 310.0, "", None, 310.0, "Maritime > DOM COM", "Navette inter-îles",
+                  "Petit Terre-Grande Terre"),
     "coach": Mode("Autocar", 37.56, "autocar", 37.56, 37.6, MOTEUR, "Autocar", "Gazole"),
     "ter": Mode("TER", 27.69, "ter", 27.69, 27.7, "France continentale > TER", "TER"),
     "ebike": Mode("Vélo électrique", 11.0, "veloelectrique", 10.95, 11.0,

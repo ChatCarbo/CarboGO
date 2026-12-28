@@ -57,6 +57,83 @@ attribution = "SNCF, ODbL"
 [pack.feed.verified_lines]
 "FR:Line::F7BB4338-AE0A-457B-A5D3-F1F80F115201:" = "2026-12" # TER Paris - Chartres
 
+# Compagnies nationales, à réservation. Écartés : BlaBlaCar Bus (dix jours d'horaires à la fois),
+# Eurostar et Renfe (surtout l'étranger), Corsica Ferries (horaires finis le 31/12/2026).
+[[pack.feed]]
+name = "Trenitalia France"
+network = "Trenitalia"
+source = "regional"
+dataset = "64635525318cc75a9a8a771f"
+resource = 81653
+prefix = "trenitalia:"
+optional = true
+france_only = true
+high_speed = true
+# Les noms de la SNCF : une seule gare dans l'app.
+stop_words = [
+  ["Paris-Gare-de-Lyon", "Paris Gare de Lyon Hall 1 - 2"],
+  ["Lyon-Perrache-Voyageurs", "Lyon Perrache"],
+  ["Marseille-St-Charles", "Marseille Saint-Charles"],
+  ["-St-", "-Saint-"],
+  ["St-Jean", "Saint-Jean"],
+  ["St-Cassin", "Saint-Cassin"],
+]
+reservation = ["*"]
+attribution = "Trenitalia France, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "FlixBus"
+network = "FlixBus"
+source = "regional"
+dataset = "5c6ad5248b4c411c3d7ae435"
+resource = 11681
+prefix = "flixbus:"
+optional = true
+france_only = true
+coach = true
+stop_words = [
+  ["Central Bus Station", "gare routière"],
+  ["Bus Station", "gare routière"],
+  ["TGV Station", "gare TGV"],
+  ["SNCF Station", "gare SNCF"],
+  ["Bus Parking", "parking des cars"],
+  ["North Tollgate", "péage Nord"],
+  ["Tollgate at motorway exit", "péage, sortie"],
+  ["Tollgate Exit", "péage, sortie"],
+  ["Charles de Gaulle Airport", "aéroport Charles-de-Gaulle"],
+  ["Blagnac Airport", "aéroport de Blagnac"],
+  ["Orly Airport", "aéroport d'Orly"],
+  ["Lyon Saint-Exupéry Airport", "Lyon, aéroport Saint-Exupéry"],
+  ["Saint-Denis University", "université de Saint-Denis"],
+  ["Valenciennes University", "Valenciennes, université"],
+  ["Basel Euroairport FR", "EuroAirport Bâle-Mulhouse"],
+  [" Airport", " aéroport"],
+  ["(Airport", "(aéroport"],
+]
+reservation = ["*"]
+attribution = "FlixBus, ODbL"
+
+[[pack.feed]]
+name = "Corsica Linea"
+network = "Corsica Linea"
+source = "regional"
+dataset = "68ecbc51dc2d43b3f829a37e"
+resource = 83510
+prefix = "corsica-linea:"
+optional = true
+france_only = true
+reservation = ["*"]
+sea = ["*"]
+names = { "Corse DSP" = "Corsica Linea" }
+stop_words = [
+  ["MARSEILLE", "Marseille, port (Corsica Linea)"],
+  ["BASTIA", "Bastia, port (Corsica Linea)"],
+  ["AJACCIO", "Ajaccio, port (Corsica Linea)"],
+  ["PROPRIANO", "Propriano, port (Corsica Linea)"],
+  ["L'ÎLE-ROUSSE", "L'Île-Rousse, port (Corsica Linea)"],
+]
+attribution = "Corsica Linea, Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-cvl"
 name = "Centre-Val de Loire (villes et cars Rémi)"
@@ -1021,6 +1098,16 @@ agencies = ["SLAM*"]
 optional = true
 attribution = "Région Normandie, agrégat régional (SLAM), Licence Ouverte 2.0"
 
+[[pack.feed]]
+name = "Bacs de Seine"
+network = "Bacs de Seine"
+source = "regional"
+dataset = "66f6af06bdbc7c54b73d08c7"
+resource = 82308
+prefix = "bacs-seine:"
+optional = true
+attribution = "Atoumod (Bacs de Seine), Licence Ouverte 2.0"
+
 [[pack]]
 id = "fr-bfc"
 name = "Bourgogne-Franche-Comté (villes et cars Mobigo)"
@@ -1611,7 +1698,7 @@ optional = true
 attribution = "Ouest Vosgien (Neobus), Licence Ouverte 2.0"
 
 # Écartés : C'Bus (Châteaubriant), licence non indiquée ; Ogalo (Saumur), périmé depuis août 2026 ;
-# navettes d'été de Pornic et de Noirmoutier ; bacs de Loire et bateaux.
+# navettes d'été de Pornic et de Noirmoutier ; bacs de Loire.
 [[pack]]
 id = "fr-pdl"
 name = "Pays de la Loire (Nantes, Angers, Le Mans…)"
@@ -1815,7 +1902,20 @@ prefix = "may-bus:"
 optional = true
 attribution = "Zenbus (May'bus), ODbL"
 
-# Écartés : bateaux, et navette d'été des Glénan.
+[[pack.feed]]
+name = "Yeu Continent (île d'Yeu)"
+network = "Yeu Continent"
+source = "regional"
+dataset = "60dbb68115ee71ae81f9ae1b"
+resource = 82641
+prefix = "yeu:"
+sea = ["*"]
+optional = true
+# Le fichier marque toutes les traversées « sur réservation ».
+reservation = ["YEU"]
+attribution = "Région Pays de la Loire (Yeu Continent), Licence Ouverte 2.0"
+
+# Écartés : bateau de l'île d'Arz (horaires finis le 31/12/2026), et navette d'été des Glénan.
 [[pack]]
 id = "fr-bre"
 name = "Bretagne (Rennes, Brest, Lorient…)"
@@ -2129,6 +2229,17 @@ resource = 81927
 prefix = "tudbus:"
 optional = true
 attribution = "Région Bretagne (Tudbus), ODbL"
+
+[[pack.feed]]
+name = "Bateau de Bréhat"
+network = "BreizhGo"
+source = "regional"
+dataset = "658626a9a5597d726dc71b48"
+resource = 81479
+prefix = "brehat:"
+sea = ["*"]
+optional = true
+attribution = "Région Bretagne (BreizhGo), Licence Ouverte 2.0"
 
 # Écartés : DIGO et Biscabus, réseaux d'été.
 [[pack]]
@@ -2653,6 +2764,7 @@ source = "regional"
 dataset = "632a56a7052625d602eacfa7"
 resource = 82326
 prefix = "cars-17:"
+sea = ["Fouras - Aix"]
 coach = true
 optional = true
 attribution = "Nouvelle-Aquitaine Mobilités (Cars Régionaux 17), ODbL"
@@ -2668,6 +2780,28 @@ prefix = "tac-chatellerault:"
 optional = true
 agencies = ["TAC"]
 attribution = "Nouvelle-Aquitaine Mobilités, agrégat régional (TAC), ODbL"
+
+[[pack.feed]]
+name = "Bateliers d'Arcachon"
+network = "Bateliers d'Arcachon"
+source = "regional"
+dataset = "6937ef2d6cf3777e01ff9ab6"
+resource = 84043
+prefix = "arcachon:"
+sea = ["*"]
+optional = true
+attribution = "Union des Bateliers Arcachonnais, Licence Ouverte 2.0"
+
+[[pack.feed]]
+name = "Bacs de Gironde"
+network = "Bacs de Gironde"
+source = "regional"
+dataset = "632a56a74561af3796eacfa6"
+resource = 82382
+prefix = "bacs-gironde:"
+sea = ["*"]
+optional = true
+attribution = "Nouvelle-Aquitaine Mobilités (Bacs de Gironde), ODbL"
 
 # Sankéo : le second flux du jeu ajoute seulement les circuits scolaires.
 [[pack]]
@@ -3839,6 +3973,8 @@ source = "regional"
 dataset = "5b3b3de988ee38708ada1789"
 resource = 81969
 prefix = "la-metropole-mobilite:"
+# Navettes du Vieux-Port vers la Pointe Rouge et l'Estaque ; le ferry-boat reste dans le port.
+sea = ["1", "2"]
 agencies = ["Aix leb*", "Aix lec*", "Allauch", "Aubagne", "Cassis*", "Côte Bleue", "Envia", "Est Étang", "Gémenos", "La Ciotat", "Marseille", "Métropole lecar", "Ouest Étang", "Salon"]
 attribution = "Métropole d'Aix-Marseille-Provence (La Métropole Mobilité), Licence Ouverte 2.0"
 

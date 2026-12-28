@@ -446,3 +446,58 @@ fn listes_d_arrets() {
         ]
     );
 }
+
+/// Du bus au bateau, à 230 m : plus loin que d'un bus à l'autre, sans aller à l'autre rive.
+#[test]
+fn du_bus_a_l_embarcadere() {
+    let at = |boat: bool| {
+        let d = tempfile::tempdir().unwrap();
+        feeds(d.path());
+        let edit = |name: &str, from: &str, to: &str| {
+            let p = d.path().join("remi").join(name);
+            let t = std::fs::read_to_string(&p).unwrap();
+            assert!(t.contains(from));
+            std::fs::write(p, t.replace(from, to)).unwrap();
+        };
+        // À côté de l'arrêt francilien « Chartres » (48.7800, 2.2000).
+        edit("stops.txt", "48.4490,1.4830", "48.78207,2.2000");
+        edit(
+            "stop_times.txt",
+            "c1,07:10:00,07:10:00,REMI28:Quay:2,1\nc1,07:45:00,07:45:00,REMI28:Quay:71139,2",
+            "c1,13:20:00,13:20:00,REMI28:Quay:71139,1\nc1,14:00:00,14:00:00,REMI28:Quay:2,2",
+        );
+        if boat {
+            edit("routes.txt", "Chartres,3", "Chartres,4");
+            let regions = d.path().join("regions.toml");
+            let t = std::fs::read_to_string(&regions).unwrap();
+            let t = t.replace("file = \"remi\"\n", "file = \"remi\"\nsea = [\"*\"]\n");
+            std::fs::write(&regions, t).unwrap();
+        }
+        build(d.path(), "a", monday(), &["fr-idfm", "fr-cvl"]);
+        let (net, tt) = (d.path().join("network.sqlite"), d.path().join("tt.bin"));
+        merge(
+            &[
+                files(d.path().join("a"), "idfm"),
+                files(d.path().join("a"), "cvl"),
+            ],
+            &net,
+            &tt,
+        )
+        .unwrap();
+        let e = Engine::open(&net, &tt).unwrap();
+        let p = plans(&e, "Nation", "Voves", monday(), 11 * 60);
+        p.first().map(|p| {
+            // Bateau en mer : 310 g par km, même après la fusion des paquets.
+            let (m, g) = *e
+                .co2(p)
+                .legs
+                .iter()
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap();
+            assert!((g - m / 1000.0 * 310.0).abs() < 0.01, "{g} g pour {m} m");
+            rides(&e, p)
+        })
+    };
+    assert_eq!(at(true), Some(vec!["12".into(), "1".into()]));
+    assert_eq!(at(false), None);
+}

@@ -4,7 +4,7 @@
 //! le paquet précédent reste au manifeste tant qu'il est valable, et une alerte est
 //! écrite dans `alertes.txt`. Le manifeste est écrit une seule fois, à la fin.
 
-use crate::classify::{SchoolHint, SourceKind, is_on_demand_name, school_hint};
+use crate::classify::{HIGH_SPEED, SchoolHint, SourceKind, is_on_demand_name, school_hint};
 use crate::gtfs::{Gtfs, Route};
 use crate::regions::{Feed, Pack, Regions, matches};
 use crate::{FileInfo, archive, build, report, validations, zones};
@@ -331,6 +331,14 @@ fn read_feed(
     ended: bool,
 ) -> Result<Loaded> {
     let mut g = Gtfs::load_as(path, feed.source)?;
+    if feed.france_only {
+        zones::keep_france(&mut g, !feed.sea.is_empty());
+    }
+    for (from, to) in &feed.stop_words {
+        for s in &mut g.stops {
+            s.name = replace_word(&s.name, from, to);
+        }
+    }
     if !feed.agencies.is_empty() {
         let keep: Vec<bool> = g
             .routes
@@ -398,6 +406,7 @@ fn read_feed(
             || (feed.source == SourceKind::Regional
                 && (r.route_type == ON_DEMAND_BUS
                     || is_on_demand_name(&r.short_name, &r.long_name)));
+        r.sea = listed(&feed.sea, r);
         r.network = feed.network.clone();
         if feed.coach && matches!(r.route_type, 3 | 700..=716) {
             r.route_type = 200;
@@ -405,6 +414,15 @@ fn read_feed(
         if feed.bus_only {
             r.route_type = 3;
         }
+        if feed.high_speed {
+            r.route_type = HIGH_SPEED;
+        }
+        if let Some(n) = feed.names.get(&r.short_name) {
+            r.short_name = n.clone();
+        }
+    }
+    if g.utc && feed.source == SourceKind::Regional && !ended {
+        g.utc_to_paris(opts.start, opts.days);
     }
     g.prefix_ids(&feed.prefix);
     if ended {
@@ -415,6 +433,19 @@ fn read_feed(
         version,
         last_day,
     })
+}
+
+/// Remplace `from` par `to`, sans tenir compte de la casse (ASCII).
+fn replace_word(name: &str, from: &str, to: &str) -> String {
+    let (low, from) = (name.to_ascii_lowercase(), from.to_ascii_lowercase());
+    let mut out = String::new();
+    let mut at = 0;
+    for (i, m) in low.match_indices(&from) {
+        out += &name[at..i];
+        out += to;
+        at = i + m.len();
+    }
+    out + &name[at..]
 }
 
 /// Offre d'une ligne sur la fenêtre du paquet.
