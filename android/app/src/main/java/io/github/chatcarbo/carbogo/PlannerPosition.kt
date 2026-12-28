@@ -10,6 +10,8 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
 import io.github.chatcarbo.carbogo.core.CarboException
+import io.github.chatcarbo.carbogo.core.DepartureInfo
+import io.github.chatcarbo.carbogo.core.NearbyStation
 import io.github.chatcarbo.carbogo.ui.LOCATION_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +39,41 @@ private const val REFINE_MS = 20_000L
 
 /** Assez précis pour ne plus chercher. */
 private const val GOOD_M = 20f
+
+/** « Autour de toi » : arrêts à moins de cette distance, tous regardés (200 est le plafond du cœur). */
+private const val NEARBY_M = 800.0
+private const val NEARBY_STATIONS = 200u
+
+/** Lignes gardées pour « Autour de toi », les plus proches. */
+private const val NEARBY_MAX = 12
+
+/** Parmi elles, places données à la gare la plus proche quand des bus ont tout pris. */
+private const val NEARBY_RAIL = 4
+
+/**
+ * Prochains départs des [stations], données de la plus proche à la plus lointaine : une ligne et une direction une seule
+ * fois, à l'arrêt le plus proche. Un arrêt sans départ ne prend la place de personne : à Épernon, six arrêts de car
+ * vides pendant les vacances cachaient la gare (retour du 28/12). La liste pleine sans aucune ligne [rail], la gare ou
+ * la station la plus proche qui a des départs remplace les lignes les plus lointaines.
+ */
+internal fun nearbyRows(
+    stations: List<NearbyStation>,
+    rail: (UInt) -> Boolean,
+    departures: (UInt) -> List<DepartureInfo>,
+): List<NearbyDeparture> {
+    val seen = HashSet<Pair<UInt, UInt>>()
+    fun rows(n: NearbyStation) = departures(n.station.idx).groupBy { it.line to it.direction }.values.map { same ->
+        val d = same.first()
+        NearbyDeparture(n.station, n.distanceM, d.line, d.direction, d.depart.toInt(), same.getOrNull(1)?.depart?.toInt())
+    }
+    val near = stations.asSequence().flatMap(::rows).filter { seen.add(it.line to it.direction) }.take(NEARBY_MAX).toList()
+    val station = if (near.size < NEARBY_MAX || near.any { rail(it.line) }) emptyList() else {
+        stations.asSequence().filter { n -> n.station.lines.any(rail) }
+            .map { n -> rows(n).filter { rail(it.line) }.take(NEARBY_RAIL) }
+            .firstOrNull { it.isNotEmpty() }.orEmpty()
+    }
+    return (near.take(NEARBY_MAX - station.size) + station).sortedBy { it.depart }
+}
 
 /**
  * Écoute des positions. Avant Android 11, les autres méthodes n'ont pas de corps par défaut :
@@ -154,22 +191,15 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val rows = withContext(Dispatchers.Default) {
                 val day = today()
                 val now = nowMinutes()
-                val seen = HashSet<Pair<UInt, UInt>>()
-                c.nearby(p.lat, p.lon, 800.0, 6u).flatMap { n ->
-                    val deps = try {
-                        c.departures(n.station.idx, day, now.toUInt(), 90u, 2u)
+                val lines = state.value.lines
+                val rail = { l: UInt -> lines[l]?.let { it.mode !in VisitedLog.NOT_STATIONS } == true }
+                nearbyRows(c.nearby(p.lat, p.lon, NEARBY_M, NEARBY_STATIONS), rail) { station ->
+                    try {
+                        c.departures(station, day, now.toUInt(), 90u, 2u)
                     } catch (e: CarboException) {
                         emptyList()
                     }
-                    deps.groupBy { it.line to it.direction }.values.map { same ->
-                        val d = same.first()
-                        NearbyDeparture(n.station, n.distanceM, d.line, d.direction, d.depart.toInt(), same.getOrNull(1)?.depart?.toInt())
-                    }
                 }
-                    .sortedBy { it.distanceM }
-                    .filter { seen.add(it.line to it.direction) }
-                    .take(12)
-                    .sortedBy { it.depart }
             }
             val ended = withContext(Dispatchers.Default) { endedNear(c, listOf(p), state.value.ended, state.value.lines) }
             state.update { it.copy(nearby = rows, endedNearby = ended) }

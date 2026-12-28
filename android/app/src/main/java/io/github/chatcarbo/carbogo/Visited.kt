@@ -84,7 +84,7 @@ class VisitedLog(context: Context) {
         private const val MAX_DAY = 2_932_896L
 
         /** Bus, cars et bateaux s'arrêtent à un arrêt, pas dans une gare ou une station. */
-        private val NOT_STATIONS = setOf(4u, 8u, 10u)
+        internal val NOT_STATIONS = setOf(4u, 8u, 10u)
 
         /** Gares où le trajet fait monter ou descendre, dans l'ordre. */
         fun stationsOf(plan: PlanInfo, lines: Map<UInt, LineInfo>): List<UInt> = plan.legs
