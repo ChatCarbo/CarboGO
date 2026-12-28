@@ -239,6 +239,7 @@ restent sous [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
 Affluence : validations Île-de-France Mobilités, table `crowd` publiée sous ODbL.
 Vélib : Vélib Métropole (ODbL). Vélo'v : Métropole de Lyon et JCDecaux (Licence Ouverte 2.0). CO₂ : ADEME. Adresses et chemins : Géoplateforme IGN.
 Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
+Tracé des trains et de bateaux : © contributeurs OpenStreetMap (ODbL) ; les paquets qui en contiennent sont sous ODbL.
 Cartes : © contributeurs OpenStreetMap (ODbL), schéma OpenMapTiles (CC-BY 4.0), style Liberty
 d'OpenFreeMap.
 

@@ -104,6 +104,9 @@ Planetiler sur l'extrait OpenStreetMap de l'Île-de-France, style, polices et
 pictogrammes d'OpenFreeMap) et la publie sur la release `carte-v1`, pour la V1. La V2 utilise `construire-carte.sh <dossier> auto` : la France métropolitaine
 découpée en morceaux par [`decouper-carte.py`](../.github/scripts/decouper-carte.py), sur `carte-auto-v2`.
 
+Le workflow **Tracés** (à la demande) extrait d'OpenStreetMap les voies ferrées et les lignes de
+bateau ; son artefact remplace `crates/carbogo-builder/src/traces.bin.zst`.
+
 Sur GitHub, le workflow **Données** fait la même chose chaque lundi à 3 h 30 UTC
 avec les validations du moment (ou à la demande : onglet Actions, « Run workflow »),
 affiche le rapport dans le

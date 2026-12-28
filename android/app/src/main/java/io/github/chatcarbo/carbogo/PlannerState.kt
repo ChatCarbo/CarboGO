@@ -240,6 +240,8 @@ data class PlannerState(
     val achievements: List<AchievementState> = emptyList(),
     /** Chemins piétons dans les rues (IGN), par marche : clé = [walkKey] du tracé d'origine. */
     val streetPaths: Map<String, List<GeoPoint>> = emptyMap(),
+    /** Tracé réel des étapes en véhicule du trajet choisi ([rideKey]), pour la carte seulement. */
+    val rideShapes: Map<String, List<LatLon>> = emptyMap(),
     /** Manœuvres de ces chemins (même clé), pour la flèche de navigation. */
     val streetSteps: Map<String, List<WalkStep>> = emptyMap(),
     /** Marche guidée : flèche, distance et rue de la prochaine manœuvre. */
@@ -295,6 +297,8 @@ data class PlannerState(
     }
     /** Trajet choisi, marches remplacées par le chemin réel dans les rues quand il est connu. */
     val guidedPlan: PlanInfo? get() = selectedPlan?.let { withStreetPaths(it, streetPaths) }
+    /** Le même pour la carte : les véhicules y suivent leur tracé. Le guidage, lui, compte les arrêts de `path`. */
+    val mapPlan: PlanInfo? get() = guidedPlan?.let { withRideShapes(it, rideShapes) }
 }
 
 /** Clé d'une marche : ses deux extrémités d'origine, arrondies à 1 m environ. */
@@ -311,6 +315,14 @@ fun withStreetPaths(plan: PlanInfo, paths: Map<String, List<GeoPoint>>): PlanInf
         if (street == null) leg else leg.copy(path = street.map { LatLon(it.lat, it.lon) })
     }
     return plan.copy(legs = legs)
+}
+
+/** Clé d'une étape en véhicule : sa ligne et ses arrêts. */
+fun rideKey(leg: LegInfo): String? = leg.line?.takeIf { leg.kind == LegType.RIDE }?.let { "$it:${leg.stations.joinToString(",")}" }
+
+fun withRideShapes(plan: PlanInfo, shapes: Map<String, List<LatLon>>): PlanInfo {
+    if (shapes.isEmpty()) return plan
+    return plan.copy(legs = plan.legs.map { leg -> rideKey(leg)?.let { shapes[it] }?.let { leg.copy(path = it) } ?: leg })
 }
 
 val PARIS: ZoneId = ZoneId.of("Europe/Paris")

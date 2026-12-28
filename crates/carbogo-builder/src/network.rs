@@ -2,6 +2,7 @@
 
 use crate::build::Model;
 use crate::gtfs::Gtfs;
+use crate::traces::{self, Kind};
 use crate::validations::{self, CrowdData, DAY_TYPES};
 use anyhow::Result;
 use rusqlite::{Connection, params};
@@ -309,38 +310,71 @@ pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
 }
 
 /// Tracés encodés de chaque ligne : on garde les motifs qui ajoutent au moins
-/// un tronçon (paire d'arrêts consécutifs) pas encore dessiné.
+/// un tronçon (paire d'arrêts consécutifs) pas encore dessiné. Un train ou un bateau sans
+/// tracé publié suit les voies d'OpenStreetMap, tronçon par tronçon (voir `traces`).
 fn shapes(g: &Gtfs, m: &Model) -> Vec<Vec<Vec<u8>>> {
+    let at = |s: u32| (g.stops[s as usize].lat, g.stops[s as usize].lon);
     let mut by_line: Vec<Vec<usize>> = vec![Vec::new(); m.lines.len()];
     for (i, p) in m.patterns.iter().enumerate() {
         by_line[p.line as usize].push(i);
     }
+    let mut known: HashMap<(Kind, u32, u32), Option<Vec<traces::Point>>> = HashMap::new();
     by_line
         .into_iter()
-        .map(|mut pats| {
+        .enumerate()
+        .map(|(line, mut pats)| {
             pats.sort_by_key(|&i| std::cmp::Reverse(m.patterns[i].stops.len()));
+            let kind = Kind::of(m.lines[line].mode);
             let mut seen: HashSet<(u32, u32)> = HashSet::new();
             let mut out = Vec::new();
+            let mut keep = |pts: &[(f64, f64)]| {
+                out.push(encode_polyline(&simplify(pts, 0.00012)).into_bytes());
+            };
             for i in pats {
                 let p = &m.patterns[i];
-                let edges: Vec<(u32, u32)> = p
-                    .stops
-                    .windows(2)
-                    .map(|w| (w[0].min(w[1]), w[0].max(w[1])))
-                    .collect();
-                if edges.iter().all(|e| seen.contains(e)) {
+                let edge = |w: &[u32]| (w[0].min(w[1]), w[0].max(w[1]));
+                if p.stops.windows(2).all(|w| seen.contains(&edge(w))) {
                     continue;
                 }
-                seen.extend(edges);
-                let pts: Vec<(f64, f64)> = match p.shape.and_then(|s| g.shapes.get(s as usize)) {
-                    Some(s) if s.len() >= 2 => s.clone(),
-                    _ => p
-                        .stops
-                        .iter()
-                        .map(|&s| (g.stops[s as usize].lat, g.stops[s as usize].lon))
-                        .collect(),
-                };
-                out.push(encode_polyline(&simplify(&pts, 0.00012)).into_bytes());
+                let published = p
+                    .shape
+                    .and_then(|s| g.shapes.get(s as usize))
+                    .filter(|s| s.len() >= 2);
+                match (published, kind) {
+                    // Un point par arrêt n'est pas un tracé.
+                    (Some(s), None) => keep(s),
+                    (Some(s), _) if s.len() > p.stops.len() => keep(s),
+                    (_, Some(kind)) => {
+                        // Seulement les tronçons nouveaux : ces lignes ont beaucoup de
+                        // motifs, sur les mêmes voies.
+                        let mut pts: Vec<(f64, f64)> = Vec::new();
+                        for w in p.stops.windows(2) {
+                            if seen.contains(&edge(w)) {
+                                if pts.len() >= 2 {
+                                    keep(&pts);
+                                }
+                                pts.clear();
+                                continue;
+                            }
+                            let (a, b) = edge(w);
+                            let way = known
+                                .entry((kind, a, b))
+                                .or_insert_with(|| traces::between(kind, at(a), at(b)));
+                            match way {
+                                Some(way) if a == w[0] => pts.extend(way.iter()),
+                                Some(way) => pts.extend(way.iter().rev()),
+                                None => pts.extend([at(w[0]), at(w[1])]),
+                            }
+                        }
+                        if pts.len() >= 2 {
+                            keep(&pts);
+                        }
+                    }
+                    (None, None) => {
+                        keep(&p.stops.iter().map(|&s| at(s)).collect::<Vec<_>>());
+                    }
+                }
+                seen.extend(p.stops.windows(2).map(edge));
             }
             out
         })

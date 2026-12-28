@@ -127,7 +127,7 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
         ready = !s.loading,
         square = s.location?.let { MapNeed(here = it).cells() }.orEmpty(),
         here = s.location,
-        plan = s.guidedPlan.takeIf { s.screen == Screen.DETAIL || s.following },
+        plan = s.mapPlan.takeIf { s.screen == Screen.DETAIL || s.following },
         places = s.places,
         trips = s.trips,
     )

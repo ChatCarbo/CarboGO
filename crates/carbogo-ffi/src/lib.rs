@@ -823,6 +823,15 @@ impl CarboGo {
         Ok(self.engine.network.line_shapes(line)?)
     }
 
+    /// Tracé d'une étape en véhicule pour la carte : `line` et `stations` de l'étape.
+    pub fn ride_shape(&self, line: u32, stations: Vec<u32>) -> Result<Vec<LatLon>, CarboError> {
+        let path = self.engine.ride_shape(line, &stations)?;
+        Ok(path
+            .into_iter()
+            .map(|(lat, lon)| LatLon { lat, lon })
+            .collect())
+    }
+
     /// Facteurs CO₂ du paquet, pour les tuiles À pied, Vélo et Vélib.
     pub fn co2_factors(&self) -> Co2FactorsInfo {
         let f = self.engine.network.co2();

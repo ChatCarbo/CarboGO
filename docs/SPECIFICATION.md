@@ -535,6 +535,12 @@ entier, une fois par lancement, et reconstruits au besoin.
 - Les cartes par région des premières V2 et la carte de la V1 sont effacées du téléphone
   une fois la nouvelle installée. La release `carte-v1` reste en ligne pour la V1.
 - Tracés, gares et trajet sont dessinés par l'app depuis `network.sqlite`.
+- **Tracé d'un trajet** : chaque véhicule suit le tracé de sa ligne, d'arrêt en arrêt
+  (`Engine::ride_shape`). Le guidage et le CO₂ gardent les arrêts du trajet.
+- **Trains et bateaux sans tracé publié** (SNCF, traversées décrites par un point par arrêt) : le
+  builder cherche le chemin le plus court sur les voies ferrées et les lignes de bateau
+  d'OpenStreetMap (`traces.rs`), sans demi-tour à un aiguillage ; les TGV préfèrent les lignes à
+  grande vitesse, les autres trains les évitent. Sans chemin vraisemblable : la ligne droite.
 
 ## Relais temps réel
 
@@ -648,5 +654,5 @@ reste à faire sont dans la [spécification V2](v2/SPECIFICATION-V2.md#9-avancem
 - Vélib Métropole : flux GBFS public (ODbL).
 - Vélo'v, Métropole de Lyon et JCDecaux : flux GBFS public (Licence Ouverte 2.0).
 - Ville de chaque arrêt : contours Admin Express (IGN, 2018) et noms de l'INSEE (Licence Ouverte).
-- OpenStreetMap (ODbL), OpenMapTiles (CC-BY 4.0), OpenFreeMap (style Liberty).
+- OpenStreetMap (ODbL) : cartes, voies ferrées et lignes de bateau ; OpenMapTiles (CC-BY 4.0), OpenFreeMap (style Liberty).
 - GIEC AR6 / GHG Protocol (août 2024) : PRG100 du méthane.

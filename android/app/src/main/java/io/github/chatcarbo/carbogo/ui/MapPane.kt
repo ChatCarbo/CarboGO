@@ -299,8 +299,11 @@ fun MapPane(
         m.easeCamera(CameraUpdateFactory.newCameraPosition(camera), 600)
     }
 
-    // Cadrage seulement quand le trajet change, pas quand un chemin piéton arrive.
-    val fitKey = plan?.let { p -> listOf(p.depart, p.arrive, p.legs.size, p.legs.firstOrNull()?.path?.firstOrNull()) }
+    // Cadrage seulement quand le trajet change, pas quand un chemin piéton ou un tracé arrive.
+    val fitKey = plan?.let { p ->
+        val first = p.legs.firstOrNull()
+        listOf(p.depart, p.arrive, p.legs.size, if (first?.kind == LegType.RIDE) first.fromStation else first?.path?.firstOrNull())
+    }
     LaunchedEffect(map, drawn, plan) {
         val style = map?.style ?: return@LaunchedEffect
         val features = plan?.legs.orEmpty().filter { it.path.size >= 2 }.map { leg ->

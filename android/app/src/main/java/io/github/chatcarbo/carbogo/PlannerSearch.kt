@@ -402,7 +402,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         coords(from)?.let(::departFrom)
         avoided = s.cancelled
         knownCuts = cuts(s.minutes ?: nowMinutes())
-        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, avoidedCuts = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
+        state.update { it.copy(searching = true, cancelledAvoided = cancelledAvoided, avoidedCuts = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap(), rideShapes = emptyMap()) }
         regions.onTrip(listOfNotNull(coords(from), coords(to)))
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son
         // résultat, s'il arrive après coup, n'écrase pas celui de la nouvelle

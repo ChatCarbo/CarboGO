@@ -1,0 +1,53 @@
+# Voies ferrées et lignes de bateau d'OpenStreetMap, pour dessiner le vrai tracé des
+# trains et des bateaux (crates/carbogo-builder/src/traces.rs).
+#
+# Rien n'est publié : le fichier reste un artefact de cette tâche. Pour mettre les voies à
+# jour, le reprendre à la place de crates/carbogo-builder/src/traces.bin.zst.
+name: Tracés
+on:
+  pull_request:
+    paths:
+      - 'crates/carbogo-builder/examples/traces.rs'
+      - '.github/workflows/traces.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: traces-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  traces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: Télécharger la France d'OpenStreetMap
+        # Même source et même secours que la carte (construire-carte.sh).
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o france.osm.pbf \
+            https://download.geofabrik.de/europe/france-latest.osm.pbf \
+            || curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o france.osm.pbf \
+              https://download.openstreetmap.fr/extracts/europe/france-latest.osm.pbf
+      - name: Garder les voies et les lignes de bateau
+        run: |
+          osmium tags-filter -o voies.osm.pbf france.osm.pbf \
+            w/railway=rail,narrow_gauge,light_rail w/route=ferry
+          rm france.osm.pbf
+          osmium export -f geojsonseq -x print_record_separator=false --geometry-types=linestring \
+            -o voies.geojsonseq voies.osm.pbf
+          ls -l voies.*
+      - run: cargo run --release -p carbogo-builder --example traces -- voies.geojsonseq traces.bin.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: traces
+          path: traces.bin.zst
+      - name: Le fichier dans le journal
+        # Pour le reprendre sans accès aux artefacts : base64 entre les deux marques.
+        run: |
+          sha256sum traces.bin.zst
+          echo DEBUT; base64 -w 2000 traces.bin.zst; echo FIN
