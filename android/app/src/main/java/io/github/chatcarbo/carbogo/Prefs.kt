@@ -122,16 +122,34 @@ class Prefs(context: Context) {
 
     var places: List<FavPlace>
         get() = array("places").map { o -> FavPlace(o.getString("label"), o.getLong("station").toUInt()) }
-        set(v) = putArray("places", v.map { JSONObject().put("label", it.label).put("station", it.station.toLong()) })
+        set(v) = sp.edit().putString("places", placesJson(v)).apply()
 
     var trips: List<FavTrip>
         get() = array("trips").map { o ->
             FavTrip(if (o.has("from")) o.getLong("from").toUInt() else null, o.getLong("to").toUInt())
         }
-        set(v) = putArray(
-            "trips",
-            v.map { t -> JSONObject().put("to", t.to.toLong()).apply { t.from?.let { put("from", it.toLong()) } } },
-        )
+        set(v) = sp.edit().putString("trips", tripsJson(v)).apply()
+
+    /** Favoris et évitements notés sans numéros internes, le temps qu'un réseau les ait ([Choices]). */
+    val choices: String? get() = sp.getString("choices", null)
+
+    /** Écrit tout de suite, contrairement aux autres réglages ; faux en cas d'échec. */
+    fun noteChoices(json: String): Boolean = sp.edit().putString("choices", json).commit()
+
+    /** Numéros du nouveau réseau, et ce qu'il n'a pas : en une fois, pour qu'une coupure ne les sépare pas. */
+    fun applyChoices(places: List<FavPlace>, trips: List<FavTrip>, avoidStations: Set<UInt>, avoidLines: Set<UInt>, rest: String?) {
+        sp.edit()
+            .putString("places", placesJson(places)).putString("trips", tripsJson(trips))
+            .putString("avoid_stations", avoidStations.joinToString(",")).putString("avoid_lines", avoidLines.joinToString(","))
+            .putString("choices", rest)
+            .commit()
+    }
+
+    private fun placesJson(v: List<FavPlace>): String =
+        JSONArray(v.map { JSONObject().put("label", it.label).put("station", it.station.toLong()) }).toString()
+
+    private fun tripsJson(v: List<FavTrip>): String =
+        JSONArray(v.map { t -> JSONObject().put("to", t.to.toLong()).apply { t.from?.let { put("from", it.toLong()) } } }).toString()
 
     private fun uints(key: String): Set<UInt> =
         sp.getString(key, "").orEmpty().split(',').mapNotNull { it.toUIntOrNull() }.toSet()
@@ -144,7 +162,4 @@ class Prefs(context: Context) {
     } catch (e: Exception) {
         emptyList()
     }
-
-    private fun putArray(key: String, v: List<JSONObject>) =
-        sp.edit().putString(key, JSONArray(v).toString()).apply()
 }
