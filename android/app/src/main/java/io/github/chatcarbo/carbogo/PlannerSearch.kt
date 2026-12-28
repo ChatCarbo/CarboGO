@@ -427,6 +427,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     if (s.arriveBy) c.suggestArriveBy(request(from, to, minutes, s)) else c.suggest(request(from, to, minutes, s))
                 }
                 state.update { it.copy(plans = plans, soberPlans = emptyList(), selected = 0, searching = false, searchingNext = plans.isEmpty(), detours = emptyMap(), live = emptyMap(), liveError = null) }
+                follow.loadRideShapes()
                 if (plans.isEmpty()) {
                     val next = nextTrip(c, from, to, s)
                     state.update { it.copy(nextTrip = next, searchingNext = false) }

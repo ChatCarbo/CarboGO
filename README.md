@@ -13,14 +13,15 @@ Google.
 résoudre un problème.
 
 <p align="center">
-  <img src="docs/captures/telephone-rapide.jpg" alt="Onglet Rapide : Gare Montparnasse vers Gare de Lyon en 21 min" width="200">
-  <img src="docs/captures/telephone-detail.jpg" alt="Détail du trajet : arrêts et heures de passage, affluence, placement dans la rame" width="200">
+  <img src="docs/captures/02-rapide.png" alt="Onglet Rapide : Nation vers Trocadéro en 26 min, chaque trajet dans son cadre" width="200">
+  <img src="docs/captures/05-detail.png" alt="Détail du trajet : prochains passages, où monter, arrêts, distance et CO₂" width="200">
+  <img src="docs/captures/09-y-aller.png" alt="« Y aller » : une consigne en grand, la suite en dessous" width="200">
 </p>
 <p align="center">
-  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris et CO₂ économisé" width="130">
-  <img src="docs/captures/03-confort.png" alt="Onglet Confort et feuille « Le plus écolo »" width="130">
+  <img src="docs/captures/01-accueil.png" alt="Accueil : favoris, départs autour de toi et CO₂ économisé" width="130">
+  <img src="docs/captures/03-confort.png" alt="Onglet Confort : trajets directs" width="130">
   <img src="docs/captures/04-ecolo.png" alt="Onglet Écolo : vélo et trajets mixtes" width="130">
-  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois" width="130">
+  <img src="docs/captures/06-co2.png" alt="Mon CO₂ : bilan par mois et gares visitées" width="130">
   <img src="docs/captures/07-succes.png" alt="Succès" width="130">
   <img src="docs/captures/08-panne.png" alt="Temps réel indisponible : un message, et les horaires prévus" width="130">
 </p>

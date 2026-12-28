@@ -34,7 +34,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
      */
     fun loadStreetPaths() {
         val plan = state.value.selectedPlan ?: return
-        loadRideShapes(plan)
+        loadRideShapes()
         val todo = plan.legs.filter { leg ->
             (leg.kind == LegType.WALK || leg.kind == LegType.BIKE) && leg.path.size >= 2 && leg.distanceM >= 60u &&
                 walkKey(leg)?.let { it !in state.value.streetPaths } == true
@@ -56,7 +56,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     /** Tracé de chaque étape en véhicule : dans les horaires du téléphone, donc aussi sans réseau. */
-    private fun loadRideShapes(plan: PlanInfo) {
+    fun loadRideShapes() {
+        val plan = state.value.selectedPlan ?: return
         val c = core ?: return
         val todo = plan.legs.filter { leg -> rideKey(leg)?.let { it !in state.value.rideShapes } == true }
         if (todo.isEmpty()) return
