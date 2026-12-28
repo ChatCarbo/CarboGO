@@ -479,7 +479,8 @@ conseil pour la dernière descente.
 
 - **Favoris** : Maison, Travail, autres gares, et trajets (menu du détail), affichés sur
   l'accueil. **Autour de toi**, en premier : les deux prochains départs de chaque ligne proche, quand la
-  localisation est accordée, avec l'état du trafic. Le CO₂ économisé tient sur une ligne, en bas.
+  localisation est accordée, avec l'état du trafic. Tous les arrêts à moins de 800 m sont lus, jusqu'à 12 lignes, et la gare
+  ou la station la plus proche y garde sa place. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
   « Valables jusqu'au 22 janv. ») : à éviter, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
