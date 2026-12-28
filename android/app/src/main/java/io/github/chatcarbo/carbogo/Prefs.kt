@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("rain", true)
         set(v) = sp.edit().putBoolean("rain", v).apply()
 
+    /** Type de vélo voulu en Vélib et en Vélo'v. */
+    var bikeKind: BikeKind
+        get() = BikeKind.of(sp.getString("bike_kind", null))
+        set(v) = sp.edit().putString("bike_kind", v.name).apply()
+
     /** Fuseau du dernier lieu de départ ([Territory]). */
     var zone: String?
         get() = sp.getString("zone", null)

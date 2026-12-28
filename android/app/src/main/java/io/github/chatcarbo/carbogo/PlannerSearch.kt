@@ -570,17 +570,27 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         velibJob = scope.launch {
             val (stations, status) = withContext(Dispatchers.IO) { client.stations().let { it to if (it.isEmpty()) emptyMap() else client.status() } }
             val car = carG(distanceM(a, b))
-            val trip = BikePlanner.velib(
+            fun trip(kind: BikeKind) = BikePlanner.velib(
                 a, b, minutes, arriveBy, stations, status,
                 co2Factors?.bike ?: 0.17, co2Factors?.ebike ?: 11.0, car, ::savedG,
-                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx, service,
+                (from as? PlaceArg.Station)?.idx, (to as? PlaceArg.Station)?.idx, service, kind,
             )
+            val kind = s.bikeKind
+            val trip = trip(kind)
+            val other = trip == null && kind != BikeKind.ANY && trip(BikeKind.ANY) != null
             state.update { st ->
                 val t = st.tiles ?: return@update st
                 // Trajet Vélib ouvert : on garde les mêmes stations tant qu'elles restent possibles.
-                st.copy(tiles = t.copy(velib = trip, velibChecked = true))
+                st.copy(tiles = t.copy(velib = trip, velibChecked = true, velibOtherKind = other))
             }
         }
+    }
+
+    /** Vélo mécanique ou électrique : la proposition Vélib est refaite, sauf pendant un trajet Vélib suivi (stations figées). */
+    fun setBikeKind(kind: BikeKind) {
+        prefs.bikeKind = kind
+        state.update { it.copy(bikeKind = kind) }
+        if (!state.value.let { it.following && it.selected == VELIB_SELECTED }) refreshVelib()
     }
 
     fun selectBike() {

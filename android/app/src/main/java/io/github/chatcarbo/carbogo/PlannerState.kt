@@ -29,6 +29,8 @@ data class Tiles(
     val velibChecked: Boolean = false,
     /** Vélos en libre-service de la ville du trajet (Vélib, Vélo'v) ; null ailleurs. */
     val bikeShare: BikeShare? = null,
+    /** Pas de trajet avec le type de vélo voulu, alors qu'il y en aurait un avec l'autre. */
+    val velibOtherKind: Boolean = false,
 )
 
 enum class Screen { HOME, SEARCH, PICK, RESULTS, DETAIL, SETTINGS, PREFS, CO2, PETS, ACHIEVEMENTS, TRAFFIC, BOARD }
@@ -201,6 +203,7 @@ data class PlannerState(
     val searching: Boolean = false,
     // Préférences
     val avoidModes: Set<UInt> = emptySet(),
+    val bikeKind: BikeKind = BikeKind.ANY,
     val avoidLines: Set<UInt> = emptySet(),
     val avoidStations: Set<UInt> = emptySet(),
     val places: List<FavPlace> = emptyList(),

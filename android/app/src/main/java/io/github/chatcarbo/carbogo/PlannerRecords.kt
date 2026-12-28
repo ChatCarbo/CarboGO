@@ -99,6 +99,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     avoidStations = prefs.avoidStations,
                     sort = sortModeOf(prefs.sort) ?: it.sort,
                     cowUnit = prefs.cowUnit,
+                    bikeKind = prefs.bikeKind,
                     achievementNotif = prefs.achievementNotif,
                     dataMobile = prefs.dataMobile,
                     regionalLive = prefs.regionalLive,
