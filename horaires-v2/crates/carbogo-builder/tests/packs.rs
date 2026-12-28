@@ -1,6 +1,7 @@
 //! Paquets régionaux de bout en bout, sur de petits flux écrits par le test.
 
 use carbogo_builder::packs::{Manifest, Outcome, PackOptions, run};
+use carbogo_raptor::format::{AlignedBytes, Timetable};
 use chrono::{Days, NaiveDate};
 use rusqlite::Connection;
 use std::collections::BTreeMap;
@@ -469,6 +470,163 @@ fn types_etendus_scolaire_et_a_la_demande() {
         ),
         ["501|4|0", "807|4|1"]
     );
+}
+
+/// Bateaux : sans numéro ni couleur lisible, et une traversée sur réservation reste proposée.
+#[test]
+fn bateaux() {
+    let d = setup();
+    let dir = d.path().join("filibus");
+    feed(
+        &dir,
+        "20270601",
+        &[
+            ("1", "Embarcadère nord", 48.4440, 1.4900),
+            ("2", "Embarcadère sud", 48.4500, 1.5200),
+        ],
+        &[
+            ("A", "", "LA BOUILLE  SAHURS", 4),
+            ("B", "YEU", "Fromentine - Île d'Yeu", 4),
+        ],
+        &[
+            ("1", "A", "Sud", &["1", "2"]),
+            ("2", "B", "Sud", &["1", "2"]),
+        ],
+    );
+    // Ligne A blanche ; les deux lignes sur réservation, mais seule B est déclarée comme telle.
+    let edit = |name: &str, columns: &str, extra: &dyn Fn(&str) -> &'static str| {
+        let t = std::fs::read_to_string(dir.join(name)).unwrap();
+        let (head, body) = t.split_once('\n').unwrap();
+        let body: String = body
+            .lines()
+            .map(|l| format!("{l},{}\n", extra(l)))
+            .collect();
+        std::fs::write(dir.join(name), format!("{head},{columns}\n{body}")).unwrap();
+    };
+    edit("routes.txt", "route_color,route_text_color", &|l| {
+        if l.starts_with('A') {
+            "FFFFFF,000000"
+        } else {
+            "112233,FFFFFF"
+        }
+    });
+    edit("stop_times.txt", "pickup_type,drop_off_type", &|_| "3,3");
+    let regions = d.path().join("regions.toml");
+    let t = std::fs::read_to_string(&regions).unwrap();
+    let t = t.replace(
+        "file = \"filibus\"\n",
+        "file = \"filibus\"\nreservation = [\"YEU\"]\nsea = [\"YEU\"]\n",
+    );
+    std::fs::write(&regions, t).unwrap();
+    pack(d.path(), day(0), false).unwrap();
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name, long_name, mode, printf('%06X', color),
+                    printf('%06X', text_color), reservation
+             FROM lines WHERE network = 'Filibus' ORDER BY line_id"
+        ),
+        [
+            "Bateau|LA BOUILLE - SAHURS|10|1F527B|FFFFFF|0",
+            "YEU|Fromentine - Île d'Yeu|10|112233|FFFFFF|1"
+        ]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name FROM lines JOIN sea_lines USING (line_idx)"
+        ),
+        ["YEU"]
+    );
+    let tt = std::fs::read(d.path().join("out/timetable-cvl.bin")).unwrap();
+    let tt = AlignedBytes::new(&tt);
+    let tt = Timetable::from_bytes(tt.as_bytes()).unwrap();
+    // On embarque pour Yeu ; la ligne A, à la demande sans être déclarée, reste écartée.
+    let boat = |name: &str| {
+        let line: u32 = db
+            .query_row(
+                "SELECT line_idx FROM lines WHERE short_name = ?1",
+                [name],
+                |r| r.get(0),
+            )
+            .unwrap();
+        (0..tt.n_routes())
+            .any(|r| tt.route_line[r] == line && tt.can_board(r, 0) && tt.can_alight(r, 1))
+    };
+    assert!(boat("YEU"));
+    assert!(!boat("Bateau"));
+}
+
+/// Compagnie étrangère à réservation : heures UTC, arrêts hors de France retirés, noms repris.
+#[test]
+fn compagnie_a_reservation() {
+    let d = setup();
+    let dir = d.path().join("filibus");
+    feed(
+        &dir,
+        "20270601",
+        &[
+            ("1", "Paris-Gare-de-Lyon", 48.8447, 2.3736),
+            ("2", "Lyon BUS STATION", 45.7600, 4.8597),
+            ("3", "Torino", 45.0720, 7.6650),
+            ("4", "Milano", 45.4860, 9.2040),
+        ],
+        &[
+            ("A", "x", "Paris-Gare-de-Lyon/Torino", 2),
+            ("B", "y", "Lyon - Milano", 2),
+        ],
+        &[
+            ("1", "A", "", &["1", "2", "3"]),
+            ("2", "B", "", &["2", "3", "4"]),
+        ],
+    );
+    let agency = std::fs::read_to_string(dir.join("agency.txt")).unwrap();
+    std::fs::write(
+        dir.join("agency.txt"),
+        agency.replace("Europe/Paris", "UTC"),
+    )
+    .unwrap();
+    let regions = d.path().join("regions.toml");
+    let t = std::fs::read_to_string(&regions).unwrap();
+    let t = t.replace(
+        "file = \"filibus\"\n",
+        "file = \"filibus\"\nfrance_only = true\nhigh_speed = true\nreservation = [\"*\"]\n\
+         stop_words = [[\"bus station\", \"gare routière\"]]\n",
+    );
+    std::fs::write(&regions, t).unwrap();
+    pack(d.path(), day(0), false).unwrap();
+    let db = Connection::open(d.path().join("out/network-cvl.sqlite")).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT short_name, long_name, mode, reservation FROM lines WHERE network = 'Filibus'"
+        ),
+        ["Filibus|Paris-Gare-de-Lyon - Torino|9|1"]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT s.name FROM stations s JOIN station_lines USING (station_idx)
+             JOIN lines USING (line_idx) WHERE network = 'Filibus' ORDER BY s.name"
+        ),
+        ["Lyon gare routière", "Paris-Gare-de-Lyon"]
+    );
+    let line: u32 = db
+        .query_row(
+            "SELECT line_idx FROM lines WHERE network = 'Filibus'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let tt = std::fs::read(d.path().join("out/timetable-cvl.bin")).unwrap();
+    let tt = AlignedBytes::new(&tt);
+    let tt = Timetable::from_bytes(tt.as_bytes()).unwrap();
+    let r = (0..tt.n_routes())
+        .find(|&r| tt.route_line[r] == line)
+        .unwrap();
+    // 8 h UTC, 9 h à Paris en janvier.
+    assert_eq!(tt.departures[tt.time_index(r, 0, 0)] as u32, 9 * 60);
 }
 
 /// Un lycée pour terminus ne fait pas un circuit scolaire : l'offre décide.
