@@ -443,6 +443,15 @@ L'écran « Succès » affiche le nombre obtenu (« 5 sur 6 »), la date de chaq
 une barre de progression pour les autres ; une notification salue chaque nouveau succès
 (désactivable). Les seuils sont des choix de jeu, pas des données scientifiques.
 
+**Gares visitées** (« Mon CO₂ ») : liste cochée des gares et stations où l'on est monté, a changé ou est
+descendu pendant « Y aller », la plus récente d'abord, avec la date du premier passage. Ni points, ni
+objectif. Bus, cars et bateaux n'y comptent pas.
+
+- Les gares du trajet s'ajoutent à l'arrivée. Une gare vue à moins de 150 m s'ajoute dès que l'on a roulé
+  à plus de 20 km/h, même si le trajet est ensuite recalculé ou arrêté ; sous terre, sans GPS, seule l'arrivée compte.
+- Une gare est reconnue par ses zones d'arrêt et gardée avec son nom : elle s'affiche même sans sa région.
+- Gardée sur le téléphone, hors des sauvegardes d'Android, avec « Effacer la liste ».
+
 ## Affluence et placement dans la rame
 
 En Île-de-France seulement.
@@ -474,12 +483,12 @@ conseil pour la dernière descente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
   « Valables jusqu'au 22 janv. ») : à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
-- **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
-  succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
+- **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂,
+  succès et gares visitées dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
   permission). Gares notées par leurs zones d'arrêt et lignes par leur identifiant
   GTFS, pour rester valables d'un paquet à l'autre. L'import fusionne sans rien effacer :
-  trajets réunis sans doublon, chaque jour garde le plus grand total, chaque succès sa
-  date la plus ancienne ; les réglages du fichier sont repris. La clé PRIM n'est jamais
+  trajets réunis sans doublon, chaque jour garde le plus grand total, chaque succès et chaque
+  gare visitée sa date la plus ancienne ; les réglages du fichier sont repris. La clé PRIM n'est jamais
   exportée. Si une gare de la sauvegarde est dans une région absente, l'app installe d'abord la région.
 
 ## Données hors ligne

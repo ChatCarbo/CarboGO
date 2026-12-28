@@ -9,7 +9,7 @@ import java.time.LocalDate
 /**
  * Sauvegarde des données du téléphone dans un fichier JSON choisi par
  * l'utilisateur (sélecteur de fichiers d'Android, sans permission) : favoris,
- * éléments à éviter, réglages, compteur de CO₂ et succès.
+ * éléments à éviter, réglages, compteur de CO₂, succès et gares visitées.
  *
  * Les gares sont écrites par leurs zones d'arrêt IDFM et les lignes par leur
  * identifiant GTFS, pour rester valables d'un paquet horaires à l'autre et
@@ -30,6 +30,7 @@ object Backup {
         val trips: Int,
         val avoid: Int,
         val co2Trips: Int,
+        val visited: Int,
         val missing: Int,
     ) {
         fun text(): String {
@@ -38,6 +39,7 @@ object Backup {
                 trips.takeIf { it > 0 }?.let { "$it trajet${if (it > 1) "s" else ""} favori${if (it > 1) "s" else ""}" },
                 avoid.takeIf { it > 0 }?.let { "$it élément${if (it > 1) "s" else ""} à éviter" },
                 co2Trips.takeIf { it > 0 }?.let { "$it trajet${if (it > 1) "s" else ""} suivi${if (it > 1) "s" else ""} pour le CO₂" },
+                visited.takeIf { it > 0 }?.let { "$it gare${if (it > 1) "s" else ""} visitée${if (it > 1) "s" else ""}" },
             )
             val added = if (parts.isEmpty()) "Rien de nouveau à ajouter" else "Ajouté : " + parts.joinToString(", ")
             val lost = if (missing > 0) " · $missing gare${if (missing > 1) "s" else ""} ou ligne${if (missing > 1) "s" else ""} introuvable${if (missing > 1) "s" else ""} dans les horaires actuels" else ""
@@ -45,7 +47,7 @@ object Backup {
         }
     }
 
-    fun export(core: CarboGo, prefs: Prefs, ledger: Co2Ledger, now: Instant = Instant.now()): String {
+    fun export(core: CarboGo, prefs: Prefs, ledger: Co2Ledger, visited: VisitedLog, now: Instant = Instant.now()): String {
         val lineIds = core.lines().associate { it.idx to it.id }
         fun station(idx: UInt): JSONObject? {
             val areas = core.stationAreas(idx)
@@ -85,6 +87,7 @@ object Backup {
             .put("avoid", avoid)
             .put("settings", settings)
             .put("co2", ledger.exportJson())
+            .put("visited", visited.exportJson())
             .toString(2)
     }
 
@@ -101,7 +104,7 @@ object Backup {
     }
 
     /** Fusionne le fichier avec les données du téléphone. Lève [IllegalArgumentException] si le fichier n'est pas une sauvegarde lisible. */
-    fun import(core: CarboGo, prefs: Prefs, ledger: Co2Ledger, text: String, today: LocalDate): Summary {
+    fun import(core: CarboGo, prefs: Prefs, ledger: Co2Ledger, visited: VisitedLog, text: String, today: LocalDate): Summary {
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
@@ -192,7 +195,8 @@ object Backup {
         prefs.avoidLines = lines
         prefs.avoidStations = stations
         val co2 = root.optJSONObject("co2")?.let { ledger.merge(it, today) } ?: 0
-        return Summary(addedPlaces, addedTrips, addedAvoid, co2, missing)
+        val stationsAdded = root.optJSONArray("visited")?.let(visited::merge) ?: 0
+        return Summary(addedPlaces, addedTrips, addedAvoid, co2, stationsAdded, missing)
     }
 
     /** « carbogo-2026-12-17.json » */

@@ -151,7 +151,7 @@ class RegionsTest {
         rule.waitForIdle()
 
         // Sauvegarde, puis nouveau téléphone sans la Normandie : l'import la fait revenir.
-        val saved = Backup.export(CarboData.open(app)!!, Prefs(app), Co2Ledger(app))
+        val saved = Backup.export(CarboData.open(app)!!, Prefs(app), Co2Ledger(app), VisitedLog(app))
         assertTrue(Backup.areas(saved).isNotEmpty())
         vm.removePlace(s().places.single())
         vm.clearAll()

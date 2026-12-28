@@ -59,6 +59,7 @@ import io.github.chatcarbo.carbogo.Co2Equivalent
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.Screen
 import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.formatLitres
@@ -159,6 +160,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
                     StatTile("Équivalent", Co2Equivalent.forTrip(st.total), Modifier.weight(1f))
                 }
             }
+            LinkCard("Gares visitées", visitedSummary(s.visited.size), CarboIcons.Train) { vm.open(Screen.VISITED) }
             Hint("Tout est calculé et gardé sur ce téléphone, rien n'est envoyé. Seuls les trajets suivis jusqu'à l'arrivée sont comptés. Estimations : facteurs ADEME (Base Empreinte, via Impact CO₂).")
             if (st != null && !st.isEmpty) {
                 TextButton(onClick = { confirmReset = true }) { Text("Remettre à zéro", color = Color(0xFFB3261E)) }

@@ -55,6 +55,7 @@ Mantes-la-Jolie.</sub>
   pied, à vélo, en Vélib ou Vélo'v, ou combinés aux transports).
 - **CO₂ économisé** par rapport à la voiture, avec bilans et succès, et même en litres de
   prout.
+- **Gares visitées** : la liste des gares et stations où l'on est passé, gardée sur le téléphone.
 - **Guidage** « Y aller » : consignes, alerte « Descends à la prochaine » et recalcul depuis
   la position.
 - **Temps réel** en Île-de-France : prochains passages, perturbations, contournements et

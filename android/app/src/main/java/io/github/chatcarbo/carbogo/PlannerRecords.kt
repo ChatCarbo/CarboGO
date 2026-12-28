@@ -6,11 +6,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** CO₂ économisé, succès et sauvegarde. */
+/** CO₂ économisé, succès, gares visitées et sauvegarde. */
 internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun openCo2() {
         val today = LocalDate.now(LOCAL_ZONE)
-        state.update { it.copy(screen = Screen.CO2, co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
+        state.update { it.copy(screen = Screen.CO2, co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today), visited = visited.all()) }
     }
 
     fun setCo2YearView(year: Boolean) = state.update { it.copy(co2YearView = year) }
@@ -19,6 +19,11 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         ledger.clear()
         val today = LocalDate.now(LOCAL_ZONE)
         state.update { it.copy(co2 = ledger.stats(today), today = ledger.day(today), achievements = ledger.achievements(today)) }
+    }
+
+    fun clearVisited() {
+        visited.clear()
+        state.update { it.copy(visited = emptyList()) }
     }
 
     /** Écran « Compteur de prout » : bilan du jour, avec l'unité ludique seulement. */
@@ -46,7 +51,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         scope.launch {
             val note = withContext(Dispatchers.IO) {
                 try {
-                    val text = Backup.export(c, prefs, ledger)
+                    val text = Backup.export(c, prefs, ledger, visited)
                     app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
                         ?: throw java.io.IOException("fichier inaccessible")
                     "Données exportées"
@@ -83,7 +88,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                         regions.addForAreas(Backup.areas(text))
                     }
                     val c = core ?: throw IllegalStateException("horaires absents")
-                    Backup.import(c, prefs, ledger, text, today).text() +
+                    Backup.import(c, prefs, ledger, visited, text, today).text() +
                         if (regionsReady) "" else " Une région n'a pas pu être ajoutée : connecte-toi à Internet et recommence l'import."
                 } catch (e: Exception) {
                     "Import impossible : ${e.message ?: e}"
@@ -107,6 +112,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     co2 = ledger.stats(today),
                     today = ledger.day(today),
                     achievements = ledger.achievements(today),
+                    visited = visited.all(),
                 )
             }
         }

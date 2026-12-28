@@ -69,11 +69,13 @@ sans l'enregistrer. Les autres services appliquent leurs propres règles.
 
 ## Ce qui reste sur le téléphone
 
-Favoris, réglages, compteur de CO₂, succès et les 200 derniers chemins à pied restent sur le
-téléphone. Ils ne sont pas copiés dans la sauvegarde en ligne d'Android. Ils en sortent seulement si
+Favoris, réglages, compteur de CO₂, succès, gares visitées (avec la date du premier passage) et les
+200 derniers chemins à pied restent sur le téléphone. Ils ne sont pas copiés dans la sauvegarde en ligne d'Android. Ils en sortent seulement si
 tu exportes une sauvegarde, partages un trajet ou transfères tes données vers un nouveau téléphone.
 
 ## Effacer tes données
+
+La liste des gares visitées s'efface dans Mon CO₂ → Gares visitées → « Effacer la liste ».
 
 Désinstalle l'app, ou efface ses données dans les réglages d'Android. Tu peux aussi retirer
 l'accès à la position à tout moment. CarboGO ne garde aucune donnée sur toi en ligne : il n'y a rien

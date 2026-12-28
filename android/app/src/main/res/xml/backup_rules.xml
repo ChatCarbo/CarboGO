@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 et avant (sauvegarde cloud et transfert confondus) : ni compteur de CO₂,
-     ni favoris, ni fichiers recréables ne partent dans les sauvegardes (C41).
+     ni gares visitées, ni favoris, ni fichiers recréables ne partent dans les sauvegardes (C41).
      L'export manuel (Réglages, Sauvegarde) reste possible. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="carbogo_co2.xml" />
+    <exclude domain="sharedpref" path="carbogo_gares.xml" />
     <!-- Clé PRIM personnelle : chiffrée par une clé du Keystore, inutilisable ailleurs. -->
     <exclude domain="sharedpref" path="secret.xml" />
     <exclude domain="sharedpref" path="carbogo.xml" />

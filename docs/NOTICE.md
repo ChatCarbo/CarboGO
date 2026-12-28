@@ -130,6 +130,10 @@ Touche « Voir le bilan » à l'accueil pour lire ton total par mois ou par ann�
 
 Pour changer d'unité, active « Compter en litres de prout » dans Réglages. Cette unité ludique ajoute aussi des succès à débloquer.
 
+## Retrouver les gares où tu es passé
+
+Dans « Mon CO₂ », touche « Gares visitées ». Les gares et stations de train, métro, tram ou câble où tu montes, changes ou descends pendant « Y aller » s'y cochent, avec la date de ton premier passage. Les arrêts de bus, de car et de bateau n'y sont pas. « Effacer la liste » la vide.
+
 ## Régler l'app
 
 Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
@@ -142,7 +146,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Guidage | Recevoir les alertes téléphone dans la poche |
 | Horaires | Voir leurs dates, les régions ajoutées et les réseaux vérifiés ; autoriser le réseau mobile |
 | Carte hors ligne | Garder la carte autour de toi, ajouter ou retirer une région entière |
-| Sauvegarde | Exporter ou importer favoris, réglages et bilan |
+| Sauvegarde | Exporter ou importer favoris, réglages, bilan et gares visitées |
 | CO₂ | Choisir l'unité ludique |
 
 ## Utiliser CarboGO sans réseau
@@ -169,7 +173,7 @@ Fais de même pour reprendre dans CarboGO beta tes favoris et ton bilan de la V1
 
 ## Vie privée
 
-Favoris, réglages et bilan restent sur le téléphone, sauf si tu les exportes, partages un trajet ou transfères tes données vers un nouveau téléphone.
+Favoris, réglages, bilan et gares visitées restent sur le téléphone, sauf si tu les exportes, partages un trajet ou transfères tes données vers un nouveau téléphone.
 
 Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses points de départ et d'arrivée, donc parfois ta position précise, partent à l'IGN. Les adresses que tu saisis y sont aussi envoyées. Télécharger une région ou un morceau de carte montre à GitHub la zone demandée, un carré d'environ 6 km au plus précis, jamais ta position exacte. La liste complète est dans les [règles de confidentialité](CONFIDENTIALITE.md).
 
