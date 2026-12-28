@@ -1,6 +1,6 @@
 # Notice d'utilisation de CarboGO V2
 
-Version d'essai 2.0.0-beta.1 pour Android · 26 décembre 2026
+Version d'essai 2.0.0-beta.2 pour Android · 28 décembre 2026
 
 CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, bateaux, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
 
@@ -15,7 +15,7 @@ Cette notice décrit la V2, encore en test. Pour la version stable, limitée à 
 
 ## Bien démarrer
 
-1. Installe « CarboGO beta » depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases/tag/v2.0.0-beta.1). Prends le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut te demander d'autoriser l'installation depuis ton navigateur. L'app s'installe à côté de la V1, sans toucher à ses données.
+1. Installe « CarboGO beta » depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases), dans la préversion 2.0.0 la plus récente. Prends le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut te demander d'autoriser l'installation depuis ton navigateur. L'app s'installe à côté de la V1, sans toucher à ses données.
 2. Au premier démarrage, l'app demande quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Tu peux aussi garder une région entière. Avec un petit forfait, désactive « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Rien n'est téléchargé avant ton choix, modifiable ensuite dans Réglages.
 3. Touche « Activer la localisation » pour voir les départs proches et partir de ta position. Tu peux aussi t'en passer et saisir ton départ.
 4. Au premier « Y aller », accepte les notifications : elles portent les alertes du guidage.
@@ -28,7 +28,7 @@ Cette notice décrit la V2, encore en test. Pour la version stable, limitée à 
 
 L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 
-**Limite de cette version d'essai :** les horaires de toute la France sont déjà dans l'app, mais ils s'arrêtent le 21 janvier 2027 et ne se mettent pas à jour. Il faudra installer la suivante.
+**Horaires :** ceux de toute la France sont déjà dans l'app, pour quatre semaines. Elle télécharge ensuite les nouveaux chaque semaine, en Wi-Fi sauf réglage contraire.
 
 ## Voyager dans toute la France
 
@@ -97,7 +97,8 @@ En Île-de-France, un badge indique si le trajet semble couvert par le forfait N
 Le détail d'un trajet indique si ses réseaux ont été contrôlés :
 
 - « Vérifié par un vrai trajet » : quelqu'un a pris ce réseau avec l'app, à la date affichée ;
-- « Au mieux » : les horaires sont ceux que le réseau publie, pas encore contrôlés à bord. C'est le cas de tous les réseaux dans cette version.
+- « Comparé au calculateur officiel » : des trajets tirés au hasard donnent le même résultat que l'outil du réseau, à la date affichée ;
+- « Au mieux » : les horaires sont ceux que le réseau publie, pas encore contrôlés. C'est le cas de la plupart des réseaux.
 
 ### Signaler une erreur
 
@@ -187,7 +188,7 @@ Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses po
 | « Choisis dans la liste » | Touche un lieu proposé sous les champs : le texte seul ne suffit pas. |
 | « Plus aucun trajet à cette heure » | Touche « Voir ce trajet » si un prochain départ est proposé, ou retire un élément à éviter. |
 | « Temps réel indisponible » | Vérifie la connexion. Les horaires prévus restent valables. |
-| « Horaires expirés » | Installe la version d'essai suivante depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases). |
+| « Horaires expirés » | Connecte-toi à Internet et rouvre l'app : elle télécharge les horaires de la semaine. |
 | Pas d'alerte pendant le guidage | Autorise les notifications de CarboGO dans Android, puis touche « Ne plus limiter CarboGO » dans Réglages. |
 
 ## Nous écrire

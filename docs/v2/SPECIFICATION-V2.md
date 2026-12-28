@@ -162,7 +162,7 @@ Le `manifest.json` de la release donne la liste des paquets. Extrait, pour un se
 
 **Publication.** Le workflow `paquets.yml`, dans `main`, publie 14 jours d'horaires sur la release
 `donnees-v3` chaque lundi à 4 h 30 UTC, et reprend le mardi ce qui a échoué. Première publication
-attendue le lundi 28/12/2026. Comme rien en production ne dépend de `v2`, `main` garde une copie du
+le 28/12/2026. Comme rien en production ne dépend de `v2`, `main` garde une copie du
 programme dans `horaires-v2/`, reportée par `.github/scripts/reprendre-horaires-v2.sh` : une
 modification de `regions.toml` ou de `temps-reel.json` n'est publiée qu'après ce report.
 
@@ -240,23 +240,25 @@ Un réseau est marqué dans `regions.toml` (`verified`, `verified_lines`, `compa
 ## 9. Avancement
 
 La 2.0.0-beta.1 est publiée sur GitHub depuis le 26/12/2026, sous le nom « CarboGO beta », à côté de la
-V1. Ses horaires embarqués vont jusqu'au 21/01/2027.
+V1. La 2.0.0-beta.2, préparée le 28/12/2026, la remplace.
 
 | Fonction | État |
 |---|---|
 | Paquets de toute la France, fusion, jonctions, TGV et OUIGO | dans la beta.1 |
 | Régions et carte ajoutées d'office, régions entières au choix | dans la beta.1 |
 | Réseaux vérifiés, « Signaler une erreur » | dans la beta.1 |
-| Temps réel des régions lu par le téléphone, option pour le couper | dans `v2`, après la beta.1 |
-| Arrêt qui demande le moins de marche, 2 min au même arrêt, courses supprimées écartées | dans `v2`, après la beta.1 |
-| Mention « comparé », recherche par ville voisine, 11 lignes de Grenoble ajoutées | dans `v2`, après la beta.1 |
-| Horaires d'une gare choisie dans la recherche, calculés sur le téléphone | dans `v2`, après la beta.1 |
-| Liste des gares visitées avec « Y aller » | dans `v2`, après la beta.1 |
-| Horaires publiés chaque lundi | en place, première publication attendue le 28/12/2026 |
+| Temps réel des régions lu par le téléphone, option pour le couper | dans la beta.2 |
+| Arrêt qui demande le moins de marche, 2 min au même arrêt, courses supprimées écartées | dans la beta.2 |
+| Mention « comparé », recherche par ville voisine, 11 lignes de Grenoble ajoutées | dans la beta.2 |
+| Horaires d'une gare choisie dans la recherche, calculés sur le téléphone | dans la beta.2 |
+| Liste des gares visitées avec « Y aller » | dans la beta.2 |
+| Interface simplifiée, pluie probable, allure de marche, type de vélo, vrais tracés | dans la beta.2 |
+| Lignes et tronçons interrompus écartés, bateaux, Trenitalia, FlixBus et Corsica Linea | dans la beta.2 |
+| Horaires publiés chaque semaine | en place depuis le 28/12/2026 |
 
 **Reste à faire**
 
-- Une beta.2 avant le 21/01/2027.
+- La version finale, après les essais de la beta.2 sur téléphone.
 - Revérifier début janvier les réseaux dont le fichier s'arrête fin décembre.
 - L'info trafic des régions, et les réseaux dont le temps réel est en SIRI seulement (Strasbourg,
   Besançon, Dunkerque, Montbéliard, Chartres).

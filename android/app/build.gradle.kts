@@ -40,7 +40,7 @@ android {
         versionName = "1.0.2"
         // Préversion publique de la V2 (-Pcarbogo.essai=beta) : app « CarboGO beta », à côté des
         // autres, avec ses propres numéros. Augmenter de 1 à chaque préversion publiée.
-        val beta = 1
+        val beta = 2
         if (essai == "beta") { versionCode = beta; versionName = "2.0.0-beta.$beta" }
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
