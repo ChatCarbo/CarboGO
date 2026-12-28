@@ -88,7 +88,8 @@ window.dessiner = async (nom, info) => {
   if (info.sheet >= 1) { document.getElementById('carte').style.display = 'none'; return; }
   const protocole = new pmtiles.Protocol();
   maplibregl.addProtocol('pmtiles', protocole.tile);
-  const style = JSON.parse((await (await fetch('/carte/style.json')).text()).replaceAll('{CARTE}', location.origin + '/carte'));
+  const style = JSON.parse((await (await fetch('/carte/style.json')).text()).replaceAll('{CARTE}', location.origin + '/carte')
+    .replaceAll('"name_en"', '"name:fr"'));
   const map = new maplibregl.Map({ container: 'carte', style, center: [2.3522, 48.8566], zoom: 10.5, attributionControl: false, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true } });
   await new Promise((ok) => map.once('load', ok));
   const traits = info.legs.map((l) => ({ type: 'Feature', properties: { couleur: l.color, largeur: l.ride ? 5 : 3, marche: l.walk }, geometry: { type: 'LineString', coordinates: l.path } }));

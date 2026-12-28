@@ -587,6 +587,9 @@ impl Engine {
         const MAX_DISTINCT: usize = 10;
         const SLOWER_MAX: u32 = 30;
         const SLOWER_MIN: u32 = 10;
+        /// Un trajet avec moins de correspondances peut arriver plus tard : le temps du
+        /// trajet le plus rapide une fois encore, plus cette marge (minutes).
+        const SIMPLER_MAX: u32 = 60;
         /// Marche maximale (m) au départ et à l'arrivée pour les trajets « marche courte ».
         const SHORT_WALK_M: f64 = 400.0;
         let tt = self.timetable();
@@ -736,10 +739,11 @@ impl Engine {
             // Retard admis proportionnel au trajet (retour du 18/12 : pour un trajet de
             // 2 min en RER C, « 177 puis 166 » arrivant 27 min plus tard n'a pas d'intérêt) :
             // le temps jusqu'à l'arrivée la plus tôt, entre SLOWER_MIN et SLOWER_MAX.
-            let slack = fastest
-                .arrive
-                .saturating_sub(opts.minutes)
-                .clamp(SLOWER_MIN, SLOWER_MAX);
+            let wait = fastest.arrive.saturating_sub(opts.minutes);
+            let slack = wait.clamp(SLOWER_MIN, SLOWER_MAX);
+            // Sans cette limite, un bus de nuit direct était proposé le matin (retour du 28/12 :
+            // Montparnasse → Gare de Lyon à 8 h 40, N02 à 23 h 55).
+            let simpler = fastest.arrive + wait + SIMPLER_MAX;
             let on_time: std::collections::HashSet<Vec<u32>> = found
                 .iter()
                 .filter(|j| j.arrive <= fastest.arrive + slack)
@@ -748,7 +752,7 @@ impl Engine {
             // Les départs suivants d'une suite de lignes déjà retenue restent (« Aussi à »).
             found.retain(|j| {
                 j.arrive <= fastest.arrive + slack
-                    || j.transfers < fastest.transfers
+                    || (j.transfers < fastest.transfers && j.arrive <= simpler)
                     || on_time.contains(&lines_of(j))
             });
         }

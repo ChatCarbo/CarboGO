@@ -54,6 +54,17 @@ private const val SHAPES = "lignes"
 private const val STATIONS = "gares"
 private const val CENTER = "centre"
 
+/** Le style Liberty écrit les noms en anglais (« 5th Arrondissement ») : le nom français, sinon le nom local. */
+internal fun frenchNames(textField: String): String = textField.replace("\"name_en\"", "\"name:fr\"")
+
+private fun nameInFrench(style: Style) {
+    for (layer in style.layers.filterIsInstance<SymbolLayer>()) {
+        val names = layer.textField.takeIf { it.isExpression }?.expression?.toString() ?: continue
+        val french = frenchNames(names)
+        if (french != names) layer.setProperties(PropertyFactory.textField(Expression.raw(french)))
+    }
+}
+
 @Composable
 fun MapPane(
     plan: PlanInfo?,
@@ -123,6 +134,7 @@ fun MapPane(
         m.setStyle(if (style != null) Style.Builder().fromJson(style) else Style.Builder().fromUri(STYLE_URL)) {
             // Carte à plat, en ligne comme sur le téléphone.
             if (it.removeLayer("building-3d")) it.getLayer("building")?.setMaxZoom(24f)
+            nameInFrench(it)
             addOverlays(context, it)
             drawn++
         }
