@@ -10,6 +10,8 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import io.github.chatcarbo.carbogo.PlannerViewModel.Companion.HERE_LABEL
 import io.github.chatcarbo.carbogo.core.CarboException
+import io.github.chatcarbo.carbogo.core.DepartureInfo
+import io.github.chatcarbo.carbogo.core.NearbyStation
 import io.github.chatcarbo.carbogo.ui.LOCATION_PERMISSIONS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +39,33 @@ private const val REFINE_MS = 20_000L
 
 /** Assez précis pour ne plus chercher. */
 private const val GOOD_M = 20f
+
+/** « Autour de toi » : arrêts à moins de cette distance, tous regardés (200 est le plafond du cœur). */
+private const val NEARBY_M = 800.0
+private const val NEARBY_STATIONS = 200u
+
+/** Lignes gardées pour « Autour de toi », les plus proches. */
+private const val NEARBY_MAX = 12
+
+/**
+ * Prochains départs des [stations], données de la plus proche à la plus lointaine : une ligne et une direction une seule
+ * fois, à l'arrêt le plus proche. Un arrêt sans départ ne prend la place de personne : à Épernon, six arrêts de car
+ * vides pendant les vacances cachaient la gare (retour du 28/12). On s'arrête dès que la liste est pleine.
+ */
+internal fun nearbyRows(stations: List<NearbyStation>, departures: (UInt) -> List<DepartureInfo>): List<NearbyDeparture> {
+    val seen = HashSet<Pair<UInt, UInt>>()
+    return stations.asSequence()
+        .flatMap { n ->
+            departures(n.station.idx).groupBy { it.line to it.direction }.values.map { same ->
+                val d = same.first()
+                NearbyDeparture(n.station, n.distanceM, d.line, d.direction, d.depart.toInt(), same.getOrNull(1)?.depart?.toInt())
+            }
+        }
+        .filter { seen.add(it.line to it.direction) }
+        .take(NEARBY_MAX)
+        .sortedBy { it.depart }
+        .toList()
+}
 
 /**
  * Écoute des positions. Avant Android 11, les autres méthodes n'ont pas de corps par défaut :
@@ -154,22 +183,13 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
             val rows = withContext(Dispatchers.Default) {
                 val day = today()
                 val now = nowMinutes()
-                val seen = HashSet<Pair<UInt, UInt>>()
-                c.nearby(p.lat, p.lon, 800.0, 6u).flatMap { n ->
-                    val deps = try {
-                        c.departures(n.station.idx, day, now.toUInt(), 90u, 2u)
+                nearbyRows(c.nearby(p.lat, p.lon, NEARBY_M, NEARBY_STATIONS)) { station ->
+                    try {
+                        c.departures(station, day, now.toUInt(), 90u, 2u)
                     } catch (e: CarboException) {
                         emptyList()
                     }
-                    deps.groupBy { it.line to it.direction }.values.map { same ->
-                        val d = same.first()
-                        NearbyDeparture(n.station, n.distanceM, d.line, d.direction, d.depart.toInt(), same.getOrNull(1)?.depart?.toInt())
-                    }
                 }
-                    .sortedBy { it.distanceM }
-                    .filter { seen.add(it.line to it.direction) }
-                    .take(12)
-                    .sortedBy { it.depart }
             }
             val ended = withContext(Dispatchers.Default) { endedNear(c, listOf(p), state.value.ended, state.value.lines) }
             state.update { it.copy(nearby = rows, endedNearby = ended) }
