@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Battery
+import io.github.chatcarbo.carbogo.BikeKind
 import io.github.chatcarbo.carbogo.BuildConfig
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.Measures
@@ -247,6 +248,18 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
         Hint("Pour les parties à pied et à vélo, aujourd'hui et demain. Rien ne s'affiche s'il ne doit pas pleuvoir.")
         Hint("Open-Meteo reçoit le secteur du trajet, à environ 10 km près : ni ta position précise, ni le trajet.")
     }
+    FoldCard("Vélib et Vélo'v", bikeSummary(s.bikeKind), CarboIcons.Bike) {
+        Row(Modifier.fillMaxWidth().background(Mist, RoundedCornerShape(18.dp)).padding(3.dp)) {
+            BikeKind.entries.forEach { k -> Segment(k.label, s.bikeKind == k, Modifier.weight(1f)) { vm.setBikeKind(k) } }
+        }
+        Hint(
+            when (s.bikeKind) {
+                BikeKind.ANY -> "Un vélo mécanique s'il en reste, sinon un électrique."
+                BikeKind.MECHANICAL -> "Seulement les stations qui ont un vélo mécanique."
+                BikeKind.ELECTRIC -> "Seulement les stations qui ont un vélo électrique, un peu plus rapide. Il peut coûter plus cher, selon ton abonnement."
+            },
+        )
+    }
     FoldCard("Horaires", dataSummary(s), CarboIcons.Bus) { DataPrefs(s, vm) }
     FoldCard("Carte hors ligne", mapSummary(s), CarboIcons.Map) { OfflineMapPrefs(s, vm) }
     GuideCard()
@@ -257,6 +270,12 @@ private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     }
     FoldCard("Sauvegarde", "Exporter ou importer tes données", CarboIcons.Share) { BackupPrefs(s, vm) }
     if (BuildConfig.ESSAI) FoldCard("Mesures", "Version d'essai seulement", CarboIcons.Tune) { MeasuresPrefs(s, vm) }
+}
+
+internal fun bikeSummary(kind: BikeKind): String = when (kind) {
+    BikeKind.ANY -> "Mécanique ou électrique"
+    BikeKind.MECHANICAL -> "Vélo mécanique seulement"
+    BikeKind.ELECTRIC -> "Vélo électrique seulement"
 }
 
 internal fun avoidSummary(s: PlannerState): String = when (s.avoidCount) {

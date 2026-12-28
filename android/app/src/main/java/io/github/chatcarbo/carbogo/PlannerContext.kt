@@ -36,6 +36,7 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
             sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
             cowUnit = prefs.cowUnit,
             walkPace = prefs.walkPace,
+            bikeKind = prefs.bikeKind,
             achievementNotif = prefs.achievementNotif,
             opensFast = CarboData.opensFast(app),
         ),

@@ -1,7 +1,12 @@
 package io.github.chatcarbo.carbogo
 
+import androidx.test.core.app.ApplicationProvider
+import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.ui.bikesNote
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,5 +72,65 @@ class VelosTest {
             ),
         )
         assertEquals(VelibStatus(4, 3, 20, renting = true, returning = false), status[stations.single().id])
+    }
+
+    private fun station(id: String, lat: Double, lon: Double) = VelibStation(id, id, lat, lon, 30)
+    private fun status(mechanical: Int, ebike: Int) = VelibStatus(mechanical, ebike, 10, renting = true, returning = true)
+
+    private val nearNation = station("mécaniques", 48.8485, 2.3957)
+    private val fartherNation = station("électriques", 48.8500, 2.3930)
+    private val atLouvre = station("louvre", 48.8607, 2.3378)
+
+    private fun ride(kind: BikeKind, status: Map<String, VelibStatus>) = BikePlanner.velib(
+        nation, louvre, 600, false, listOf(nearNation, fartherNation, atLouvre), status, 0.17, 11.0, 800.0, ::savedCo2G, null, null, kind = kind,
+    )
+
+    private val VelibTrip.bike get() = plan.legs.single { it.kind == LegType.BIKE }
+
+    /** Le type voulu décide de la station, de la durée, du CO₂ et du nombre de vélos affiché. */
+    @Test
+    fun type_de_velo() {
+        val live = mapOf("mécaniques" to status(6, 0), "électriques" to status(0, 4), "louvre" to status(1, 1))
+        val mechanical = ride(BikeKind.MECHANICAL, live)!!
+        assertEquals("mécaniques", mechanical.from.name)
+        assertFalse(mechanical.electric)
+        assertEquals("6 vélos mécaniques", bikesNote(mechanical))
+        val electric = ride(BikeKind.ELECTRIC, live)!!
+        assertEquals("électriques", electric.from.name)
+        assertTrue(electric.electric)
+        assertEquals("4 vélos électriques", bikesNote(electric))
+        assertTrue(electric.bike.co2G > mechanical.bike.co2G)
+    }
+
+    /** Même station, même distance : l'électrique va plus vite. */
+    @Test
+    fun electrique_plus_rapide() {
+        val live = mapOf("mécaniques" to status(5, 5), "louvre" to status(1, 1))
+        val any = ride(BikeKind.ANY, live)!!
+        val electric = ride(BikeKind.ELECTRIC, live)!!
+        assertFalse(any.electric)
+        assertEquals("10 vélos", bikesNote(any))
+        assertEquals(any.bike.distanceM, electric.bike.distanceM)
+        assertTrue(electric.bike.arrive < any.bike.arrive)
+    }
+
+    /** Rien du type voulu : pas de trajet. Sans réseau, le type voulu est supposé là. */
+    @Test
+    fun type_absent_ou_inconnu() {
+        val live = mapOf("mécaniques" to status(6, 0), "louvre" to status(1, 1))
+        assertNull(ride(BikeKind.ELECTRIC, live))
+        assertNotNull(ride(BikeKind.ANY, live))
+        val offline = ride(BikeKind.ELECTRIC, emptyMap())!!
+        assertTrue(offline.electric)
+        assertNull(bikesNote(offline))
+    }
+
+    @Test
+    fun type_garde() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        assertEquals(BikeKind.ANY, Prefs(app).bikeKind)
+        Prefs(app).bikeKind = BikeKind.ELECTRIC
+        assertEquals(BikeKind.ELECTRIC, Prefs(app).bikeKind)
+        assertEquals(BikeKind.ANY, BikeKind.of("inconnu"))
     }
 }

@@ -243,6 +243,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun resetCo2() = records.resetCo2()
     fun setAchievementNotif(on: Boolean) = records.setAchievementNotif(on)
     fun setCo2YearView(year: Boolean) = records.setCo2YearView(year)
+    fun setBikeKind(kind: BikeKind) = search.setBikeKind(kind)
+
     fun setCowUnit(on: Boolean) = records.setCowUnit(on)
 
     companion object {

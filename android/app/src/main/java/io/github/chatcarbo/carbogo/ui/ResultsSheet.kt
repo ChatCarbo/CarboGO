@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.chatcarbo.carbogo.BikeKind
 import io.github.chatcarbo.carbogo.Endpoint
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.NEXT_TRIP_DAYS
@@ -53,6 +54,7 @@ import io.github.chatcarbo.carbogo.RegionAdd
 import io.github.chatcarbo.carbogo.ResultTabs
 import io.github.chatcarbo.carbogo.SOFT_MAX_MIN
 import io.github.chatcarbo.carbogo.SortMode
+import io.github.chatcarbo.carbogo.VelibTrip
 import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.duration
@@ -172,7 +174,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     t.walk?.let { SoftTrip("À pied", CarboIcons.Walk, it, null, vm::selectWalk) },
                     t.bike?.let { SoftTrip("Vélo", CarboIcons.Bike, it, null, vm::selectBike) },
                     t.velib?.let { v ->
-                        val note = v.fromStatus?.let { "${it.bikes} vélo${if (it.bikes > 1) "s" else ""}" + if (v.electric) " électriques" else "" }
+                        val note = bikesNote(v)
                         SoftTrip(v.service.label, CarboIcons.Bike, v.plan, note, vm::selectVelib)
                     },
                 ).filter { duration(it.plan) <= SOFT_MAX_MIN }.sortedBy { duration(it.plan) }
@@ -185,7 +187,13 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 val service = t.bikeShare
                 if (t.velib == null && service != null) {
                     item(key = "ecolo-velib") {
-                        Hint(service.label + if (t.velibChecked) " : pas de station proche." else " : recherche des stations…")
+                        Hint(
+                            service.label + when {
+                                t.velibOtherKind -> " : pas de vélo ${s.bikeKind.label.lowercase()} à proximité."
+                                t.velibChecked -> " : pas de station proche."
+                                else -> " : recherche des stations…"
+                            },
+                        )
                     }
                 }
             }
@@ -218,6 +226,12 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
             }
         }
     }
+}
+
+/** « 3 vélos », ou « 3 vélos électriques » quand le type est choisi ou qu'il ne reste que ceux-là. */
+internal fun bikesNote(v: VelibTrip): String? = v.fromStatus?.count(v.kind)?.let { n ->
+    val s = if (n > 1) "s" else ""
+    "$n vélo$s" + if (v.electric) " électrique$s" else if (v.kind == BikeKind.MECHANICAL) " mécanique$s" else ""
 }
 
 /** « Paris · Nation → Gare Montparnasse » : la ville n'est pas répétée. */

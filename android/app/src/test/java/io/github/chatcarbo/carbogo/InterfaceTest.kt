@@ -5,6 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
@@ -30,6 +34,7 @@ import io.github.chatcarbo.carbogo.ui.WhenForm
 import io.github.chatcarbo.carbogo.ui.liveSummary
 import io.github.chatcarbo.carbogo.ui.mapSummary
 import io.github.chatcarbo.carbogo.ui.PrefsScreen
+import io.github.chatcarbo.carbogo.ui.ResultsSheet
 import io.github.chatcarbo.carbogo.ui.MapChoice
 import io.github.chatcarbo.carbogo.ui.tripNotices
 import io.github.chatcarbo.carbogo.ui.whenLabel
@@ -168,6 +173,45 @@ class InterfaceTest {
         rule.onNodeWithText("Descends dans 2 arrêts").assertIsDisplayed()
         rule.onNodeWithText("4 min à pied").assertExists()
         rule.onNodeWithText("Arrêter").assertExists()
+    }
+
+    @Test
+    fun `le type de velo se choisit dans les reglages`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        rule.setContent { CarboGoTheme { PrefsScreen(vm.state.collectAsState().value, vm) } }
+        rule.onNodeWithText("Mécanique ou électrique").assertIsDisplayed()
+        rule.onNodeWithText("Vélib et Vélo'v").performClick()
+        rule.onNodeWithText("Électrique").performClick()
+        rule.onNodeWithText("Vélo électrique seulement").assertIsDisplayed()
+        rule.onNodeWithText("un peu plus rapide", substring = true).assertIsDisplayed()
+        assertEquals(BikeKind.ELECTRIC, Prefs(ApplicationProvider.getApplicationContext<Application>()).bikeKind)
+        capture("18-reglages-velo")
+    }
+
+    @Test
+    fun `ecolo montre les velos du type voulu, ou dit qu'il n'y en a pas`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val nation = GeoPoint(48.8483, 2.3959)
+        val louvre = GeoPoint(48.8606, 2.3376)
+        val status = VelibStatus(6, 4, 10, renting = true, returning = true)
+        val stations = listOf(VelibStation("1", "Nation", 48.8485, 2.3957, 30), VelibStation("2", "Louvre", 48.8607, 2.3378, 30))
+        val trip = BikePlanner.velib(
+            nation, louvre, 516, false, stations, mapOf("1" to status, "2" to status),
+            0.17, 11.0, 800.0, ::savedCo2G, null, null, kind = BikeKind.ELECTRIC,
+        )
+        val bike = BikePlanner.ownBike(nation, louvre, 516, false, 0.17, 800.0, ::savedCo2G, null, null)
+        var s by mutableStateOf(
+            PlannerState(
+                loading = false, lines = lines, plans = listOf(simple), navigoKnown = false, minutes = 516, screen = Screen.RESULTS,
+                sort = SortMode.ECOLO, bikeKind = BikeKind.ELECTRIC, tiles = Tiles(null, bike, velib = trip, velibChecked = true, bikeShare = BikeShare.VELIB),
+            ),
+        )
+        rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { ResultsSheet(s, vm) } } }
+        rule.onNodeWithText("4 vélos électriques", substring = true).assertIsDisplayed()
+        capture("19-ecolo-velo-electrique")
+        s = s.copy(tiles = s.tiles?.copy(velib = null, velibOtherKind = true))
+        rule.onNodeWithText("Vélib : pas de vélo électrique à proximité.").assertIsDisplayed()
+        capture("20-ecolo-sans-electrique")
     }
 
     @Test
