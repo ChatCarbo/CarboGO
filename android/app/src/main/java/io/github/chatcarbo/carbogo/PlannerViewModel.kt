@@ -119,6 +119,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(), pickField = null)
         }
         if (target == Screen.HOME && s.dataPending) data.onDataReady()
+        if (target == Screen.RESULTS && search.paceChanged()) search.plan()
         return true
     }
 
@@ -210,6 +211,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun setPersonalKey(key: String?) = live.setPersonalKey(key)
     fun setRegionalLive(on: Boolean) = live.setRegionalLive(on)
     fun setRain(on: Boolean) = ctx.rain.setRain(on)
+    fun setWalkPace(pace: WalkPace) = choices.setWalkPace(pace)
 
     // ---------------------------------------------------------------- horaires, régions, carte hors ligne
 

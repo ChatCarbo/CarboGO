@@ -53,6 +53,7 @@ import io.github.chatcarbo.carbogo.NetworkTrust
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.Screen
+import io.github.chatcarbo.carbogo.WalkPace
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -81,6 +82,15 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
         androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
     }
     s.offlineNote?.let { Hint(it) }
+}
+
+/** Réglages : allure de marche. */
+@Composable
+private fun WalkPrefs(s: PlannerState, vm: PlannerViewModel) {
+    Row(Modifier.fillMaxWidth().background(Mist, RoundedCornerShape(18.dp)).padding(3.dp)) {
+        WalkPace.entries.forEach { p -> Segment(p.label, p == s.walkPace, Modifier.weight(1f)) { vm.setWalkPace(p) } }
+    }
+    Hint("Pour rejoindre un arrêt, changer de ligne ou aller à pied. Lente te laisse plus de temps dans les correspondances.")
 }
 
 /** Réglages : guidage écran éteint (optimisation de batterie). */
@@ -230,6 +240,7 @@ fun PrefsScreen(s: PlannerState, vm: PlannerViewModel) {
 @Composable
 private fun SettingsTab(s: PlannerState, vm: PlannerViewModel) {
     LinkCard("À éviter", avoidSummary(s), CarboIcons.Clear) { vm.open(Screen.SETTINGS) }
+    FoldCard("Marche", "${s.walkPace.label}, ${s.walkPace.speed}", CarboIcons.Walk) { WalkPrefs(s, vm) }
     FoldCard("Temps réel", liveSummary(s), CarboIcons.Timer) { RealtimePrefs(s, vm) }
     FoldCard("Météo", if (s.rainOn) "Pluie signalée sur les trajets" else "Coupée", CarboIcons.Rain) {
         SwitchRow("Signaler la pluie probable", s.rainOn, vm::setRain)

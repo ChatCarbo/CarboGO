@@ -95,6 +95,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("rain", true)
         set(v) = sp.edit().putBoolean("rain", v).apply()
 
+    var walkPace: WalkPace
+        get() = WalkPace.of(sp.getString("walk_pace", null)) ?: WalkPace.NORMALE
+        set(v) = sp.edit().putString("walk_pace", v.name).apply()
+
     /** Fuseau du dernier lieu de départ ([Territory]). */
     var zone: String?
         get() = sp.getString("zone", null)

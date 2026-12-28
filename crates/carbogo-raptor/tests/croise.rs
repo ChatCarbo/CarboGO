@@ -11,6 +11,14 @@ use carbogo_raptor::{
 
 const INF: u32 = u32::MAX;
 
+/// Allures essayées tour à tour : rapide, normale, lente.
+const PACES: [u32; 3] = [82, 100, 129];
+
+/// Minutes d'une correspondance à pied à l'allure de la requête.
+fn at_pace(minutes: u32, q: &Query) -> u32 {
+    (f64::from(minutes * q.walk_pct) / 100.0).ceil() as u32
+}
+
 /// Heure d'arrivée au plus tôt par relaxation jusqu'à stabilité (même modèle que
 /// RAPTOR : pas deux correspondances à pied d'affilée, et un temps minimum pour changer
 /// de véhicule au même arrêt).
@@ -39,8 +47,9 @@ fn brute_force_closed(tt: &Timetable, q: &Query, closed: &[ClosedSpan]) -> u32 {
             if from != INF {
                 for t in tt.transfers_from(s) {
                     let to = t.to as usize;
-                    any[to] = any[to].min(from + t.minutes);
-                    ready[to] = ready[to].min(from + t.minutes);
+                    let at = from + at_pace(t.minutes, q);
+                    any[to] = any[to].min(at);
+                    ready[to] = ready[to].min(at);
                 }
             }
         }
@@ -116,7 +125,7 @@ fn check_journey(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
                 assert!(
                     tt.transfers_from(from as usize)
                         .iter()
-                        .any(|x| x.to == to && x.minutes == minutes)
+                        .any(|x| x.to == to && at_pace(x.minutes, q) == minutes)
                 );
                 t += minutes;
                 last_stop = Some(to);
@@ -173,6 +182,7 @@ fn raptor_egale_la_relaxation() {
                     rng.range(0, 700)
                 },
                 max_transfers: 20,
+                walk_pct: PACES[seed as usize % 3],
             };
             let expected = brute_force(&tt, &q);
             let res = raptor.route(&q, &Avoid::none(&tt));
@@ -258,6 +268,7 @@ fn reconstruction_chronologique_sur_reseaux_denses() {
                 day: rng.range(0, 3),
                 depart: rng.range(0, 1500),
                 max_transfers: 8,
+                walk_pct: PACES[seed as usize % 3],
             };
             for j in raptor.route(&q, &Avoid::none(&tt)) {
                 check_journey(&tt, &q, &j);
@@ -314,6 +325,7 @@ fn recherche_bornee_egale_la_recherche_filtree() {
                 day: rng.range(0, 3),
                 depart: rng.range(0, 1400),
                 max_transfers: 6,
+                walk_pct: PACES[seed as usize % 3],
             };
             let all = raptor.route(&q, &avoid);
             // Bornes autour de chaque arrivée, là où une erreur d'une minute se verrait.
@@ -387,6 +399,7 @@ fn recherche_inversee_egale_tous_les_departs_essayes() {
                 day: rng.range(0, 3),
                 depart: 0,
                 max_transfers: rng.range(0, 5) as u8,
+                walk_pct: PACES[seed as usize % 3],
             };
             let mut at = |t: u32, avoid: &Avoid, bound: Bound| {
                 let q = Query {
@@ -486,6 +499,7 @@ fn troncons_fermes_egalent_la_relaxation() {
                 day: rng.range(0, 3),
                 depart: rng.range(0, 700),
                 max_transfers: 20,
+                walk_pct: PACES[seed as usize % 3],
             };
             let expected = brute_force_closed(&tt, &q, &spans);
             let res = raptor.route(&q, &avoid);

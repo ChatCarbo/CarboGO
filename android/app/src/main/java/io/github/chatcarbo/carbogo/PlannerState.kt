@@ -117,6 +117,8 @@ data class PlannerState(
     val regionalLive: Boolean = true,
     /** Pluie probable signalée sur les trajets, que le voyageur peut couper. */
     val rainOn: Boolean = true,
+    /** Allure de marche des recherches. */
+    val walkPace: WalkPace = WalkPace.NORMALE,
     /** Quarts d'heure pluvieux (numérotés depuis 1970) par secteur, pour les trajets affichés. */
     val rain: Map<RainCell, Set<Long>> = emptyMap(),
     /** Régions installées, en plus des trains. */

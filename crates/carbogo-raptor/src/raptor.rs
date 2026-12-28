@@ -44,6 +44,15 @@ pub const MAX_TRANSFERS: usize = 32;
 /// arrondis à la minute, et transfers.txt ne dit rien d'un changement sur place.
 pub const SAME_STOP_CHANGE: u32 = 2;
 
+/// [`Query::walk_pct`] à l'allure du paquet horaires (4,5 km/h).
+pub const NORMAL_WALK: u32 = 100;
+
+/// Minutes d'une correspondance à pied du paquet, à l'allure demandée, arrondies au-dessus.
+#[inline]
+pub(crate) fn at_pace(minutes: u32, walk_pct: u32) -> u32 {
+    minutes.saturating_mul(walk_pct).div_ceil(NORMAL_WALK)
+}
+
 /// Ensemble de bits de taille fixe.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BitSet {
@@ -349,6 +358,9 @@ pub struct Query {
     pub depart: u32,
     /// Nombre maximal de correspondances (0 = trajet direct).
     pub max_transfers: u8,
+    /// Durée des correspondances à pied, en % de celle du paquet : 100 ([`NORMAL_WALK`]),
+    /// plus pour qui marche lentement. `origins` et `targets` sont déjà à la bonne allure.
+    pub walk_pct: u32,
 }
 
 /// Heure d'arrivée à respecter, pour « Arriver à ».
@@ -626,7 +638,7 @@ impl<'a> Raptor<'a> {
                 self.marked.set(s);
             }
         }
-        self.relax_transfers(0, avoid, limits);
+        self.relax_transfers(0, q.walk_pct, avoid, limits);
 
         let mut results: Vec<(usize, u32)> = Vec::new();
         let arr = target_arrival(self, 0);
@@ -753,7 +765,7 @@ impl<'a> Raptor<'a> {
             }
             self.routes_touched = touched;
 
-            self.relax_transfers(k, avoid, limits);
+            self.relax_transfers(k, q.walk_pct, avoid, limits);
             let arr = target_arrival(self, k);
             if arr < best_target {
                 best_target = arr;
@@ -811,7 +823,7 @@ impl<'a> Raptor<'a> {
     }
 
     /// Correspondances à pied depuis les arrêts atteints par un véhicule dans ce tour.
-    fn relax_transfers(&mut self, k: usize, avoid: &Avoid, limits: Option<&Limits>) {
+    fn relax_transfers(&mut self, k: usize, walk_pct: u32, avoid: &Avoid, limits: Option<&Limits>) {
         let tt = self.tt;
         let sources: Vec<usize> = (0..tt.n_stops()).filter(|&s| self.marked.get(s)).collect();
         for s in sources {
@@ -824,7 +836,8 @@ impl<'a> Raptor<'a> {
                 if avoid.stop_avoided(to) {
                     continue;
                 }
-                let t = t0 + tr.minutes;
+                let minutes = at_pace(tr.minutes, walk_pct);
+                let t = t0 + minutes;
                 if t < self.best[to]
                     && t < self.walk[k][to]
                     && limits.is_none_or(|l| l.walk_ok(to, t))
@@ -832,7 +845,7 @@ impl<'a> Raptor<'a> {
                     self.walk[k][to] = t;
                     self.walk_label[k][to] = WalkLabel {
                         from: s as u32,
-                        minutes: tr.minutes,
+                        minutes,
                     };
                     self.best[to] = t;
                     self.best_round[to] = k as u8;
@@ -1045,6 +1058,7 @@ mod tests {
             day: 1,
             depart,
             max_transfers: 3,
+            walk_pct: 100,
         }
     }
 
@@ -1324,6 +1338,7 @@ mod tests {
             day,
             depart,
             max_transfers: 4,
+            walk_pct: 100,
         }
     }
 
@@ -1562,6 +1577,62 @@ mod tests {
             crate::latest_departure(&tt, &rt, &one(0, 1, day, 0), &avoid, 600, 0).map(|l| l.0)
         };
         assert_eq!((latest(0), latest(1)), (Some(500), Some(480)));
+    }
+
+    /// Allure de marche : une correspondance de 4 min tient à l'allure normale, en prend 6 à
+    /// 3,5 km/h et fait prendre la course suivante, dans les deux sens de recherche.
+    #[test]
+    fn correspondance_a_l_allure_demandee() {
+        let b = make(
+            4,
+            &[
+                R {
+                    line: 0,
+                    stops: vec![0, 1],
+                    trips: vec![
+                        (vec![(470, 470), (480, 480)], 1),
+                        (vec![(480, 480), (490, 490)], 1),
+                    ],
+                    flags: vec![],
+                },
+                R {
+                    line: 1,
+                    stops: vec![2, 3],
+                    trips: vec![
+                        (vec![(494, 494), (500, 500)], 1),
+                        (vec![(505, 505), (511, 511)], 1),
+                    ],
+                    flags: vec![],
+                },
+            ],
+            &[(1, 2, 4)],
+            1,
+        );
+        let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+        let rt = crate::ReverseTransfers::new(&tt);
+        let avoid = Avoid::none(&tt);
+        let at = |walk_pct| Query {
+            walk_pct,
+            ..one(0, 3, 0, 475)
+        };
+        for (pct, walk, arrive) in [(82, 4, 500), (100, 4, 500), (129, 6, 511)] {
+            let j = &Raptor::new(&tt).route(&at(pct), &avoid)[0];
+            assert_eq!(j.arrive, arrive, "{pct} %");
+            assert!(
+                j.legs
+                    .iter()
+                    .any(|l| matches!(l, Leg::Walk { minutes, .. } if *minutes == walk))
+            );
+        }
+        // Arriver pour 500 : il faut le premier départ quand on marche lentement.
+        let latest = |pct| {
+            let q = Query {
+                depart: 0,
+                ..at(pct)
+            };
+            crate::latest_departure(&tt, &rt, &q, &avoid, 500, 0).map(|l| l.0)
+        };
+        assert_eq!((latest(100), latest(129)), (Some(480), Some(470)));
     }
 
     /// Même règle après un premier véhicule : attendre sur place plutôt que marcher

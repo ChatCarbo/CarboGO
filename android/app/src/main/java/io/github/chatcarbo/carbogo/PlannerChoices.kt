@@ -114,6 +114,12 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
     }
 
+    /** Les trajets déjà trouvés sont recalculés en quittant les réglages ([SearchPart.paceChanged]). */
+    fun setWalkPace(pace: WalkPace) {
+        prefs.walkPace = pace
+        state.update { it.copy(walkPace = pace) }
+    }
+
     private fun replanIfNeeded() {
         if (state.value.plans.isNotEmpty() && state.value.screen != Screen.SETTINGS) search.plan()
     }
@@ -186,10 +192,11 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     private fun loadPickNearby(center: GeoPoint) {
         val c = core ?: return
+        val pace = state.value.walkPace
         scope.launch {
             val (near, shapes) = withContext(Dispatchers.Default) {
                 val near = c.nearby(center.lat, center.lon, 800.0, 30u).map {
-                    PickStation(it.station, it.distanceM, kotlin.math.ceil(it.distanceM * 1.3 / 75.0).toInt().coerceAtLeast(1))
+                    PickStation(it.station, it.distanceM, pace.minutes(it.distanceM).coerceAtLeast(1))
                 }
                 // Tracés des lignes qui desservent les stations proches (au plus 15 lignes).
                 val lines = state.value.lines
