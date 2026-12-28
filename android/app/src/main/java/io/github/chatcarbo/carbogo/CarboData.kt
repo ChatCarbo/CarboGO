@@ -272,9 +272,12 @@ object CarboData {
         try {
             build(context, again.ifEmpty { throw e })
         } catch (e: Exception) {
-            if (installed(context) != null) null else build(context, again.filter { !it.onDemand }.ifEmpty { throw e })
+            // Le réseau de la V1 n'a pas de manifeste lisible ici, mais il s'ouvre et a les gares du voyageur.
+            if (installed(context) != null || opens(context)) null else build(context, again.filter { !it.onDemand }.ifEmpty { throw e })
         }
     }
+
+    private fun opens(context: Context): Boolean = dir(context).let { d -> complete(d) && runCatching { openIn(d).close() }.isSuccess }
 
     /**
      * Ouvre le cœur Rust sur le réseau le plus récent, après l'avoir préparé si besoin.
@@ -286,11 +289,14 @@ object CarboData {
         val d = dir(context).apply { mkdirs() }
         val current = installed(context)
         keepIdfm(context, complete(d) && (current == null || current.pack(IDFM) != null))
+        val prefs = Prefs(context)
+        // Changement de réseau interrompu avant d'avoir retrouvé les favoris : on le termine.
+        val pending = Choices.pending(prefs)
         var wanted = prepared?.packs ?: wanted(context)
         if (wanted.isEmpty() && current == null) return null
         if (prepared == null && current != null && (wanted.isEmpty() || same(current, wanted))) {
             try {
-                return openIn(d)
+                return openIn(d).also { pending?.applyTo(it, prefs) }
             } catch (e: Exception) {
                 // Réseau installé illisible ou fichiers de générations différentes (C05) : on le refait.
                 if (wanted.isEmpty()) throw e
@@ -299,27 +305,32 @@ object CarboData {
 
         // Le réseau change : on note d'abord les gares et lignes des favoris et évitements,
         // y compris depuis un paquet d'une version plus ancienne de l'app.
-        val prefs = Prefs(context)
-        val keys = when {
-            previous != null -> runCatching { PrefKeys.of(previous, prefs) }.getOrNull()
+        val choices = when {
+            pending != null -> pending
+            previous != null -> runCatching { Choices.of(previous, prefs) }.getOrNull()
             !complete(d) -> null
             else -> try {
-                openIn(d).use { PrefKeys.of(it, prefs) }
+                openIn(d).use { Choices.of(it, prefs) }
             } catch (e: Exception) {
                 null
             }
         }
         val ready = prepared ?: run {
             // Un réseau d'avant les régions au besoin les contient toutes : on garde celles des favoris.
-            val used = keys?.stations?.values.orEmpty().flatten()
+            val used = choices?.areas().orEmpty()
             if (current?.packs.orEmpty().any { it.id !in wanted.map { w -> w.id } } && used.isNotEmpty()) {
                 regionIndex(context)?.use { prefs.regions += it.packsOf(used) }
                 wanted = wanted(context)
             }
-            prepare(context, wanted) ?: return openIn(d)
+            prepare(context, wanted) ?: return openIn(d).also { pending?.applyTo(it, prefs) }
+        }
+        // Notés sur le téléphone avant de toucher au réseau : une coupure ne les fait pas pointer ailleurs.
+        if (choices != null && !choices.note(prefs) && complete(d)) {
+            workDir(context).deleteRecursively()
+            return openIn(d).also { choices.applyTo(it, prefs) }
         }
         val core = install(context, ready)
-        keys?.applyTo(core, prefs)
+        choices?.applyTo(core, prefs)
         return core
     }
 
@@ -527,34 +538,84 @@ object CarboData {
 }
 
 /**
- * Gares et lignes citées par les favoris et évitements, sous une forme qui ne dépend
- * pas des numéros internes du paquet : zones d'arrêt pour les gares,
- * identifiant GTFS pour les lignes.
+ * Favoris et évitements, sous une forme qui ne dépend pas des numéros internes du réseau :
+ * zones d'arrêt pour les gares, identifiant GTFS pour les lignes.
+ *
+ * Gardés dans les préférences ([Prefs.choices]) d'un réseau à l'autre. Ce que le nouveau
+ * réseau n'a pas (région pas installée faute de place, arrêt retiré) y reste, et revient
+ * avec le premier réseau qui l'a.
  */
-private class PrefKeys(val stations: Map<UInt, List<String>>, val lines: Map<UInt, String>) {
+internal class Choices private constructor(private val items: JSONObject) {
+    private fun list(key: String): List<JSONObject> = items.optJSONArray(key)?.let { a -> List(a.length(), a::getJSONObject) }.orEmpty()
+
+    /** Zones d'arrêt de toutes les gares citées. */
+    fun areas(): List<String> =
+        (list(PLACES) + list(TRIPS) + list(STATIONS)).flatMap { o -> listOf("station", "from", "to").flatMap { o.areas(it).orEmpty() } }
+
+    /** À faire avant de changer de réseau. Faux si le téléphone n'a pas pu l'écrire. */
+    fun note(prefs: Prefs): Boolean = prefs.noteChoices(JSONObject(items.toString()).put(TO_APPLY, true).toString())
+
+    /** Remplace les numéros des préférences par ceux de [core], en une seule écriture. */
     fun applyTo(core: CarboGo, prefs: Prefs) {
-        val byId = core.lines().associate { it.id to it.idx }
-        val st = HashMap<UInt, UInt?>()
-        stations.forEach { (old, areas) -> st[old] = core.stationsForAreas(areas).firstOrNull() }
-        val station = { i: UInt -> st[i] }
-        prefs.avoidStations = prefs.avoidStations.mapNotNull(station).toSet()
-        prefs.avoidLines = prefs.avoidLines.mapNotNull { lines[it]?.let(byId::get) }.toSet()
-        prefs.places = prefs.places.mapNotNull { p -> station(p.station)?.let { p.copy(station = it) } }
-        prefs.trips = prefs.trips.mapNotNull { t ->
-            val to = station(t.to) ?: return@mapNotNull null
-            val from = t.from?.let { station(it) ?: return@mapNotNull null }
-            FavTrip(from, to)
+        val lineIds = core.lines().associate { it.id to it.idx }
+        val station = { o: JSONObject, key: String -> o.areas(key)?.let { core.stationsForAreas(it).firstOrNull() } }
+        val rest = JSONObject()
+
+        /** Ce que [find] ne retrouve pas reste à retrouver. */
+        fun <T : Any> resolve(key: String, find: (JSONObject) -> T?): List<T> {
+            val (found, lost) = list(key).map { it to find(it) }.partition { it.second != null }
+            if (lost.isNotEmpty()) rest.put(key, JSONArray(lost.map { it.first }))
+            return found.mapNotNull { it.second }
         }
+        prefs.applyChoices(
+            // Un nom donné entre-temps à un autre lieu l'emporte.
+            places = resolve(PLACES) { o -> station(o, "station")?.let { FavPlace(o.getString("label"), it) } }.distinctBy { it.label },
+            trips = resolve(TRIPS) { o ->
+                val from = station(o, "from")
+                station(o, "to")?.takeIf { from != null || !o.has("from") }?.let { FavTrip(from, it) }
+            }.distinct(),
+            avoidStations = resolve(STATIONS) { station(it, "station") }.toSet(),
+            avoidLines = resolve(LINES) { lineIds[it.getString("line")] }.toSet(),
+            rest = rest.takeIf { it.length() > 0 }?.toString(),
+        )
     }
 
     companion object {
-        fun of(core: CarboGo, prefs: Prefs): PrefKeys {
-            val used = prefs.avoidStations + prefs.places.map { it.station } +
-                prefs.trips.flatMap { listOfNotNull(it.from, it.to) }
-            val stations = used.associateWith { core.stationAreas(it) }.filterValues { it.isNotEmpty() }
-            val ids = core.lines().associate { it.idx to it.id }
-            val lines = prefs.avoidLines.mapNotNull { i -> ids[i]?.let { i to it } }.toMap()
-            return PrefKeys(stations, lines)
+        private const val PLACES = "places"
+        private const val TRIPS = "trips"
+        private const val STATIONS = "avoid_stations"
+        private const val LINES = "avoid_lines"
+        private const val TO_APPLY = "to_apply"
+
+        private fun JSONObject.areas(key: String): List<String>? = optJSONArray(key)?.let { a -> List(a.length(), a::getString) }
+
+        private fun stored(prefs: Prefs): JSONObject? = try {
+            prefs.choices?.let(::JSONObject)
+        } catch (e: org.json.JSONException) {
+            null
+        }
+
+        /** Changement de réseau commencé : les numéros des préférences sont peut-être ceux de l'ancien. */
+        fun pending(prefs: Prefs): Choices? = stored(prefs)?.takeIf { it.optBoolean(TO_APPLY) }?.let(::Choices)
+
+        /** Choix des préférences, dont les numéros sont ceux de [core], et ceux qui attendent encore leur réseau. */
+        fun of(core: CarboGo, prefs: Prefs): Choices {
+            val lineIds = core.lines().associate { it.idx to it.id }
+            val areas = { i: UInt -> core.stationAreas(i).takeIf { it.isNotEmpty() }?.let { JSONArray(it) } }
+            val now = mapOf(
+                PLACES to prefs.places.mapNotNull { p -> areas(p.station)?.let { JSONObject().put("label", p.label).put("station", it) } },
+                TRIPS to prefs.trips.mapNotNull { t ->
+                    val to = areas(t.to) ?: return@mapNotNull null
+                    val from = t.from?.let { areas(it) ?: return@mapNotNull null }
+                    JSONObject().put("to", to).apply { from?.let { put("from", it) } }
+                },
+                STATIONS to prefs.avoidStations.mapNotNull { i -> areas(i)?.let { JSONObject().put("station", it) } },
+                LINES to prefs.avoidLines.mapNotNull { i -> lineIds[i]?.let { JSONObject().put("line", it) } },
+            )
+            val waiting = stored(prefs)?.let(::Choices)
+            val all = JSONObject()
+            now.forEach { (key, items) -> all.put(key, JSONArray(items + waiting?.list(key).orEmpty())) }
+            return Choices(all)
         }
     }
 }
