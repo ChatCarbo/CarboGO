@@ -409,7 +409,8 @@ conseil pour la dernière descente.
 
 - **Favoris** : Maison, Travail, autres gares, et trajets (étoile du détail), affichés sur
   l'accueil. **Autour de vous** : prochains départs des gares proches, quand la
-  localisation est accordée.
+  localisation est accordée. Tous les arrêts à moins de 800 m sont lus, jusqu'à 12 lignes, et la gare
+  ou la station la plus proche y garde sa place.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
   succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
