@@ -423,3 +423,11 @@ cargo test --workspace
 
 Le test `croise` compare RAPTOR à une recherche exhaustive sur 1 000 trajets
 tirés au hasard dans des réseaux aléatoires.
+
+Le test `oracle` compare le moteur à un calcul lent, écrit à part, sur 3 000 petits réseaux :
+tous les compromis entre heure d'arrivée et nombre de véhicules, gares évitées, lignes en boucle,
+« Arriver à » et temps de changement entre trains. Après un changement du moteur, en essayer plus :
+
+```sh
+NETS=100000 cargo test --release -p carbogo-raptor --test oracle
+```

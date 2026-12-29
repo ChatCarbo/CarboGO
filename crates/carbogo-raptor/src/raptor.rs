@@ -24,8 +24,12 @@
 //! Correspondances à pied : une seule à la fois entre deux véhicules (pas de
 //! chaîne A → B → C) ; le constructeur fournit les liens directs nécessaires
 //! (transfers.txt et arrêts d'une même gare). Changer de véhicule au même arrêt
-//! prend aussi du temps (`SAME_STOP_CHANGE`) : ce n'est jamais le cas du premier
-//! véhicule, ni après une correspondance à pied, dont la durée compte déjà.
+//! prend aussi du temps (`SAME_STOP_CHANGE`), jamais avant le premier véhicule.
+//!
+//! D'un train à un autre, il faut plus de temps ([`min_change`]), au même arrêt comme à
+//! pied dans la gare : une grande gare n'est souvent qu'un seul arrêt dans les horaires, et
+//! ces minutes valent alors d'un quai à l'autre. Le temps dépend du véhicule quitté et du
+//! suivant : les heures sont donc gardées par arrêt et par famille de véhicules ([`Slots`]).
 
 use crate::format::{MAX_DAYS, Mode, Timetable};
 use crate::reverse::Limits;
@@ -43,6 +47,108 @@ pub const MAX_TRANSFERS: usize = 32;
 /// Minutes pour passer d'un véhicule à un autre au même arrêt. Les horaires sont
 /// arrondis à la minute, et transfers.txt ne dit rien d'un changement sur place.
 pub const SAME_STOP_CHANGE: u32 = 2;
+/// Au moins, entre deux trains de banlieue (RER, Transilien). Le calculateur d'Île-de-France
+/// Mobilités ne descend jamais sous ces 4 min.
+pub const SUBURBAN_CHANGE: u32 = 4;
+/// Au moins, entre deux trains dont l'un est un TER, un Intercités ou un TGV.
+pub const TRAIN_CHANGE: u32 = 5;
+
+/// Famille d'un véhicule, pour le temps de changement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Family {
+    /// Métro, tram, bus, car, câble, bateau.
+    Urban = 0,
+    /// RER, Transilien.
+    Suburban = 1,
+    /// TER, Intercités, TGV.
+    Train = 2,
+}
+
+impl Family {
+    const ALL: [Family; 3] = [Family::Urban, Family::Suburban, Family::Train];
+
+    pub fn of(mode: Option<Mode>) -> Self {
+        match mode {
+            Some(Mode::Rer | Mode::Transilien) => Family::Suburban,
+            Some(Mode::Ter | Mode::Intercites | Mode::Tgv) => Family::Train,
+            _ => Family::Urban,
+        }
+    }
+}
+
+/// Minutes au moins entre deux trains, même en marchant d'un arrêt à l'autre ; 0 si l'un des
+/// deux n'est pas un train.
+#[inline]
+pub fn min_change(from: Family, to: Family) -> u32 {
+    match (from, to) {
+        (Family::Urban, _) | (_, Family::Urban) => 0,
+        (Family::Suburban, Family::Suburban) => SUBURBAN_CHANGE,
+        _ => TRAIN_CHANGE,
+    }
+}
+
+/// Minutes pour changer de véhicule au même arrêt.
+#[inline]
+pub(crate) fn same_stop_change(from: Family, to: Family) -> u32 {
+    min_change(from, to).max(SAME_STOP_CHANGE)
+}
+
+/// Une case par arrêt et par famille de véhicules qui le dessert : presque toujours une seule
+/// par arrêt, donc à peine plus de mémoire qu'une case par arrêt.
+#[derive(Debug, Clone)]
+pub(crate) struct Slots {
+    /// Première case de chaque arrêt, et nombre total de cases.
+    first: Vec<u32>,
+    /// Familles présentes à l'arrêt, un bit chacune ; jamais vide.
+    present: Vec<u8>,
+}
+
+impl Slots {
+    pub(crate) fn new(tt: &Timetable) -> Self {
+        let mut present = vec![0u8; tt.n_stops()];
+        for r in 0..tt.n_routes() {
+            let bit = 1 << Family::of(tt.route_mode(r)) as u8;
+            for &s in tt.route_stops(r) {
+                present[s as usize] |= bit;
+            }
+        }
+        let mut first = Vec::with_capacity(present.len() + 1);
+        let mut n = 0;
+        for p in &mut present {
+            // Arrêt sans véhicule : on peut encore y passer à pied.
+            *p = (*p).max(1);
+            first.push(n);
+            n += p.count_ones();
+        }
+        first.push(n);
+        Slots { first, present }
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.first[self.first.len() - 1] as usize
+    }
+
+    /// Case de l'arrêt `s` pour la famille `f`, qui doit le desservir.
+    #[inline]
+    pub(crate) fn at(&self, s: usize, f: Family) -> usize {
+        let before = self.present[s] & ((1 << f as u8) - 1);
+        self.first[s] as usize + before.count_ones() as usize
+    }
+
+    /// Cases de l'arrêt `s`, avec leur famille.
+    #[inline]
+    pub(crate) fn of(&self, s: usize) -> impl Iterator<Item = (usize, Family)> + use<> {
+        let mut left = self.present[s];
+        let mut slot = self.first[s] as usize;
+        std::iter::from_fn(move || {
+            let family = *Family::ALL.get(left.trailing_zeros() as usize)?;
+            left &= left - 1;
+            slot += 1;
+            Some((slot - 1, family))
+        })
+    }
+}
 
 /// [`Query::walk_pct`] à l'allure du paquet horaires (4,5 km/h).
 pub const NORMAL_WALK: u32 = 100;
@@ -448,20 +554,38 @@ enum RideLabel {
 
 #[derive(Debug, Clone, Copy)]
 struct WalkLabel {
+    /// Case ([`Slots`]) du véhicule que l'on quitte, et son arrêt.
+    slot: u32,
     from: u32,
     minutes: u32,
 }
 
-/// État réutilisable entre recherches (évite de réallouer à chaque calcul).
+/// Fin d'un trajet au plus tôt, dans un tour.
+#[derive(Debug, Clone, Copy)]
+struct End {
+    arrive: u32,
+    stop: u32,
+    /// Case du dernier véhicule (ou de l'origine).
+    slot: u32,
+    /// Marche jusqu'à `stop` depuis un autre arrêt, avant celle qui mène à destination.
+    walk: Option<(u32, u32)>,
+    egress: u32,
+}
+
+/// État réutilisable entre recherches (évite de réallouer à chaque calcul). Les heures sont
+/// rangées par case de [`Slots`] : famille du véhicule quitté pour les arrivées (`ride`,
+/// `best_ride`), famille du véhicule à prendre pour les montées (`walk`, `best`).
 pub struct Raptor<'a> {
     tt: &'a Timetable<'a>,
-    /// Par tour : arrivée par un véhicule (ou origine) et arrivée à pied.
+    slots: Slots,
+    /// Par tour : arrivée par un véhicule (ou origine), et heure où l'on peut monter après
+    /// une correspondance à pied.
     ride: Vec<Vec<u32>>,
     walk: Vec<Vec<u32>>,
     ride_label: Vec<Vec<RideLabel>>,
     walk_label: Vec<Vec<WalkLabel>>,
-    /// Heure à laquelle on peut monter dans un véhicule à cet arrêt, tous tours
-    /// confondus : arrivée à pied, ou en véhicule plus `SAME_STOP_CHANGE`.
+    /// Heure à laquelle on peut monter dans un véhicule, tous tours confondus :
+    /// arrivée à pied, ou en véhicule, plus le temps de changer.
     best: Vec<u32>,
     /// Meilleure arrivée par un véhicule (ou l'origine), tous tours confondus.
     /// Distincte de `best`, car une arrivée à pied plus tôt n'empêche pas
@@ -472,6 +596,7 @@ pub struct Raptor<'a> {
     /// Tour où `best` a été atteint, et sa copie figée avec `prev_best`.
     best_round: Vec<u8>,
     prev_round: Vec<u8>,
+    /// Arrêts dont une case vient de s'améliorer.
     marked: BitSet,
     route_from: Vec<u32>,
     routes_touched: Vec<u32>,
@@ -479,17 +604,20 @@ pub struct Raptor<'a> {
 
 impl<'a> Raptor<'a> {
     pub fn new(tt: &'a Timetable<'a>) -> Self {
+        let slots = Slots::new(tt);
+        let n = slots.len();
         Raptor {
             tt,
+            slots,
             ride: Vec::new(),
             walk: Vec::new(),
             ride_label: Vec::new(),
             walk_label: Vec::new(),
-            best: vec![UNREACHED; tt.n_stops()],
-            prev_best: vec![UNREACHED; tt.n_stops()],
-            best_ride: vec![UNREACHED; tt.n_stops()],
-            best_round: vec![0; tt.n_stops()],
-            prev_round: vec![0; tt.n_stops()],
+            best: vec![UNREACHED; n],
+            prev_best: vec![UNREACHED; n],
+            best_ride: vec![UNREACHED; n],
+            best_round: vec![0; n],
+            prev_round: vec![0; n],
             marked: BitSet::new(tt.n_stops()),
             route_from: vec![u32::MAX; tt.n_routes()],
             routes_touched: Vec::new(),
@@ -497,13 +625,14 @@ impl<'a> Raptor<'a> {
     }
 
     fn reset(&mut self, rounds: usize) {
-        let n = self.tt.n_stops();
+        let n = self.slots.len();
         while self.ride.len() < rounds {
             self.ride.push(vec![UNREACHED; n]);
             self.walk.push(vec![UNREACHED; n]);
             self.ride_label.push(vec![RideLabel::None; n]);
             self.walk_label.push(vec![
                 WalkLabel {
+                    slot: 0,
                     from: 0,
                     minutes: 0
                 };
@@ -520,9 +649,22 @@ impl<'a> Raptor<'a> {
         self.marked.clear_all();
     }
 
+    /// Au tour `k`, heure où l'on peut monter à l'arrêt `s` dans un véhicule de la famille `to`
+    /// en restant sur place, et case du véhicule quitté. Aucun délai avant le premier véhicule.
     #[inline]
-    fn tau(&self, k: usize, s: usize) -> u32 {
-        self.ride[k][s].min(self.walk[k][s])
+    fn on_spot(&self, k: usize, s: usize, to: Family) -> (u32, usize) {
+        self.slots
+            .of(s)
+            .map(|(i, from)| {
+                let change = if k == 0 {
+                    0
+                } else {
+                    same_stop_change(from, to)
+                };
+                (self.ride[k][i].saturating_add(change), i)
+            })
+            .min()
+            .unwrap_or((UNREACHED, 0))
     }
 
     /// Première course du jour de service `day + offset` qu'on peut prendre à la
@@ -573,16 +715,18 @@ impl<'a> Raptor<'a> {
         None
     }
 
-    /// Marche pour monter à l'arrêt `s`, atteint au tour `round` : depuis le départ (tour 0,
-    /// à l'heure de départ près) ou depuis l'arrêt où l'on descend. Ne sert qu'à comparer
-    /// deux arrêts d'un même tour.
+    /// Marche pour monter à l'arrêt `s` dans un véhicule de la famille `to`, atteint au tour
+    /// `round` : depuis le départ (tour 0, à l'heure de départ près) ou depuis l'arrêt où l'on
+    /// descend. Ne sert qu'à comparer deux arrêts d'un même tour.
     #[inline]
-    fn walk_to(&self, round: u8, s: usize) -> u32 {
+    fn walk_to(&self, round: u8, s: usize, to: Family) -> u32 {
         let k = round as usize;
+        let slot = self.slots.at(s, to);
+        let (on_spot, _) = self.on_spot(k, s, to);
         if k == 0 {
-            self.tau(0, s)
-        } else if self.walk[k][s] < self.ride[k][s].saturating_add(SAME_STOP_CHANGE) {
-            self.walk_label[k][s].minutes
+            on_spot.min(self.walk[0][slot])
+        } else if self.walk[k][slot] < on_spot {
+            self.walk_label[k][slot].minutes
         } else {
             0
         }
@@ -613,15 +757,6 @@ impl<'a> Raptor<'a> {
         // Heure d'arrivée à battre strictement.
         let limits = bound.limits;
         let mut best_target = bound.deadline.saturating_add(1);
-        let target_arrival = |this: &Self, k: usize| -> u32 {
-            q.targets
-                .iter()
-                .filter(|(s, _)| target_walk[*s as usize].is_some())
-                .map(|&(s, w)| this.tau(k, s as usize).saturating_add(w))
-                .min()
-                .unwrap_or(UNREACHED)
-        };
-
         // Tour 0 : marche jusqu'aux arrêts de départ.
         for &(s, w) in &q.origins {
             let s = s as usize;
@@ -629,22 +764,25 @@ impl<'a> Raptor<'a> {
                 continue;
             }
             let t = q.depart + w;
-            if t < self.ride[0][s] && limits.is_none_or(|l| l.origin_ok(s, t)) {
-                self.ride[0][s] = t;
-                self.ride_label[0][s] = RideLabel::Origin { walk: w };
-                self.best[s] = t;
-                self.best_round[s] = 0;
-                self.best_ride[s] = t;
+            if t < self.ride[0][self.slots.first[s] as usize]
+                && limits.is_none_or(|l| l.origin_ok(tt, s, t, q.walk_pct))
+            {
+                for (i, _) in self.slots.of(s) {
+                    self.ride[0][i] = t;
+                    self.ride_label[0][i] = RideLabel::Origin { walk: w };
+                    self.best[i] = t;
+                    self.best_round[i] = 0;
+                    self.best_ride[i] = t;
+                }
                 self.marked.set(s);
             }
         }
-        self.relax_transfers(0, q.walk_pct, avoid, limits);
-
-        let mut results: Vec<(usize, u32)> = Vec::new();
-        let arr = target_arrival(self, 0);
-        if arr < best_target {
-            best_target = arr;
-            results.push((0, arr));
+        let mut results: Vec<(usize, End)> = Vec::new();
+        if let Some(end) = self.relax_transfers(0, q.walk_pct, avoid, limits, &target_walk)
+            && end.arrive < best_target
+        {
+            best_target = end.arrive;
+            results.push((0, end));
         }
 
         for k in 1..rounds {
@@ -681,6 +819,7 @@ impl<'a> Raptor<'a> {
                 self.route_from[r] = u32::MAX;
                 let stops = tt.route_stops(r);
                 let closed = avoid.closed_on(r);
+                let family = Family::of(tt.route_mode(r));
                 // Course courante de chaque jour de service (veille, jour même,
                 // lendemain) : (course, position de montée, tour du label de montée).
                 let mut current: [Option<(u32, u32, u8)>; 3] = [None; 3];
@@ -698,6 +837,7 @@ impl<'a> Raptor<'a> {
                     if closed.skipped(p) {
                         continue;
                     }
+                    let slot = self.slots.at(s, family);
                     if tt.can_alight(r, p) {
                         let mut best_here: Option<(u32, usize)> = None;
                         for (i, c) in current.iter().enumerate() {
@@ -711,12 +851,12 @@ impl<'a> Raptor<'a> {
                             }
                         }
                         if let Some((arr, i)) = best_here
-                            && arr < self.best_ride[s].min(best_target)
-                            && limits.is_none_or(|l| l.alight_ok(s, arr))
+                            && arr < self.best_ride[slot].min(best_target)
+                            && limits.is_none_or(|l| l.alight_ok(slot, arr))
                             && let Some((trip, board, board_round)) = current[i]
                         {
-                            self.ride[k][s] = arr;
-                            self.ride_label[k][s] = RideLabel::Ride {
+                            self.ride[k][slot] = arr;
+                            self.ride_label[k][slot] = RideLabel::Ride {
                                 route: r as u32,
                                 trip,
                                 day_offset: OFFSETS[i],
@@ -724,17 +864,19 @@ impl<'a> Raptor<'a> {
                                 alight_pos: p as u32,
                                 board_round,
                             };
-                            self.best_ride[s] = arr;
-                            let ready = arr + SAME_STOP_CHANGE;
-                            if ready < self.best[s] {
-                                self.best[s] = ready;
-                                self.best_round[s] = k as u8;
+                            self.best_ride[slot] = arr;
+                            for (next, to) in self.slots.of(s) {
+                                let ready = arr + same_stop_change(family, to);
+                                if ready < self.best[next] {
+                                    self.best[next] = ready;
+                                    self.best_round[next] = k as u8;
+                                }
                             }
                             self.marked.set(s);
                         }
                     }
                     // Peut-on monter dans une course plus tôt ici ?
-                    let prev = self.prev_best[s];
+                    let prev = self.prev_best[slot];
                     if prev != UNREACHED && tt.can_board(r, p) {
                         for (i, c) in current.iter_mut().enumerate() {
                             let off = OFFSETS[i];
@@ -751,13 +893,16 @@ impl<'a> Raptor<'a> {
                                         // de marche : on ne marche pas en arrière vers un bus
                                         // qui va passer devant soi.
                                         same == trip
-                                            && round == self.prev_round[s]
-                                            && self.walk_to(round, s)
-                                                < self
-                                                    .walk_to(round, stops[board as usize] as usize)
+                                            && round == self.prev_round[slot]
+                                            && self.walk_to(round, s, family)
+                                                < self.walk_to(
+                                                    round,
+                                                    stops[board as usize] as usize,
+                                                    family,
+                                                )
                                     }))
                             {
-                                *c = Some((trip, p as u32, self.prev_round[s]));
+                                *c = Some((trip, p as u32, self.prev_round[slot]));
                             }
                         }
                     }
@@ -765,17 +910,17 @@ impl<'a> Raptor<'a> {
             }
             self.routes_touched = touched;
 
-            self.relax_transfers(k, q.walk_pct, avoid, limits);
-            let arr = target_arrival(self, k);
-            if arr < best_target {
-                best_target = arr;
-                results.push((k, arr));
+            if let Some(end) = self.relax_transfers(k, q.walk_pct, avoid, limits, &target_walk)
+                && end.arrive < best_target
+            {
+                best_target = end.arrive;
+                results.push((k, end));
             }
         }
 
         results
             .into_iter()
-            .filter_map(|(k, _)| self.reconstruct(q, k, &target_walk))
+            .filter_map(|(k, end)| self.reconstruct(q, k, end))
             .collect()
     }
 
@@ -822,74 +967,94 @@ impl<'a> Raptor<'a> {
         out
     }
 
-    /// Correspondances à pied depuis les arrêts atteints par un véhicule dans ce tour.
-    fn relax_transfers(&mut self, k: usize, walk_pct: u32, avoid: &Avoid, limits: Option<&Limits>) {
+    /// Correspondances à pied depuis les arrêts atteints par un véhicule dans ce tour. Renvoie
+    /// la fin de trajet au plus tôt : à destination, le temps de changer ne compte pas.
+    fn relax_transfers(
+        &mut self,
+        k: usize,
+        walk_pct: u32,
+        avoid: &Avoid,
+        limits: Option<&Limits>,
+        target_walk: &[Option<u32>],
+    ) -> Option<End> {
         let tt = self.tt;
-        let sources: Vec<usize> = (0..tt.n_stops()).filter(|&s| self.marked.get(s)).collect();
-        for s in sources {
-            let t0 = self.ride[k][s];
-            if t0 == UNREACHED {
-                continue;
+        let mut end: Option<End> = None;
+        let mut finish = |t: u32, stop: usize, slot: usize, walk: Option<(u32, u32)>| {
+            if let Some(egress) = target_walk[stop]
+                && end.is_none_or(|e| t + egress < e.arrive)
+            {
+                end = Some(End {
+                    arrive: t + egress,
+                    stop: stop as u32,
+                    slot: slot as u32,
+                    walk,
+                    egress,
+                });
             }
-            for tr in tt.transfers_from(s) {
-                let to = tr.to as usize;
-                if avoid.stop_avoided(to) {
+        };
+        let sources: Vec<usize> = self.marked.ones().collect();
+        for s in sources {
+            for (i, family) in self.slots.of(s) {
+                let t0 = self.ride[k][i];
+                if t0 == UNREACHED {
                     continue;
                 }
-                let minutes = at_pace(tr.minutes, walk_pct);
-                let t = t0 + minutes;
-                if t < self.best[to]
-                    && t < self.walk[k][to]
-                    && limits.is_none_or(|l| l.walk_ok(to, t))
-                {
-                    self.walk[k][to] = t;
-                    self.walk_label[k][to] = WalkLabel {
-                        from: s as u32,
-                        minutes,
-                    };
-                    self.best[to] = t;
-                    self.best_round[to] = k as u8;
-                    self.marked.set(to);
+                finish(t0, s, i, None);
+                for tr in tt.transfers_from(s) {
+                    let to = tr.to as usize;
+                    if avoid.stop_avoided(to) {
+                        continue;
+                    }
+                    let minutes = at_pace(tr.minutes, walk_pct);
+                    finish(t0 + minutes, to, i, Some((s as u32, minutes)));
+                    for (next, to_family) in self.slots.of(to) {
+                        let change = if k == 0 {
+                            0
+                        } else {
+                            min_change(family, to_family)
+                        };
+                        let t = t0 + minutes.max(change);
+                        if t < self.best[next] && limits.is_none_or(|l| l.walk_ok(next, t)) {
+                            self.walk[k][next] = t;
+                            self.walk_label[k][next] = WalkLabel {
+                                slot: i as u32,
+                                from: s as u32,
+                                minutes,
+                            };
+                            self.best[next] = t;
+                            self.best_round[next] = k as u8;
+                            self.marked.set(to);
+                        }
+                    }
+                }
+                if k == 0 {
+                    // L'origine est la même dans toutes les cases de l'arrêt.
+                    break;
                 }
             }
         }
+        end
     }
 
-    fn reconstruct(&self, q: &Query, k: usize, target_walk: &[Option<u32>]) -> Option<Journey> {
+    fn reconstruct(&self, q: &Query, k: usize, end: End) -> Option<Journey> {
         let tt = self.tt;
-        // Meilleur arrêt d'arrivée pour ce tour.
-        let (mut s, egress, arrive) = q
-            .targets
-            .iter()
-            .filter_map(|&(s, _)| {
-                let w = target_walk[s as usize]?;
-                let t = self.tau(k, s as usize);
-                (t != UNREACHED).then(|| (s as usize, w, t + w))
-            })
-            .min_by_key(|x| x.2)?;
+        let arrive = end.arrive;
         let mut legs = vec![Leg::Egress {
-            from: s as u32,
-            minutes: egress,
+            from: end.stop,
+            minutes: end.egress,
         }];
+        if let Some((from, minutes)) = end.walk {
+            legs.push(Leg::Walk {
+                from,
+                to: end.stop,
+                minutes,
+            });
+        }
+        let mut s = end.walk.map_or(end.stop, |(from, _)| from) as usize;
+        let mut slot = end.slot as usize;
         let mut round = k;
-        // Temps pour changer sur place à l'arrêt `s` : aucun à la fin du trajet.
-        let mut change = 0;
         loop {
-            // L'arrêt a pu être atteint lors d'un tour antérieur.
-            while self.tau(round, s) == UNREACHED {
-                round = round.checked_sub(1)?;
-            }
-            // Arrivée à pied ?
-            if self.walk[round][s] < self.ride[round][s].saturating_add(change) {
-                let w = self.walk_label[round][s];
-                legs.push(Leg::Walk {
-                    from: w.from,
-                    to: s as u32,
-                    minutes: w.minutes,
-                });
-                s = w.from as usize;
-            }
-            match self.ride_label[round][s] {
+            match self.ride_label[round][slot] {
                 RideLabel::None => return None,
                 RideLabel::Origin { walk } => {
                     legs.push(Leg::Access {
@@ -924,8 +1089,20 @@ impl<'a> Raptor<'a> {
                     s = stops[board_pos as usize] as usize;
                     // Label exact utilisé pour monter (et jamais le tour courant).
                     round = (board_round as usize).min(round.checked_sub(1)?);
-                    // Au tour 0, on vient de l'origine et non d'un véhicule.
-                    change = if round == 0 { 0 } else { SAME_STOP_CHANGE };
+                    let family = Family::of(tt.route_mode(r));
+                    let boarding = self.slots.at(s, family);
+                    let (on_spot, from) = self.on_spot(round, s, family);
+                    slot = from;
+                    if self.walk[round][boarding] < on_spot {
+                        let w = self.walk_label[round][boarding];
+                        legs.push(Leg::Walk {
+                            from: w.from,
+                            to: s as u32,
+                            minutes: w.minutes,
+                        });
+                        s = w.from as usize;
+                        slot = w.slot as usize;
+                    }
                 }
             }
         }
@@ -1078,6 +1255,50 @@ mod tests {
         assert_eq!(arrive(485, 0, 480), Some(505), "par E, à pied");
         // Le premier véhicule se prend sans délai.
         assert_eq!(arrive(485, 1, 485), Some(496));
+    }
+
+    /// Arrivée en 1 à 8 h 10, puis un départ par minute vers 3, depuis le même arrêt ou depuis
+    /// l'arrêt voisin 2 (1 min à pied) : le premier qu'on peut prendre dépend des deux véhicules.
+    #[test]
+    fn plus_de_temps_entre_deux_trains() {
+        let wait = |first: Mode, next: Mode, other_stop: bool| {
+            let from = if other_stop { 2 } else { 1 };
+            let leave = |t: u16| (vec![(t, t), (t + 10, t + 10)], 1);
+            let route = |line, stops, trips| R {
+                line,
+                stops,
+                trips,
+                flags: vec![],
+            };
+            let b = make(
+                4,
+                &[
+                    route(0, vec![0, 1], vec![leave(480)]),
+                    route(1, vec![from, 3], (490..500).map(leave).collect()),
+                ],
+                &[(1, 2, 1)],
+                1,
+            );
+            let mut d = Timetable::from_bytes(b.as_bytes()).unwrap().to_data();
+            d.line_mode = vec![first as u32, next as u32];
+            let b = AlignedBytes::new(&d.to_bytes());
+            let tt = Timetable::from_bytes_checked(b.as_bytes()).unwrap();
+            let j = &Raptor::new(&tt).route(&one(0, 3, 0, 480), &Avoid::none(&tt))[0];
+            boardings(j)[1].1 - 490
+        };
+        for other_stop in [false, true] {
+            assert_eq!(wait(Mode::Ter, Mode::Ter, other_stop), 5);
+            assert_eq!(wait(Mode::Tgv, Mode::Ter, other_stop), 5);
+            assert_eq!(wait(Mode::Rer, Mode::Intercites, other_stop), 5);
+            assert_eq!(wait(Mode::Ter, Mode::Transilien, other_stop), 5);
+            assert_eq!(wait(Mode::Rer, Mode::Transilien, other_stop), 4);
+            assert_eq!(wait(Mode::Rer, Mode::Rer, other_stop), 4);
+            // Un train et un métro, ou deux métros : 2 min sur place, sinon la marche.
+            let usual = if other_stop { 1 } else { 2 };
+            assert_eq!(wait(Mode::Ter, Mode::Metro, other_stop), usual);
+            assert_eq!(wait(Mode::Metro, Mode::Rer, other_stop), usual);
+            assert_eq!(wait(Mode::Metro, Mode::Bus, other_stop), usual);
+        }
     }
 
     /// Une ligne à plusieurs routes : omnibus 0-1-2-3-4, direct 0-4, partiel 1-2, branche 2-5.

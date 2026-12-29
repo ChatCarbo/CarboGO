@@ -10,40 +10,65 @@
 //! après son heure limite ne mène à rien, il n'est pas exploré.
 
 use crate::format::{MAX_DAYS, Timetable, Transfer};
-use crate::raptor::{Avoid, BitSet, MAX_TRANSFERS, OFFSETS, Query, SAME_STOP_CHANGE, at_pace};
+use crate::raptor::{
+    Avoid, BitSet, Family, MAX_TRANSFERS, OFFSETS, Query, Slots, at_pace, min_change,
+    same_stop_change,
+};
 
 /// Aucune heure ne convient à cet arrêt.
 const NEVER: i32 = -1;
 
-/// Heures limites à chaque arrêt pour arriver à temps. Valables pour toute
+/// Heures limites à chaque arrêt pour arriver à temps, par case de [`Slots`]. Valables pour toute
 /// recherche à la même allure, qui évite au moins autant, vers les mêmes arrivées (ou une partie),
 /// et qui part au plus tôt `keep` minutes avant le départ trouvé.
 #[derive(Debug, Clone)]
 pub struct Limits {
-    /// Heure limite pour monter à l'arrêt (ou finir le trajet à pied).
+    slots: Slots,
+    /// Heure limite pour monter dans un véhicule de cette famille.
     board: Vec<i32>,
-    /// Heure limite pour y descendre d'un véhicule : changer sur place ou à pied
-    /// est encore possible.
+    /// Heure limite pour descendre d'un véhicule de cette famille : changer sur place ou à
+    /// pied, ou finir le trajet, est encore possible.
     alight: Vec<i32>,
+    /// Heure limite pour être à l'arrêt et finir le trajet, au plus près de l'arrivée.
+    end: Vec<i32>,
 }
 
 impl Limits {
-    /// Arriver ici à pied à l'heure `t` permet-il encore d'arriver à temps ?
+    /// Pouvoir monter à l'heure `t` permet-il encore d'arriver à temps ?
     #[inline]
-    pub(crate) fn walk_ok(&self, s: usize, t: u32) -> bool {
-        i64::from(t) <= i64::from(self.board[s])
+    pub(crate) fn walk_ok(&self, slot: usize, t: u32) -> bool {
+        i64::from(t) <= i64::from(self.board[slot])
     }
 
-    /// Partir d'ici à l'heure `t`, au début du trajet, permet-il d'arriver à temps ?
-    #[inline]
-    pub(crate) fn origin_ok(&self, s: usize, t: u32) -> bool {
-        self.walk_ok(s, t) || self.alight_ok(s, t)
+    /// Partir de l'arrêt `s` à l'heure `t`, au début du trajet, permet-il d'arriver à temps ?
+    pub(crate) fn origin_ok(&self, tt: &Timetable, s: usize, t: u32, walk_pct: u32) -> bool {
+        i64::from(t) <= i64::from(self.origin(tt, s, walk_pct))
     }
 
-    /// Descendre ici d'un véhicule à l'heure `t` permet-il encore d'arriver à temps ?
+    /// Descendre d'un véhicule à l'heure `t` permet-il encore d'arriver à temps ?
     #[inline]
-    pub(crate) fn alight_ok(&self, s: usize, t: u32) -> bool {
-        i64::from(t) <= i64::from(self.alight[s])
+    pub(crate) fn alight_ok(&self, slot: usize, t: u32) -> bool {
+        i64::from(t) <= i64::from(self.alight[slot])
+    }
+
+    /// Heure limite pour finir le trajet depuis l'arrêt `s`, ou y monter dans un véhicule.
+    fn here(&self, s: usize) -> i32 {
+        self.slots
+            .of(s)
+            .map(|(i, _)| self.board[i])
+            .fold(self.end[s], i32::max)
+    }
+
+    /// Heure limite au premier arrêt du trajet : on y monte, ou on marche vers un autre, sans
+    /// temps de changement puisqu'on ne descend d'aucun véhicule.
+    fn origin(&self, tt: &Timetable, s: usize, walk_pct: u32) -> i32 {
+        tt.transfers_from(s)
+            .iter()
+            .map(|t| {
+                let walk = i32::try_from(at_pace(t.minutes, walk_pct)).unwrap_or(i32::MAX);
+                self.here(t.to as usize).saturating_sub(walk).max(NEVER)
+            })
+            .fold(self.here(s), i32::max)
     }
 }
 
@@ -105,12 +130,15 @@ pub fn latest_departure(
     let n = tt.n_stops();
     let earliest = q.depart as i32;
     let minutes = |m: u32| i32::try_from(m).unwrap_or(i32::MAX);
+    let slots = Slots::new(tt);
     let mut limits = Limits {
-        board: vec![NEVER; n],
-        alight: vec![NEVER; n],
+        board: vec![NEVER; slots.len()],
+        alight: vec![NEVER; slots.len()],
+        end: vec![NEVER; n],
+        slots,
     };
     // `alight` telle qu'au début du tour : un tour n'ajoute qu'un véhicule.
-    let mut previous = vec![NEVER; n];
+    let mut previous = vec![NEVER; limits.alight.len()];
     // Arrêts dont `board`, puis `alight`, vient de s'améliorer.
     let mut boarded = BitSet::new(n);
     let mut improved = BitSet::new(n);
@@ -121,8 +149,8 @@ pub fn latest_departure(
     for &(s, w) in &q.targets {
         let t = minutes(deadline).saturating_sub(minutes(w));
         let s = s as usize;
-        if !avoid.stop_avoided(s) && t >= earliest && t > limits.board[s] {
-            limits.board[s] = t;
+        if !avoid.stop_avoided(s) && t >= earliest && t > limits.end[s] {
+            limits.end[s] = t;
             boarded.set(s);
         }
     }
@@ -131,7 +159,9 @@ pub fn latest_departure(
         if round > 0 {
             routes.clear();
             for s in improved.ones() {
-                previous[s] = limits.alight[s];
+                for (i, _) in limits.slots.of(s) {
+                    previous[i] = limits.alight[i];
+                }
                 for sr in tt.routes_at(s) {
                     let r = sr.route as usize;
                     if avoid.route_avoided(r) {
@@ -156,6 +186,7 @@ pub fn latest_departure(
                 // Course courante de chaque jour de service (veille, jour même, lendemain).
                 let mut current: [Option<usize>; 3] = [None; 3];
                 let closed = avoid.closed_on(r);
+                let family = Family::of(tt.route_mode(r));
                 for (p, &s) in tt.route_stops(r)[..=last].iter().enumerate().rev() {
                     let s = s as usize;
                     if avoid.stop_avoided(s) {
@@ -168,18 +199,19 @@ pub fn latest_departure(
                     if closed.skipped(p) {
                         continue;
                     }
+                    let slot = limits.slots.at(s, family);
                     if tt.can_board(r, p) {
                         for (i, trip) in current.iter().enumerate() {
                             let Some(trip) = *trip else { continue };
                             let dep = i32::from(tt.departures[tt.time_index(r, trip, p)])
                                 + i32::from(OFFSETS[i]) * 1440;
-                            if dep >= floor && dep > limits.board[s] {
-                                limits.board[s] = dep;
+                            if dep >= floor && dep > limits.board[slot] {
+                                limits.board[slot] = dep;
                                 boarded.set(s);
                             }
                         }
                     }
-                    let by = previous[s];
+                    let by = previous[slot];
                     if by >= floor && tt.can_alight(r, p) {
                         for (i, trip) in current.iter_mut().enumerate() {
                             if let Some(k) =
@@ -192,34 +224,59 @@ pub fn latest_departure(
                 }
             }
         }
-        // Au tour 0, `board` est l'arrivée à destination ; ensuite, un véhicule à prendre.
-        let change = if round == 0 {
-            0
-        } else {
-            minutes(SAME_STOP_CHANGE)
-        };
         for s in boarded.ones() {
-            let t = limits.board[s];
-            if t - change > limits.alight[s] {
-                limits.alight[s] = t - change;
+            // Au tour 0, on finit le trajet ici ; ensuite, on y prend un véhicule.
+            if round == 0 {
+                let t = limits.end[s];
+                for (i, _) in limits.slots.of(s) {
+                    limits.alight[i] = limits.alight[i].max(t);
+                }
                 improved.set(s);
+            } else {
+                for (to, next) in limits.slots.of(s) {
+                    for (i, family) in limits.slots.of(s) {
+                        let t = limits.board[to] - minutes(same_stop_change(family, next));
+                        if t > limits.alight[i] {
+                            limits.alight[i] = t;
+                            improved.set(s);
+                        }
+                    }
+                }
             }
             for tr in transfers.to_stop(s) {
                 let from = tr.to as usize;
-                let t = t.saturating_sub(minutes(at_pace(tr.minutes, q.walk_pct)));
-                if t >= earliest && t > limits.alight[from] && !avoid.stop_avoided(from) {
-                    limits.alight[from] = t;
-                    improved.set(from);
+                if avoid.stop_avoided(from) {
+                    continue;
+                }
+                let walk = at_pace(tr.minutes, q.walk_pct);
+                for (i, family) in limits.slots.of(from) {
+                    let t = if round == 0 {
+                        limits.end[s].saturating_sub(minutes(walk))
+                    } else {
+                        limits
+                            .slots
+                            .of(s)
+                            .map(|(to, next)| {
+                                let change = min_change(family, next);
+                                limits.board[to].saturating_sub(minutes(walk.max(change)))
+                            })
+                            .fold(NEVER, i32::max)
+                    };
+                    if t >= earliest && t > limits.alight[i] {
+                        limits.alight[i] = t;
+                        improved.set(from);
+                    }
                 }
             }
         }
         boarded.clear_all();
         for &(s, w) in &q.origins {
             let s = s as usize;
-            let t = limits.board[s]
-                .max(limits.alight[s])
-                .saturating_sub(minutes(w));
-            if t >= earliest && !avoid.stop_avoided(s) {
+            if avoid.stop_avoided(s) {
+                continue;
+            }
+            let t = limits.origin(tt, s, q.walk_pct).saturating_sub(minutes(w));
+            if t >= earliest {
                 best = best.max(t);
             }
         }

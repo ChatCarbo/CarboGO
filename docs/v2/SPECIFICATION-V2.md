@@ -188,7 +188,8 @@ retirés au profit du train complet, reconnu par son numéro et son jour.
 
 - « Arriver à » part de l'arrivée et remonte le temps ;
 - une même course se prend à l'arrêt qui demande le moins de marche ;
-- un changement au même arrêt demande 2 min au moins ;
+- un changement au même arrêt demande 2 min au moins ; d'un train à un autre, 4 min entre RER et
+  Transilien, 5 min avec un TER, un Intercités ou un TGV ;
 - hors Île-de-France, une course annoncée supprimée est écartée et un autre trajet est proposé ;
 - si tous les trajets demandent une réservation, jusqu'à 3 trajets sans réservation sont ajoutés.
 
