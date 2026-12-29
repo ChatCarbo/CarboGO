@@ -99,9 +99,8 @@ class RegionsTest {
         vm.choose(chartres)
         vm.edit(Field.TO, "Nation")
         waitFor("arrêts d'Île-de-France") { s().regionStops.any { it.name == "Nation" } }
-        // La station avant les « Route Nationale » des cars TER, et pas de forfait Navigo sans l'Île-de-France.
+        // La station avant les « Route Nationale » des cars TER.
         assertTrue(s().regionStopsFirst)
-        assertFalse(s().navigoKnown)
         shot("2-ile-de-france")
         vm.chooseRegionStop(s().regionStops.first { it.name == "Nation" && it.region == "Île-de-France" })
         vm.setWhen(offset, 8 * 60)
@@ -109,13 +108,12 @@ class RegionsTest {
         // Chartres et Nation ont fait venir leurs deux régions, et elles seules ; la recherche est restée.
         assertEquals(listOf("Centre-Val de Loire", "Île-de-France"), s().regions)
         assertEquals("Nation", (s().to as Endpoint.At).station.name)
-        assertTrue(s().navigoKnown)
         assertEquals(setOf("fr-idfm", "fr-trains", "fr-cvl"), installed())
         assertEquals("Chartres", (s().from as Endpoint.At).station.name)
         assertEquals(offset, s().dayOffset)
         val direct = s().plans.indexOfFirst { p -> p.legs.any { it.line?.let(s().lines::get)?.network == "TER" } }
         assertTrue("un TER part de Chartres", direct >= 0)
-        assertTrue(Navigo.exitStation(s().plans[direct], vm::station) != null)
+        assertTrue(Fares.of(s().plans[direct], s().lines, vm::station).any { it.name == "Rémi" })
         shot("3-trajets")
         vm.select(direct)
         waitFor("détail") { s().screen == Screen.DETAIL }

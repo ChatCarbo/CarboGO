@@ -11,6 +11,7 @@ pub mod merge;
 mod network;
 pub mod shape;
 mod stops;
+pub mod zones;
 
 pub use co2::Co2Factors;
 pub use crowd::{CarPosition, Placement};

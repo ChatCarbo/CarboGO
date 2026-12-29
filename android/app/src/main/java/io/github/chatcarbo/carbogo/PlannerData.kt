@@ -16,7 +16,6 @@ private class Loaded(c: CarboGo, val manifest: DataManifest?, ledger: Co2Ledger)
     val lines = c.lines().associateBy { it.idx }
     val version = c.dataVersion()
     val factors = c.co2Factors()
-    val navigoKnown = c.navigoKnown()
     val crowdPeriod = c.crowdPeriod()
 
     // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
@@ -58,8 +57,6 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     noData = false,
                     lines = d.lines,
                     dataVersion = d.version,
-                    // Sans l'Île-de-France, le forfait Navigo ne concerne aucun trajet.
-                    navigoKnown = d.navigoKnown && manifest?.packs.orEmpty().any { p -> p.id == CarboData.IDFM },
                     crowdPeriod = d.crowdPeriod,
                     dataStart = manifest?.calendar?.firstDay,
                     dataLast = manifest?.calendar?.lastDay,

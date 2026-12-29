@@ -146,7 +146,7 @@ class RainTest {
     fun `un avertissement dans la liste, la duree dans le detail`() {
         val today = LocalDate.now(PARIS)
         val s = PlannerState(
-            loading = false, lines = mapOf(1u to metro), plans = listOf(trip), navigoKnown = false, dayOffset = 1, minutes = 516,
+            loading = false, lines = mapOf(1u to metro), plans = listOf(trip), dayOffset = 1, minutes = 516,
             rain = wet(today.plusDays(1), 540), screen = Screen.RESULTS,
         )
         assertEquals(listOf("Pluie probable à l'arrivée"), tripNotices(trip, s, { null }).map { it.text })

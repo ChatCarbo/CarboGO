@@ -101,8 +101,6 @@ data class PlannerState(
     val error: String? = null,
     val noData: Boolean = false,
     val dataVersion: String? = null,
-    /** Zones tarifaires connues dans le paquet ; sinon, aucun badge Navigo (C32). */
-    val navigoKnown: Boolean = true,
     /** Période des comptages de validations de l'affluence (« 2025-07-01/2026-03-31 »). */
     val crowdPeriod: String? = null,
     // Horaires de la semaine (paquet publié chaque lundi)

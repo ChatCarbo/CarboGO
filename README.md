@@ -221,7 +221,7 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Étape | État |
 |---|---|
 | Itinéraires, onglets, CO₂, succès, guidage, temps réel, horaires hebdomadaires | fait |
-| Vélib, affluence, carte hors ligne, export / import, badge Navigo | fait |
+| Vélib, affluence, carte hors ligne, export / import, abonnements du trajet | fait |
 | Recherche plus rapide, relais plus économe | fait |
 | Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
 | Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
