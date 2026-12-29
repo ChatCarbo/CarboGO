@@ -84,8 +84,7 @@ fun DetailHeader(s: PlannerState, vm: PlannerViewModel) {
         if (s.following) {
             Column(Modifier.weight(1f)) {
                 Text("Arrivée ${formatTime(plan.arrive)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
-                val left = plan.arrive.toInt() - vm.nowMinutes()
-                if (s.dayOffset == 0 && left > 0) Text("dans ${formatDuration(left)}", fontSize = 15.sp, color = Muted)
+                timeLeft(plan.arrive.toInt(), vm.tripNow(s))?.let { Text(it, fontSize = 15.sp, color = Muted) }
             }
             TextButton(onClick = vm::toggleGuideExpanded) {
                 Text(if (s.guideExpanded) "Réduire" else "Tout le trajet", color = Forest, fontWeight = FontWeight.SemiBold)
@@ -487,7 +486,7 @@ private fun Chevron(open: Boolean) {
  */
 @Composable
 private fun NextRides(list: List<NextRideInfo>, leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
-    val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
+    val now = vm.tripNow(s)
     Column(Modifier.padding(top = 2.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         list.forEach { r ->
             val mine = r.depart == leg.depart && r.arrive == leg.arrive
@@ -524,7 +523,7 @@ private fun NextRides(list: List<NextRideInfo>, leg: LegInfo, s: PlannerState, v
 @Composable
 private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color: Color) {
     val delay = legLive(leg, s, vm.station(leg.direction)?.name)?.match?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 120) ?: 0
-    val now = if (s.dayOffset == 0) vm.nowMinutes() else -1
+    val now = vm.tripNow(s)
     Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
         if (delay >= 2) Hint("Heures recalées sur le temps réel : + $delay min", Modifier.padding(bottom = 4.dp))
         // La ville seulement au premier arrêt et quand elle change : la liste reste lisible.
