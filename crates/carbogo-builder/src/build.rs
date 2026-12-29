@@ -392,9 +392,16 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
             .lines
             .iter()
             .all(|&l| matches!(lines[l as usize].mode, Mode::Transilien | Mode::Ter));
+        // Un arrêt de bus peut porter le nom d'une gare hors forfait (« La Borne Blanche »).
+        let by_train = st.lines.iter().any(|&l| {
+            matches!(
+                lines[l as usize].mode,
+                Mode::Rer | Mode::Transilien | Mode::Ter
+            )
+        });
         // Si le jeu ne renseigne aucune zone, on ne peut rien conclure : tout reste « Navigo ».
-        st.navigo =
-            (!any_zone || !train_only || station_zone[i]) && !is_forced_out_of_navigo(&st.name);
+        st.navigo = (!any_zone || !train_only || station_zone[i])
+            && !(by_train && is_forced_out_of_navigo(&st.name));
     }
     let navigo_zones_known = any_zone;
 
