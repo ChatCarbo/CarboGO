@@ -7,7 +7,8 @@ name: Contrôle des réseaux
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 15 * * 2'   # mardi, à une heure où tous les réseaux roulent
+    # GitHub lance souvent ces tâches avec environ 8 h de retard : à 6 h 23 UTC, les réseaux roulent dans les deux cas.
+    - cron: '23 6 * * 2'   # mardi
   push:
     branches: [main]
     paths: &chemins
