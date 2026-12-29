@@ -178,8 +178,12 @@ suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
 - Correspondances à pied : `transfers.txt` du GTFS d'abord ; en repli, ligne droite × 1,3
   à 4,5 km/h entre gares proches. Ces durées, fixées dans les paquets, sont adaptées à l'allure
   choisie au moment de la recherche (voir [Marche, vélo et Vélib](#marche-vélo-et-vélib)).
-- Changer de véhicule **au même arrêt** (même quai) prend au moins **2 min** ; rien n'est
-  ajouté pour le premier véhicule, ni après une correspondance à pied.
+- Changer de véhicule **au même arrêt** prend au moins **2 min** ; rien n'est ajouté pour le
+  premier véhicule.
+- **D'un train à un autre**, au moins **4 min** entre RER et Transilien (deux RER compris) et **5 min**
+  si l'un des deux est un TER, un Intercités ou un TGV. Cette durée vaut aussi en marchant d'un quai à
+  l'autre : elle ne s'ajoute pas à la marche, on compte la plus longue des deux. Dans les horaires, une
+  grande gare n'est souvent qu'un seul arrêt.
 - Une **gare évitée** n'accepte ni montée, ni descente, ni correspondance, et une course
   qui la traverse y est coupée.
 
@@ -252,7 +256,7 @@ Vélib.
 
 **Allure de marche** (Réglages → Marche) : lente (3,5 km/h), normale (4,5 km/h, par défaut) ou rapide
 (5,5 km/h). Elle compte pour rejoindre un arrêt, pour les correspondances à pied et pour les trajets à
-pied. Une correspondance de 4 min en prend 6 à l'allure lente ; les 2 min au même arrêt ne changent pas.
+pied. Une correspondance de 4 min en prend 6 à l'allure lente ; les minutes au même arrêt ne changent pas.
 Changer d'allure recalcule les trajets affichés en quittant les réglages.
 
 | Mode | Calcul |

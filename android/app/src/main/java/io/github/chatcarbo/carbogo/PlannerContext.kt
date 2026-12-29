@@ -8,10 +8,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /** Minute de la journée, à Paris. */
 fun minuteOfDay(): Int = LocalTime.now(LOCAL_ZONE).let { it.hour * 60 + it.minute }
+
+/**
+ * Minutes écoulées depuis minuit du jour [epochDay], comme les heures d'un trajet de ce jour-là :
+ * 1445 à 0 h 05 le lendemain, négatif la veille.
+ */
+fun minutesSince(epochDay: Long, now: LocalDateTime = LocalDateTime.now(LOCAL_ZONE)): Int =
+    ((now.toLocalDate().toEpochDay() - epochDay) * 1440).toInt() + now.hour * 60 + now.minute
 
 /**
  * Ce que partagent les parties de [PlannerViewModel] : l'état affiché, les réglages, le moteur
