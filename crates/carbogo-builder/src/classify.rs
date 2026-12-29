@@ -60,10 +60,23 @@ pub fn is_rail_name(short_name: &str) -> bool {
 }
 
 /// Gares hors forfait Navigo que le GTFS dote pourtant d'une zone tarifaire,
-/// ou que le RER dessert (ce qui les ferait passer pour franciliennes) :
-/// branche Château-Thierry de la ligne P, au-delà de Nanteuil-Saâcy (Aisne),
-/// et Creil (Oise), terminus du RER D et de la ligne H, hors forfait.
-const FORCED_OUT_OF_NAVIGO: [&str; 4] = [
+/// ou qu'un RER ou un bus dessert (ce qui les ferait passer pour franciliennes).
+/// Le forfait s'arrête à la dernière gare d'Île-de-France ; seule Malesherbes, au-delà, est
+/// à la tarification francilienne (transilien.com, régions limitrophes ; vérifié le 29/12/2026).
+const FORCED_OUT_OF_NAVIGO: [&str; 14] = [
+    // RER D (Oise)
+    "Orry-la-Ville - Coye",
+    "La Borne Blanche",
+    "Chantilly - Gouvieux",
+    // Ligne J (Eure), lignes N (Eure-et-Loir) et R (Loiret), TER (Eure-et-Loir)
+    "Vernon - Giverny",
+    "Marchezais - Broué",
+    "Dreux",
+    "Dordives",
+    "Ferrières - Fontenay",
+    "Montargis",
+    "Auneau",
+    // Ligne P (Aisne), au-delà de Nanteuil - Saâcy, et Creil (Oise)
     "Château-Thierry",
     "Nogent-l'Artaud - Charly",
     "Chézy-sur-Marne",
@@ -129,7 +142,24 @@ mod tests {
         assert!(is_forced_out_of_navigo("Nogent-l’Artaud - Charly"));
         assert!(!is_forced_out_of_navigo("Nanteuil - Saâcy"));
         assert!(is_forced_out_of_navigo("Creil"));
-        assert!(!is_forced_out_of_navigo("Orry-la-Ville - Coye"));
+        for hors in [
+            "Orry-la-Ville - Coye",
+            "Dreux",
+            "Montargis",
+            "Vernon - Giverny",
+            "Marchezais - Broué",
+        ] {
+            assert!(is_forced_out_of_navigo(hors), "{hors}");
+        }
+        for dans in [
+            "Malesherbes",
+            "Survilliers - Fosses",
+            "Souppes - Château-Landon",
+            "Houdan",
+            "Bréval",
+        ] {
+            assert!(!is_forced_out_of_navigo(dans), "{dans}");
+        }
     }
 
     #[test]

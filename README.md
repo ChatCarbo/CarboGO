@@ -66,6 +66,9 @@ demandes de temps réel loin du départ.
 À partir de la 1.0.5 : une ligne ou un tronçon interrompu n'est plus proposé, et l'app dit pourquoi ; la gare
 la plus proche n'est plus cachée par des arrêts de bus sur l'accueil.
 
+À partir de la 1.0.6 : les gares juste après l'Île-de-France (Dreux, Montargis, Vernon, Chantilly, Orry-la-Ville…)
+ne sont plus annoncées couvertes par le forfait Navigo.
+
 ## Téléphone
 
 À partir de la 1.0.3 :

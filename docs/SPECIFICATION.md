@@ -2,7 +2,7 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 27/12/2026, version **1.0.5**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
+État au 29/12/2026, version **1.0.6**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
 le code de la branche `main`. La V1 couvre l'Île-de-France et ne reçoit plus que des corrections,
 jusqu'à son acceptation par Google Play. Le développement continue dans la V2, toute la France :
 voir sa [spécification](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md).
@@ -585,7 +585,7 @@ conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue d
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 prête à signer |
+| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 signée le 28/12/2026 ; 1.0.6 prête à signer |
 | 10. Google Play | 1.0.3 installée en test interne ; test fermé en cours d'examen par Google (26/12/2026), puis 12 testeurs pendant 14 jours |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
 

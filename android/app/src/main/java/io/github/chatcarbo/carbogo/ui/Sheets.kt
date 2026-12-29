@@ -599,7 +599,7 @@ private fun PlanCard(
                     }
                 }
                 // Badge dès la liste si le trajet passe par une gare hors forfait (ex. Creil).
-                if (s.navigoKnown) io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)?.let { NavigoBadge(it.name) }
+                if (s.navigoKnown) io.github.chatcarbo.carbogo.Navigo.exitStation(plan, s.lines, vm::station)?.let { NavigoBadge(it.name) }
             }
             if (others.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -693,7 +693,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         // Sans zones tarifaires dans le paquet, on ne sait pas : ni « couvert » ni « hors forfait » (C32).
         if (s.navigoKnown && io.github.chatcarbo.carbogo.Navigo.usesTransit(plan)) item {
             Box(Modifier.padding(top = 8.dp)) {
-                val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, vm::station)
+                val out = io.github.chatcarbo.carbogo.Navigo.exitStation(plan, s.lines, vm::station)
                 if (out != null) NavigoBadge(out.label) else NavigoCoveredBadge()
             }
         }
