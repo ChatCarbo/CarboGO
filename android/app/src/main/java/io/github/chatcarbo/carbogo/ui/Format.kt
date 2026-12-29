@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.core.LineInfo
 
+/** « dans 12 min », jusqu'à [at], quand il est [now] dans le même repère ; rien une fois l'heure passée. */
+fun timeLeft(at: Int, now: Int): String? = (at - now).takeIf { it in 1..<1440 }?.let { "dans ${formatDuration(it)}" }
+
 /** Heure « 8 h 05 » à partir de minutes depuis minuit (peut dépasser 24 h). */
 fun formatTime(minutes: UInt): String {
     val m = minutes.toInt()

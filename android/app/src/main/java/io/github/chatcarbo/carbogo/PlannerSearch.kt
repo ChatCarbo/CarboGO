@@ -644,10 +644,12 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val from = leg.fromStation ?: return emptyList()
         val to = leg.toStation ?: return emptyList()
         val s = state.value
-        val floor = if (s.dayOffset == 0) nowMinutes() else 0
+        // Pendant « Y aller », le jour reste celui du trajet, même après minuit.
+        val day = if (s.following) follow.tripDay() else today() + s.dayOffset.toUInt()
+        val floor = if (s.following) follow.tripMinutes().coerceAtLeast(0) else if (s.dayOffset == 0) nowMinutes() else 0
         val start = (leg.depart.toInt() - 10).coerceAtLeast(floor).coerceAtMost(leg.depart.toInt())
         return withContext(Dispatchers.Default) {
-            runCatching { c.nextRides(from, to, line, today() + s.dayOffset.toUInt(), start.toUInt(), 8u) }.getOrDefault(emptyList())
+            runCatching { c.nextRides(from, to, line, day, start.toUInt(), 8u) }.getOrDefault(emptyList())
         }
     }
 

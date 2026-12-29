@@ -9,6 +9,7 @@ pub mod synth;
 
 pub use format::{Mode, Timetable, TimetableData};
 pub use raptor::{
-    Avoid, Bound, Journey, Leg, NORMAL_WALK, Query, Raptor, SAME_STOP_CHANGE, Section, crosses,
+    Avoid, Bound, Family, Journey, Leg, NORMAL_WALK, Query, Raptor, SAME_STOP_CHANGE, Section,
+    crosses, min_change,
 };
 pub use reverse::{Limits, ReverseTransfers, latest_departure};
