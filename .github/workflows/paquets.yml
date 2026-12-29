@@ -66,9 +66,52 @@ jobs:
           echo "faire=$faire" >> "$GITHUB_OUTPUT"
           echo "seulement=$seulement" >> "$GITHUB_OUTPUT"
 
-  packs:
+  lyon:
+    # Le Grand Lyon ne répond pas à toutes les machines de GitHub. Jusqu'à quatre essais, chacun sur
+    # une autre machine et l'un après l'autre ; dès que l'un réussit, les suivants ne font rien.
     needs: choisir
-    if: needs.choisir.outputs.faire == 'oui'
+    if: >-
+      needs.choisir.outputs.faire == 'oui' &&
+      (needs.choisir.outputs.seulement == '' || contains(needs.choisir.outputs.seulement, 'fr-lyon'))
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        essai: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Déjà téléchargés ?
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: horaires-v2/crates/carbogo-builder/tcl/gtfs.zip
+          key: tcl-${{ github.run_id }}
+      - name: Télécharger les horaires de Lyon (TCL)
+        id: tcl
+        if: steps.cache.outputs.cache-hit != 'true'
+        # Compte gratuit exigé par le Grand Lyon.
+        env:
+          GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}
+          GRANDLYON_PASSWORD: ${{ secrets.GRANDLYON_PASSWORD }}
+        run: |
+          mkdir -p horaires-v2/crates/carbogo-builder/tcl
+          if bash .github/scripts/telecharger-tcl.sh horaires-v2/crates/carbogo-builder/tcl/gtfs.zip; then
+            echo "recu=oui" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Horaires TCL non téléchargés, essai ${{ matrix.essai }} sur 4"
+          fi
+      - name: Garder pour la construction
+        if: steps.tcl.outputs.recu == 'oui'
+        uses: actions/cache/save@v4
+        with:
+          path: horaires-v2/crates/carbogo-builder/tcl/gtfs.zip
+          key: tcl-${{ github.run_id }}
+
+  packs:
+    needs: [choisir, lyon]
+    # Même si Lyon n'a pas pu être téléchargé.
+    if: ${{ !cancelled() && needs.choisir.outputs.faire == 'oui' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -82,22 +125,14 @@ jobs:
         run: cargo test --release -p carbogo-builder
       - name: Télécharger les validations (affluence)
         run: bash .github/scripts/telecharger-validations.sh validations
-      - name: Derniers horaires TCL reçus, si le Grand Lyon ne répond pas
-        uses: actions/cache@v4
+      - name: Horaires de Lyon (TCL)
+        # Ceux de la tâche « lyon » ou, à défaut, les derniers reçus. Sans eux, fr-lyon manque
+        # ou garde sa version publiée ; les autres paquets se font quand même.
+        uses: actions/cache/restore@v4
         with:
           path: horaires-v2/crates/carbogo-builder/tcl/gtfs.zip
-          key: tcl-${{ github.run_id }}-${{ github.job }}
+          key: tcl-${{ github.run_id }}
           restore-keys: tcl-
-      - name: Télécharger les horaires de Lyon (TCL)
-        # Compte gratuit exigé par le Grand Lyon. Sans lui, ou s'il est refusé, fr-lyon manque
-        # ou garde sa version publiée ; les autres paquets se font quand même.
-        env:
-          GRANDLYON_USERNAME: ${{ secrets.GRANDLYON_USERNAME }}
-          GRANDLYON_PASSWORD: ${{ secrets.GRANDLYON_PASSWORD }}
-        run: |
-          mkdir -p horaires-v2/crates/carbogo-builder/tcl
-          bash .github/scripts/telecharger-tcl.sh horaires-v2/crates/carbogo-builder/tcl/gtfs.zip ||
-            echo "::warning::Horaires TCL non téléchargés"
       - name: Manifeste déjà publié
         # Un paquet qui échoue y est repris tant qu'il est valable.
         env:
@@ -140,7 +175,10 @@ jobs:
 
   publier:
     needs: packs
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
+    # La tâche « lyon », sautée quand Lyon est à jour, ferait sinon sauter celle-ci.
+    if: >-
+      !cancelled() && needs.packs.result == 'success' &&
+      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)
     runs-on: ubuntu-latest
     permissions:
       contents: write
