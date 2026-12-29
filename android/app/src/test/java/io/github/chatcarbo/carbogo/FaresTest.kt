@@ -54,6 +54,7 @@ class FaresTest {
         line(8, "ORLYVAL", 3),
         line(9, "Intercités", 7, "Intercités"),
         line(10, "9140", 4),
+        line(11, "R", 4).copy(replacement = true),
     ).associateBy { it.idx }
 
     private val stations = listOf(
@@ -92,6 +93,7 @@ class FaresTest {
         // Transilien R : desservi par IDFM, mais Navigo n'y vaut pas. Malesherbes est la seule exception.
         assertEquals(listOf("Rémi"), fares(ride(3, "Montparnasse", "Montargis")))
         assertEquals(listOf("Navigo"), fares(ride(3, "Montparnasse", "Malesherbes")))
+        assertEquals("bus de remplacement", listOf("Rémi"), fares(ride(11, "Montparnasse", "Montargis")))
     }
 
     @Test

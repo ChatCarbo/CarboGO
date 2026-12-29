@@ -59,8 +59,8 @@ object Fares {
         else -> l.network
     }
 
-    /** RER, Transilien, TER et ses cars, Intercités : les seuls qui passent d'une région à l'autre. */
-    private fun isTrain(l: LineInfo) = l.mode in 1u..2u || l.mode in 6u..7u || l.network == "TER"
+    /** RER, Transilien, leurs bus de remplacement, TER et ses cars, Intercités : les seuls qui passent d'une région à l'autre. */
+    private fun isTrain(l: LineInfo) = l.mode in 1u..2u || l.mode in 6u..7u || l.network == "TER" || l.replacement
 
     private fun train(leg: LegInfo, l: LineInfo, station: (UInt?) -> StationInfo?): String {
         val stops = leg.stations.ifEmpty { listOfNotNull(leg.fromStation, leg.toStation) }.mapNotNull(station)
