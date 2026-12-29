@@ -126,25 +126,6 @@ fun LineBadge(l: LineInfo, large: Boolean = false) {
     }
 }
 
-/** « Hors forfait Navigo », ou « Hors forfait Navigo : Creil » pour situer la gare. */
-@Composable
-fun NavigoBadge(station: String? = null) {
-    Box(
-        Modifier
-            .border(1.5.dp, Orange, RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text(
-            if (station != null) "Hors forfait Navigo : $station" else "Hors forfait Navigo",
-            color = Color(0xFF9A5B00),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /**
  * Panneau du bas posé sur la carte. `fraction` null = hauteur du contenu.
  * Avec `onResize`, la poignée devient active : un appui bascule la taille, un

@@ -716,7 +716,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                     if (s.suggestions.isNotEmpty()) item { Hint("Autres arrêts", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                 }
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->
-                    SuggestionRow(st, s.lines, s.navigoKnown, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }, onBoard = { vm.openBoard(st) }) { vm.choose(st) }
+                    SuggestionRow(st, s.lines, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }, onBoard = { vm.openBoard(st) }) { vm.choose(st) }
                     HorizontalDivider(color = Mist)
                 }
                 if (!s.regionStopsFirst) regionStops(s, vm)
@@ -827,7 +827,7 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
 }
 
 @Composable
-fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, starred: Boolean, onStar: (() -> Unit)?, onBoard: (() -> Unit)? = null, onClick: () -> Unit) {
+fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean, onStar: (() -> Unit)?, onBoard: (() -> Unit)? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.LocationOn, null, tint = Muted)
         Spacer(Modifier.width(12.dp))
@@ -837,7 +837,6 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, navigo: Boolean, 
                 badgeLines(st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }).take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
                 if (bus > 0) Hint("+ $bus bus")
-                if (navigo && !st.navigo) NavigoBadge()
             }
         }
         if (onBoard != null) {

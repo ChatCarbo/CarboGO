@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Co2Equivalent
 import io.github.chatcarbo.carbogo.Crowd
-import io.github.chatcarbo.carbogo.Navigo
+import io.github.chatcarbo.carbogo.Fares
 import io.github.chatcarbo.carbogo.NetworkTrust
 import io.github.chatcarbo.carbogo.Notifier
 import io.github.chatcarbo.carbogo.MODE_TGV
@@ -154,10 +154,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
         item { ArrivalStep(plan, vm) }
         if (plan.carCo2G > 0u) item { Co2Line(plan, s) }
-        // Sans zones tarifaires dans le paquet, on ne sait pas : ni « couvert » ni « hors forfait » (C32).
-        if (s.navigoKnown && Navigo.usesTransit(plan) && Navigo.exitStation(plan, vm::station) == null) {
-            item { Hint("Couvert par le forfait Navigo", Modifier.padding(bottom = 6.dp)) }
-        }
+        item { FaresBox(Fares.of(plan, s.lines, vm::station)) }
         if (rides) item { NetworkTrustNote(NetworkTrust.of(plan, s)) }
     }
     if (s.following) {
