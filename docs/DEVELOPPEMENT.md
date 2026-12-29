@@ -114,7 +114,7 @@ puis une pull request vers `main`, qui construit tous les paquets sans rien publ
 dans `main`, supprimer `horaires-v2/` et ce script, et remettre les chemins `crates/` dans `paquets.yml`,
 `publier-paquets.sh`, `reseaux.yml`, `controler-reseaux.py`, `co2.yml` et `.gitignore`.
 
-**Contrôle des réseaux de la V2.** Chaque mardi à 15 h UTC, ou à la main, le workflow **Contrôle des réseaux**
+**Contrôle des réseaux de la V2.** Chaque mardi (6 h 23 UTC, souvent quelques heures plus tard), ou à la main, le workflow **Contrôle des réseaux**
 ([`reseaux.yml`](../.github/workflows/reseaux.yml)) passe en revue chaque fichier de `horaires-v2/`, sans clé et
 sans rien publier. Le résultat est dans le résumé de la tâche :
 
