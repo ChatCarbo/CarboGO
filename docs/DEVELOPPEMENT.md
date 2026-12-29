@@ -96,6 +96,8 @@ release `donnees-v2` n'en dépend pas.
 - Un paquet qui échoue, ou trop petit par rapport au précédent (`min_size_ratio`), garde sa version
   publiée tant qu'elle est valable. S'il en manque encore le mardi ou le vendredi, la tâche échoue
   après avoir publié les autres : GitHub envoie alors un e-mail.
+- Le serveur du Grand Lyon ne répond pas à toutes les machines de GitHub : les horaires de Lyon sont
+  demandés jusqu'à quatre fois à chaque passage, chaque fois depuis une autre machine.
 - Le texte de la release cite toutes les sources et leurs licences. Une source sans licence connue
   bloque la publication.
 
