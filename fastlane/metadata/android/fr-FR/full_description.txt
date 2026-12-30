@@ -9,6 +9,7 @@ Toute la France : les trains, TGV et OUIGO compris, et les métros, trams, bus, 
 * TGV et cars à réserver signalés, avec des trajets sans réservation à côté quand il y en a.
 * Horaires d'une gare, même sans Internet.
 * Pluie probable signalée sur les parties à pied et à vélo.
+* Abonnements utiles nommés sur chaque trajet : Navigo, celui de la région ou celui du réseau.
 * Lignes, modes et gares à éviter, allure de marche réglable.
 * En Île-de-France, affluence estimée et conseil pour monter au bon endroit de la rame.
 * Liste des gares visitées, gardée sur le téléphone.

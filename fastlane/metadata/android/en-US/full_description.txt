@@ -9,6 +9,7 @@ All of France: trains, including TGV and OUIGO, plus the metros, trams, buses, c
 * Trains and coaches that need a booking are flagged, with trips that don't alongside when there are some.
 * Departures from a station, even without Internet.
 * Likely rain flagged on the walking and cycling parts.
+* The passes that match each trip: Navigo, the regional one or the local network's.
 * Lines, modes and stations to avoid, adjustable walking pace.
 * In Île-de-France, estimated crowding and advice on where to board the train.
 * A list of the stations you have visited, kept on the phone.
