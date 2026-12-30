@@ -58,6 +58,10 @@ pub struct StationInfo {
     pub city: String,
     /// Nom à afficher là où on choisit ou reconnaît un arrêt : « Paris · Nation ».
     pub label: String,
+    /// Région de métropole (« Centre-Val de Loire »), qui dit quel abonnement régional vaut
+    /// dans ses trains ; vide à l'étranger, en Corse et outre-mer.
+    #[uniffi(default = "")]
+    pub region: String,
 }
 
 #[derive(uniffi::Record)]
@@ -503,6 +507,7 @@ fn station_info(s: &carbogo_core::Station) -> StationInfo {
         lines: s.lines.clone(),
         city: s.city.clone(),
         label: carbogo_core::cities::label(&s.name, &s.city),
+        region: carbogo_core::zones::region_at(s.lat, s.lon).to_string(),
     }
 }
 

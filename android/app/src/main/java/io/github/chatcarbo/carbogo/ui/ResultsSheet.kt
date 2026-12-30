@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.BikeKind
 import io.github.chatcarbo.carbogo.Endpoint
+import io.github.chatcarbo.carbogo.Fares
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.NEXT_TRIP_DAYS
 import io.github.chatcarbo.carbogo.PlannerState
@@ -205,6 +206,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     main = false,
                     detail = if (bike > 0) "$bike min de vélo" else "${walkMinutes(plan)} min à pied",
                     notice = tripNotices(plan, s, vm::station).firstOrNull(),
+                    fares = faresLabel(Fares.of(plan, s.lines, vm::station)),
                     onClick = { vm.selectSober(k) },
                 ) {
                     Icon(if (bike > 0) CarboIcons.Bike else CarboIcons.Walk, if (bike > 0) "Vélo, puis" else "À pied, puis", tint = Forest, modifier = Modifier.size(22.dp))
@@ -219,6 +221,7 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 main = at == 0 && !vm.isBlocked(plan),
                 detail = transfersLabel(plan.transfers).lowercase() + if (shown == SortMode.CONFORT) walkMinutes(plan).let { if (it > 0) " · $it min à pied" else " · sans marche" } else "",
                 notice = tripNotices(plan, s, vm::station, s.detours[i]).firstOrNull(),
+                fares = faresLabel(Fares.of(plan, s.lines, vm::station)),
                 onClick = { vm.select(i) },
             ) {
                 rideLines(plan, s.lines).forEach { LineBadge(it) }

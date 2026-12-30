@@ -77,7 +77,7 @@ class InterfaceTest {
     @Test
     fun `l'interruption passe avant les autres avertissements`() {
         val busy = plan(ride(1u, 521, 546, crowd = 4))
-        val s = PlannerState(lines = lines, plans = listOf(busy), navigoKnown = false)
+        val s = PlannerState(lines = lines, plans = listOf(busy))
         assertEquals(listOf("Trajet très chargé"), tripNotices(busy, s, { null }).map { it.text })
         val cut = s.copy(lineAlerts = mapOf(1u to Severity.BLOCKING))
         assertEquals("Métro 6 : trafic interrompu", tripNotices(busy, cut, { null }).first().text)
@@ -87,15 +87,9 @@ class InterfaceTest {
     @Test
     fun `la reservation est dite quand un trajet la demande, son absence aussi`() {
         val train = plan(ride(2u, 480, 565))
-        val s = PlannerState(lines = lines, plans = listOf(train, simple), navigoKnown = false)
+        val s = PlannerState(lines = lines, plans = listOf(train, simple))
         assertEquals("Réservation obligatoire", tripNotices(train, s, { null }).single().text)
         assertEquals("Sans réservation", tripNotices(simple, s, { null }).single().text)
-        // Vers Metz, tous les trains sortent du forfait : la liste, qui montre le premier, doit encore les départager.
-        val outside = StationInfo(11u, "Metz", 49.1, 6.2, false, emptyList(), "Metz", "Metz")
-        assertEquals(
-            listOf("Sans réservation", "Hors forfait Navigo : Metz"),
-            tripNotices(simple, s.copy(navigoKnown = true), { outside }).map { it.text },
-        )
     }
 
     @Test
@@ -135,7 +129,7 @@ class InterfaceTest {
     @Test
     fun `une etape est repliee, un appui montre le reste`() {
         val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
-        val s = PlannerState(lines = lines, plans = listOf(simple), selected = 0, navigoKnown = false, dayOffset = 1)
+        val s = PlannerState(lines = lines, plans = listOf(simple), selected = 0, dayOffset = 1)
         rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { DetailSheet(s, vm) {} } } }
         rule.onAllNodesWithText("Éviter 6").assertCountEquals(0)
         rule.onNodeWithText("3 arrêts · 25 min").performClick()
@@ -156,7 +150,7 @@ class InterfaceTest {
         assertEquals("Descends dans 2 arrêts" to "Montparnasse", guide.headline to guide.place)
         val wait = Guidance.compute(trip, 518, null, { names[it] ?: "?" }, { "Métro 6" }, emptySet())
         assertEquals("Monte dans 3 min" to "Nation", wait.headline to wait.place)
-        val s = PlannerState(lines = lines, plans = listOf(trip), selected = 0, navigoKnown = false, following = true, guide = guide)
+        val s = PlannerState(lines = lines, plans = listOf(trip), selected = 0, following = true, guide = guide)
         rule.setContent {
             CarboGoTheme {
                 Box(Modifier.fillMaxSize()) {
@@ -202,7 +196,7 @@ class InterfaceTest {
         val bike = BikePlanner.ownBike(nation, louvre, 516, false, 0.17, 800.0, ::savedCo2G, null, null)
         var s by mutableStateOf(
             PlannerState(
-                loading = false, lines = lines, plans = listOf(simple), navigoKnown = false, minutes = 516, screen = Screen.RESULTS,
+                loading = false, lines = lines, plans = listOf(simple), minutes = 516, screen = Screen.RESULTS,
                 sort = SortMode.ECOLO, bikeKind = BikeKind.ELECTRIC, tiles = Tiles(null, bike, velib = trip, velibChecked = true, bikeShare = BikeShare.VELIB),
             ),
         )
@@ -254,7 +248,7 @@ class InterfaceTest {
     @Test
     fun `train a reservation, le bouton dans l'etape`() {
         val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
-        val s = PlannerState(lines = lines, plans = listOf(plan(ride(2u, 480, 565))), selected = 0, navigoKnown = false, dayOffset = 1)
+        val s = PlannerState(lines = lines, plans = listOf(plan(ride(2u, 480, 565))), selected = 0, dayOffset = 1)
         rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { DetailSheet(s, vm) {} } } }
         rule.onNodeWithText("Pour réserver, connecte-toi à SNCF Connect.").assertExists()
         rule.onNodeWithText("Ouvrir SNCF Connect").assertExists()

@@ -164,7 +164,7 @@ internal fun aboutSources(s: PlannerState): List<AboutTheme> {
 /** Ce qui n'est pas une licence : méthodes de calcul et vie privée. */
 internal fun aboutNotes(s: PlannerState): List<AboutTheme> = listOf(
     AboutTheme(
-        "Comment c'est calculé", "Affluence, placement, Navigo, unité ludique", Icons.Filled.Info,
+        "Comment c'est calculé", "Affluence, placement, abonnements, unité ludique", Icons.Filled.Info,
         listOf(
             AboutItem(
                 "Affluence",
@@ -172,8 +172,8 @@ internal fun aboutNotes(s: PlannerState): List<AboutTheme> = listOf(
             ),
             AboutItem("Conseil de placement", "Il compare la position des quais de la correspondance ; il ne connaît pas les sorties."),
             AboutItem(
-                "Badge « forfait Navigo »",
-                "D'après les zones tarifaires du GTFS d'Île-de-France Mobilités. Il ne remplace pas la grille tarifaire officielle.",
+                "Abonnements d'un trajet",
+                "Navigo vaut jusqu'à la dernière gare d'Île-de-France. Ailleurs, l'app nomme l'abonnement de la région pour les trains, celui du réseau pour les bus, trams et cars, sans connaître leurs tarifs ni leurs conditions.",
             ),
             AboutItem(
                 "1 litre de prout de vache = ${s.fartLitre.roundToInt()} g de CO₂e",

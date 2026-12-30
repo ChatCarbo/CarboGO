@@ -88,7 +88,7 @@ Touche un trajet pour voir ses étapes. Pour chaque ligne, tu trouves :
 - en Île-de-France, l'affluence estimée, de un à quatre points, d'après les entrées habituelles en gare ;
 - parfois, en Île-de-France, un conseil pour monter au bon endroit de la rame avant une correspondance.
 
-En Île-de-France, un badge indique si le trajet semble couvert par le forfait Navigo ou passe par une gare hors forfait. Il ne remplace pas la grille tarifaire officielle. « Partager le trajet » envoie les étapes sous forme de texte.
+Chaque trajet nomme les abonnements qui lui correspondent : Navigo en Île-de-France, celui de la région dans ses trains (Rémi, Nomad, Aléop…), celui du réseau dans ses bus, trams et cars. Vérifie les conditions avant d'acheter : dans les trains, un abonnement régional vaut souvent pour un seul parcours. « Partager le trajet » envoie les étapes sous forme de texte.
 
 « Pluie probable » apparaît si une partie à pied ou à vélo risque d'être sous la pluie, aujourd'hui ou demain. Tu peux couper cet avertissement dans Réglages > Météo.
 

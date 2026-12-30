@@ -178,8 +178,12 @@ suivants et propose le premier trajet, avec un bouton pour l'ouvrir.
 - Correspondances à pied : `transfers.txt` du GTFS d'abord ; en repli, ligne droite × 1,3
   à 4,5 km/h entre gares proches. Ces durées, fixées dans les paquets, sont adaptées à l'allure
   choisie au moment de la recherche (voir [Marche, vélo et Vélib](#marche-vélo-et-vélib)).
-- Changer de véhicule **au même arrêt** (même quai) prend au moins **2 min** ; rien n'est
-  ajouté pour le premier véhicule, ni après une correspondance à pied.
+- Changer de véhicule **au même arrêt** prend au moins **2 min** ; rien n'est ajouté pour le
+  premier véhicule.
+- **D'un train à un autre**, au moins **4 min** entre RER et Transilien (deux RER compris) et **5 min**
+  si l'un des deux est un TER, un Intercités ou un TGV. Cette durée vaut aussi en marchant d'un quai à
+  l'autre : elle ne s'ajoute pas à la marche, on compte la plus longue des deux. Dans les horaires, une
+  grande gare n'est souvent qu'un seul arrêt.
 - Une **gare évitée** n'accepte ni montée, ni descente, ni correspondance, et une course
   qui la traverse y est coupée.
 
@@ -206,7 +210,8 @@ plus trois autres départs de chacune, par heure.
 
 - **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
   ou retardé, contournement, réservation obligatoire (ou « Sans réservation » quand d'autres trajets
-  en demandent une), gare hors forfait Navigo, pluie, affluence. Le détail les montre tous.
+  en demandent une), pluie, affluence. Le détail les montre tous.
+- **Abonnements** : chaque trajet en transport nomme ceux qui lui correspondent (« Navigo + Rémi »), voir le détail.
 - **Pluie** : « Pluie probable à l'arrivée » (au départ, ou « vers 9:00 »), si au moins 2 min à pied ou à vélo
   tombent dans un quart d'heure pluvieux ; le détail ajoute la durée dehors, « Y aller » le dit à l'étape. Aujourd'hui
   et demain seulement. Seuil : 0,1 mm en un quart d'heure et une probabilité de 50 % sur l'heure (Open-Meteo).
@@ -227,9 +232,15 @@ plus trois autres départs de chacune, par heure.
   placement dans la rame, arrêts avec leur heure de passage (recalée sur le temps réel, arrêts passés grisés),
   ligne, réseau, distance, CO₂, et « Éviter » cette ligne.
 - **CO₂** : une ligne (« 1,0 kg de CO₂ de moins qu'en voiture ») ; un appui montre la comparaison en deux barres.
-- En Île-de-France, « Couvert par le forfait Navigo », ou un avertissement qui nomme la première
-  gare hors forfait (montée, gares desservies ou descente), d'après les zones tarifaires
-  du GTFS. Ce n'est pas la grille tarifaire officielle.
+- **Abonnements et billets** : « Couvert par le forfait Navigo » si tout le trajet se fait avec, sinon la liste, avec les
+  lignes où chacun sert.
+  - Trains (RER, Transilien, TER) : Navigo jusqu'à la dernière gare d'Île-de-France, et à Malesherbes ; dès que le train
+    en sort, l'abonnement de la région desservie (Rémi, Nomad, TER Hauts-de-France, Fluo, Mobigo, TER illico, ZOU !, liO,
+    TER Nouvelle-Aquitaine, Aléop, BreizhGo), ou les deux s'il en traverse deux (« Rémi ou Aléop »).
+  - Bus, trams, métros, cars et bateaux : celui de leur réseau (« Naolib », « Cars Rémi »).
+  - « Billet » pour les trains et cars à réservation, les Intercités hors d'Île-de-France et Orlyval.
+  - La région d'une gare vient des contours des départements (IGN). L'app ne connaît ni les tarifs, ni les réseaux
+    gratuits, ni les abonnements combinés, et le dit : hors Navigo, elle nomme sans affirmer que le trajet est couvert.
 - **Réservation** : « Réservation obligatoire » sur les TGV, les OUIGO, les Intercités concernés, Trenitalia, FlixBus,
   Corsica Linea et le bateau de l'île d'Yeu.
   « Ouvrir SNCF Connect » ouvre leur site ou leur app, sans rien y envoyer ; les autres compagnies ont
@@ -252,7 +263,7 @@ Vélib.
 
 **Allure de marche** (Réglages → Marche) : lente (3,5 km/h), normale (4,5 km/h, par défaut) ou rapide
 (5,5 km/h). Elle compte pour rejoindre un arrêt, pour les correspondances à pied et pour les trajets à
-pied. Une correspondance de 4 min en prend 6 à l'allure lente ; les 2 min au même arrêt ne changent pas.
+pied. Une correspondance de 4 min en prend 6 à l'allure lente ; les minutes au même arrêt ne changent pas.
 Changer d'allure recalcule les trajets affichés en quittant les réglages.
 
 | Mode | Calcul |

@@ -138,7 +138,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     // Guidage : alertes déjà envoyées, jour de service du trajet suivi, dernière position.
     private val guideFired = HashSet<String>()
     private var guideJob: Job? = null
-    private var guideEpoch = 0L
+    private var guideEpoch = LocalDate.now(LOCAL_ZONE).toEpochDay()
     private val guideVisits = HashMap<String, Visit>()
     private var lastFixAt = 0L
     private var guideShown: Pair<String, String>? = null
@@ -256,10 +256,16 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
     }
 
+    /** Heure qu'il est, dans le repère du trajet suivi : dépasse 1440 une fois minuit passé. */
+    fun tripMinutes(): Int = minutesSince(guideEpoch)
+
+    /** Jour du trajet suivi. */
+    fun tripDay(): UInt = guideEpoch.toUInt()
+
     private fun computeGuide(): GuideState? {
         val s = state.value
         val plan = s.guidedPlan ?: return null
-        val now = ((LocalDate.now(LOCAL_ZONE).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val now = tripMinutes()
         val pos = s.location?.takeIf { System.currentTimeMillis() - lastFixAt < 60_000 }
         return Guidance.compute(
             plan,
@@ -384,7 +390,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val leg = plan.legs.getOrNull(g.leg) ?: return false
         if (leg.kind != LegType.RIDE) return false
         if (!alightSoon) return true
-        val now = ((LocalDate.now(LOCAL_ZONE).toEpochDay() - guideEpoch) * 1440 + nowMinutes()).toInt()
+        val now = tripMinutes()
         return now >= leg.depart.toInt() && leg.arrive.toInt() - now > 2 && (g.stopsLeft ?: 2) > 1
     }
 

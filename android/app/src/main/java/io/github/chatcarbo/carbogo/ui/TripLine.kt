@@ -27,8 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.Crowd
+import io.github.chatcarbo.carbogo.Fare
+import io.github.chatcarbo.carbogo.Fares
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
-import io.github.chatcarbo.carbogo.Navigo
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.core.LegType
@@ -70,9 +71,7 @@ fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo
     }
     detour?.let { add(TripNotice(it, NoticeTone.GOOD)) }
     if (s.needsBooking(plan)) add(TripNotice("Réservation obligatoire", inStep = true))
-    // Avant le forfait : entre deux trains, c'est ce qui départage les trajets de la liste.
     if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice("Sans réservation", NoticeTone.GOOD, inStep = true))
-    if (s.navigoKnown) Navigo.exitStation(plan, station)?.let { add(TripNotice("Hors forfait Navigo : ${it.name}")) }
     rainNotice(plan, s)?.let(::add)
     when (Crowd.peak(plan.legs)) {
         3 -> add(TripNotice("Trajet chargé"))
@@ -107,6 +106,29 @@ fun NoticeRow(n: TripNotice, full: Boolean = false) {
     }
 }
 
+/** « Navigo + Rémi » : les abonnements du trajet, sur chaque trajet de la liste ; null à pied ou à vélo. */
+fun faresLabel(fares: List<Fare>): String? = fares.takeIf { it.isNotEmpty() }?.joinToString(" + ") { it.name }?.replaceFirstChar(Char::uppercase)
+
+/** Détail : une ligne si Navigo suffit, sinon chaque abonnement avec les lignes où il sert. */
+@Composable
+fun FaresBox(fares: List<Fare>) {
+    if (fares.isEmpty()) return
+    if (fares.singleOrNull()?.name == Fares.NAVIGO) {
+        Hint("Couvert par le forfait Navigo", Modifier.padding(bottom = 6.dp))
+        return
+    }
+    Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Abonnements et billets", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        fares.forEach { f ->
+            Text(
+                "${f.name.replaceFirstChar(Char::uppercase)} : ${f.lines.map(::lineLabel).distinct().joinToString(", ")}",
+                fontSize = 14.sp, color = Ink,
+            )
+        }
+        Hint("À vérifier avant d'acheter : dans les trains, un abonnement régional vaut souvent pour un seul parcours.")
+    }
+}
+
 /** Détail : les avertissements du trajet, dans un seul cadre. */
 @Composable
 fun NoticeBox(notices: List<TripNotice>) {
@@ -120,7 +142,8 @@ fun NoticeBox(notices: List<TripNotice>) {
 }
 
 /**
- * Un trajet de la liste, dans son cadre : la durée en grand, les lignes, les heures, et un avertissement au plus.
+ * Un trajet de la liste, dans son cadre : la durée en grand, les lignes, les heures, les abonnements
+ * ([fares]) et un avertissement au plus.
  * [main] : le meilleur de l'onglet, en vert.
  */
 @Composable
@@ -129,6 +152,7 @@ fun TripLine(
     main: Boolean,
     detail: String?,
     notice: TripNotice?,
+    fares: String? = null,
     onClick: () -> Unit,
     lead: @Composable () -> Unit,
 ) {
@@ -151,6 +175,7 @@ fun TripLine(
                     listOfNotNull("${formatTime(plan.depart)} → ${formatTime(plan.arrive)}", detail).joinToString(" · "),
                     fontSize = 14.sp, color = Muted,
                 )
+                fares?.let { Text(it, fontSize = 14.sp, color = Muted) }
                 notice?.let { NoticeRow(it) }
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)

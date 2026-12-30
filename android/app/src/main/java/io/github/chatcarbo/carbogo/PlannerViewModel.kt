@@ -85,6 +85,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun nowMinutes(): Int = minuteOfDay()
 
+    /** Heure qu'il est, dans le repère du trajet affiché ; -1 si le trajet est pour un autre jour. */
+    fun tripNow(s: PlannerState): Int = when {
+        s.following -> follow.tripMinutes()
+        s.dayOffset == 0 -> nowMinutes()
+        else -> -1
+    }
+
     fun minutesUntil(depart: Int): Int = depart - nowMinutes()
 
     // ---------------------------------------------------------------- navigation
