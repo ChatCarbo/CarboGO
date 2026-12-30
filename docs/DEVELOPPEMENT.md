@@ -327,7 +327,7 @@ conversation, ni dans un ticket.
    gestionnaire de mots de passe), et le mot de passe dans le gestionnaire.
 3. Sur GitHub, Settings > Environments > New environment, nom exact `signature`. Cocher
    « Required reviewers », s'y ajouter, enregistrer. Dans « Deployment branches and tags »,
-   n'autoriser que `main`.
+   autoriser `main`, et `v2` tant que la V2 n'est pas fusionnée dans `main`.
 4. Copier la clé en texte dans le presse-papiers :
 
    ```powershell
@@ -340,9 +340,10 @@ conversation, ni dans un ticket.
 
 ### Publier une version
 
-1. Augmenter `versionCode` (+1) et `versionName` dans `android/app/build.gradle.kts`
-   (déjà bons pour la première version), fusionner dans `main`.
-2. Actions > **Version signée** > Run workflow, sur `main`.
+1. Augmenter `versionCode` (+1) et `versionName` dans `android/app/build.gradle.kts`, fusionner.
+   La V1 garde les codes jusqu'à 19, la V2 commence à 20.
+2. Actions > **Version signée** > Run workflow : sur `main` pour la V1 ; sur `v2`, avec le choix
+   « finale », pour la V2. Ne rien fusionner dans la branche avant la fin de la signature.
 3. Quand GitHub le demande, « Review deployments » > approuver `signature`.
 4. Page Releases : installer l'APK du brouillon sur un téléphone, puis « Publish release ».
    GitHub crée alors le tag `v<version>`, à partir duquel F-Droid construira.
@@ -370,7 +371,7 @@ Une seule fois :
 
 1. Augmenter `beta` dans `android/app/build.gradle.kts` (déjà bon pour la première), relire `.github/preversion.md`,
    fusionner dans `v2`.
-2. Actions > **Version signée** > Run workflow, en choisissant la branche **`v2`**, puis approuver `preversion`.
+2. Actions > **Version signée** > Run workflow, en choisissant la branche **`v2`** et « beta », puis approuver `preversion`.
 3. Page Releases : essayer l'APK du brouillon, puis « Publish release », en laissant « Set as a pre-release » coché.
 
 ## Google Play
