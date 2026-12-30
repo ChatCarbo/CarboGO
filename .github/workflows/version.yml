@@ -1,4 +1,4 @@
-# Version de CarboGO, lancée à la main sur main (onglet Actions > Version signée) : APK signés
+# Version de CarboGO, lancée à la main (onglet Actions > Version signée) : APK signés
 # pour GitHub et AAB pour Google Play, à partir du même code.
 #
 #   construire : APK (un par ABI) et AAB de release, en arm64-v8a et armeabi-v7a, sans la clé ;
@@ -17,14 +17,22 @@
 #                  l'app installée avec la sienne
 #
 # Sur une pull request qui touche à la construction : construire et essayer seulement.
-# Lancée sur `v2` au lieu de `main` : la préversion publique (jobs « beta » et « signer-beta »),
-# une app à part, avec sa propre clé (environnement « preversion »), dans un BROUILLON de
-# préversion. La V1, ses horaires et Google Play n'en dépendent pas (docs/DEVELOPPEMENT.md).
+# Lancée sur `main` : la version stable. Lancée sur `v2`, au choix :
+#   finale : la version stable de la V2, mise à jour de la V1 (même app, même clé). L'environnement
+#            « signature » doit autoriser la branche `v2`.
+#   beta   : la préversion publique (jobs « beta » et « signer-beta »), une app à part, avec sa
+#            propre clé (environnement « preversion »), dans un BROUILLON de préversion.
 #
 # Les clés ne sont lues que par « signer » et « signer-beta », qui ne lancent ni Gradle, ni Cargo, ni action tierce.
 name: Version signée
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Sur v2 : version finale, ou préversion « CarboGO beta »"
+        type: choice
+        options: [finale, beta]
+        default: finale
   pull_request:
     paths:
       - ".github/workflows/version.yml"
@@ -45,7 +53,7 @@ permissions:
 
 jobs:
   construire:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/v2' && inputs.version == 'finale')
     runs-on: ubuntu-latest
     env:
       NDK_VERSION: 30.0.16248370
@@ -237,7 +245,7 @@ jobs:
 
   signer:
     needs: [construire, essayer]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/v2' && inputs.version == 'finale'))
     runs-on: ubuntu-latest
     environment: signature
     permissions:
@@ -275,7 +283,7 @@ jobs:
 
           **Quel fichier prendre ?** \`CarboGO-$VERSION-arm64-v8a.apk\`, pour presque tous les téléphones (Android 8 ou plus). \`armeabi-v7a\` : vieux téléphones 32 bits, où l'app est plus lente.
 
-          **Mise à jour** : ces APK ont la même signature que la 1.0.0 et la 1.0.1 et s'installent normalement par-dessus. Si Android refuse, exporter ses données (Réglages > Sauvegarde), désinstaller, installer, puis importer. Même démarche pour passer à la version de Google Play ou en revenir : elle a une autre signature.
+          **Mise à jour** : ces APK ont la même signature que la V1 publiée sur GitHub et s'installent par-dessus : favoris, réglages et bilan CO₂ sont gardés. Si Android refuse, exporter ses données (Réglages > Sauvegarde), désinstaller, installer, puis importer. Même démarche pour passer à la version de Google Play ou en revenir : elle a une autre signature.
 
           Empreinte SHA-256 du certificat de signature : \`$(cat signes/empreinte-certificat.txt)\`
 
@@ -287,7 +295,7 @@ jobs:
 
   # ---- Préversion publique de la V2 ----
   beta:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/v2'
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/v2' && inputs.version == 'beta')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -378,7 +386,7 @@ jobs:
 
   signer-beta:
     needs: beta
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v2'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v2' && inputs.version == 'beta'
     runs-on: ubuntu-latest
     environment: preversion
     permissions:

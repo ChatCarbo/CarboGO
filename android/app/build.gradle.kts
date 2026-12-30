@@ -36,8 +36,9 @@ android {
         targetSdk = 36
         // À augmenter tous les deux à chaque version publiée. Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
-        versionCode = 3
-        versionName = "1.0.2"
+        // 8 à 19 restent libres pour des corrections de la V1 (1.0.6 = 7).
+        versionCode = 20
+        versionName = "2.0.0"
         // Préversion publique de la V2 (-Pcarbogo.essai=beta) : app « CarboGO beta », à côté des
         // autres, avec ses propres numéros. Augmenter de 1 à chaque préversion publiée.
         val beta = 2

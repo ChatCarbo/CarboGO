@@ -241,7 +241,8 @@ Un réseau est marqué dans `regions.toml` (`verified`, `verified_lines`, `compa
 ## 9. Avancement
 
 La 2.0.0-beta.1 est publiée sur GitHub depuis le 26/12/2026, sous le nom « CarboGO beta », à côté de la
-V1. La 2.0.0-beta.2, préparée le 28/12/2026, la remplace.
+V1. La 2.0.0-beta.2 l'a remplacée le 28/12/2026. La version finale, 2.0.0, est préparée le 30/12/2026 :
+même app que la V1, qu'elle met à jour.
 
 | Fonction | État |
 |---|---|
@@ -255,11 +256,12 @@ V1. La 2.0.0-beta.2, préparée le 28/12/2026, la remplace.
 | Liste des gares visitées avec « Y aller » | dans la beta.2 |
 | Interface simplifiée, pluie probable, allure de marche, type de vélo, vrais tracés | dans la beta.2 |
 | Lignes et tronçons interrompus écartés, bateaux, Trenitalia, FlixBus et Corsica Linea | dans la beta.2 |
+| Au moins 4 ou 5 min entre deux trains, abonnement de la région sur chaque trajet | dans la 2.0.0 |
 | Horaires publiés chaque semaine | en place depuis le 28/12/2026 |
 
 **Reste à faire**
 
-- La version finale, après les essais de la beta.2 sur téléphone.
+- La signature et la publication de la 2.0.0.
 - Revérifier début janvier les réseaux dont le fichier s'arrête fin décembre.
 - L'info trafic des régions, et les réseaux dont le temps réel est en SIRI seulement (Strasbourg,
   Besançon, Dunkerque, Montbéliard, Chartres).
