@@ -1,0 +1,74 @@
+# Essai jetable de la mise à jour V1 -> V2, sur cette branche seulement. Ne pas fusionner.
+name: Passage V1 V2
+on:
+  push:
+    branches: [claude/project-thread-l8fcbi]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: passage
+  cancel-in-progress: true
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NDK_VERSION: 30.0.16248370
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: x86_64-linux-android }
+      - run: cargo install cargo-ndk --locked
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+      - name: Horaires V2 publiés
+        run: |
+          mkdir -p out && cd out
+          gh release download donnees-v3 -R "$GITHUB_REPOSITORY" -p manifest.json
+          jq -r '.packs[] | ((.files | .[]), (.stops // empty)) | .compressed_name' manifest.json | while read -r f; do echo "-p"; echo "$f"; done > ../noms
+          xargs -a ../noms gh release download donnees-v3 -R "$GITHUB_REPOSITORY"
+          ls | wc -l
+      - name: APK V1 publiés, en x86_64
+        run: |
+          mkdir -p brut v1
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18184712828/zip" > v1/a.zip   # 1.0.6
+          unzip -q v1/a.zip -d v1 && cp v1/*x86_64*.apk brut/v106.apk
+          gh release download v1.0.2 -R "$GITHUB_REPOSITORY" -p '*x86_64.apk' -O brut/v102.apk
+          gh release download v1.0.0 -R "$GITHUB_REPOSITORY" -p '*x86_64.apk' -O brut/v100.apk
+      - name: APK V2
+        env: { CARBOGO_RELAY_URL: "${{ vars.CARBOGO_RELAY_URL }}" }
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          cd android
+          g() { ./gradlew --no-daemon -I ../.github/scripts/miroir-maven.init.gradle.kts -Pcarbogo.abis=x86_64 assembleRelease; }
+          g && cp app/build/outputs/apk/release/*x86_64*-unsigned.apk ../brut/v2.apk
+      - name: Même clé jetable pour tous
+        run: |
+          t=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          keytool -genkeypair -keystore jetable.jks -alias a -keyalg RSA -keysize 2048 -validity 30 -dname CN=essai -storepass android 2> /dev/null
+          mkdir apks
+          for f in brut/*.apk; do
+            "${t}apksigner" sign --ks jetable.jks --ks-pass pass:android --out "apks/$(basename "$f")" "$f"
+            echo "$(basename "$f") $("${t}aapt2" dump badging "$f" | head -1)"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: apks, retention-days: 7 }
+  essai:
+    needs: construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [principal, coupure, place, v102]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: apks }
+      - run: python3 .github/passage/passage.py ${{ matrix.scenario }} sortie
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "sortie-${{ matrix.scenario }}", path: sortie, retention-days: 7 }
