@@ -1,0 +1,10 @@
+CarboGO now covers all of France.
+
+* Trains, TGV and OUIGO, and more than 350 metro, tram, bus, coach and boat networks.
+* Simpler interface: Fast, Comfort, Eco.
+* Likely rain on walking and cycling parts.
+* Station timetables, even offline.
+* Adjustable walking pace, regular or electric Vélib.
+* List of visited stations.
+
+Your favourites, settings and CO₂ record are kept.

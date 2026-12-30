@@ -1,10 +1,10 @@
 # Notice d'utilisation de CarboGO V2
 
-Version d'essai 2.0.0-beta.2 pour Android · 28 décembre 2026
+Version 2.0.0 pour Android · 30 décembre 2026
 
 CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, bateaux, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
 
-Cette notice décrit la V2, encore en test. Pour la version stable, limitée à l'Île-de-France, lis la [notice de la V1](https://github.com/ChatCarbo/CarboGO/blob/main/docs/NOTICE.md).
+Cette notice décrit la V2. Pour la V1, limitée à l'Île-de-France, lis la [notice de la V1](https://github.com/ChatCarbo/CarboGO/blob/main/docs/NOTICE.md).
 
 <p align="center">
   <img src="captures/01-accueil.png" alt="Accueil : favoris, départs autour de toi et CO₂ économisé" width="170">
@@ -15,7 +15,7 @@ Cette notice décrit la V2, encore en test. Pour la version stable, limitée à 
 
 ## Bien démarrer
 
-1. Installe « CarboGO beta » depuis [GitHub](https://github.com/ChatCarbo/CarboGO/releases), dans la préversion 2.0.0 la plus récente. Prends le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut te demander d'autoriser l'installation depuis ton navigateur. L'app s'installe à côté de la V1, sans toucher à ses données.
+1. Installe CarboGO depuis Google Play ou [GitHub](https://github.com/ChatCarbo/CarboGO/releases/latest). Sur GitHub, prends le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut te demander d'autoriser l'installation depuis ton navigateur. Si tu as déjà la V1 venue du même endroit, la V2 la met à jour en gardant favoris, réglages et bilan CO₂. Pour passer de GitHub à Google Play, ou l'inverse, exporte tes données (Réglages > Sauvegarde), désinstalle, installe, puis importe.
 2. Au premier démarrage, l'app demande quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Tu peux aussi garder une région entière. Avec un petit forfait, désactive « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Rien n'est téléchargé avant ton choix, modifiable ensuite dans Réglages.
 3. Touche « Activer la localisation » pour voir les départs proches et partir de ta position. Tu peux aussi t'en passer et saisir ton départ.
 4. Au premier « Y aller », accepte les notifications : elles portent les alertes du guidage.
@@ -28,7 +28,7 @@ Cette notice décrit la V2, encore en test. Pour la version stable, limitée à 
 
 L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 
-**Horaires :** ceux de toute la France sont déjà dans l'app, pour quatre semaines. Elle télécharge ensuite les nouveaux chaque semaine, en Wi-Fi sauf réglage contraire.
+**Horaires :** ceux des trains et de l'Île-de-France sont déjà dans l'app, pour environ deux semaines. Ceux d'une autre région se téléchargent quand tu en as besoin (5 Mo au plus). L'app prend ensuite les nouveaux chaque semaine, en Wi-Fi sauf réglage contraire.
 
 ## Voyager dans toute la France
 
@@ -170,7 +170,7 @@ La carte d'une région entière se télécharge seulement en Wi-Fi.
 2. Copie le fichier sur le nouveau téléphone.
 3. Touche « Importer » au même endroit. Tes données présentes sont gardées.
 
-Fais de même pour reprendre dans CarboGO beta tes favoris et ton bilan de la V1.
+Fais de même pour reprendre dans CarboGO les favoris et le bilan de « CarboGO beta », que tu peux ensuite désinstaller.
 
 ## Vie privée
 

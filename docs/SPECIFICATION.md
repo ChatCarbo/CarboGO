@@ -2,13 +2,13 @@
 
 **Tes trajets dans toute la France, CO₂ économisé.**
 
-État au 28/12/2026. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
-branche `v2` et de la préversion publique 2.0.0-beta.2. Deux pages le complètent :
+État au 30/12/2026. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
+branche `v2`, dont vient la version 2.0.0. Deux pages le complètent :
 
 - [Spécification V2 : données, régions et moteur](v2/SPECIFICATION-V2.md) ;
 - [Temps réel hors Île-de-France](v2/temps-reel-regions.md).
 
-La version stable, limitée à l'Île-de-France, a sa
+La V1, limitée à l'Île-de-France, a sa
 [propre spécification](https://github.com/ChatCarbo/CarboGO/blob/main/docs/SPECIFICATION.md), dans `main`.
 
 Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
@@ -40,8 +40,8 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
 ## Principes
 
-- **Gratuite, sans publicité, sans statistiques, sans services Google.** Préversions sur GitHub, à
-  côté de la V1 ; Google Play et F-Droid ensuite.
+- **Gratuite, sans publicité, sans statistiques, sans services Google.** Versions sur GitHub et Google
+  Play ; F-Droid ensuite.
 - **Hors ligne d'abord.** Les itinéraires sont calculés sur le téléphone, sans réseau.
   Le réseau ne sert qu'au temps réel, aux adresses, au chemin piéton dans les rues, au
   Vélib, au fond de carte en ligne et à la mise à jour hebdomadaire des horaires.
@@ -533,7 +533,7 @@ version F-Droid les télécharge au premier lancement. La préversion « CarboGO
 France, 28 jours d'horaires.
 
 **Mise à jour** : de nouveaux horaires, pour 14 jours, sont publiés chaque lundi sur la release
-`donnees-v3`, première publication attendue le 28/12/2026. L'app vérifie au plus une fois par 20 h et
+`donnees-v3` depuis le 28/12/2026. L'app vérifie au plus une fois par 20 h et
 ne reprend que les paquets installés, en Wi-Fi par défaut (réseau mobile en option, sur demande, ou
 quand les horaires expirent dans moins de 3 jours). Empreintes vérifiées, installation atomique, sans
 nouvelle version de l'APK. Favoris et évitements suivent. Réglages → Horaires : dates couvertes,
@@ -653,7 +653,7 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 |---|---|
 | `rust.yml` | tests Rust, clippy |
 | `android.yml` | tests unitaires Kotlin et APK d'essai « CarboGO v2 » sur les pull requests |
-| `version.yml` | à la demande : lancé sur `v2`, il signe la préversion publique en brouillon de release |
+| `version.yml` | à la demande : lancé sur `v2`, il signe la version finale (APK en brouillon de release, AAB pour Google Play) ou la préversion |
 | `comparaison.yml` | à la demande : trajets tirés au hasard, comparés aux calculateurs officiels |
 | `reseaux.yml` | contrôle de chaque réseau auprès de sa source officielle, chaque mardi depuis `main` |
 | `co2.yml` | facteurs CO₂ comparés à ceux de l'ADEME, chaque mois depuis `main` |
