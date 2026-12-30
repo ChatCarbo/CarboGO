@@ -172,9 +172,9 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
         val planned = midnight + f.leg.depart.toLong() * 60
         val day = if (planned - now > 12 * 3600) -86_400L else 0L
         val visit = f.leg.line?.let { s.lines[it]?.id }?.let { line ->
-            LiveMatch.match(s.live[f.leg.fromStation]?.visits.orEmpty(), line, planned, station(f.leg.direction)?.name, f.leg.tripId)
+            LiveMatch.match(s.live[f.leg.fromStation]?.visits.orEmpty(), line, planned + day, station(f.leg.direction)?.name, f.leg.tripId)
         }
-        val delay = visit?.takeIf { !it.cancelled }?.let { (it.expectedS - planned).coerceAtLeast(0) } ?: 0
+        val delay = visit?.takeIf { !it.cancelled }?.let { (it.expectedS - planned - day).coerceAtLeast(0) } ?: 0
         val before = f.before?.let { midnight + day + it.depart.toLong() * 60..midnight + day + it.arrive.toLong() * 60 }
         return LivePace.due(now, asked[f.leg.fromStation]?.div(1000), planned + day + delay, before)
     }
