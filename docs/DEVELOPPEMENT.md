@@ -36,7 +36,7 @@ Le dossier `out/` contient (tailles du 21/12/2026 : 4,1 Mo + 7,6 Mo compressés)
 
 | Fichier | Contenu |
 |---|---|
-| `network.sqlite` | lignes, gares (regroupées), index FTS5 des noms (la recherche de l'app se fait en mémoire sur les mots sans accents), tracés, quais, affluence estimée, identifiant de génération |
+| `network.sqlite` | lignes, gares (regroupées), index FTS5 des noms (la recherche de l'app se fait en mémoire sur les mots sans accents), tracés, quais, sorties des gares d'Île-de-France (`station_exits`, `exit_lines` ; une app plus ancienne les ignore), affluence estimée, identifiant de génération |
 | `timetable.bin` | tous les horaires : métro, RER, Transilien, TER, tram, câble et tous les bus ; format 2 : restrictions de montée et de descente, identifiant de génération commun avec `network.sqlite` |
 | `*.zst` | versions compressées, publiées pour l'app |
 | `manifest.json` | format, identifiant de génération, version, jours couverts, tailles et empreintes SHA-256 (intégrité, pas authenticité) |

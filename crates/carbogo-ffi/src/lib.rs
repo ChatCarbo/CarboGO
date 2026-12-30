@@ -203,6 +203,16 @@ pub struct LegInfo {
     pub trip_id: Option<String>,
     #[uniffi(default = None)]
     pub service_day: Option<u32>,
+    /// Dernière marche : sortie à prendre en descendant. `path` part de cette sortie.
+    #[uniffi(default = None)]
+    pub exit: Option<ExitInfo>,
+}
+
+/// Sortie d'une gare : numéro affiché et nom, l'un des deux pouvant être vide.
+#[derive(uniffi::Record)]
+pub struct ExitInfo {
+    pub code: String,
+    pub name: String,
 }
 
 #[derive(uniffi::Record)]
@@ -556,6 +566,10 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
         placement_m: 0,
         trip_id: l.trip_id,
         service_day: l.service_day,
+        exit: l.exit.map(|e| ExitInfo {
+            code: e.code,
+            name: e.name,
+        }),
     }
 }
 

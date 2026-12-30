@@ -289,3 +289,33 @@ fn generation_commune() {
     let rapport = std::fs::read_to_string(dir.path().join("rapport.md")).unwrap();
     assert!(rapport.contains("## Contrôles du GTFS"));
 }
+
+#[test]
+fn sorties_de_gare() {
+    let (_dir, m) = build();
+    let gdl = (m.stations.iter())
+        .position(|s| s.name == "Gare de Lyon")
+        .unwrap() as u32;
+    let line = |id: &str| m.lines.iter().position(|l| l.line_id == id).unwrap() as u32;
+    let (metro, rer) = (line("M1"), line("RERA"));
+    let metres =
+        |e: &carbogo_builder::exits::Exit, l: u32| e.lines.iter().find(|x| x.0 == l).map(|x| x.1);
+    let found: Vec<_> = (m.exits.iter())
+        .map(|e| (e.station, e.rank, e.code.as_str(), e.name.as_str()))
+        .collect();
+    // La sortie décrite deux fois est réunie, l'accès à sens unique vers le quai est écarté.
+    assert_eq!(
+        found,
+        [
+            (gdl, 0, "1", "boulevard Diderot"),
+            (gdl, 1, "2", "rue de Chalon"),
+            (gdl, 2, "", ""),
+        ]
+    );
+    assert_eq!(metres(&m.exits[0], metro), Some(200));
+    assert_eq!(metres(&m.exits[0], rer), Some(120));
+    // Sans longueur dans le GTFS : vol d'oiseau et détour.
+    let guess = metres(&m.exits[1], rer).unwrap();
+    assert!((250..400).contains(&guess), "{guess}");
+    assert_eq!(metres(&m.exits[2], rer), None);
+}

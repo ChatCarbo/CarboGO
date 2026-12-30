@@ -79,6 +79,8 @@ object Guidance {
         }
         val leg = legs[i]
         val nextRide = legs.drop(i + 1).firstOrNull { it.kind == LegType.RIDE }
+        // Descente suivie de la dernière marche : la sortie à prendre.
+        val exit = legs.getOrNull(i + 1)?.exit?.takeIf { leg.kind == LegType.RIDE } ?: leg.exit
         val thenRide = nextRide?.let { "puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}${quay(it)}" }
         return when (leg.kind) {
             LegType.RIDE -> {
@@ -112,11 +114,11 @@ object Guidance {
                     // donner la même heure à l'avant-dernière gare et au terminus de l'étape.
                     val soon = left <= 1 || now - late >= leg.arrive.toInt() - 1
                     if (soon && key !in fired && now - late <= leg.arrive.toInt() + 1) {
-                        alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide?.let { " · $it" } ?: ""))
+                        alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide ?: exit?.let(StationExit::inline))?.let { " · $it" }.orEmpty())
                     }
                     GuideState(i, "${line(leg.line)} ${dir(leg)}", text, stopsLeft = left, alerts = alerts,
                         headline = if (left <= 1) "Descends à la prochaine" else "Descends dans $left arrêts",
-                        place = to,
+                        place = if (left <= 1 && exit != null) "$to · ${StationExit.short(exit).replaceFirstChar { it.lowercase() }}" else to,
                     )
                 }
             }
@@ -137,7 +139,7 @@ object Guidance {
                 val minutes = (leg.arrive.toInt() - now).coerceAtLeast(1)
                 GuideState(
                     i,
-                    "À pied jusqu'à $dest",
+                    exit?.let(StationExit::label) ?: "À pied jusqu'à $dest",
                     if (overdue) "Arrivée prévue à ${formatTime(plan.arrive)}" else "Environ $minutes min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
                     alerts = alerts,
                 )

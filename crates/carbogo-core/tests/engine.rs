@@ -606,6 +606,7 @@ fn placement_pour_la_correspondance() {
         stations: s,
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let transfer = JourneyLeg {
         kind: LegKind::Transfer,
@@ -621,6 +622,7 @@ fn placement_pour_la_correspondance() {
         times: Vec::new(),
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let plan = JourneyPlan {
         depart: 480,
@@ -752,6 +754,7 @@ fn trajets_domines_ecartes() {
         times: vec![depart, arrive],
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let plan = |legs: Vec<JourneyLeg>, transfers: u32| JourneyPlan {
         depart: legs[0].depart,
@@ -823,4 +826,82 @@ fn adresse_proche_a_pied_sans_detour_par_une_gare() {
         stations: vec![station(&e, "Châtelet")],
     };
     on_foot(&e.suggest(point(from), chosen, &opts).unwrap());
+}
+
+#[test]
+fn sortie_a_prendre_en_arrivant() {
+    let (dir, e) = engine();
+    let gdl = station(&e, "Gare de Lyon");
+    let metro = e.network.lines().iter().find(|l| l.id == "M1").unwrap().idx;
+    let rer = e
+        .network
+        .lines()
+        .iter()
+        .find(|l| l.id == "RERA")
+        .unwrap()
+        .idx;
+    let last = |to: Place| {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 7 * 60 + 55,
+            max_walk_m: 600.0,
+            ..Default::default()
+        };
+        let plans = e
+            .plan(Place::Station(station(&e, "Châtelet")), to, &opts)
+            .unwrap();
+        plans[0].legs.last().unwrap().clone()
+    };
+    // Près du boulevard Diderot : sortie 1, et le chemin part d'elle.
+    let leg = last(Place::Stations {
+        lat: 48.8455,
+        lon: 2.3718,
+        stations: vec![gdl],
+    });
+    assert_eq!(leg.kind, LegKind::Walk);
+    let exit = leg.exit.unwrap();
+    assert_eq!(
+        (exit.code.as_str(), exit.name.as_str()),
+        ("1", "boulevard Diderot")
+    );
+    assert_eq!(leg.path, [(exit.lat, exit.lon), (48.8455, 2.3718)]);
+    // Arrivée dans une gare : on n'en sort pas.
+    assert_eq!(last(Place::Station(gdl)).exit, None);
+
+    let code = |line: u32, lat: f64, lon: f64| {
+        (e.network.exit_towards(gdl, line, (lat, lon))).map(|x| x.code)
+    };
+    assert_eq!(code(metro, 48.8434, 2.3770).as_deref(), Some("2"));
+    assert_eq!(code(rer, 48.8434, 2.3770).as_deref(), Some("2"));
+    // La sortie 3 n'est qu'une entrée : jamais conseillée, même juste devant.
+    assert_ne!(code(metro, 48.8424, 2.3724).as_deref(), Some("3"));
+    // La meilleure n'a ni numéro ni nom : rien à dire. Le RER n'y accède pas.
+    assert_eq!(code(metro, 48.8466, 2.3768), None);
+    assert!(code(rer, 48.8466, 2.3768).is_some());
+    // Une gare sans sorties connues.
+    let nation = station(&e, "Nation");
+    assert_eq!(e.network.exit_towards(nation, metro, (48.85, 2.39)), None);
+
+    let reopen = |change: &str| {
+        let net = dir.path().join("network.sqlite");
+        let copy = dir.path().join("autre.sqlite");
+        std::fs::copy(&net, &copy).unwrap();
+        let db = rusqlite::Connection::open(&copy).unwrap();
+        db.execute_batch(change).unwrap();
+        drop(db);
+        Engine::open(&copy, &dir.path().join("timetable.bin")).unwrap()
+    };
+    let at = (48.8455, 2.3718);
+    // Ligne absente des sorties : celles du train voisin, jamais celles du métro.
+    let forget = format!("DELETE FROM exit_lines WHERE line_idx = {rer};");
+    let other = reopen(&forget);
+    assert_eq!(other.network.exit_towards(gdl, rer, at), None);
+    let other = reopen(&format!(
+        "{forget} UPDATE lines SET mode = 6 WHERE line_idx = {metro};"
+    ));
+    let found = other.network.exit_towards(gdl, rer, at);
+    assert_eq!(found.unwrap().code, "1");
+    // Paquet plus ancien, sans les tables.
+    let old = reopen("DROP TABLE station_exits; DROP TABLE exit_lines;");
+    assert_eq!(old.network.exit_towards(gdl, metro, at), None);
 }

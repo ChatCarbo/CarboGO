@@ -69,8 +69,11 @@ fn main() {
                 } else {
                     line(l.line)
                 };
+                let exit = (l.exit.as_ref())
+                    .map(|e| format!(" [sortie {} {}]", e.code, e.name))
+                    .unwrap_or_default();
                 format!(
-                    "{} {}→{} ({}-{})",
+                    "{} {}→{} ({}-{}){exit}",
                     what,
                     name(l.from_station),
                     name(l.to_station),

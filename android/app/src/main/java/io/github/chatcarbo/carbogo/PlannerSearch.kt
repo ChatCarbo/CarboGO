@@ -240,7 +240,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
                     lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}"
                 }
-                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "")
+                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "") + leg.exit?.let { " (${StationExit.inline(it)})" }.orEmpty()
                 LegType.TRANSFER -> {}
                 LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
             }

@@ -1,0 +1,7 @@
+pathway_id,from_stop_id,to_stop_id,pathway_mode,is_bidirectional,length
+a,E_GDL_1,GDL_M1,1,1,200
+b,E_GDL_1,GDL_RA,1,1,120
+c,GDL_M1,E_GDL_2,1,0,210
+d,E_GDL_2B,GDL_RA,1,1,
+e,E_GDL_3,GDL_M1,1,0,250
+f,E_GDL_0,GDL_M1,1,1,330

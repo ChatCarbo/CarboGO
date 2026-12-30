@@ -53,6 +53,7 @@ object CarboIcons {
     val Clear: ImageVector by lazy { stroke("Clear", "M6 6l12 12M18 6L6 18") }
     val Edit: ImageVector by lazy { stroke("Edit", "M4 20l4-1 11-11-3-3L5 16l-1 4z") }
     val Flag: ImageVector by lazy { stroke("Flag", "M6 21V4M6 5h11l-2.5 4L17 13H6") }
+    val Exit: ImageVector by lazy { stroke("Exit", "M13 4H5v16h8", "M10 12h11M17 8l4 4-4 4") }
     val Bus: ImageVector by lazy { stroke("Bus", "M5 6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v11H5z", "M5 12h14M8 17v3M16 17v3") }
     val Train: ImageVector by lazy { stroke("Train", "M7 3h10a2 2 0 0 1 2 2v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2z", "M5 11h14M8.5 14.5h.01M15.5 14.5h.01M9 18l-2 3M15 18l2 3") }
     val Bike: ImageVector by lazy {

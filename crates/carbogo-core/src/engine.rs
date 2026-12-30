@@ -1,7 +1,7 @@
 //! Calcul d'itinéraire : relie le réseau (`network.sqlite`) et le paquet
 //! horaires (`timetable.bin`, mappé en mémoire) à l'algorithme RAPTOR.
 
-use crate::network::Network;
+use crate::network::{Exit, Network};
 use crate::{Error, Result, walk_minutes};
 pub use carbogo_raptor::Section;
 use carbogo_raptor::{
@@ -190,6 +190,8 @@ pub struct JourneyLeg {
     /// correspond (C16). Sert à reconnaître la course dans le temps réel.
     pub trip_id: Option<String>,
     pub service_day: Option<u32>,
+    /// Dernière marche : sortie à prendre dans la gare où l'on descend. Le chemin part d'elle.
+    pub exit: Option<Exit>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1350,6 +1352,7 @@ impl Engine {
             // Le départ ne porte pas la date de la requête : pas d'identité GTFS ici.
             trip_id: None,
             service_day: None,
+            exit: None,
         })
     }
 
@@ -1477,6 +1480,7 @@ impl Engine {
                 times: Vec::new(),
                 trip_id: None,
                 service_day: None,
+                exit: None,
             }],
         })
     }
@@ -1514,6 +1518,7 @@ impl Engine {
                             times: Vec::new(),
                             trip_id: None,
                             service_day: None,
+                            exit: None,
                         });
                     }
                     t += minutes;
@@ -1568,6 +1573,7 @@ impl Engine {
                         times,
                         trip_id,
                         service_day: service.map(|d| tt.header.start_day + d),
+                        exit: None,
                     });
                     t = arrive;
                 }
@@ -1595,6 +1601,7 @@ impl Engine {
                         times: Vec::new(),
                         trip_id: None,
                         service_day: None,
+                        exit: None,
                     });
                     t += minutes;
                 }
@@ -1606,6 +1613,11 @@ impl Engine {
                         && let Some((lat, lon)) = to.point()
                     {
                         let s = station(stop);
+                        let line = legs.last().and_then(|l: &JourneyLeg| l.line);
+                        let exit =
+                            line.and_then(|line| self.network.exit_towards(s, line, (lat, lon)));
+                        let start =
+                            (exit.as_ref()).map_or_else(|| self.station_pos(s), |e| (e.lat, e.lon));
                         legs.push(JourneyLeg {
                             kind: LegKind::Walk,
                             line: None,
@@ -1615,11 +1627,12 @@ impl Engine {
                             depart: t,
                             arrive: t + minutes,
                             stops: 0,
-                            path: vec![self.station_pos(s), (lat, lon)],
+                            path: vec![start, (lat, lon)],
                             stations: Vec::new(),
                             times: Vec::new(),
                             trip_id: None,
                             service_day: None,
+                            exit,
                         });
                     }
                     t += minutes;

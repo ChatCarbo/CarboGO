@@ -4,6 +4,7 @@ pub mod archive;
 pub mod build;
 pub mod classify;
 pub mod communes;
+pub mod exits;
 pub mod gtfs;
 pub mod network;
 pub mod packs;

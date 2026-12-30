@@ -109,6 +109,7 @@ Dans le détail du trajet, touche « Signaler une erreur », puis choisis ce qui
 La localisation est nécessaire. Ouvre un trajet, puis touche « Y aller ».
 
 - **En transport :** l'app compte les arrêts restants et t'alerte avec « Descends à la prochaine ». Sous terre, sans GPS, elle suit les horaires ; reste attentif aux annonces.
+- **En descendant :** en Île-de-France, l'app dit quelle sortie prendre pour aller à une adresse, par exemple « Sortie 4, boulevard Voltaire ». Si la sortie est fermée, suis la signalétique.
 - **À pied :** un bandeau vert donne la prochaine direction et la distance. Si tu quittes le chemin, l'app le recalcule. Si tu t'éloignes beaucoup du trajet, elle te propose « Recalculer ».
 - **Écran éteint :** le guidage continue, avec une notification permanente.
 - **À l'arrivée :** le guidage s'arrête seul et le CO₂ économisé s'ajoute à ton bilan. Pour arrêter avant, touche « En route · arrêter le suivi » ou « Arrêter » dans la notification.

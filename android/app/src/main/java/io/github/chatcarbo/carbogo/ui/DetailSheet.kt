@@ -66,6 +66,7 @@ import io.github.chatcarbo.carbogo.Notifier
 import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.StationExit
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.core.LegType
@@ -403,6 +404,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                 }
                 LegType.WALK -> {
                     Text(from?.label ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    leg.exit?.let { Text(StationExit.label(it), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CarboIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))

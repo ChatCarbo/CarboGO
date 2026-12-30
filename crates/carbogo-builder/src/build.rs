@@ -5,6 +5,7 @@ use crate::classify::{
     SourceKind, is_forced_out_of_navigo, is_navigo_zone, is_rail_name, mode_of, sncf_product,
     trip_mode,
 };
+use crate::exits::{Exit, exits_of};
 use crate::gtfs::{Gtfs, Route, StopTime};
 use carbogo_raptor::format::{MAX_DAYS, NO_DROP_OFF, NO_PICKUP, StopRoute, Transfer};
 use carbogo_raptor::{Mode, TimetableData};
@@ -80,6 +81,8 @@ pub struct Model {
     /// Position moyenne des quais (ou arrêts) de chaque ligne dans les gares ferrées,
     /// pour le conseil de placement dans la rame.
     pub quays: Vec<Quay>,
+    /// Sorties des gares, avec les lignes d'où l'on y accède (voir `exits`).
+    pub exits: Vec<Exit>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -497,6 +500,14 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         &stations,
     );
 
+    // 6 ter. Sorties vers la rue.
+    let exits = exits_of(
+        g,
+        trips.iter().map(|t| (t.line, t.stops.as_slice())),
+        |s| area_station.get(&parent_of(s)).copied(),
+        &lines,
+    );
+
     // 7. Motifs (pour les tracés) et paquets horaires.
     let mut pattern_ids: HashMap<(u32, &[u32]), u32> = HashMap::new();
     let mut patterns: Vec<Pattern> = Vec::new();
@@ -568,6 +579,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         timetable,
         stats,
         quays,
+        exits,
         navigo_zones_known,
         trip_sources,
     }

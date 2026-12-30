@@ -252,6 +252,10 @@ plus trois autres départs de chacune, par heure.
 - **Signaler une erreur** : horaire faux, arrêt mal placé, ligne manquante ou autre. L'app montre le
   texte exact, puis ouvre un ticket GitHub prérempli ou le copie. Arrêts, date et heure n'y sont que
   si l'on coche la case ; jamais la position ni une adresse.
+- **Sortie à prendre** en arrivant (« Sortie 4, boulevard Voltaire »), au-dessus de la marche vers une adresse :
+  celle qui donne le chemin le plus court, couloirs compris, et le chemin dans les rues part d'elle. Île-de-France
+  seulement, d'après le GTFS (`stops.txt` et `pathways.txt`) ; les accès réservés à l'entrée sont écartés. Rien
+  n'est affiché si la gare n'a qu'une sortie, si la meilleure n'a ni numéro ni nom, ou si l'arrivée est une gare.
 - Menu « ⋮ » : partager le trajet en texte, l'ajouter aux favoris, signaler une erreur.
 - Pendant **« Y aller »**, une seule consigne en grand en haut de la carte (« Descends dans 3 arrêts »), et en
   bas l'heure d'arrivée et les deux étapes suivantes. « Tout le trajet » montre toutes les étapes.
@@ -300,7 +304,9 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
 - **Consigne en cours**, en haut du trajet et dans la notification : « Métro 4 direction
   Porte de Clignancourt · Descends à Strasbourg–Saint-Denis dans 3 arrêts ».
 - **Alertes sonores** : départ dans 2 min (ligne, direction, voie si connue), puis
-  « Descends à la prochaine » avec la correspondance suivante.
+  « Descends à la prochaine » avec la correspondance suivante, ou la sortie à prendre.
+- **Dans la gare d'arrivée** : la consigne est la sortie (« Sortie 4, boulevard Voltaire »), sans suivre le chemin ni
+  juger un écart, jusqu'à la rue ou 5 min après l'heure de descente.
 - **Progression** : estimée par les horaires (sous terre), recalée par le GPS en surface.
   Dans un véhicule, ou au-delà de 20 km/h dans les 3 dernières minutes, le GPS ne sert
   qu'à compter les arrêts : jamais de « trajet quitté » ; une position toutes les 30 s,

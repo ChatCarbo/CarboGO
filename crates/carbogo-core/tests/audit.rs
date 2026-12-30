@@ -486,6 +486,7 @@ fn pas_de_conseil_sans_quai() {
         stations: s,
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let plan = JourneyPlan {
         depart: 480,

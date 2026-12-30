@@ -257,6 +257,7 @@ même app que la V1, qu'elle met à jour.
 | Interface simplifiée, pluie probable, allure de marche, type de vélo, vrais tracés | dans la beta.2 |
 | Lignes et tronçons interrompus écartés, bateaux, Trenitalia, FlixBus et Corsica Linea | dans la beta.2 |
 | Au moins 4 ou 5 min entre deux trains, abonnement de la région sur chaque trajet | dans la 2.0.0 |
+| Sortie à prendre en arrivant, en Île-de-France | V2.5, pas encore publiée |
 | Horaires publiés chaque semaine | en place depuis le 28/12/2026 |
 
 **Reste à faire**

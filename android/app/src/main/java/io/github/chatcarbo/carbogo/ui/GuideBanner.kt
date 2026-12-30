@@ -30,6 +30,7 @@ import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.Rain
+import io.github.chatcarbo.carbogo.StationExit
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -111,7 +112,10 @@ private fun NextStep(leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
         }
         LegType.TRANSFER -> StepRow(CarboIcons.Walk, "Correspondance, $time")
         LegType.BIKE -> StepRow(CarboIcons.Bike, "$time à vélo", rain = rainAhead(leg, s))
-        LegType.WALK -> StepRow(CarboIcons.Walk, "$time à pied", rain = rainAhead(leg, s))
+        LegType.WALK -> {
+            leg.exit?.let { StepRow(CarboIcons.Exit, StationExit.label(it)) }
+            StepRow(CarboIcons.Walk, "$time à pied", rain = rainAhead(leg, s))
+        }
     }
 }
 
