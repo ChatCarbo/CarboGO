@@ -35,8 +35,8 @@ android {
         // À augmenter tous les deux à chaque version publiée, avec version dans Cargo.toml
         // (et Cargo.lock). Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
         fun conf(env: String, prop: String): String =
@@ -114,7 +114,7 @@ android {
                     test.systemProperty("roborazzi.test.record", "true")
                     // Où Robolectric télécharge android-all (miroir au besoin).
                     findProperty("carbogo.robolectricRepo")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
-                    listOf("from", "to").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
+                    listOf("from", "to", "lang").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
                 }
             }
         }

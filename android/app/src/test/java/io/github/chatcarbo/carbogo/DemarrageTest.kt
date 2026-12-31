@@ -29,7 +29,7 @@ class DemarrageTest {
 
     /** L'app est toujours claire : icônes du système blanches illisibles, vu sur le téléphone le 24/12. */
     @Test
-    @Config(sdk = [34], qualifiers = "night")
+    @Config(sdk = [34], qualifiers = "fr-rFR-night")
     fun `heure et batterie lisibles quand le téléphone est en thème sombre`() {
         val window = Robolectric.buildActivity(MainActivity::class.java).create().get().window
         val bars = WindowCompat.getInsetsController(window, window.decorView)

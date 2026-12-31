@@ -1,0 +1,3 @@
+* L'app existe aussi en anglais : écrans, guidage, notifications et messages.
+* Choix de la langue en haut des Réglages. Par défaut, l'app est en français si le téléphone est en français, sinon en anglais.
+* Notice et règles de confidentialité en anglais.

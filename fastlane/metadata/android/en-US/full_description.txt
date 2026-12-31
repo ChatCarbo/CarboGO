@@ -1,4 +1,4 @@
-CarboGO plans trips across the whole Paris region (Île-de-France), directly on your phone. No ads, no account, no tracking, no Google services. The app is in French.
+CarboGO plans trips across the whole Paris region (Île-de-France), directly on your phone. No ads, no account, no tracking, no Google services. The app is in English and French.
 
 * Every mode: metro, RER, suburban trains, trams, cable car, buses, walking, cycling and Vélib bike sharing.
 * Three tabs: fastest, most comfortable (fewer changes or less walking) and greenest.

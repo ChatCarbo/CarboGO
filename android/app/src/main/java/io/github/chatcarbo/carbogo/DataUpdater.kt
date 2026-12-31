@@ -40,9 +40,9 @@ class DataUpdater(private val context: Context) {
         if (BuildConfig.DATA_URL.isBlank()) return Outcome.UpToDate
         val remote = try {
             DataManifest.parse(fetch("$base/manifest.json").toString(Charsets.UTF_8))
-                ?: return Outcome.Failed("paquet illisible")
+                ?: return Outcome.Failed(tr("paquet illisible", "unreadable package"))
         } catch (e: Exception) {
-            return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucun paquet publié" else "hors ligne")
+            return Outcome.Failed(if (e is HttpStatus && e.code == 404) tr("aucun paquet publié", "no package published") else tr("hors ligne", "offline"))
         }
         // Un autre format attendra une nouvelle version de l'app.
         if (remote.format != CarboData.FORMAT) return Outcome.UpToDate
@@ -57,7 +57,7 @@ class DataUpdater(private val context: Context) {
             Outcome.Ready(remote)
         } catch (e: Exception) {
             CarboData.stagingDir(context).deleteRecursively()
-            Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) "fichier abîmé" else "téléchargement interrompu")
+            Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) tr("fichier abîmé", "damaged file") else tr("téléchargement interrompu", "download interrupted"))
         }
     }
 

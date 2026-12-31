@@ -145,10 +145,10 @@ class OfflineMap(
      * [progress] : de 0 à 100.
      */
     fun update(allowMetered: Boolean, keep: () -> Boolean = { true }, progress: (Int) -> Unit = {}): Outcome = synchronized(lock) {
-        if (dataUrl.isBlank()) return Outcome.Failed("adresse de téléchargement absente")
+        if (dataUrl.isBlank()) return Outcome.Failed(tr("adresse de téléchargement absente", "download address missing"))
         try {
-            val manifest = MapManifest.parse(fetch("carte-auto.json").toString(Charsets.UTF_8)) ?: throw BadFile("carte illisible")
-            if (manifest.format != FORMAT) throw BadFile("carte d'un autre format : mettez l'app à jour")
+            val manifest = MapManifest.parse(fetch("carte-auto.json").toString(Charsets.UTF_8)) ?: throw BadFile(tr("carte illisible", "unreadable map"))
+            if (manifest.format != FORMAT) throw BadFile(tr("carte d'un autre format : mettez l'app à jour", "map in another format: please update the app"))
             val old = state()
             // checkedAt nul : dernier téléchargement interrompu.
             if (old != null && old.checkedAt > 0 && old.version >= manifest.version && whole(old)) return Outcome.UpToDate
@@ -157,13 +157,13 @@ class OfflineMap(
             work.mkdirs()
             fetchMissing(manifest, old, keep, progress)
         } catch (e: HttpStatus) {
-            Outcome.Failed(if (e.code == 404) "aucune carte publiée" else "téléchargement refusé (${e.code})")
+            Outcome.Failed(if (e.code == 404) tr("aucune carte publiée", "no map published") else tr("téléchargement refusé (${e.code})", "download refused (${e.code})"))
         } catch (e: BadFile) {
             Outcome.Failed(e.message!!)
         } catch (e: IOException) {
-            Outcome.Failed("téléchargement interrompu, il reprendra où il s'est arrêté")
+            Outcome.Failed(tr("téléchargement interrompu, il reprendra où il s'est arrêté", "download interrupted, it will resume where it stopped"))
         } catch (e: Exception) {
-            Outcome.Failed("installation impossible")
+            Outcome.Failed(tr("installation impossible", "could not install"))
         } finally {
             work.deleteRecursively()
         }
@@ -189,7 +189,7 @@ class OfflineMap(
         val total = missing.sumOf { index.getValue(it).length.toLong() }
         // Copie de la base, tuiles un peu plus grosses qu'à l'arrivée, et une marge.
         val room = 2 * (old?.let { File(dir, it.file).length() } ?: 0) + 2 * total + 20_000_000
-        if (context.filesDir.usableSpace < room) throw BadFile("pas assez de place (il faut ${room / 1_000_000} Mo libres)")
+        if (context.filesDir.usableSpace < room) throw BadFile(tr("pas assez de place (il faut ${room / 1_000_000} Mo libres)", "not enough space (${room / 1_000_000} MB free needed)"))
 
         val cells = LinkedHashMap(old?.cells.orEmpty())
         val file = "tuiles-$now.mbtiles"
@@ -262,7 +262,7 @@ class OfflineMap(
         try {
             decompressZstdChecked(packed.path, raw.path, slot.size.toULong(), slot.sha256)
         } catch (e: Exception) {
-            throw BadFile("fichier abîmé")
+            throw BadFile(tr("fichier abîmé", "damaged file"))
         }
         return ByteBuffer.wrap(raw.readBytes())
     }
@@ -323,10 +323,10 @@ class OfflineMap(
         try {
             decompressZstdChecked(packed.path, raw.path, f.size.toULong(), f.sha256)
         } catch (e: Exception) {
-            throw BadFile("fichier abîmé")
+            throw BadFile(tr("fichier abîmé", "damaged file"))
         }
         if (!raw.renameTo(local)) throw IOException("installation de l'index")
-        return readIndex() ?: throw BadFile("carte illisible")
+        return readIndex() ?: throw BadFile(tr("carte illisible", "unreadable map"))
     }
 
     private fun readIndex(): Map<MapCell, Slot>? = try {
@@ -350,11 +350,11 @@ class OfflineMap(
         val target = File(dir, name)
         if (File(target, "style.json").exists()) return name
         val data = fetch(f.name)
-        if (hex(MessageDigest.getInstance("SHA-256").digest(data)) != f.sha256) throw BadFile("fichier abîmé")
+        if (hex(MessageDigest.getInstance("SHA-256").digest(data)) != f.sha256) throw BadFile(tr("fichier abîmé", "damaged file"))
         val tmp = File(work, name)
         unzip(data, tmp)
         target.deleteRecursively()
-        if (!File(tmp, "style.json").exists() || !tmp.renameTo(target)) throw BadFile("carte incomplète")
+        if (!File(tmp, "style.json").exists() || !tmp.renameTo(target)) throw BadFile(tr("carte incomplète", "incomplete map"))
         return name
     }
 
@@ -365,7 +365,7 @@ class OfflineMap(
                 val e = z.nextEntry ?: break
                 val f = File(root, e.name).canonicalFile
                 // Pas de chemin qui sorte du dossier de la carte.
-                if (!f.path.startsWith(root.path + File.separator)) throw BadFile("chemin refusé : ${e.name}")
+                if (!f.path.startsWith(root.path + File.separator)) throw BadFile(tr("chemin refusé : ${e.name}", "path refused: ${e.name}"))
                 if (e.isDirectory) {
                     f.mkdirs()
                 } else {

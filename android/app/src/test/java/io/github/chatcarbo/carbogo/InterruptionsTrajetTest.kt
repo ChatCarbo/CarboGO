@@ -33,7 +33,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class InterruptionsTrajetTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -83,6 +83,12 @@ class InterruptionsTrajetTest {
 
     private val rerB get() = s.lines.values.single { it.id == "IDFM:C01743" }.idx
 
+    /**
+     * RER B pris sur le tronçon coupé, en venant d'Antony. D'Orsay au Guichet il roule encore :
+     * les dimanches et jours fériés, un détour en bus peut finir ainsi.
+     */
+    private fun onCut() = s.plans.flatMap { it.legs }.any { it.line == rerB && vm.station(it.fromStation)?.name in CUT_STATIONS }
+
     private fun capture(name: String) {
         System.getProperty("carbogo.captures")?.let { rule.onRoot().captureRoboImage(File(it, "$name.png").path) }
     }
@@ -90,7 +96,7 @@ class InterruptionsTrajetTest {
     @Test
     fun `d'Antony au Guichet, le RER B n'est plus proposé et l'app dit pourquoi`() {
         search("Antony", "Le Guichet")
-        assertFalse(s.plans.any { p -> p.legs.any { it.line == rerB } })
+        assertFalse(onCut())
         waitFor("raison") { s.avoidedCuts.isNotEmpty() }
         assertEquals("RER B interrompu entre Antony et Le Guichet", s.avoidedCuts.single().label)
         rule.onNodeWithText("RER B interrompu entre Antony et Le Guichet. Les trajets proposés l'évitent.").assertExists()
@@ -119,8 +125,15 @@ class InterruptionsTrajetTest {
         vm.applyTraffic(Traffic(0, emptyMap(), emptyMap()))
         waitFor("plus d'interruption") { s.interruptions.isEmpty() }
         search("Antony", "Le Guichet")
-        assertTrue(s.plans.any { p -> p.legs.any { it.line == rerB } })
+        assertTrue(onCut())
         vm.applyTraffic(known)
-        waitFor("liste corrigée") { !s.searching && s.plans.isNotEmpty() && s.plans.none { p -> p.legs.any { it.line == rerB } } }
+        waitFor("liste corrigée") { !s.searching && s.plans.isNotEmpty() && !onCut() }
+    }
+
+    private companion object {
+        val CUT_STATIONS = setOf(
+            "Antony", "Fontaine Michalon", "Les Baconnets", "Massy - Verrières", "Massy - Palaiseau",
+            "Palaiseau", "Palaiseau Villebon", "Palaiseau - Villebon", "Lozère",
+        )
     }
 }

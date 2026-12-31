@@ -45,7 +45,7 @@ import java.time.LocalDate
  * Les tests de trajets sont ignorés sans paquet dans out/.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class ReprisesV2Test {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

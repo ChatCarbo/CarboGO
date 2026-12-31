@@ -26,13 +26,12 @@ object Notifier {
 
     private fun channel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Succès", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Succès débloqués"
-                },
-            )
-        }
+        // Recréé à chaque succès, ce qui est rare : le nom suit la langue, les réglages du téléphone restent.
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, tr("Succès", "Achievements"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Succès débloqués", "Unlocked achievements")
+            },
+        )
     }
 
     private fun openApp(context: Context, target: String, code: Int): PendingIntent =
@@ -64,5 +63,5 @@ object Notifier {
     }
 
     fun achievement(context: Context, a: Achievement) =
-        post(context, 100 + a.ordinal, "Succès débloqué : ${a.title}", a.condition, OPEN_ACHIEVEMENTS)
+        post(context, 100 + a.ordinal, tr("Succès débloqué : ${a.title}", "Achievement unlocked: ${a.title}"), a.condition, OPEN_ACHIEVEMENTS)
 }

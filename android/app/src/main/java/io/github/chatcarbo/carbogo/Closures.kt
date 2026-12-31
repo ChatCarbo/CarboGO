@@ -126,6 +126,8 @@ object Closures {
         if (!Regex("\\d{8}T\\d{6}").matches(stamp) || stamp.startsWith("9999")) return ""
         val h = stamp.substring(9, 11).toInt()
         val m = stamp.substring(11, 13)
-        return "${stamp.substring(6, 8)}/${stamp.substring(4, 6)} à $h h $m"
+        val day = stamp.substring(6, 8)
+        val month = stamp.substring(4, 6)
+        return tr("$day/$month à $h h $m", "${day.toInt()} ${monthShort(month.toInt())}, $h:$m")
     }
 }

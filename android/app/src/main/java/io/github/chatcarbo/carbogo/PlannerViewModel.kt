@@ -330,6 +330,8 @@ data class PlannerState(
     val justUnlocked: List<Achievement> = emptyList(),
     // Pets de vache et succès
     val cowUnit: Boolean = false,
+    /** Réglage de la langue (voir [Lang]). */
+    val lang: LangChoice = LangChoice.AUTO,
     /** g de CO₂e par litre de prout de vache (paquet de données). */
     val fartLitre: Double = FART_LITRE_G,
     /** Panneau des résultats agrandi (carte masquée), retour INS-09 du 18/12. */
@@ -441,6 +443,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             trips = prefs.trips,
             sort = sortModeOf(prefs.sort) ?: SortMode.RAPIDE,
             cowUnit = prefs.cowUnit,
+            lang = prefs.lang,
             achievementNotif = prefs.achievementNotif,
             opensFast = CarboData.opensFast(app),
         ),
@@ -459,6 +462,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     private var mapJob: Job? = null
 
     init {
+        Lang.apply(app)
         CarboData.watchCrashes(app)
         watchNetwork()
         viewModelScope.launch {
@@ -534,7 +538,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             applyTraffic(cached)
             startLive()
         } catch (e: Exception) {
-            _state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
+            _state.update { it.copy(loading = false, error = tr(e.message ?: e.toString(), "Could not open the timetables.")) }
         }
     }
 
@@ -551,17 +555,17 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         dataJob = viewModelScope.launch {
-            _state.update { it.copy(dataBusy = true, dataNote = if (force) "Vérification…" else it.dataNote) }
+            _state.update { it.copy(dataBusy = true, dataNote = if (force) tr("Vérification…", "Checking…") else it.dataNote) }
             val last = _state.value.dataLast
             val expiring = last == null || !last.isAfter(LocalDate.now(PARIS).plusDays(2))
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
             val note = when (outcome) {
-                DataUpdater.Outcome.UpToDate -> "Horaires à jour"
-                is DataUpdater.Outcome.Ready -> "Nouveaux horaires téléchargés"
+                DataUpdater.Outcome.UpToDate -> tr("Horaires à jour", "Timetables up to date")
+                is DataUpdater.Outcome.Ready -> tr("Nouveaux horaires téléchargés", "New timetables downloaded")
                 is DataUpdater.Outcome.WaitingWifi ->
-                    "Nouveaux horaires disponibles (${outcome.manifest.downloadSize / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
-                is DataUpdater.Outcome.Failed -> "Vérification impossible : ${outcome.reason}"
+                    tr("Nouveaux horaires disponibles (${outcome.manifest.downloadSize / 1_000_000} Mo) : téléchargement au prochain Wi-Fi", "New timetables available (${outcome.manifest.downloadSize / 1_000_000} MB): download on next Wi-Fi")
+                is DataUpdater.Outcome.Failed -> tr("Vérification impossible : ${outcome.reason}", "Check failed: ${outcome.reason}")
             }
             _state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
             if (outcome is DataUpdater.Outcome.Ready) onDataReady()
@@ -580,10 +584,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (outcome is DataUpdater.Outcome.Ready) {
                 prefs.dataCheckedAt = System.currentTimeMillis()
                 load(null)
-                _state.update { it.copy(dataBusy = false, dataNote = if (core == null) "Horaires illisibles : réessayez" else null) }
+                _state.update { it.copy(dataBusy = false, dataNote = if (core == null) tr("Horaires illisibles : réessayez", "Unreadable timetables: please try again") else null) }
             } else {
-                val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: "aucun paquet pour cette version"
-                _state.update { it.copy(dataBusy = false, dataNote = "Téléchargement impossible : $why") }
+                val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: tr("aucun paquet pour cette version", "no package for this version")
+                _state.update { it.copy(dataBusy = false, dataNote = tr("Téléchargement impossible : $why", "Download failed: $why")) }
             }
         }
     }
@@ -601,7 +605,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (reread) return@launch
             reread = true
             if (!withContext(Dispatchers.IO) { CarboData.forgetIfDamaged(getApplication()) }) return@launch
-            _state.update { it.copy(error = "Horaires abîmés sur le téléphone : reconstruction en cours…") }
+            _state.update { it.copy(error = tr("Horaires abîmés sur le téléphone : reconstruction en cours…", "Timetables damaged on the phone: rebuilding…")) }
             prefs.dataCheckedAt = 0
             if (withContext(Dispatchers.IO) { CarboData.canReinstall(getApplication()) }) {
                 try {
@@ -618,7 +622,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     else -> {}
                 }
             } else {
-                _state.update { it.copy(error = "Horaires abîmés sur le téléphone : ils seront téléchargés de nouveau, puis installés au retour à l'accueil.") }
+                _state.update { it.copy(error = tr("Horaires abîmés sur le téléphone : ils seront téléchargés de nouveau, puis installés au retour à l'accueil.", "Timetables damaged on the phone: they will be downloaded again, then installed when you return to the home screen.")) }
             }
             // L'APK contient peut-être des horaires plus anciens que ceux de la semaine.
             checkData(force = false)
@@ -659,7 +663,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 fromStations = emptySet(), toStations = emptySet(),
                 tempAvoidLines = emptySet(), tempAvoidStations = emptySet(),
                 plans = emptyList(), nextTrip = null, searchingNext = false, soberPlans = emptyList(), tiles = null, live = emptyMap(), liveError = null, detours = emptyMap(),
-                dataNote = "Nouveaux horaires installés",
+                dataNote = tr("Nouveaux horaires installés", "New timetables installed"),
             )
         }
         _state.value.location?.let { refreshNearby(it) }
@@ -675,7 +679,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             mapJob?.cancel()
             viewModelScope.launch {
                 withContext(Dispatchers.IO) { offlineMap.remove { prefs.offlineMap } }
-                if (!prefs.offlineMap) _state.update { it.copy(offlineMap = false, offlineStyle = null, offlineVersion = null, offlineBusy = false, offlineProgress = null, offlineNote = "Carte hors ligne supprimée du téléphone") }
+                if (!prefs.offlineMap) _state.update { it.copy(offlineMap = false, offlineStyle = null, offlineVersion = null, offlineBusy = false, offlineProgress = null, offlineNote = tr("Carte hors ligne supprimée du téléphone", "Offline map deleted from the phone")) }
             }
         }
     }
@@ -688,7 +692,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (!prefs.offlineMap || mapJob?.isActive == true) return
         if (!force && System.currentTimeMillis() - prefs.offlineMapCheckedAt < 7 * 24 * 3_600_000L) return
         mapJob = viewModelScope.launch {
-            _state.update { it.copy(offlineBusy = true, offlineNote = if (force) "Téléchargement de la carte…" else it.offlineNote) }
+            _state.update { it.copy(offlineBusy = true, offlineNote = if (force) tr("Téléchargement de la carte…", "Downloading the map…") else it.offlineNote) }
             val outcome = withContext(Dispatchers.IO) {
                 offlineMap.update(force || prefs.dataMobile, { prefs.offlineMap }) { pct -> _state.update { it.copy(offlineProgress = pct) } }
             }
@@ -697,10 +701,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             if (!prefs.offlineMap) withContext(Dispatchers.IO) { offlineMap.remove { prefs.offlineMap } }
             val style = withContext(Dispatchers.IO) { if (prefs.offlineMap) offlineMap.style() else null }
             val note = when (outcome) {
-                OfflineMap.Outcome.UpToDate -> "Carte hors ligne à jour"
-                is OfflineMap.Outcome.Installed -> "Carte hors ligne installée (${outcome.bytes / 1_000_000} Mo)"
-                OfflineMap.Outcome.WaitingWifi -> "Nouvelle carte disponible : téléchargement au prochain Wi-Fi"
-                is OfflineMap.Outcome.Failed -> "Carte hors ligne : ${outcome.reason}"
+                OfflineMap.Outcome.UpToDate -> tr("Carte hors ligne à jour", "Offline map up to date")
+                is OfflineMap.Outcome.Installed -> tr("Carte hors ligne installée (${outcome.bytes / 1_000_000} Mo)", "Offline map installed (${outcome.bytes / 1_000_000} MB)")
+                OfflineMap.Outcome.WaitingWifi -> tr("Nouvelle carte disponible : téléchargement au prochain Wi-Fi", "New map available: download on next Wi-Fi")
+                is OfflineMap.Outcome.Failed -> tr("Carte hors ligne : ${outcome.reason}", "Offline map: ${outcome.reason}")
             }
             _state.update {
                 it.copy(
@@ -1038,22 +1042,22 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         fun t(m: UInt) = io.github.chatcarbo.carbogo.ui.formatTime(m)
         val date = LocalDate.now(PARIS).plusDays(s.dayOffset.toLong())
         val head = "${endpointLabel(s.from, p.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, p.legs.lastOrNull()?.toStation)}"
-        val day = if (s.dayOffset == 0) "aujourd'hui" else "le %02d/%02d".format(date.dayOfMonth, date.monthValue)
-        val lines = mutableListOf("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)")
+        val day = if (s.dayOffset == 0) tr("aujourd'hui", "today") else tr("le ", "") + shortDate(date)
+        val lines = mutableListOf(tr("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)", "$head, $day: leave ${t(p.depart)}, arrive ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)"))
         p.legs.forEach { leg ->
             when (leg.kind) {
                 LegType.RIDE -> {
                     val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) } ?: "?"
-                    val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
-                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}"
+                    val dir = station(leg.direction)?.name?.let { tr(" direction $it", " towards $it") } ?: ""
+                    lines += tr("• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}", "• ${t(leg.depart)} $l$dir, from ${station(leg.fromStation)?.label ?: "?"} to ${station(leg.toStation)?.label ?: "?"}")
                 }
-                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "")
+                LegType.WALK -> lines += tr("• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} walk ${(leg.arrive - leg.depart).toInt()} min") + (station(leg.toStation)?.label?.let { tr(" jusqu'à $it", " to $it") } ?: "")
                 LegType.TRANSFER -> {}
-                LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
+                LegType.BIKE -> lines += tr("• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} cycle ${(leg.arrive - leg.depart).toInt()} min")
             }
         }
-        if (p.savedCo2G > 0u) lines += "CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}"
-        lines += "Calculé avec CarboGO, hors ligne et sans pistage."
+        if (p.savedCo2G > 0u) lines += tr("CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}", "CO₂ saved compared with driving: ${formatCo2(p.savedCo2G.toInt())}")
+        lines += tr("Calculé avec CarboGO, hors ligne et sans pistage.", "Planned with CarboGO, offline and without tracking.")
         return lines.joinToString("\n")
     }
 
@@ -1169,8 +1173,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun cutLabel(line: String, i: Interruption): String {
-        val s = i.section ?: return "$line interrompu"
-        return "$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}"
+        val s = i.section ?: return tr("$line interrompu", "$line suspended")
+        return tr("$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}", "$line suspended between ${station(s.fromStation)?.name ?: "?"} and ${station(s.toStation)?.name ?: "?"}")
     }
 
     fun plan() {
@@ -1183,7 +1187,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 // Un favori touché depuis l'accueil : la recherche s'ouvre pour montrer pourquoi, et choisir une gare.
                 _state.update {
                     it.copy(
-                        error = "Position inconnue : activez la localisation ou choisissez une gare.",
+                        error = tr("Position inconnue : activez la localisation ou choisissez une gare.", "Location unknown: turn on location or choose a station."),
                         screen = if (it.screen == Screen.HOME) Screen.SEARCH else it.screen,
                         editing = null, suggestions = emptyList(), addresses = emptyList(),
                     )
@@ -1220,14 +1224,15 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 // InternalException : le cœur s'est arrêté net, sur des horaires abîmés par exemple.
                 if (e !is CarboException && e !is InternalException) throw e
-                val msg = if (e is CarboException) e.message.orEmpty() else "La recherche a échoué."
+                val msg = if (e is CarboException) e.message.orEmpty() else tr("La recherche a échoué.", "The search failed.")
                 val expired = "horaires couvrent" in msg
                 val text = if (expired) {
                     val today = LocalDate.now(PARIS)
                     dataEndText(s.dataStart, s.dataLast, today.plusDays(s.dayOffset.toLong()), today)
-                        ?: "Horaires non disponibles pour cette date."
+                        ?: tr("Horaires non disponibles pour cette date.", "Timetables not available for this date.")
                 } else {
-                    msg
+                    // Les erreurs du cœur Rust sont en français.
+                    tr(msg, "The search failed.")
                 }
                 _state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, searchingNext = false, error = text) }
                 if (!expired) checkIntact()
@@ -1470,7 +1475,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         streetPaths = it.streetPaths + (key to points),
                         streetSteps = it.streetSteps + (key to street?.steps.orEmpty()),
-                        followNote = if (street != null) "Chemin recalculé depuis votre position." else "Chemin indisponible : direction en ligne droite.",
+                        followNote = if (street != null) tr("Chemin recalculé depuis votre position.", "Route recalculated from your location.") else tr("Chemin indisponible : direction en ligne droite.", "Route unavailable: straight-line direction."),
                     )
                 }
             } finally {
@@ -1516,7 +1521,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun isFavorite(station: UInt) = _state.value.places.any { it.station == station }
 
     fun addPlace(label: String, station: UInt) {
-        val places = _state.value.places.filter { it.station != station && it.label != label } + FavPlace(label, station)
+        val places = _state.value.places.filter { it.station != station && placeLabel(it.label) != placeLabel(label) } + FavPlace(label, station)
         prefs.places = places
         _state.update { it.copy(places = places) }
     }
@@ -1693,7 +1698,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun arrivalName(): String {
         val s = _state.value
         val last = s.selectedPlan?.legs?.lastOrNull()
-        return last?.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+        return last?.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: tr("l'arrivée", "your destination")
     }
 
     /** Dernière position GPS (pas réseau), et dernier cap donné par le GPS. */
@@ -1742,7 +1747,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         guideShown = null
         guideEpoch = LocalDate.now(PARIS).toEpochDay() + _state.value.dayOffset
         val g = computeGuide()
-        GuideService.start(app, g?.title ?: "Trajet en cours", g?.text.orEmpty())
+        GuideService.start(app, g?.title ?: tr("Trajet en cours", "Trip in progress"), g?.text.orEmpty())
         guideJob?.cancel()
         guideJob = viewModelScope.launch {
             var tick = 0
@@ -1777,7 +1782,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             now,
             pos,
             name = { idx -> station(idx)?.name ?: "?" },
-            line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: "Ligne" },
+            line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: tr("Ligne", "Line") },
             fired = guideFired,
             // Dernier passage connu de chaque étape : gardé après le départ, quand la gare ne
             // l'affiche plus, pour que le retard décale encore « Descends à la prochaine ».
@@ -1815,12 +1820,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val path = leg.path.map { GeoPoint(it.lat, it.lon) }
         val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
             when {
-                leg.kind == LegType.BIKE -> "station Vélib ${v.to.name}"
-                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station Vélib ${v.from.name}"
+                leg.kind == LegType.BIKE -> tr("station Vélib ${v.to.name}", "Vélib station ${v.to.name}")
+                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> tr("station Vélib ${v.from.name}", "Vélib station ${v.from.name}")
                 else -> null
             }
         }
-        val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+        val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: tr("l'arrivée", "your destination")
         val pace = (leg.arrive.toDouble() - leg.depart.toDouble()).coerceAtLeast(1.0) / leg.distanceM.toDouble().coerceAtLeast(1.0)
         val nav = WalkNavigator.compute(path, steps, here, dest, pace, rerouting = s.rerouting)
         val fix = WalkNavigator.project(here, path)
@@ -2066,7 +2071,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         if (offRouteFixes >= 3 && !_state.value.offRoute && System.currentTimeMillis() > offRouteMutedUntil) {
             _state.update { it.copy(offRoute = true) }
             if (guideFired.add("ecart-${System.currentTimeMillis() / 600_000}")) {
-                GuideNotes.alert(getApplication(), GuideAlert("ecart", "Tu t'es écarté du trajet", "Ouvre CarboGO pour recalculer depuis ta position."))
+                GuideNotes.alert(getApplication(), GuideAlert("ecart", tr("Tu t'es écarté du trajet", "You have left the route"), tr("Ouvre CarboGO pour recalculer depuis ta position.", "Open CarboGO to recalculate from your location.")))
             }
         }
     }
@@ -2140,7 +2145,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                         plans = plans,
                         selected = best,
                         tiles = tiles(from, to, minutes),
-                        followNote = "Nouveau trajet depuis votre position.",
+                        followNote = tr("Nouveau trajet depuis votre position.", "New trip from your location."),
                     )
                 }
                 // Nouveau trajet : nouvelles alertes, partant d'aujourd'hui.
@@ -2149,7 +2154,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 updateGuide()
                 loadStreetPaths()
             } catch (e: CarboException) {
-                _state.update { it.copy(followNote = "Recalcul impossible : ${e.message}") }
+                _state.update { it.copy(followNote = tr("Recalcul impossible : ${e.message}", "Could not recalculate the trip.")) }
             } finally {
                 _state.update { it.copy(rerouting = false) }
                 updateNav()
@@ -2259,8 +2264,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 Closures.closedStops(t).forEach { cs ->
                     val line = lines.values.firstOrNull { it.id == cs.lineId }
                     stationsHit(c, line?.idx, cs.areas, cs.names).forEach { st ->
-                        val until = Closures.untilLabel(cs.until).let { u -> if (u.isEmpty()) "" else " jusqu'au $u" }
-                        val label = (c.station(st)?.name ?: "?") + (line?.let { " (${lineLabel(it)})" } ?: "") + " : non desservie$until"
+                        val until = Closures.untilLabel(cs.until).let { u -> if (u.isEmpty()) "" else tr(" jusqu'au $u", " until $u") }
+                        val label = (c.station(st)?.name ?: "?") + (line?.let { " (${lineLabel(it)})" } ?: "") + tr(" : non desservie$until", ": not served$until")
                         if (st !in found) found[st] = label
                     }
                 }
@@ -2402,7 +2407,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             used !in known && used.none { it in avoidLines }
         }.take(2)
         if (fresh.isEmpty()) return
-        val label = "Évite " + blocked.keys.mapNotNull { _state.value.lines[it] }.joinToString(", ") { lineLabel(it) } + " (interrompu)"
+        val label = tr("Évite ", "Avoids ") + blocked.keys.mapNotNull { _state.value.lines[it] }.joinToString(", ") { lineLabel(it) } + tr(" (interrompu)", " (suspended)")
         _state.update { st ->
             if (st.plans !== plans) return@update st
             val all = st.plans + fresh
@@ -2471,10 +2476,10 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val text = Backup.export(c, prefs, ledger)
                     getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
-                        ?: throw java.io.IOException("fichier inaccessible")
-                    "Données exportées"
+                        ?: throw java.io.IOException(tr("fichier inaccessible", "file not accessible"))
+                    tr("Données exportées", "Data exported")
                 } catch (e: Exception) {
-                    "Export impossible : ${e.message ?: e}"
+                    tr("Export impossible : ${e.message ?: e}", "Export failed: ${e.message ?: e}")
                 }
             }
             _state.update { it.copy(backupNote = note) }
@@ -2495,13 +2500,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                             val n = input.read(chunk)
                             if (n < 0) break
                             buf.write(chunk, 0, n)
-                            if (buf.size() > Backup.MAX_BYTES) throw IllegalArgumentException("fichier trop gros")
+                            if (buf.size() > Backup.MAX_BYTES) throw IllegalArgumentException(tr("fichier trop gros", "file too large"))
                         }
                         buf.toByteArray()
-                    } ?: throw java.io.IOException("fichier inaccessible")
+                    } ?: throw java.io.IOException(tr("fichier inaccessible", "file not accessible"))
                     Backup.import(c, prefs, ledger, String(bytes), today).text()
                 } catch (e: Exception) {
-                    "Import impossible : ${e.message ?: e}"
+                    tr("Import impossible : ${e.message ?: e}", "Import failed: ${e.message ?: e}")
                 }
             }
             _state.update {
@@ -2522,6 +2527,36 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+    }
+
+    // ---------------------------------------------------------------- langue
+
+    fun setLang(choice: LangChoice) {
+        prefs.lang = choice
+        _state.update { it.copy(lang = choice) }
+        if (Lang.apply(getApplication())) languageChanged()
+    }
+
+    /**
+     * La langue vient de changer. Les écrans se redessinent seuls ; restent les textes déjà écrits
+     * dans l'état : « Ma position », les notes, et les lignes interrompues des trajets et du trafic.
+     */
+    fun languageChanged() {
+        _state.update {
+            it.copy(
+                fromText = if (it.from == Endpoint.Here) HERE_LABEL else it.fromText,
+                toText = if (it.to == Endpoint.Here) HERE_LABEL else it.toText,
+                dataNote = null, offlineNote = null, backupNote = null, followNote = null, error = null,
+            )
+        }
+        applyTraffic(_state.value.traffic)
+        val s = _state.value
+        if (s.plans.isNotEmpty() && !s.following) {
+            plan()
+            // La recherche refaite ne change pas d'écran.
+            _state.update { it.copy(screen = s.screen) }
+        }
+        if (s.following) updateGuide()
     }
 
     // ---------------------------------------------------------------- réglages CO₂
@@ -2566,7 +2601,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val center = endpointPoint(e) ?: run {
-            _state.update { it.copy(error = "Position inconnue : activez la localisation ou tapez une adresse.") }
+            _state.update { it.copy(error = tr("Position inconnue : activez la localisation ou tapez une adresse.", "Location unknown: turn on location or type an address.")) }
             return
         }
         whenOpen {
@@ -2577,7 +2612,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Appui long sur la carte : ce point devient l'arrivée, puis choix des stations. */
     fun pickPoint(p: GeoPoint) {
-        val a = Address("Point sur la carte", "%.5f, %.5f".format(p.lat, p.lon), p.lat, p.lon)
+        val a = Address(tr("Point sur la carte", "Point on the map"), "%.5f, %.5f".format(p.lat, p.lon), p.lat, p.lon)
         _state.update {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
             it.copy(
@@ -2655,13 +2690,13 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun minutesUntil(depart: Int): Int = depart - nowMinutes()
 
     companion object {
-        const val HERE_LABEL = "Ma position"
+        val HERE_LABEL: String get() = tr("Ma position", "My location")
         /** Au-delà de 20 km/h (5,6 m/s), on considère que le voyageur est dans un véhicule. */
         private const val FAST_MS = 5.6
         const val WALK_SELECTED = -1
 
         /** Message du suivi tant qu'aucune position n'est arrivée depuis « Y aller ». */
-        const val WAITING_GPS = "En attente du GPS…"
+        val WAITING_GPS: String get() = tr("En attente du GPS…", "Waiting for GPS…")
 
         const val BIKE_SELECTED = -2
         const val VELIB_SELECTED = -3

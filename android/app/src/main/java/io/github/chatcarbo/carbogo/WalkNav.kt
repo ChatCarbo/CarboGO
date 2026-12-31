@@ -49,32 +49,35 @@ object WalkNavigator {
         val minutes = kotlin.math.ceil(remaining * pace).toInt().coerceAtLeast(1)
         // Hors du chemin, nouveau chemin en calcul : pas de flèche vers l'ancien chemin.
         if (fix.offM > OFF_M && rerouting) {
-            return WalkNav(0, 0, "Recalcul du chemin…", null, remaining.toInt(), minutes)
+            return WalkNav(0, 0, REROUTING, null, remaining.toInt(), minutes)
         }
         // Prochaine manœuvre : la première étape (hors départ) encore devant.
         val next = steps.drop(1).map { it to project(it.at, path).along }
             .firstOrNull { (_, at) -> at > fix.along + 3 }
         if (next == null || next.first.type == "arrive") {
-            return WalkNav(null, remaining.toInt(), "Arrivée : $dest", null, remaining.toInt(), minutes)
+            return WalkNav(null, remaining.toInt(), tr("Arrivée : $dest", "Arrive at $dest"), null, remaining.toInt(), minutes)
         }
         val (step, at) = next
         val (turn, action) = maneuver(step)
         return WalkNav(turn, (at - fix.along).toInt(), action, streetName(step.name), remaining.toInt(), minutes)
     }
 
-    /** Angle de la flèche et consigne en français. */
+    /** Consigne affichée le temps de calculer un nouveau chemin. */
+    val REROUTING: String get() = tr("Recalcul du chemin…", "Recalculating the route…")
+
+    /** Angle de la flèche et consigne. */
     fun maneuver(s: WalkStep): Pair<Int, String> {
         val m = s.modifier.lowercase()
-        if (s.type == "roundabout" || s.type == "rotary") return 0 to "Au rond-point, continue"
+        if (s.type == "roundabout" || s.type == "rotary") return 0 to tr("Au rond-point, continue", "At the roundabout, continue")
         return when (m) {
-            "left" -> -90 to "Tourne à gauche"
-            "right" -> 90 to "Tourne à droite"
-            "slight left" -> -45 to "Légèrement à gauche"
-            "slight right" -> 45 to "Légèrement à droite"
-            "sharp left" -> -135 to "Tourne franchement à gauche"
-            "sharp right" -> 135 to "Tourne franchement à droite"
-            "uturn" -> 180 to "Fais demi-tour"
-            else -> 0 to "Continue tout droit"
+            "left" -> -90 to tr("Tourne à gauche", "Turn left")
+            "right" -> 90 to tr("Tourne à droite", "Turn right")
+            "slight left" -> -45 to tr("Légèrement à gauche", "Bear left")
+            "slight right" -> 45 to tr("Légèrement à droite", "Bear right")
+            "sharp left" -> -135 to tr("Tourne franchement à gauche", "Turn sharp left")
+            "sharp right" -> 135 to tr("Tourne franchement à droite", "Turn sharp right")
+            "uturn" -> 180 to tr("Fais demi-tour", "Turn around")
+            else -> 0 to tr("Continue tout droit", "Continue straight ahead")
         }
     }
 

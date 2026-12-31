@@ -2,7 +2,7 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 29/12/2026, version **1.0.6**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
+État au 31/12/2026, version **1.0.7**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
 le code de la branche `main`. La V1 couvre l'Île-de-France et ne reçoit plus que des corrections,
 jusqu'à son acceptation par Google Play. Le développement continue dans la V2, toute la France :
 voir sa [spécification](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md).
@@ -412,6 +412,9 @@ conseil pour la dernière descente.
   localisation est accordée. Tous les arrêts à moins de 800 m sont lus, jusqu'à 12 lignes, et la gare
   ou la station la plus proche y garde sa place.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
+- **Langue** (en tête des réglages) : automatique, français ou anglais. Automatique suit le téléphone :
+  français s'il est en français, sinon anglais. Chaque texte est écrit dans les deux langues avec `tr()`
+  (`Lang.kt`). Restent en français : les noms des gares et des rues, et les messages d'info trafic d'IDFM.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂ et
   succès dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
   permission). Gares notées par leurs zones d'arrêt IDFM et lignes par leur identifiant
@@ -585,7 +588,7 @@ conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue d
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 signée le 28/12/2026 ; 1.0.6 prête à signer |
+| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 signée le 28/12/2026 ; 1.0.6 signée le 29/12/2026 ; 1.0.7 (anglais) à essayer |
 | 10. Google Play | 1.0.3 installée en test interne ; test fermé en cours d'examen par Google (26/12/2026), puis 12 testeurs pendant 14 jours |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
 

@@ -67,6 +67,7 @@ import io.github.chatcarbo.carbogo.R
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.tr
 
 /** Le « C » du logo, en couleurs. */
 @Composable
@@ -117,7 +118,7 @@ fun NavigoBadge(station: String? = null) {
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
         Text(
-            if (station != null) "Hors forfait Navigo : $station" else "Hors forfait Navigo",
+            if (station != null) tr("Hors forfait Navigo : $station", "Outside Navigo pass: $station") else tr("Hors forfait Navigo", "Outside Navigo pass"),
             color = Color(0xFF9A5B00),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -135,7 +136,7 @@ fun NavigoCoveredBadge() {
             .border(1.5.dp, Co2Green, RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-        Text("Couvert par le forfait Navigo", color = Co2Green, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("Couvert par le forfait Navigo", "Covered by the Navigo pass"), color = Co2Green, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -170,7 +171,7 @@ fun BoxScope.Sheet(
                         Modifier
                             .fillMaxWidth()
                             .height(28.dp)
-                            .semantics { contentDescription = "Agrandir ou réduire le panneau" }
+                            .semantics { contentDescription = tr("Agrandir ou réduire le panneau", "Expand or collapse the panel") }
                             .pointerInput(Unit) { detectTapGestures(onTap = { resize(null) }) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -276,9 +277,9 @@ const val IDFM_PRIM = "https://prim.iledefrance-mobilites.fr"
 fun LicenceMobilitesHint(label: String, source: String, sourceUrl: String, suffix: String = "") {
     val links = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     val text = buildAnnotatedString {
-        append("$label : contient des informations de ")
+        append(tr("$label : contient des informations de ", "$label: contains information from "))
         withLink(LinkAnnotation.Url(sourceUrl, links)) { append(source) }
-        append(", mises à disposition aux conditions de la ")
+        append(tr(", mises à disposition aux conditions de la ", ", made available under the terms of the "))
         withLink(LinkAnnotation.Url(LICENCE_MOBILITES, links)) { append("Licence Mobilités") }
         append("$suffix.")
     }
@@ -304,7 +305,7 @@ fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean =
     } else {
         1f
     }
-    Canvas(modifier.size(size).semantics { contentDescription = "vache qui pète" }) {
+    Canvas(modifier.size(size).semantics { contentDescription = tr("vache qui pète", "farting cow") }) {
         val u = this.size.minDimension / 24f
         fun o(x: Float, y: Float) = Offset(x * u, y * u)
         fun sz(w: Float, h: Float) = androidx.compose.ui.geometry.Size(w * u, h * u)
