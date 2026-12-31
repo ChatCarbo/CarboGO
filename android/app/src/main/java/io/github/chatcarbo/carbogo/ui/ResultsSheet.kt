@@ -157,28 +157,32 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     val rows = remember(groups, s.arriveBy, s.lineAlerts) { tripRows(groups, s.arriveBy, vm::isBlocked) }
     val order = rows.map { it.index }
     LaunchedEffect(shown, order) { listState.scrollToItem(0) }
+    val ecolo = shown == SortMode.ECOLO
+    // Écolo : marche, vélo et Vélib (jusqu'à 1 h 30), puis vélo ou marche jusqu'aux transports.
+    val noStart = ecolo && io.github.chatcarbo.carbogo.ecoloNeedsStart(
+        fromIsHere = s.from == io.github.chatcarbo.carbogo.Endpoint.Here,
+        hasLocation = s.location != null,
+        tilesKnown = s.tiles != null,
+        searching = s.searching,
+    )
+    val soft = s.tiles?.takeIf { ecolo && !noStart }?.let { t ->
+        listOfNotNull(
+            t.walk?.let { SoftTrip("À pied", CarboIcons.Walk, it, null, PlannerViewModel.WALK_SELECTED, vm::selectWalk) },
+            t.bike?.let { SoftTrip("Vélo", CarboIcons.Bike, it, null, PlannerViewModel.BIKE_SELECTED, vm::selectBike) },
+            t.velib?.let { v -> SoftTrip(v.service.label, CarboIcons.Bike, v.plan, bikesNote(v), PlannerViewModel.VELIB_SELECTED, vm::selectVelib) },
+        ).filter { duration(it.plan) <= SOFT_MAX_MIN }.sortedBy { duration(it.plan) }
+    }.orEmpty()
+    val extras = if (ecolo) soberExtras(s.soberPlans, s.plans) else emptyList()
+    // La carte suit la première carte de la liste : après une recherche, un changement d'onglet ou d'ordre.
+    val head = order.firstOrNull() ?: soft.firstOrNull()?.selection ?: extras.firstOrNull()?.let { PlannerViewModel.SOBER_SELECTED - it.index }
+    LaunchedEffect(head, s.selected) { if (head != null) vm.showOnMap(head) }
     // Tout le panneau défile, en-tête compris (INS-09) : les cartes ne sont plus
     // coincées sous un bloc fixe quand la police est grande ou les évitements nombreux.
     LazyColumn(Modifier.weight(1f), state = listState) {
         item(key = "entete") { Column { ResultsHeader(s, vm, tabs, shown) } }
-        if (shown == SortMode.ECOLO) {
-            // Écolo : marche, vélo et Vélib (jusqu'à 1 h 30), puis vélo ou marche jusqu'aux transports.
-            val noStart = io.github.chatcarbo.carbogo.ecoloNeedsStart(
-                fromIsHere = s.from == io.github.chatcarbo.carbogo.Endpoint.Here,
-                hasLocation = s.location != null,
-                tilesKnown = s.tiles != null,
-                searching = s.searching,
-            )
+        if (ecolo) {
             if (noStart) item(key = "ecolo-sans-depart") { NoStartCard(s.hasLocationPermission) }
             s.tiles?.takeIf { !noStart }?.let { t ->
-                val soft = listOfNotNull(
-                    t.walk?.let { SoftTrip("À pied", CarboIcons.Walk, it, null, vm::selectWalk) },
-                    t.bike?.let { SoftTrip("Vélo", CarboIcons.Bike, it, null, vm::selectBike) },
-                    t.velib?.let { v ->
-                        val note = bikesNote(v)
-                        SoftTrip(v.service.label, CarboIcons.Bike, v.plan, note, vm::selectVelib)
-                    },
-                ).filter { duration(it.plan) <= SOFT_MAX_MIN }.sortedBy { duration(it.plan) }
                 itemsIndexed(soft, key = { _, it -> "ecolo-" + it.label }) { i, it ->
                     TripLine(it.plan, main = i == 0, detail = it.note, notice = rainNotice(it.plan, s), onClick = it.open) {
                         Icon(it.icon, null, tint = Forest, modifier = Modifier.size(22.dp))
@@ -198,7 +202,6 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     }
                 }
             }
-            val extras = soberExtras(s.soberPlans, s.plans)
             items(extras, key = { "ecolo-mixte-${it.index}" }) { (k, plan) ->
                 val bike = bikeMinutes(plan)
                 TripLine(
@@ -292,7 +295,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
 }
 
 /** À pied, à vélo ou en libre-service, d'un bout à l'autre. */
-private class SoftTrip(val label: String, val icon: ImageVector, val plan: PlanInfo, val note: String?, val open: () -> Unit)
+private class SoftTrip(val label: String, val icon: ImageVector, val plan: PlanInfo, val note: String?, val selection: Int, val open: () -> Unit)
 
 @Composable
 private fun SmallChip(text: String, active: Boolean, onClick: () -> Unit) {

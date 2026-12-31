@@ -132,6 +132,24 @@ class InterruptionsTrajetTest {
         waitFor("liste corrigée") { !s.searching && s.plans.isNotEmpty() && cutLegs.isEmpty() }
     }
 
+    /** Retour du 31/12 : la carte dessinait le premier trajet trouvé, pas celui en tête de liste. */
+    @Test
+    fun `la carte montre le trajet en tête de liste`() {
+        val differs = listOf(8 * 60, 10 * 60, 15 * 60 + 54, 18 * 60).count { at ->
+            if (s.from == null) search("Antony", "Le Guichet")
+            vm.chooseSort(SortMode.RAPIDE)
+            vm.setWhen(1, at)
+            waitFor("itinéraires à $at") { !s.searching && s.plans.isNotEmpty() }
+            val head = tripRows(vm.tabs(s).rapide, s.arriveBy, vm::isBlocked).first()
+            waitFor("carte à $at") { s.selectedPlan == s.plans[head.index] }
+            head.index != 0
+        }
+        assertTrue("aucun cas où l'ordre de la liste diffère", differs > 0)
+        vm.chooseSort(SortMode.ECOLO)
+        rule.waitForIdle()
+        waitFor("carte en Écolo") { s.selected < 0 }
+    }
+
     private companion object {
         val CUT = setOf("Antony", "Massy - Verrières", "Massy - Palaiseau", "Palaiseau", "Palaiseau - Villebon", "Lozère", "Le Guichet")
     }

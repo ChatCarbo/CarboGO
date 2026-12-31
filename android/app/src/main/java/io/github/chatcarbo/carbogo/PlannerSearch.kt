@@ -286,6 +286,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         live.refreshLive()
     }
 
+    /** Résultats : la carte dessine le trajet affiché en tête de liste, qui n'est pas toujours le premier trouvé. */
+    fun showOnMap(i: Int) {
+        if (state.value.let { it.screen != Screen.RESULTS || it.selected == i }) return
+        state.update { it.copy(selected = i) }
+        follow.loadRideShapes()
+    }
+
     fun place(e: Endpoint, chosen: Set<UInt>): PlaceArg? {
         val closed = closedNow()
         val open = chosen - closed
