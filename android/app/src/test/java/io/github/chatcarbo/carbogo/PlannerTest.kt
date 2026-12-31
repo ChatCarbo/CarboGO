@@ -217,8 +217,9 @@ class PlannerTest {
             val day = LocalDate.now(PARIS)
             val from = PlaceArg.Station((s.from as Endpoint.At).station.idx)
             val to = PlaceArg.Station((s.to as Endpoint.At).station.idx)
-            val train = c.suggest(PlanRequest(from, to, day.toEpochDay().toUInt(), 720u))
-                .firstNotNullOf { p -> p.legs.first { it.kind == LegType.RIDE }.tripId?.takeIf { it.startsWith("OCE") } }
+            val ids = c.suggest(PlanRequest(from, to, day.toEpochDay().toUInt(), 720u))
+                .map { p -> p.legs.first { it.kind == LegType.RIDE }.tripId }
+            val train = ids.firstOrNull { it?.startsWith("OCE") == true } ?: throw AssertionError("aucun train de la SNCF le $day : $ids")
             file += gtfsRt(2 to gtfsRt(3 to gtfsRt(1 to gtfsRt(1 to train, 3 to day.format(DateTimeFormatter.BASIC_ISO_DATE), 4 to 3))))
 
             vm.setWhen(0, 720)
