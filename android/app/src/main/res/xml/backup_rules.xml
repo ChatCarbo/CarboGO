@@ -5,6 +5,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="carbogo_co2.xml" />
     <exclude domain="sharedpref" path="carbogo_gares.xml" />
+    <exclude domain="sharedpref" path="carbogo_rappels.xml" />
     <!-- Clé PRIM personnelle : chiffrée par une clé du Keystore, inutilisable ailleurs. -->
     <exclude domain="sharedpref" path="secret.xml" />
     <exclude domain="sharedpref" path="carbogo.xml" />

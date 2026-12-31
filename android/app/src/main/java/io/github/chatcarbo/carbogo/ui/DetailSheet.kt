@@ -99,6 +99,7 @@ fun DetailHeader(s: PlannerState, vm: PlannerViewModel) {
                     fontSize = 15.sp, color = Muted, modifier = Modifier.alignByBaseline(),
                 )
             }
+            ReminderButton(s, vm)
             TripMenu(plan, s, vm)
         }
     }
@@ -144,6 +145,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
         if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
+        if (!s.following) vm.reminder(s)?.let { r -> item { Hint("Rappel ${reminderTime(r)}", Modifier.padding(bottom = 10.dp)) } }
         // « Y aller », panneau réduit : la suite seulement.
         if (s.following && !s.guideExpanded) {
             s.guide?.let { g -> item { UpNext(g, plan, s, vm) } }

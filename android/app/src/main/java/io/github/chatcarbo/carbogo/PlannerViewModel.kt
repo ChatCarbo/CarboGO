@@ -52,6 +52,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { data.start() }
         viewModelScope.launch { map.start() }
         viewModelScope.launch { ctx.rain.start() }
+        viewModelScope.launch { ctx.reminders.start() }
         // « Arrêter » dans la notification de guidage.
         viewModelScope.launch {
             var seen = GuideNotes.stopRequests.value
@@ -208,6 +209,15 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun startFollowing() = follow.startFollowing()
     fun stopFollowing() = follow.stopFollowing()
     fun toggleGuideExpanded() = follow.toggleGuideExpanded()
+
+    // ---------------------------------------------------------------- rappels de départ
+
+    /** [s] en paramètre : l'écran se redessine quand le rappel change. */
+    fun reminder(s: PlannerState): Reminder? = ctx.reminders.current(s)
+    fun reminderLeads(s: PlannerState): List<Int> = ctx.reminders.leads(s)
+    fun setReminder(lead: Int) = ctx.reminders.set(lead)
+    fun removeReminder(r: Reminder) = ctx.reminders.remove(r)
+    fun openReminder(r: Reminder) = ctx.reminders.open(r.json().toString())
 
     // ---------------------------------------------------------------- temps réel et info trafic
 

@@ -11,9 +11,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.sun.net.httpserver.HttpServer
+import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -101,6 +103,10 @@ class PlannerTest {
         choose(Field.TO, to)
         vm.setWhen(tuesday, 8 * 60 + 30)
         return plans()
+    }
+
+    private fun capture(name: String) {
+        System.getProperty("carbogo.captures")?.let { rule.onRoot().captureRoboImage(java.io.File(it, "$name.png").path) }
     }
 
     private val lm get() = shadowOf(app.getSystemService(LocationManager::class.java))
@@ -503,6 +509,59 @@ class PlannerTest {
         rule.onNodeWithText("Activer la localisation").assertExists()
         vm.onLocationPermission(true)
         assertNull("message périmé", s.error)
+    }
+
+    @Test
+    fun `rappel de départ, la notification rouvre le trajet, Y aller le retire`() {
+        vm.startSearch(Field.FROM)
+        vm.chooseAddress(address)
+        choose(Field.TO, "La Défense")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        val plan = plans().first()
+        vm.select(0)
+        assertEquals(Reminder.LEADS, vm.reminderLeads(s))
+        vm.setReminder(10)
+        ShadowLooper.idleMainLooper()
+        val r = vm.reminder(s)!!
+        assertEquals(plan.depart.toInt(), r.minute)
+        assertEquals("Rue de Picpus → ${(s.to as Endpoint.At).station.label}", r.trip)
+        val to = s.to
+        rule.waitForIdle()
+        capture("10-rappel-detail")
+
+        // Le lendemain, dans une app rouverte par la notification.
+        vm.clearAll()
+        vm.open(Screen.HOME)
+        rule.waitForIdle()
+        rule.onNodeWithText(r.trip).assertExists()
+        capture("10-rappel-accueil")
+        vm.openFromNotification(Reminders.OPEN + r.json())
+        assertEquals(tuesday to plan.depart.toInt(), s.dayOffset to s.minutes)
+        assertEquals(to, s.to)
+        assertTrue("même trajet", plans().any { it.depart == plan.depart && it.arrive == plan.arrive })
+        vm.select(s.plans.indexOfFirst { it.depart == plan.depart && it.arrive == plan.arrive })
+        assertEquals(r, vm.reminder(s))
+
+        gps()
+        vm.onLocationPermission(true)
+        vm.startFollowing()
+        ShadowLooper.idleMainLooper()
+        assertEquals(emptyList<Reminder>(), s.reminders)
+        vm.stopFollowing()
+    }
+
+    @Test
+    fun `rappel au départ de Ma position, la recherche attend le GPS`() {
+        val defense = ReminderPlace("La Défense", 48.8919, 2.2380)
+        gps()
+        vm.onLocationPermission(true)
+        val at = System.currentTimeMillis() + 3_600_000
+        vm.openReminder(Reminder(at, LocalDate.now(PARIS).toEpochDay() + tuesday, 510, 10, "", "", "", null, defense))
+        assertEquals(Screen.SEARCH, s.screen)
+        assertNull(s.error)
+        fix(GeoPoint(address.lat, address.lon))
+        assertTrue(plans().isNotEmpty())
+        assertEquals(tuesday to 510, s.dayOffset to s.minutes)
     }
 
     @Test

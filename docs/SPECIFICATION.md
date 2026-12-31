@@ -22,21 +22,22 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 5. [Écran de résultats et onglets](#écran-de-résultats-et-onglets)
 6. [Détail d'un trajet](#détail-dun-trajet)
 7. [Marche, vélo et Vélib](#marche-vélo-et-vélib)
-8. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
-9. [Temps réel et perturbations](#temps-réel-et-perturbations)
-10. [CO₂ économisé](#co₂-économisé)
-11. [Litres de prout et succès](#litres-de-prout-et-succès)
-12. [Affluence et placement dans la rame](#affluence-et-placement-dans-la-rame)
-13. [Favoris, évitements, export et import](#favoris-évitements-export-et-import)
-14. [Données hors ligne](#données-hors-ligne)
-15. [Carte](#carte)
-16. [Relais temps réel](#relais-temps-réel)
-17. [Vie privée et permissions](#vie-privée-et-permissions)
-18. [Performances mesurées](#performances-mesurées)
-19. [Build et intégration continue](#build-et-intégration-continue)
-20. [Identité visuelle](#identité-visuelle)
-21. [Feuille de route](#feuille-de-route)
-22. [Sources](#sources)
+8. [Rappel de départ](#rappel-de-départ)
+9. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
+10. [Temps réel et perturbations](#temps-réel-et-perturbations)
+11. [CO₂ économisé](#co₂-économisé)
+12. [Litres de prout et succès](#litres-de-prout-et-succès)
+13. [Affluence et placement dans la rame](#affluence-et-placement-dans-la-rame)
+14. [Favoris, évitements, export et import](#favoris-évitements-export-et-import)
+15. [Données hors ligne](#données-hors-ligne)
+16. [Carte](#carte)
+17. [Relais temps réel](#relais-temps-réel)
+18. [Vie privée et permissions](#vie-privée-et-permissions)
+19. [Performances mesurées](#performances-mesurées)
+20. [Build et intégration continue](#build-et-intégration-continue)
+21. [Identité visuelle](#identité-visuelle)
+22. [Feuille de route](#feuille-de-route)
+23. [Sources](#sources)
 
 ## Principes
 
@@ -47,7 +48,7 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
   Vélib, au fond de carte en ligne et à la mise à jour hebdomadaire des horaires.
 - **Seulement ce qui sert.** Les trains de toute la France sont toujours là ; les horaires d'une région
   et les morceaux de carte arrivent au premier besoin.
-- **Sobre.** Aucune activité en arrière-plan hors mise à jour des horaires et trajet
+- **Sobre.** Aucune activité en arrière-plan hors mise à jour des horaires, rappel de départ demandé et trajet
   lancé par l'utilisateur ; le GPS ne tourne que l'app ouverte ou pendant « Y aller ».
 - **Rien ne quitte le téléphone** : favoris, compteur de CO₂ et succès restent en local
   et sont exclus des sauvegardes Android dans le cloud.
@@ -301,6 +302,22 @@ Les 14 km/h viennent d'[un million de trajets Vélib](https://alc.io/fr/posts/20
 l'électrique va 15 % plus vite que le mécanique.
 
 Les trajets mixtes ne sont pas calculés en « Arriver à ».
+
+## Rappel de départ
+
+La cloche du détail demande une notification avant le départ : au moment de partir (trajet qui commence à pied ou
+à vélo), 5, 10, 15, 30 min ou 1 h avant. Seules les avances encore possibles sont proposées ; la cloche disparaît
+quand il est trop tard. Valable pour tous les trajets, dans toute la France, jusqu'au dernier jour des horaires.
+
+- **La notification** dit « Pars à 8:02 » avec un compte à rebours, puis le premier véhicule et l'arrivée. Un trajet
+  qui commence par un véhicule dit « RER C à 8:10 » : l'app ne sait pas d'où l'on vient.
+- **Un appui** cherche de nouveau le trajet à la même heure, pour avoir les retards. Les heures de la notification
+  sont celles des horaires : rien n'est lu en ligne avant l'appui.
+- **À venir** : les rappels sont à l'accueil, avec une croix pour les retirer. « Y aller » retire celui du trajet.
+- **Heure exacte** : depuis Android 14, le voyageur l'accorde dans « Alarmes et rappels » ; la fenêtre de la cloche le
+  propose. Sans cet accord, Android peut retarder le rappel, parfois d'une heure.
+- **Téléphone éteint** : le rappel est reprogrammé au démarrage, et dit en retard jusqu'à 15 min après le départ.
+- Une seule alarme Android à la fois, pour le prochain rappel ; aucun service ne tourne entre-temps.
 
 ## « Y aller » : guidage et notifications
 
@@ -623,7 +640,9 @@ Quotas PRIM obtenus d'IDFM : 1 000 000 d'appels par jour sur « Prochains passag
 | `INTERNET`, `ACCESS_NETWORK_STATE` | temps réel, adresses, chemin piéton, Vélib et Vélo'v, météo, carte, horaires |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | demandées au premier usage ; app ouverte et « Y aller » seulement |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `WAKE_LOCK` | guidage « Y aller » (verrou de 3 h au plus) |
-| `POST_NOTIFICATIONS` | guidage et succès, demandée au premier « Y aller » (Android 13+) |
+| `POST_NOTIFICATIONS` | guidage, rappels de départ et succès, demandée au premier « Y aller » ou au premier rappel (Android 13+) |
+| `SCHEDULE_EXACT_ALARM` | rappel de départ à la minute choisie ; à accorder par le voyageur depuis Android 14 |
+| `RECEIVE_BOOT_COMPLETED` | reprogrammer le prochain rappel après un redémarrage |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | proposée pour le guidage écran éteint ; absente de la version Google Play, qui ouvre la liste des réglages |
 
 Ce qui sort du téléphone : [règles de confidentialité](CONFIDENTIALITE.md).
