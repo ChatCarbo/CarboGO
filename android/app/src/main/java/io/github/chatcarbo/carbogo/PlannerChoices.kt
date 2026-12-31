@@ -60,6 +60,13 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
         replanIfNeeded()
     }
 
+    fun toggleSteps() {
+        val v = !state.value.avoidSteps
+        prefs.avoidSteps = v
+        state.update { it.copy(avoidSteps = v) }
+        replanIfNeeded()
+    }
+
     fun toggleLine(line: UInt) {
         val v = state.value.avoidLines.let { if (line in it) it - line else it + line }
         prefs.avoidLines = v

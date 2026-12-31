@@ -68,6 +68,9 @@ impl Engine {
                 let (r, p) = (sr.route as usize, sr.pos as usize);
                 let line = tt.route_line[r];
                 let allowed = !opts.avoid_lines.contains(&line)
+                    && (!opts.step_free
+                        || (self.network.without_steps(from, line)
+                            && self.network.without_steps(to, line)))
                     && (self.network.line(line))
                         .is_some_and(|l| !opts.avoid_modes.contains(&l.mode));
                 if !allowed || !tt.can_board(r, p) {

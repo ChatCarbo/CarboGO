@@ -17,6 +17,7 @@ private class Loaded(c: CarboGo, val manifest: DataManifest?, ledger: Co2Ledger)
     val version = c.dataVersion()
     val factors = c.co2Factors()
     val crowdPeriod = c.crowdPeriod()
+    val knowsSteps = c.knowsSteps()
 
     // « Mois au vert » se valide au début du mois suivant, même sans nouveau trajet.
     val co2 = LocalDate.now(LOCAL_ZONE).let { today ->
@@ -58,6 +59,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     lines = d.lines,
                     dataVersion = d.version,
                     crowdPeriod = d.crowdPeriod,
+                    knowsSteps = d.knowsSteps,
                     dataStart = manifest?.calendar?.firstDay,
                     dataLast = manifest?.calendar?.lastDay,
                     attribution = manifest?.packs.orEmpty().flatMap { p -> p.attribution }.distinct(),

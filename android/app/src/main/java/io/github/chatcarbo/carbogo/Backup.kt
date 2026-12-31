@@ -69,6 +69,7 @@ object Backup {
             .put("modes", JSONArray(prefs.avoidModes.map { it.toLong() }.sorted()))
             .put("lines", JSONArray(prefs.avoidLines.mapNotNull { lineIds[it] }.sorted()))
             .put("stations", JSONArray().also { a -> prefs.avoidStations.forEach { i -> station(i)?.let(a::put) } })
+            .put("steps", prefs.avoidSteps)
         val settings = JSONObject()
             .put("cow_unit", prefs.cowUnit)
             .put("eco_slack", prefs.ecoSlack)
@@ -169,6 +170,10 @@ object Backup {
                 val idx = byId[a.optString(i)]
                 if (idx == null) missing++ else if (lines.add(idx)) addedAvoid++
             }
+        }
+        if (avoid?.optBoolean("steps") == true && !prefs.avoidSteps) {
+            prefs.avoidSteps = true
+            addedAvoid++
         }
         val stations = prefs.avoidStations.toMutableSet()
         avoid?.optJSONArray("stations")?.let { a ->

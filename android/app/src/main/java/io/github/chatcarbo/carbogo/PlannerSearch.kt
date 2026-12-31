@@ -320,6 +320,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         cancelled = if (s.regionalLive) s.cancelled.toList() else emptyList(),
         cancelledAt = s.cancelledAt,
         walkSpeed = s.walkPace.metersPerMinute,
+        stepFree = s.avoidSteps,
     )
 
     /** La même recherche sans les lignes à réservation obligatoire, sauf celles de [keep]. */

@@ -169,6 +169,9 @@ pub struct Stop {
     pub lon: f64,
     pub parent: Option<String>,
     pub zone_id: String,
+    /// De la rue au quai sans escalier (`wheelchair_boarding`) : oui, non, ou inconnu. Un
+    /// quai qui n'en dit rien reprend ce que dit sa gare.
+    pub step_free: Option<bool>,
 }
 
 impl Stop {
@@ -489,6 +492,7 @@ impl Gtfs {
             );
             let (par, zone) = (t.opt("parent_station"), t.opt("zone_id"));
             let (kind, code) = (t.opt("location_type"), t.opt("stop_code"));
+            let wheelchair = t.opt("wheelchair_boarding");
             t.for_each(|r| {
                 let sid = r.s(id);
                 if sid.is_empty() {
@@ -524,9 +528,20 @@ impl Gtfs {
                     lon: if ok { lo } else { f64::NAN },
                     parent: (!parent.is_empty()).then(|| parent.to_string()),
                     zone_id: r.os(zone).to_string(),
+                    step_free: match r.os(wheelchair) {
+                        "1" => Some(true),
+                        "2" => Some(false),
+                        _ => None,
+                    },
                 });
                 Ok(())
             })?;
+            for i in 0..g.stops.len() {
+                if g.stops[i].step_free.is_none() {
+                    let parent = g.stops[i].parent.as_deref().and_then(|p| stop_ids.get(p));
+                    g.stops[i].step_free = parent.and_then(|&p| g.stops[p as usize].step_free);
+                }
+            }
             // Coordonnées manquantes : celles de la zone d'arrêt parente, sinon diagnostic.
             for i in 0..g.stops.len() {
                 if g.stops[i].has_coords() {
