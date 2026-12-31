@@ -977,3 +977,62 @@ fn changement_et_vehicule_suivant() {
     // Plus rien ensuite.
     assert_eq!(change(&plan(metro, None, 491), &opts).1, None);
 }
+
+/// « Sans escaliers » : on ne prend pas le métro là où il y en a, on peut y passer à bord, et une
+/// gare dont l'accès est inconnu ne compte pas.
+#[test]
+fn sans_escaliers() {
+    let (dir, e) = engine();
+    let line = |id: &str| e.network.lines().iter().find(|l| l.id == id).unwrap().idx;
+    let (metro, rer) = (line("M1"), line("RERA"));
+    let (chatelet, gdl, nation) = (
+        station(&e, "Châtelet"),
+        station(&e, "Gare de Lyon"),
+        station(&e, "Nation"),
+    );
+    let lines = |e: &Engine, from: u32, to: Place, step_free: bool| -> Vec<u32> {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 7 * 60 + 59,
+            max_walk_m: 600.0,
+            step_free,
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        for p in e.suggest(Place::Station(from), to, &opts).unwrap() {
+            assert!(!step_free || p.legs.iter().all(|l| l.exit.is_none()));
+            out.extend(p.legs.iter().filter_map(|l| l.line));
+        }
+        out
+    };
+    assert!(e.network.knows_steps());
+    let nation_at = Place::Station(nation);
+    assert!(lines(&e, chatelet, nation_at.clone(), false).contains(&metro));
+    let free = lines(&e, chatelet, nation_at.clone(), true);
+    assert!(free.contains(&rer) && !free.contains(&metro), "{free:?}");
+    assert!(lines(&e, gdl, nation_at.clone(), true).contains(&metro));
+
+    let reopen = |change: &str| {
+        let copy = dir.path().join("autre.sqlite");
+        std::fs::copy(dir.path().join("network.sqlite"), &copy).unwrap();
+        let db = rusqlite::Connection::open(&copy).unwrap();
+        db.execute_batch(change).unwrap();
+        drop(db);
+        Engine::open(&copy, &dir.path().join("timetable.bin")).unwrap()
+    };
+    // Gare de Lyon a des escaliers : le RER A la traverse, mais on n'y descend plus.
+    let stairs = reopen(&format!(
+        "UPDATE step_free SET ok = 0 WHERE station_idx = {gdl};"
+    ));
+    assert!(lines(&stairs, chatelet, nation_at.clone(), true).contains(&rer));
+    assert!(!lines(&stairs, chatelet, Place::Station(gdl), true).contains(&rer));
+    // Horaires d'avant la V2.5 : rien n'est connu, aucun métro ni train n'est proposé.
+    let old = reopen("DROP TABLE step_free;");
+    assert!(!old.network.knows_steps());
+    let rides = lines(&old, chatelet, nation_at.clone(), true);
+    assert!(
+        !rides.contains(&metro) && !rides.contains(&rer),
+        "{rides:?}"
+    );
+    assert!(lines(&old, chatelet, nation_at, false).contains(&metro));
+}

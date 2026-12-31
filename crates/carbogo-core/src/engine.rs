@@ -51,6 +51,9 @@ pub struct PlanOptions {
     /// Modes à éviter (0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER).
     pub avoid_modes: Vec<u32>,
     pub avoid_stations: Vec<u32>,
+    /// Ne monter, descendre et changer que là où l'accès est annoncé sans escalier
+    /// ([`Network::without_steps`]).
+    pub step_free: bool,
     /// Tronçons de ligne interrompus ou déviés, d'après l'info trafic.
     pub closed_sections: Vec<Section>,
     /// Courses que les réseaux annoncent supprimées : jamais proposées.
@@ -130,6 +133,7 @@ impl Default for PlanOptions {
             avoid_lines: Vec::new(),
             avoid_modes: Vec::new(),
             avoid_stations: Vec::new(),
+            step_free: false,
             closed_sections: Vec::new(),
             cancelled: Vec::new(),
             cancelled_at: 0,
@@ -488,7 +492,17 @@ impl Engine {
         let mut a = Avoid::new(tt, &lines, &[], &opts.avoid_stations);
         a.avoid_trips(self.cancelled_trips(tt, opts)?);
         a.avoid_sections(tt, &opts.closed_sections);
+        self.avoid_steps(tt, opts, &mut a);
         Ok(a)
+    }
+
+    /// « Sans escaliers » : les gares à escaliers sont traversées à bord, sans y monter ni descendre.
+    fn avoid_steps(&self, tt: &Timetable, opts: &PlanOptions, a: &mut Avoid) {
+        if opts.step_free {
+            a.avoid_boarding(tt, |line, station| {
+                !self.network.without_steps(station, line)
+            });
+        }
     }
 
     /// Courses du paquet supprimées : (rang global, jour du paquet). Une course du paquet
@@ -560,7 +574,7 @@ impl Engine {
         let kept = prune(journeys);
         Ok(kept
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed))
+            .map(|j| self.describe(&tt, day, j, &from, &to, opts))
             .collect())
     }
 
@@ -622,6 +636,7 @@ impl Engine {
             let mut a = Avoid::new(&tt, &l, &[], &opts.avoid_stations);
             a.avoid_trips(cancelled.iter().copied());
             a.avoid_sections(&tt, &opts.closed_sections);
+            self.avoid_steps(&tt, opts, &mut a);
             a
         };
         let lines_of = |j: &carbogo_raptor::Journey| -> Vec<u32> {
@@ -761,7 +776,7 @@ impl Engine {
         found.sort_by_key(|j| (j.arrive, j.transfers, walk_of(j)));
         let mut plans: Vec<JourneyPlan> = found
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed))
+            .map(|j| self.describe(&tt, day, j, &from, &to, opts))
             .collect();
         // Tri après `describe`, qui avance l'arrivée d'un trajet tout à pied.
         plans.sort_by_key(|p| (self.has_bus(p), p.arrive));
@@ -853,6 +868,10 @@ impl Engine {
         let mut out: Vec<(bool, JourneyPlan)> = Vec::new();
         for bike in [true, false] {
             let speed = if bike { BIKE_M_MIN } else { opts.walk_speed };
+            let access = PlanOptions {
+                walk_speed: speed,
+                ..opts.clone()
+            };
             let extra = if bike { PARK_MIN } else { 0 };
             let radius = (SOFT_MAX - extra) as f64 * speed / 1.3;
             let origins: Vec<(u32, u32)> = self
@@ -901,7 +920,7 @@ impl Engine {
                         continue;
                     }
                     let mut plan =
-                        self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to, speed);
+                        self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to, &access);
                     if bike {
                         // Le premier trajet à pied devient le vélo ; sans lui (gare au point de
                         // départ), ce n'est pas un trajet mixte.
@@ -1089,7 +1108,7 @@ impl Engine {
             found.extend(
                 prune(journeys.unwrap_or_default())
                     .iter()
-                    .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed)),
+                    .map(|j| self.describe(&tt, day, j, &from, &to, opts)),
             );
         }
         let bound = Bound {
@@ -1497,7 +1516,7 @@ impl Engine {
         j: &carbogo_raptor::Journey,
         from: &Place,
         to: &Place,
-        walk_speed: f64,
+        opts: &PlanOptions,
     ) -> JourneyPlan {
         let station = |stop: u32| tt.stop_station[stop as usize];
         let mut legs = Vec::new();
@@ -1619,8 +1638,10 @@ impl Engine {
                     {
                         let s = station(stop);
                         let line = legs.last().and_then(|l: &JourneyLeg| l.line);
-                        let exit =
-                            line.and_then(|line| self.network.exit_towards(s, line, (lat, lon)));
+                        // Rien ne dit quelle sortie a l'ascenseur : on n'en conseille aucune.
+                        let exit = line
+                            .filter(|_| !opts.step_free)
+                            .and_then(|line| self.network.exit_towards(s, line, (lat, lon)));
                         let start =
                             (exit.as_ref()).map_or_else(|| self.station_pos(s), |e| (e.lat, e.lon));
                         legs.push(JourneyLeg {
@@ -1644,7 +1665,7 @@ impl Engine {
                 }
             }
         }
-        if let Some(plan) = self.direct_walk(j, &legs, from, to, walk_speed) {
+        if let Some(plan) = self.direct_walk(j, &legs, from, to, opts.walk_speed) {
             return plan;
         }
         JourneyPlan {

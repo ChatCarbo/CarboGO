@@ -192,6 +192,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun searchAvoid(text: String) = choices.searchAvoid(text)
     fun startPick(field: Field) = choices.startPick(field)
     fun toggleCurrentTrip() = choices.toggleCurrentTrip()
+    fun toggleSteps() = choices.toggleSteps()
     fun toggleLine(line: UInt) = choices.toggleLine(line)
     fun toggleMode(mode: UInt) = choices.toggleMode(mode)
     fun togglePickStation(idx: UInt) = choices.togglePickStation(idx)

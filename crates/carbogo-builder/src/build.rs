@@ -83,6 +83,15 @@ pub struct Model {
     pub quays: Vec<Quay>,
     /// Sorties des gares, avec les lignes d'où l'on y accède (voir `exits`).
     pub exits: Vec<Exit>,
+    /// Accès sans escalier aux quais d'une ligne dans une gare, quand le réseau le dit.
+    pub step_free: Vec<StepFree>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StepFree {
+    pub station: u32,
+    pub line: u32,
+    pub ok: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -508,6 +517,14 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         &lines,
     );
 
+    // 6 quater. Quais accessibles sans escalier.
+    let step_free = step_free_of(
+        g,
+        trips.iter().map(|t| (t.line, t.stops.as_slice())),
+        &stop_station,
+        &lines,
+    );
+
     // 7. Motifs (pour les tracés) et paquets horaires.
     let mut pattern_ids: HashMap<(u32, &[u32]), u32> = HashMap::new();
     let mut patterns: Vec<Pattern> = Vec::new();
@@ -580,6 +597,7 @@ pub fn build(g: &Gtfs, window: Window) -> Model {
         stats,
         quays,
         exits,
+        step_free,
         navigo_zones_known,
         trip_sources,
     }
@@ -697,6 +715,48 @@ fn quays_of<'a>(
         .collect();
     out.sort_by_key(|q| (q.station, q.line));
     out
+}
+
+/// Accès sans escalier, gare par gare et ligne par ligne. Un seul quai avec escalier suffit
+/// pour dire non : le voyageur ne choisit pas son quai. Un quai inconnu laisse la réponse
+/// inconnue. Les bus et les cars, pris sur le trottoir, n'y sont pas.
+fn step_free_of<'a>(
+    g: &Gtfs,
+    trips: impl Iterator<Item = (u32, &'a [u32])>,
+    stop_station: &[u32],
+    lines: &[Line],
+) -> Vec<StepFree> {
+    // Du pire au meilleur : escalier, inconnu, sans escalier.
+    let rank = |a: Option<bool>| match a {
+        Some(false) => 0,
+        None => 1,
+        Some(true) => 2,
+    };
+    let mut worst: BTreeMap<(u32, u32), Option<bool>> = BTreeMap::new();
+    for (line, stops) in trips {
+        if matches!(lines[line as usize].mode, Mode::Bus | Mode::Autocar) {
+            continue;
+        }
+        for &s in stops {
+            let here = g.stops[s as usize].step_free;
+            let e = worst
+                .entry((stop_station[s as usize], line))
+                .or_insert(here);
+            if rank(here) < rank(*e) {
+                *e = here;
+            }
+        }
+    }
+    worst
+        .into_iter()
+        .filter_map(|((station, line), ok)| {
+            Some(StepFree {
+                station,
+                line,
+                ok: ok?,
+            })
+        })
+        .collect()
 }
 
 /// Horaires d'une course en minutes, prêts pour le paquet.

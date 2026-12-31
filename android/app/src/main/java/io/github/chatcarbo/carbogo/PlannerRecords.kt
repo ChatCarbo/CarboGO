@@ -111,6 +111,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     regionalLive = prefs.regionalLive,
                     rainOn = prefs.rain,
                     walkPace = prefs.walkPace,
+                    avoidSteps = prefs.avoidSteps,
                     co2 = ledger.stats(today),
                     today = ledger.day(today),
                     achievements = ledger.achievements(today),

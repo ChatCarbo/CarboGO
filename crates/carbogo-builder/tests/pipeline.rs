@@ -319,3 +319,27 @@ fn sorties_de_gare() {
     assert!((250..400).contains(&guess), "{guess}");
     assert_eq!(metres(&m.exits[2], rer), None);
 }
+
+/// Un quai sans réponse reprend celle de sa gare, un bus n'est pas noté, et une gare muette reste
+/// inconnue.
+#[test]
+fn acces_sans_escalier() {
+    let (_dir, m) = build();
+    let found: std::collections::BTreeSet<_> = (m.step_free.iter())
+        .map(|a| {
+            let (s, l) = (&m.stations[a.station as usize], &m.lines[a.line as usize]);
+            (s.name.as_str(), l.line_id.as_str(), a.ok)
+        })
+        .collect();
+    let expected = [
+        ("Châtelet", "M1", false),
+        ("Châtelet", "RERA", true),
+        // Le bateau de l'essai part de la zone de la gare.
+        ("Gare de Lyon", "BATEAU", true),
+        ("Gare de Lyon", "M1", true),
+        ("Gare de Lyon", "RERA", true),
+        ("Nation", "M1", true),
+        ("Nation", "RERA", true),
+    ];
+    assert_eq!(found, expected.into_iter().collect());
+}

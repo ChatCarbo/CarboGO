@@ -78,6 +78,18 @@ Pour acheter un billet, ouvre le trajet et touche « Ouvrir SNCF Connect » : tu
 
 Touche « Éviter… » sur l'écran de recherche, puis ajoute ce que tu ne veux pas prendre. Ce choix est gardé pour les recherches suivantes. Dans le détail d'un trajet, le bouton « Éviter » (suivi du nom de la ligne, ou « Éviter cette ligne ») ne vaut que pour la recherche en cours ; « Toujours éviter », dans les résultats, le garde.
 
+### Éviter les escaliers des gares
+
+Touche « Éviter… », puis « Escaliers des gares ». CarboGO ne propose alors que les métros et les trains pris dans une gare que son réseau annonce accessible sans escalier, de la rue au quai, souvent par ascenseur. Les bus et les trams restent proposés.
+
+Avant de partir, garde trois choses en tête :
+
+- L'app ne sait pas si un ascenseur est en panne : vérifie auprès du réseau si tu ne peux pas prendre d'escalier.
+- Elle ne connaît pas les escaliers dans les rues.
+- Hors d'Île-de-France, l'accès aux trains est inconnu, donc ils ne sont pas proposés. Pour les métros, Lille, Rennes et Toulouse l'annoncent ; Marseille n'annonce aucune station sans escalier.
+
+En fauteuil roulant, tu peux aussi avoir besoin d'un agent pour monter dans le train : l'app ne le dit pas.
+
 ## Lire un trajet
 
 Touche un trajet pour voir ses étapes. Pour chaque ligne, tu trouves :
@@ -153,7 +165,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 
 | Réglage | À quoi il sert |
 | --- | --- |
-| Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
+| À éviter | Lignes, gares, modes et escaliers des gares que l'app écarte de tous les trajets |
 | Marche | Choisir ton allure : lente, normale ou rapide. Les correspondances en tiennent compte |
 | Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir ta propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |

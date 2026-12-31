@@ -55,6 +55,7 @@ import io.github.chatcarbo.carbogo.RegionAdd
 import io.github.chatcarbo.carbogo.ResultTabs
 import io.github.chatcarbo.carbogo.SOFT_MAX_MIN
 import io.github.chatcarbo.carbogo.SortMode
+import io.github.chatcarbo.carbogo.Steps
 import io.github.chatcarbo.carbogo.VelibTrip
 import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -77,6 +78,7 @@ private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
         } + if (trains) " CarboGO cherche avec les trains, TGV compris, et les cars." else "",
         Modifier.padding(top = 12.dp),
     )
+    if (s.avoidSteps && s.knowsSteps) Hint(Steps.NO_TRIP, Modifier.padding(top = 8.dp))
     when {
         s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
         next != null -> {
@@ -274,7 +276,7 @@ internal fun AvoidedCuts(s: PlannerState) {
 private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
     val lines = (s.avoidLines + s.tempAvoidLines).mapNotNull { s.lines[it] }
     val stations = (s.avoidStations + s.tempAvoidStations).toList()
-    if (lines.isEmpty() && stations.isEmpty() && s.avoidModes.isEmpty()) return
+    if (s.avoidCount == 0) return
     FlowRow(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -282,6 +284,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
     ) {
         Text("Évite :", fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
         s.avoidModes.forEach { m -> SmallChip("${modeName(m)} ✕", true) { vm.toggleMode(m) } }
+        if (s.avoidSteps) SmallChip("Escaliers des gares ✕", true) { vm.toggleSteps() }
         lines.forEach { l -> SmallChip("${lineTitle(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
         stations.forEach { st -> SmallChip("${vm.station(st)?.label ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
         if (s.tempAvoidLines.isNotEmpty() || s.tempAvoidStations.isNotEmpty()) {
@@ -289,6 +292,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
         }
         SmallChip("Plus…", false) { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }
     }
+    if (s.avoidSteps) Hint(Steps.results(s.knowsSteps), Modifier.padding(bottom = 8.dp))
 }
 
 /** À pied, à vélo ou en libre-service, d'un bout à l'autre. */

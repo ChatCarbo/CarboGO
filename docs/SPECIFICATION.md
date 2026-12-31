@@ -529,6 +529,15 @@ conseil pour la dernière descente.
   localisation est accordée, avec l'état du trafic. Tous les arrêts à moins de 800 m sont lus, jusqu'à 12 lignes, et la gare
   ou la station la plus proche y garde sa place. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
+- **Escaliers des gares** (dans « À éviter ») : on ne monte, ne descend et ne change que là où le GTFS annonce un accès
+  sans escalier de la rue au quai (`wheelchair_boarding` du quai, sinon de sa gare). Une gare à escaliers est traversée à bord.
+  - Métro, train, bateau : accès annoncé seulement ; inconnu, il ne compte pas. Un seul quai avec escalier suffit à écarter
+    la ligne dans cette gare. Tram et câble : sauf refus annoncé. Bus et cars : toujours, ils se prennent sur le trottoir.
+  - Couverture relevée le 31/12/2026 : tous les métros et trams d'Île-de-France ; ses RER et Transilien en partie (oui ou
+    inconnu, jamais non) ; métros de Lille, Rennes et Toulouse ; aucun accès au métro à Marseille. Rien dans le flux SNCF :
+    hors d'Île-de-France, aucun train n'est proposé.
+  - Aucune sortie n'est conseillée : les données ne disent pas laquelle a l'ascenseur.
+  - Inconnus, et dits à l'écran ou dans la notice : ascenseurs en panne, escaliers dans les rues, aide pour monter à bord.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
   « Valables jusqu'au 22 janv. ») : à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.

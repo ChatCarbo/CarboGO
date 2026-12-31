@@ -129,6 +129,9 @@ pub struct PlanRequest {
     pub avoid_modes: Vec<u32>,
     #[uniffi(default = [])]
     pub avoid_stations: Vec<u32>,
+    /// Seulement les gares annoncées sans escalier de la rue au quai.
+    #[uniffi(default = false)]
+    pub step_free: bool,
     #[uniffi(default = [])]
     pub closed_sections: Vec<ClosedSection>,
     /// Courses annoncées supprimées par les réseaux, et le moment de cette lecture (minutes
@@ -606,6 +609,7 @@ fn split(request: PlanRequest) -> (Place, Place, PlanOptions) {
         avoid_lines: request.avoid_lines,
         avoid_modes: request.avoid_modes,
         avoid_stations: request.avoid_stations,
+        step_free: request.step_free,
         closed_sections: request
             .closed_sections
             .into_iter()
@@ -763,6 +767,11 @@ impl CarboGo {
     /// badge « hors forfait » ni de certitude « couvert ».
     pub fn navigo_known(&self) -> bool {
         self.engine.network.meta("navigo_zones").as_deref() != Some("absentes")
+    }
+
+    /// Les horaires disent-ils où il y a des escaliers ? Pas avant ceux de la V2.5.
+    pub fn knows_steps(&self) -> bool {
+        self.engine.network.knows_steps()
     }
 
     pub fn service_days(&self) -> ServiceDays {
@@ -1161,6 +1170,7 @@ mod tests {
                 avoid_lines: vec![],
                 avoid_modes: vec![],
                 avoid_stations: vec![],
+                step_free: false,
                 closed_sections: vec![],
                 cancelled: vec![],
                 cancelled_at: 0,

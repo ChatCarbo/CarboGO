@@ -170,6 +170,38 @@ class PlannerTest {
         assertEquals(WalkPace.LENTE, Prefs(app).walkPace)
     }
 
+    /** Sans escaliers : le métro 1 et ses gares à escaliers laissent la place au RER A ; un appui rend le métro. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sansEscaliers() {
+        assumeTrue("horaires d'avant la V2.5", s.knowsSteps)
+        search("Nation", "La Défense")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        val used = { p: List<PlanInfo> -> p.flatMap { it.legs }.mapNotNull { it.line }.map { s.lines[it]!! } }
+        val metro1 = { p: List<PlanInfo> -> used(p).any { it.mode == 0u && it.shortName == "1" } }
+        assertTrue(metro1(plans()))
+        vm.open(Screen.SETTINGS)
+        rule.onNodeWithText("Escaliers des gares").performClick()
+        rule.waitForIdle()
+        assertEquals(1, s.avoidCount)
+        capture("sans-escaliers-reglage")
+        rule.onNodeWithText("Terminé").performClick()
+        val free = plans()
+        assertFalse("métro 1 encore proposé", metro1(free))
+        assertTrue("RER A absent", used(free).any { it.mode == 1u && it.shortName == "A" })
+        rule.onNodeWithText("CarboGO ne sait pas si un ascenseur est en panne", substring = true).assertExists()
+        capture("sans-escaliers-resultats")
+
+        val core = CarboData.open(app)!!
+        val saved = Backup.export(core, Prefs(app), Co2Ledger(app), VisitedLog(app))
+        Prefs(app).avoidSteps = false
+        Backup.import(core, Prefs(app), Co2Ledger(app), VisitedLog(app), saved, LocalDate.now(PARIS))
+        assertTrue(Prefs(app).avoidSteps)
+
+        rule.onNodeWithText("Escaliers des gares ✕").performClick()
+        assertTrue(metro1(plans()))
+    }
+
     @Test
     fun `chercher, ouvrir un trajet, inverser, revenir à l'accueil`() {
         search("Nation", "La Défense")

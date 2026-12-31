@@ -100,6 +100,11 @@ class Prefs(context: Context) {
         get() = WalkPace.of(sp.getString("walk_pace", null)) ?: WalkPace.NORMALE
         set(v) = sp.edit().putString("walk_pace", v.name).apply()
 
+    /** Éviter les gares à escaliers, ou dont l'accès est inconnu ([Steps]). */
+    var avoidSteps: Boolean
+        get() = sp.getBoolean("avoid_steps", false)
+        set(v) = sp.edit().putBoolean("avoid_steps", v).apply()
+
     /** Type de vélo voulu en Vélib et en Vélo'v. */
     var bikeKind: BikeKind
         get() = BikeKind.of(sp.getString("bike_kind", null))

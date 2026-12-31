@@ -92,6 +92,13 @@ CREATE TABLE exit_lines (             -- lignes d'où l'on accède à une sortie
     PRIMARY KEY (station_idx, exit, line_idx)
 ) WITHOUT ROWID;
 
+CREATE TABLE step_free (               -- quais d'une ligne accessibles sans escalier ; ligne absente = inconnu
+    station_idx INTEGER NOT NULL,
+    line_idx INTEGER NOT NULL,
+    ok INTEGER NOT NULL,              -- 1 = sans escalier depuis la rue, 0 = avec
+    PRIMARY KEY (station_idx, line_idx)
+) WITHOUT ROWID;
+
 CREATE TABLE trip_ids (               -- courses GTFS d'origine de chaque course du paquet (C16)
     trip INTEGER NOT NULL,            -- rang global de la course dans timetable.bin
     days INTEGER NOT NULL,            -- jours de service (bit 0 = premier jour du paquet)
@@ -237,6 +244,10 @@ pub fn write(
                 el.execute(params![e.station, e.rank, line, metres])?;
             }
         }
+        let mut st = tx.prepare("INSERT INTO step_free VALUES (?1, ?2, ?3)")?;
+        for a in &m.step_free {
+            st.execute(params![a.station, a.line, a.ok])?;
+        }
         if let Some(c) = crowd {
             let mut st = tx.prepare("INSERT INTO crowd VALUES (?1, ?2, ?3)")?;
             for (station, levels) in crowd_by_station(m, c) {
@@ -304,6 +315,10 @@ pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
         (
             "SELECT COUNT(*) FROM station_exits WHERE station_idx NOT IN (SELECT station_idx FROM stations)",
             "station_exits",
+        ),
+        (
+            "SELECT COUNT(*) FROM step_free WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR line_idx NOT IN (SELECT line_idx FROM lines) OR ok NOT IN (0, 1)",
+            "step_free",
         ),
         (
             "SELECT COUNT(*) FROM exit_lines WHERE line_idx NOT IN (SELECT line_idx FROM lines) OR (station_idx, exit) NOT IN (SELECT station_idx, exit FROM station_exits)",
@@ -568,6 +583,7 @@ mod tests {
             stats: Stats::default(),
             quays: vec![],
             exits: vec![],
+            step_free: vec![],
             navigo_zones_known: true,
             trip_sources: Vec::new(),
             train_numbers: Vec::new(),
