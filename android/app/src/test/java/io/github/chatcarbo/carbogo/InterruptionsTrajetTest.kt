@@ -14,7 +14,6 @@ import io.github.chatcarbo.carbogo.ui.CarboGoTheme
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -84,6 +83,14 @@ class InterruptionsTrajetTest {
 
     private val rerB get() = s.lines.values.single { it.id == "IDFM:C01743" }.idx
 
+    /**
+     * Étapes en RER B qui touchent le tronçon coupé, de la gare de montée à celle de descente.
+     * Au sud du Guichet, le RER B roule : Orsay Ville vers Le Guichet reste permis.
+     */
+    private val cutLegs get() = s.plans.flatMap { it.legs }.filter { it.line == rerB }
+        .map { l -> l.stations.map { vm.station(it)?.name } }
+        .filter { names -> names.count { it in CUT } >= 2 }
+
     private fun capture(name: String) {
         System.getProperty("carbogo.captures")?.let { rule.onRoot().captureRoboImage(File(it, "$name.png").path) }
     }
@@ -91,7 +98,7 @@ class InterruptionsTrajetTest {
     @Test
     fun `d'Antony au Guichet, le RER B n'est plus proposé et l'app dit pourquoi`() {
         search("Antony", "Le Guichet")
-        assertFalse(s.plans.any { p -> p.legs.any { it.line == rerB } })
+        assertTrue("$cutLegs", cutLegs.isEmpty())
         waitFor("raison") { s.avoidedCuts.isNotEmpty() }
         assertEquals("RER B interrompu entre Antony et Le Guichet", s.avoidedCuts.single().label)
         rule.onNodeWithText("RER B interrompu entre Antony et Le Guichet. Les trajets proposés l'évitent.").assertExists()
@@ -120,8 +127,12 @@ class InterruptionsTrajetTest {
         vm.applyTraffic(Traffic(0, emptyMap(), emptyMap()))
         waitFor("plus d'interruption") { s.interruptions.isEmpty() }
         search("Antony", "Le Guichet")
-        assertTrue(s.plans.any { p -> p.legs.any { it.line == rerB } })
+        assertTrue(cutLegs.isNotEmpty())
         vm.applyTraffic(known)
-        waitFor("liste corrigée") { !s.searching && s.plans.isNotEmpty() && s.plans.none { p -> p.legs.any { it.line == rerB } } }
+        waitFor("liste corrigée") { !s.searching && s.plans.isNotEmpty() && cutLegs.isEmpty() }
+    }
+
+    private companion object {
+        val CUT = setOf("Antony", "Massy - Verrières", "Massy - Palaiseau", "Palaiseau", "Palaiseau - Villebon", "Lozère", "Le Guichet")
     }
 }
