@@ -146,7 +146,11 @@ La liste « Suggérés » (`suggest`) enchaîne plusieurs passes et fusionne les
 3. calcul avec au plus **400 m** de marche au départ et à l'arrivée, pour ne pas
    masquer les trajets en transport derrière une longue marche vers une gare lointaine ;
 4. alternatives : la ligne principale de chaque trajet trouvé est interdite tour à
-   tour, jusqu'à **10** suites de lignes distinctes.
+   tour, jusqu'à **10** suites de lignes distinctes ;
+5. **sans métro, le train d'après** : pour un trajet en RER, Transilien, TER ou Intercités (avec ou sans
+   bus ou tram), le train suivant est ajouté s'il part moins d'une heure après le premier, même après les
+   20 minutes. Avec deux trains par heure, les deux sont donc proposés. Il peut être d'une autre ligne et
+   compter une correspondance de plus. En « Arriver à », c'est le train d'avant.
 
 Puis :
 
@@ -207,7 +211,8 @@ Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul on
 
 **Un cadre par trajet** : la durée en grand, les pastilles des lignes, le départ, l'arrivée et les
 correspondances (la marche aussi dans Confort). D'abord le meilleur départ de chaque suite de lignes, puis au
-plus trois autres départs de chacune, par heure.
+plus trois autres départs de chacune, par heure. Dans Rapide, sans métro, le train d'après est placé juste sous
+le premier s'il part 10 à 59 min plus tard.
 
 - **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
   ou retardé, correspondance menacée par un retard, contournement, réservation obligatoire, correspondance serrée,

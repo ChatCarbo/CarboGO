@@ -5,15 +5,20 @@ use carbogo_core::{
 };
 use chrono::NaiveDate;
 
+const MINI: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../carbogo-builder/tests/fixtures/mini"
+);
+
 fn engine() -> (tempfile::TempDir, Engine) {
+    engine_of(MINI.as_ref())
+}
+
+fn engine_of(gtfs: &std::path::Path) -> (tempfile::TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     let start = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
     carbogo_builder::run(&carbogo_builder::Options {
-        gtfs: concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../carbogo-builder/tests/fixtures/mini"
-        )
-        .into(),
+        gtfs: gtfs.into(),
         out: dir.path().to_path_buf(),
         start,
         days: 14,
@@ -1035,4 +1040,51 @@ fn sans_escaliers() {
         "{rides:?}"
     );
     assert!(lines(&old, chatelet, nation_at, false).contains(&metro));
+}
+
+/// Deux trains par heure et pas de métro : les deux sont proposés, même quand le second part
+/// après la fenêtre de 20 min (demande du 31/12). Un train une heure plus tard n'est pas ajouté.
+#[test]
+fn deux_trains_par_heure() {
+    use std::io::Write;
+    let gtfs = tempfile::tempdir().unwrap();
+    for f in std::fs::read_dir(MINI).unwrap() {
+        let f = f.unwrap();
+        std::fs::copy(f.path(), gtfs.path().join(f.file_name())).unwrap();
+    }
+    let add = |file: &str, rows: &str| {
+        let path = gtfs.path().join(file);
+        let mut f = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+        f.write_all(rows.as_bytes()).unwrap();
+    };
+    add("trips.txt", "TRP,SEM,p_2\nTRP,SEM,p_3\n");
+    add(
+        "stop_times.txt",
+        "p_2,08:11:00,08:11:00,MEAUX,1\np_2,09:10:00,09:10:00,CHTH,2\n\
+         p_3,09:11:00,09:11:00,MEAUX,1\np_3,10:10:00,10:10:00,CHTH,2\n",
+    );
+    let (_d, e) = engine_of(gtfs.path());
+    let (meaux, chth) = (station(&e, "Meaux"), station(&e, "Château-Thierry"));
+    let at = |minutes: u32, avoid_modes: Vec<u32>| PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes,
+        avoid_modes,
+        ..Default::default()
+    };
+    let departs = |plans: Vec<JourneyPlan>| plans.iter().map(|p| p.depart).collect::<Vec<_>>();
+    let (from, to) = (Place::Station(meaux), Place::Station(chth));
+    let leave = |m, avoid| departs(e.suggest(from.clone(), to.clone(), &at(m, avoid)).unwrap());
+    assert_eq!(leave(7 * 60 + 35, vec![]), [7 * 60 + 41, 8 * 60 + 11]);
+    // Le train de 9 h 11 part une heure juste après celui de 8 h 11.
+    assert_eq!(leave(8 * 60, vec![]), [8 * 60 + 11]);
+    // Les modes évités le restent.
+    assert!(leave(7 * 60 + 35, vec![2]).is_empty());
+    // « Arriver à » : le plus tardif, puis celui d'avant.
+    let arrive = |m| {
+        departs(
+            e.suggest_arrive_by(from.clone(), to.clone(), &at(m, vec![]))
+                .unwrap(),
+        )
+    };
+    assert_eq!(arrive(9 * 60 + 15), [8 * 60 + 11, 7 * 60 + 41]);
 }

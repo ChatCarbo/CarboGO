@@ -1,6 +1,7 @@
 package io.github.chatcarbo.carbogo
 
 import io.github.chatcarbo.carbogo.core.LegType
+import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 
 /**
@@ -106,17 +107,35 @@ fun ecoloNeedsStart(fromIsHere: Boolean, hasLocation: Boolean, tilesKnown: Boole
 /** Départs suivants d'une même suite de lignes montrés dans la liste. */
 private const val LATER_ROWS = 3
 
+/** Écart (min) à partir duquel le train d'après remonte sous le premier : en dessous, il y a des trains tout le temps. */
+private const val RARE_TRAIN_MIN = 10
+
+/** Trajet en RER, Transilien, TER ou Intercités, sans métro ni train à réservation. */
+fun trainWithoutMetro(plan: PlanInfo, lines: Map<UInt, LineInfo>): Boolean {
+    val modes = plan.legs.mapNotNull { leg -> leg.line?.let { lines[it]?.mode } }
+    return modes.any { it in 1u..2u || it in 6u..7u } && modes.none { it == 0u || it == MODE_TGV }
+}
+
 /**
  * Lignes d'un onglet, une par trajet : d'abord le meilleur départ de chaque suite de lignes, dans
- * l'ordre de l'onglet, puis leurs autres départs par heure. Les trajets interrompus restent à la fin.
+ * l'ordre de l'onglet, puis leurs autres départs par heure. Sans métro, le train suivant de l'heure
+ * est placé juste sous le premier ([train], demande du 31/12). Les trajets interrompus restent à la fin.
  */
 fun tripRows(
     groups: List<List<IndexedValue<PlanInfo>>>,
     arriveBy: Boolean = false,
     blocked: (PlanInfo) -> Boolean = { false },
+    train: (PlanInfo) -> Boolean = { false },
 ): List<IndexedValue<PlanInfo>> {
     // « Arriver à » : les départs les plus tardifs, les plus proches de l'heure voulue, d'abord.
     val byTime = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.depart.toInt() }
     val later = groups.flatMap { it.drop(1).sortedWith(byTime).take(LATER_ROWS) }.sortedWith(byTime)
-    return (groups.map { it.first() } + later).sortedBy { blocked(it.value) }
+    val rows = (groups.map { it.first() } + later).sortedBy { blocked(it.value) }
+    val first = rows.firstOrNull { !blocked(it.value) && train(it.value) } ?: return rows
+    fun gap(p: PlanInfo) = (p.depart.toInt() - first.value.depart.toInt()) * if (arriveBy) -1 else 1
+    val trains = rows.filter { it !== first && !blocked(it.value) && train(it.value) && gap(it.value) > 0 }
+    val next = trains.minByOrNull { gap(it.value) }?.takeIf { gap(it.value) in RARE_TRAIN_MIN until 60 } ?: return rows
+    val rest = rows - next
+    val at = rest.indexOf(first) + 1
+    return rest.take(at) + next + rest.drop(at)
 }
