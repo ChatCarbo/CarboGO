@@ -117,6 +117,9 @@ class RappelsTest {
     @Test
     fun `relu tel quel, illisible ignore`() {
         assertEquals(reminder(), Reminder.parse(reminder().json().toString()))
+        // Les noms des gares arrivent avec les horaires : le rappel reste celui du même trajet.
+        val unnamed = Reminder.of(walkThenRide, day, PARIS, 5, home, etampes, { null }) { "Ligne" }
+        assertEquals(reminder().key, unnamed.key)
         assertNull(Reminder.parse("{}"))
         assertNull(Reminder.parse("n'importe quoi"))
     }

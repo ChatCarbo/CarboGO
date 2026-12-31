@@ -27,8 +27,9 @@ data class ReminderPlace(val label: String, val lat: Double, val lon: Double, va
 
 /** « Préviens-moi 10 min avant » : un trajet choisi, et de quoi le rouvrir depuis la notification. */
 data class Reminder(
-    /** Départ (ms depuis 1970), et jour et minute dans l'heure du lieu de départ. */
+    /** Départ et arrivée (ms depuis 1970), puis jour et minute du départ dans l'heure du lieu. */
     val departAt: Long,
+    val arriveAt: Long,
     val day: Long,
     val minute: Int,
     /** Minutes avant le départ ; 0 = au moment de partir. */
@@ -44,11 +45,11 @@ data class Reminder(
 ) {
     val at: Long get() = departAt - lead * 60_000L
 
-    /** Le même trajet, quelle que soit l'avance choisie. */
-    val key: String get() = "$departAt|$trip|$text"
+    /** Le même trajet, quelle que soit l'avance choisie ; sans [text], dont les noms suivent les horaires installés. */
+    val key: String get() = "$departAt|$arriveAt|$trip"
 
     fun json(): JSONObject = JSONObject()
-        .put("depart", departAt).put("day", day).put("minute", minute).put("lead", lead)
+        .put("depart", departAt).put("arrive", arriveAt).put("day", day).put("minute", minute).put("lead", lead)
         .put("title", title).put("text", text).put("trip", trip)
         .put("to", placeJson(to)).apply { from?.let { put("from", placeJson(it)) } }
 
@@ -67,7 +68,7 @@ data class Reminder(
         /** null si le texte est illisible. */
         fun parse(o: JSONObject): Reminder? = try {
             Reminder(
-                o.getLong("depart"), o.getLong("day"), o.getInt("minute"), o.getInt("lead"),
+                o.getLong("depart"), o.getLong("arrive"), o.getLong("day"), o.getInt("minute"), o.getInt("lead"),
                 o.getString("title"), o.getString("text"), o.getString("trip"),
                 o.optJSONObject("from")?.let(::place), place(o.getJSONObject("to")),
             )
@@ -116,6 +117,7 @@ data class Reminder(
             }
             return Reminder(
                 departAt = instant(day, depart, zone),
+                arriveAt = instant(day, plan.arrive.toInt(), zone),
                 day = day.toEpochDay() + depart / 1440,
                 minute = depart % 1440,
                 lead = lead,

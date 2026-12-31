@@ -35,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.io.ByteArrayInputStream
@@ -512,6 +513,7 @@ class PlannerTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `rappel de départ, la notification rouvre le trajet, Y aller le retire`() {
         vm.startSearch(Field.FROM)
         vm.chooseAddress(address)
@@ -531,6 +533,7 @@ class PlannerTest {
 
         // Le lendemain, dans une app rouverte par la notification.
         vm.clearAll()
+        vm.postponeOfflineMap()
         vm.open(Screen.HOME)
         rule.waitForIdle()
         rule.onNodeWithText(r.trip).assertExists()
@@ -556,7 +559,7 @@ class PlannerTest {
         gps()
         vm.onLocationPermission(true)
         val at = System.currentTimeMillis() + 3_600_000
-        vm.openReminder(Reminder(at, LocalDate.now(PARIS).toEpochDay() + tuesday, 510, 10, "", "", "", null, defense))
+        vm.openReminder(Reminder(at, at + 1_800_000, LocalDate.now(PARIS).toEpochDay() + tuesday, 510, 10, "", "", "", null, defense))
         assertEquals(Screen.SEARCH, s.screen)
         assertNull(s.error)
         fix(GeoPoint(address.lat, address.lon))
