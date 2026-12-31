@@ -200,7 +200,7 @@ Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul on
 
 | Onglet | Contenu | Ordre |
 |---|---|---|
-| **Rapide** (par défaut) | les trajets qui ne sont pas dans Confort | d'abord, parmi les départs des 20 prochaines minutes, le temps de trajet le plus court ; puis les autres par heure d'arrivée (de départ en « Arriver à ») |
+| **Rapide** (par défaut) | les trajets qui ne sont pas dans Confort | d'abord, parmi les départs des 20 prochaines minutes, le temps de trajet le plus court (sauf si un autre trajet part après et arrive avant : il passe devant) ; puis les autres par heure d'arrivée (de départ en « Arriver à ») |
 | **Confort** | les trajets avec moins de correspondances que le plus rapide, ou au moins **3 min de marche en moins** à correspondances égales ; l'onglet disparaît s'il n'y en a aucun | correspondances, puis marche, puis heure |
 | **Écolo** | à pied, à vélo, en Vélib, puis les trajets mixtes vélo ou marche + transports | voir [Marche, vélo et Vélib](#marche-vélo-et-vélib) |
 
