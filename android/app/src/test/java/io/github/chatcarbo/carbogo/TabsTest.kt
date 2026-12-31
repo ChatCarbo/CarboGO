@@ -62,6 +62,39 @@ class TabsTest {
         assertEquals(plans.indices.toSet(), all.toSet())
     }
 
+    /** Retour du 31/12 : Paris Gare de Lyon → Lyon Part Dieu, demandé à 7 h 52. */
+    @Test
+    fun rapideCommenceParLeTgvPartiPlusTard() {
+        val ask = 7 * 60 + 52
+        val ter = plan(ask + 3, 0, listOf(14u to 87, 100u to 320), 5000) // 7 h 55 → 14 h 42
+        val inoui = plan(9 * 60, 0, listOf(200u to 116), 1000) // 9 h 00 → 10 h 56
+        val trenitalia = plan(9 * 60 + 30, 0, listOf(201u to 116), 1100) // 9 h 30 → 11 h 26
+        val plans = listOf(inoui, trenitalia, ter)
+        val tabs = resultTabs(plans, at = ask)
+        assertEquals(listOf(0, 1, 2), tabs.rapide.map { it.first().index })
+        assertEquals(0, tabs.top?.index)
+        assertTrue(tabs.confort.isEmpty())
+        // TGV interrompus : ils ne prennent pas la place du TER.
+        val cut = resultTabs(plans, at = ask, blocked = { p -> p.legs.any { it.line == 200u || it.line == 201u } })
+        assertEquals(2, cut.top?.index)
+    }
+
+    /** « Arriver à » 14 h 45 : le TGV arrivé à 10 h 56 part après le TER. */
+    @Test
+    fun rapideCommenceParLeTgvEnArriverA() {
+        val ter = plan(7 * 60 + 55, 0, listOf(14u to 87, 100u to 320), 5000)
+        val tgv = plan(9 * 60, 0, listOf(200u to 116), 1000)
+        assertEquals(1, resultTabs(listOf(ter, tgv), arriveBy = true, at = 14 * 60 + 45).top?.index)
+    }
+
+    /** Un trajet plus court mais arrivé plus tard ne passe pas devant un départ proche. */
+    @Test
+    fun rapideGardeLeDepartProcheArriveAvant() {
+        val proche = plan(at + 5, 0, listOf(1u to 40), 40) // arrive à 8 h 45
+        val court = plan(at + 30, 0, listOf(2u to 20), 40) // arrive à 8 h 50
+        assertEquals(0, resultTabs(listOf(proche, court), at = at).top?.index)
+    }
+
     @Test
     fun moinsDeMarcheSeulementSiNettementMoins() {
         val rapide = plan(at, 6, listOf(1u to 10), 40)

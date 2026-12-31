@@ -23,17 +23,9 @@ const val RAPID_WINDOW_MIN = 20
 private fun inWindow(plan: PlanInfo, at: Int?, arriveBy: Boolean): Boolean =
     at == null || if (arriveBy) plan.arrive.toInt() >= at - RAPID_WINDOW_MIN else plan.depart.toInt() <= at + RAPID_WINDOW_MIN
 
-/**
- * Le plus rapide : le temps de trajet le plus court parmi les trajets de la
- * fenêtre (voir [RAPID_WINDOW_MIN]), à égalité l'arrivée la plus tôt (le départ
- * le plus tardif en « Arriver à »). Sans trajet dans la fenêtre : l'arrivée la plus tôt.
- */
-fun fastestIndex(plans: List<PlanInfo>, arriveBy: Boolean, at: Int? = null): Int? {
-    val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
-    val soon = plans.withIndex().filter { inWindow(it.value, at, arriveBy) }
-    return soon.minWithOrNull(compareBy<IndexedValue<PlanInfo>> { duration(it.value) }.then(time).thenBy { it.value.transfers })?.index
-        ?: plans.withIndex().minWithOrNull(time.thenBy { it.value.transfers })?.index
-}
+/** Le trajet [a] ne part pas avant [b], n'arrive pas après, et dure moins longtemps. */
+private fun shorterInside(a: PlanInfo, b: PlanInfo): Boolean =
+    a.depart >= b.depart && a.arrive <= b.arrive && duration(a) < duration(b)
 
 /** Écart (min) d'un trajet sur un autre : arrivée plus tardive, ou départ plus tôt en « Arriver à ». */
 fun lateness(plan: PlanInfo, ref: PlanInfo, arriveBy: Boolean): Int =
@@ -42,7 +34,9 @@ fun lateness(plan: PlanInfo, ref: PlanInfo, arriveBy: Boolean): Int =
 /**
  * Ordre d'une liste de trajets :
  * - Rapide : le temps de trajet le plus court parmi les départs des 20 min qui
- *   suivent l'heure demandée, puis les autres par heure ;
+ *   suivent l'heure demandée, puis les autres par heure. Un départ de ces 20 min
+ *   perd sa place si un autre trajet part après lui et arrive avant (retour du
+ *   31/12 : Paris → Lyon, TER de 6 h 47 devant le TGV de 1 h 56, parti plus tard) ;
  * - Confort : le moins de correspondances, puis le moins de marche ;
  * - Écolo : le moins de CO₂, puis l'heure.
  * Les trajets qui empruntent une ligne interrompue passent toujours à la fin.
@@ -59,7 +53,10 @@ fun sortPlans(
     val time = compareBy<IndexedValue<PlanInfo>> { if (arriveBy) -it.value.depart.toInt() else it.value.arrive.toInt() }
     val sorted = when (mode) {
         SortMode.RAPIDE -> {
-            val (soon, later) = indexed.partition { inWindow(it.value, at, arriveBy) }
+            val (soon, later) = indexed.partition { p ->
+                inWindow(p.value, at, arriveBy) &&
+                    indexed.none { !inWindow(it.value, at, arriveBy) && !blocked(it.value) && shorterInside(it.value, p.value) }
+            }
             soon.sortedWith(compareBy<IndexedValue<PlanInfo>> { duration(it.value) }.then(time).thenBy { it.value.transfers }) +
                 later.sortedWith(time.thenBy { it.value.transfers })
         }
