@@ -209,8 +209,14 @@ correspondances (la marche aussi dans Confort). D'abord le meilleur départ de c
 plus trois autres départs de chacune, par heure.
 
 - **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
-  ou retardé, contournement, réservation obligatoire (ou « Sans réservation » quand d'autres trajets
-  en demandent une), pluie, affluence. Le détail les montre tous.
+  ou retardé, correspondance menacée par un retard, contournement, réservation obligatoire, correspondance serrée,
+  « Sans réservation » (quand d'autres trajets en demandent une), pluie, affluence. Le détail les montre tous.
+- **Correspondance serrée** (« Correspondance serrée à Juvisy ») : 2 min de marge au plus, en plus du temps
+  nécessaire pour changer, et au moins 20 min perdues si on la rate, d'après le véhicule suivant vers la même gare,
+  toutes lignes permises. Un métro raté ne coûte que quelques minutes : rien n'est dit. Avec les retards annoncés,
+  elle devient « risquée » quand le temps nécessaire n'y est plus, ou « sans doute ratée » quand le suivant part
+  avant l'arrivée, dès 10 min perdues. Le détail ajoute à l'étape « 5 min pour changer. Suivant à 9:12 ». Limites :
+  le véhicule suivant est celui des horaires, et la liste ne connaît que les retards du premier départ.
 - **Abonnements** : chaque trajet en transport nomme ceux qui lui correspondent (« Navigo + Rémi »), voir le détail.
 - **Pluie** : « Pluie probable à l'arrivée » (au départ, ou « vers 9:00 »), si au moins 2 min à pied ou à vélo
   tombent dans un quart d'heure pluvieux ; le détail ajoute la durée dehors, « Y aller » le dit à l'étape. Aujourd'hui
@@ -304,7 +310,8 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
 - **Consigne en cours**, en haut du trajet et dans la notification : « Métro 4 direction
   Porte de Clignancourt · Descends à Strasbourg–Saint-Denis dans 3 arrêts ».
 - **Alertes sonores** : départ dans 2 min (ligne, direction, voie si connue), puis
-  « Descends à la prochaine » avec la correspondance suivante, ou la sortie à prendre.
+  « Descends à la prochaine » avec la correspondance suivante (en disant si elle est serrée), ou la sortie à prendre.
+  Une alerte aussi, une seule fois, quand un retard annoncé rend une correspondance risquée ou sans doute ratée.
 - **Dans la gare d'arrivée** : la consigne est la sortie (« Sortie 4, boulevard Voltaire »), sans suivre le chemin ni
   juger un écart, jusqu'à la rue ou 5 min après l'heure de descente.
 - **Progression** : estimée par les horaires (sous terre), recalée par le GPS en surface.

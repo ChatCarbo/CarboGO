@@ -905,3 +905,75 @@ fn sortie_a_prendre_en_arrivant() {
     let old = reopen("DROP TABLE station_exits; DROP TABLE exit_lines;");
     assert_eq!(old.network.exit_towards(gdl, metro, at), None);
 }
+
+/// Le temps nécessaire pour changer, et le premier véhicule qui arrive ensuite.
+#[test]
+fn changement_et_vehicule_suivant() {
+    let (_d, e) = engine();
+    let [chat, gdl, nation] = ["Châtelet", "Gare de Lyon", "Nation"].map(|n| station(&e, n));
+    let line = |name: &str, mode: u32| {
+        let mut lines = e.network.lines().iter();
+        lines
+            .find(|l| l.short_name == name && l.mode == mode)
+            .unwrap()
+            .idx
+    };
+    let (metro, rer) = (line("1", 0), line("A", 1));
+    let leg = |kind, line, from, to, depart, arrive| JourneyLeg {
+        kind,
+        line,
+        from_station: Some(from),
+        to_station: Some(to),
+        direction: None,
+        depart,
+        arrive,
+        stops: 0,
+        path: Vec::new(),
+        stations: Vec::new(),
+        times: Vec::new(),
+        trip_id: None,
+        service_day: None,
+        exit: None,
+    };
+    let plan = |first: u32, walk: Option<u32>, depart: u32| {
+        let mut legs = vec![leg(LegKind::Ride, Some(first), chat, gdl, 480, 482)];
+        legs.extend(walk.map(|m| leg(LegKind::Transfer, None, gdl, gdl, 482, 482 + m)));
+        legs.push(leg(
+            LegKind::Ride,
+            Some(rer),
+            gdl,
+            nation,
+            depart,
+            depart + 3,
+        ));
+        JourneyPlan {
+            depart: 480,
+            arrive: depart + 3,
+            transfers: 1,
+            legs,
+        }
+    };
+    let mut opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        ..Default::default()
+    };
+    let change = |p: &JourneyPlan, o: &PlanOptions| {
+        let c = e.changes(p, o);
+        assert_eq!(c.len(), p.legs.len());
+        assert!(c[..c.len() - 1].iter().all(Option::is_none), "{c:?}");
+        let c = c.last().unwrap().unwrap();
+        (c.needed, c.next.map(|n| (n.depart, n.arrive)))
+    };
+    // Le métro de 8 h 10 arrive avant le RER omnibus de 8 h 06.
+    let missed = plan(metro, None, 484);
+    assert_eq!(change(&missed, &opts), (2, Some((490, 495))));
+    assert_eq!(change(&plan(metro, Some(3), 485), &opts).0, 3);
+    // D'un RER à l'autre, 4 min au moins, même si la marche en demande moins.
+    assert_eq!(change(&plan(rer, Some(3), 484), &opts).0, 4);
+    // Le métro évité ne compte pas.
+    opts.avoid_modes = vec![0];
+    assert_eq!(change(&missed, &opts).1, Some((486, 500)));
+    opts.avoid_modes.clear();
+    // Plus rien ensuite.
+    assert_eq!(change(&plan(metro, None, 491), &opts).1, None);
+}

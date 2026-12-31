@@ -391,7 +391,7 @@ impl Engine {
         })
     }
 
-    fn timetable(&self) -> Timetable<'_> {
+    pub(crate) fn timetable(&self) -> Timetable<'_> {
         // Déjà vérifié à l'ouverture.
         Timetable::from_bytes(&self.mmap).expect("paquet horaires vérifié à l'ouverture")
     }
@@ -1124,7 +1124,12 @@ impl Engine {
         Ok(found)
     }
 
-    fn check_day(&self, epoch_day: u32) -> Result<u32> {
+    /// Arrêts du paquet horaires qui forment une gare.
+    pub(crate) fn stops_of(&self, station: u32) -> &[u32] {
+        (self.station_stops.get(station as usize)).map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn check_day(&self, epoch_day: u32) -> Result<u32> {
         let (first, last) = self.service_days();
         if epoch_day < first || epoch_day > last {
             return Err(Error::Invalid(format!(

@@ -90,6 +90,8 @@ Touche un trajet pour voir ses étapes. Pour chaque ligne, tu trouves :
 
 Chaque trajet nomme les abonnements qui lui correspondent : Navigo en Île-de-France, celui de la région dans ses trains (Rémi, Nomad, Aléop…), celui du réseau dans ses bus, trams et cars. Vérifie les conditions avant d'acheter : dans les trains, un abonnement régional vaut souvent pour un seul parcours. « Partager le trajet » envoie les étapes sous forme de texte.
 
+« Correspondance serrée » apparaît quand il reste peu de marge pour changer et que rater le véhicule te ferait attendre longtemps. L'étape dit combien de minutes tu as et quand passe le suivant. Si un retard est annoncé, elle peut devenir « risquée » ou « sans doute ratée ». Pas d'avertissement dans le métro si le suivant passe tout de suite.
+
 « Pluie probable » apparaît si une partie à pied ou à vélo risque d'être sous la pluie, aujourd'hui ou demain. Tu peux couper cet avertissement dans Réglages > Météo.
 
 ### Savoir si un réseau est vérifié
@@ -109,6 +111,7 @@ Dans le détail du trajet, touche « Signaler une erreur », puis choisis ce qui
 La localisation est nécessaire. Ouvre un trajet, puis touche « Y aller ».
 
 - **En transport :** l'app compte les arrêts restants et t'alerte avec « Descends à la prochaine ». Sous terre, sans GPS, elle suit les horaires ; reste attentif aux annonces.
+- **Correspondance menacée :** si un retard annoncé risque de te la faire rater, l'app t'alerte et donne l'heure du véhicule suivant.
 - **En descendant :** en Île-de-France, l'app dit quelle sortie prendre pour aller à une adresse, par exemple « Sortie 4, boulevard Voltaire ». Si la sortie est fermée, suis la signalétique.
 - **À pied :** un bandeau vert donne la prochaine direction et la distance. Si tu quittes le chemin, l'app le recalcule. Si tu t'éloignes beaucoup du trajet, elle te propose « Recalculer ».
 - **Écran éteint :** le guidage continue, avec une notification permanente.
