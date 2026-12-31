@@ -208,6 +208,8 @@ data class PlannerState(
     val avoidStations: Set<UInt> = emptySet(),
     val places: List<FavPlace> = emptyList(),
     val trips: List<FavTrip> = emptyList(),
+    /** Rappels de départ à venir, le prochain d'abord. */
+    val reminders: List<Reminder> = emptyList(),
     val avoidQuery: String = "",
     val avoidCandidates: List<AvoidCandidate> = emptyList(),
     // Choix des stations sur la carte

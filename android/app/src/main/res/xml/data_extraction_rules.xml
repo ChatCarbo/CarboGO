@@ -6,6 +6,7 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="carbogo_co2.xml" />
         <exclude domain="sharedpref" path="carbogo_gares.xml" />
+        <exclude domain="sharedpref" path="carbogo_rappels.xml" />
         <exclude domain="sharedpref" path="secret.xml" />
         <!-- Favoris (« Maison », « Travail »…) : « rien ne quitte le téléphone » (C41). -->
         <exclude domain="sharedpref" path="carbogo.xml" />
@@ -25,6 +26,7 @@
     <device-transfer>
         <exclude domain="sharedpref" path="carbogo_co2.xml" />
         <exclude domain="sharedpref" path="carbogo_gares.xml" />
+        <exclude domain="sharedpref" path="carbogo_rappels.xml" />
         <exclude domain="sharedpref" path="secret.xml" />
         <!-- Fichiers téléchargés ou tirés de l'APK, recréés au besoin (C41) : paquet
              horaires installé ou en attente, carte hors ligne, info trafic. -->

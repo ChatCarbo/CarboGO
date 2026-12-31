@@ -14,8 +14,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Proposer d'exclure CarboGO de l'optimisation de batterie pour le guidage écran éteint. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Guidage et succès, demandée au premier « Y aller » (Android 13 et plus). -->
+    <!-- Guidage, rappels et succès, demandée au premier « Y aller » ou au premier rappel (Android 13 et plus). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Rappel de départ à la minute choisie ; depuis Android 14, le voyageur l'accorde lui-même. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Android oublie les alarmes au redémarrage : le prochain rappel est reprogrammé. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -45,5 +49,15 @@
         <receiver
             android:name=".StopGuideReceiver"
             android:exported="false" />
+        <!-- Rappels de départ. Ces annonces viennent du système : pas besoin d'ouvrir l'accès aux autres apps. -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

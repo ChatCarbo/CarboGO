@@ -106,6 +106,14 @@ Le détail d'un trajet indique si ses réseaux ont été contrôlés :
 
 Dans le détail du trajet, touche « Signaler une erreur », puis choisis ce qui ne va pas : horaire faux, arrêt mal placé, ligne manquante ou autre. Tu vois le texte exact avant tout envoi. « Ouvrir GitHub » prépare un message public, à valider avec un compte gratuit ; « Copier » te laisse l'envoyer autrement.
 
+## Être prévenu avant de partir
+
+Dans le détail d'un trajet, touche la cloche, puis choisis quand être prévenu : au moment de partir, ou de 5 min à 1 h avant. La notification dit à quelle heure partir et quoi prendre. Touche-la pour revoir le trajet avec les retards : elle ne connaît que les heures prévues.
+
+Tes rappels à venir sont à l'accueil ; la croix les retire. Si le trajet commence directement par un train ou un bus, l'heure est celle de son départ : ajoute le temps d'aller à l'arrêt.
+
+Si l'app te le propose, touche « Autoriser les rappels à l'heure ». Sans cet accord, Android peut retarder le rappel, parfois d'une heure.
+
 ## Se faire guider avec « Y aller »
 
 La localisation est nécessaire. Ouvre un trajet, puis touche « Y aller ».
@@ -193,6 +201,7 @@ Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses po
 | « Plus aucun trajet à cette heure » | Touche « Voir ce trajet » si un prochain départ est proposé, ou retire un élément à éviter. |
 | « Temps réel indisponible » | Vérifie la connexion. Les horaires prévus restent valables. |
 | « Horaires expirés » | Connecte-toi à Internet et rouvre l'app : elle télécharge les horaires de la semaine. |
+| Rappel de départ absent ou en retard | Ouvre la cloche du trajet : elle dit quoi autoriser. Un arrêt forcé de l'app efface l'alarme jusqu'à sa prochaine ouverture. |
 | Pas d'alerte pendant le guidage | Autorise les notifications de CarboGO dans Android, puis touche « Ne plus limiter CarboGO » dans Réglages. |
 
 ## Nous écrire

@@ -202,6 +202,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (state.value.selectedPlan == null || !position.locationAllowed()) return
         val lm = app.getSystemService(LocationManager::class.java) ?: return
         stopFollowing()
+        // Le guidage prend le relais.
+        reminders.current()?.let(reminders::remove)
         onRoute = false
         offRouteFixes = 0
         offWalkFixes = 0

@@ -259,6 +259,7 @@ même app que la V1, qu'elle met à jour.
 | Au moins 4 ou 5 min entre deux trains, abonnement de la région sur chaque trajet | dans la 2.0.0 |
 | Sortie à prendre en arrivant, en Île-de-France | V2.5, pas encore publiée |
 | Correspondance serrée, risquée ou sans doute ratée | V2.5, pas encore publiée |
+| Rappel de départ | V2.5, pas encore publiée |
 | Horaires publiés chaque semaine | en place depuis le 28/12/2026 |
 
 **Reste à faire**
