@@ -62,7 +62,7 @@ Dans la liste de recherche, touche l'horloge à droite d'une gare, d'un arrêt o
 
 | Onglet | Ce qu'il propose |
 | --- | --- |
-| Rapide | Les trajets les plus courts, parmi les départs des 20 prochaines minutes |
+| Rapide | Les trajets les plus courts, parmi les départs des 20 prochaines minutes. Sans métro, le train suivant de l'heure est montré aussi |
 | Confort | Moins de correspondances ou de marche ; absent si le plus rapide est déjà le plus confortable |
 | Écolo | À pied, à vélo, en Vélib (Paris) ou Vélo'v (Lyon), ou à vélo ou à pied jusqu'aux transports, 30 min au plus |
 

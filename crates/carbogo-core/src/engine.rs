@@ -588,7 +588,118 @@ impl Engine {
     /// Tri : trajets sans bus d'abord, puis avec bus ; chacun par heure
     /// d'arrivée, puis correspondances, puis marche.
     pub fn suggest(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
-        self.suggest_by(from, to, opts, Bound::NONE)
+        let mut plans = self.suggest_by(from.clone(), to.clone(), opts, Bound::NONE)?;
+        let next = self.other_trains(&from, &to, opts, &plans, false)?;
+        if !next.is_empty() {
+            plans.extend(next);
+            plans.sort_by_key(|p| (self.has_bus(p), p.arrive));
+            plans = self.drop_dominated(plans);
+        }
+        Ok(plans)
+    }
+
+    /// Le train d'après, ou celui d'avant si `earlier` (« Arriver à »), des trajets en RER,
+    /// Transilien, TER ou Intercités sans métro (demande du 31/12) : avec deux trains par heure,
+    /// `suggest` n'en voyait souvent qu'un, l'autre partant après sa fenêtre de 20 min. Une
+    /// recherche par ensemble de modes, limitée à ces modes : le train suivant est souvent
+    /// d'une autre ligne (Paris - Chartres, puis Paris - Chartres - Le Mans). Rien si `plans`
+    /// l'a déjà, ou s'il part à une heure ou plus du premier.
+    fn other_trains(
+        &self,
+        from: &Place,
+        to: &Place,
+        opts: &PlanOptions,
+        plans: &[JourneyPlan],
+        earlier: bool,
+    ) -> Result<Vec<JourneyPlan>> {
+        const HOUR: u32 = 60;
+        const MAX_SETS: usize = 3;
+        // Du plus proche au plus loin de l'heure demandée : le premier de chaque ensemble sert de repère.
+        let mut firsts: Vec<(Vec<u32>, &JourneyPlan)> = Vec::new();
+        let mut ordered: Vec<&JourneyPlan> = plans.iter().collect();
+        ordered.sort_by_key(|p| {
+            let time = if earlier {
+                u32::MAX - p.depart
+            } else {
+                p.arrive
+            };
+            (time, p.transfers)
+        });
+        for p in ordered {
+            let modes = self.modes_of(p);
+            if trains_without_metro(&modes) && !firsts.iter().any(|(m, _)| *m == modes) {
+                firsts.push((modes, p));
+            }
+        }
+        firsts.truncate(MAX_SETS);
+        let mut out: Vec<JourneyPlan> = Vec::new();
+        for (modes, first) in firsts {
+            // Une correspondance de plus est admise, mais un train aussi simple passe avant.
+            let is_other = |p: &JourneyPlan| {
+                p.transfers <= first.transfers + 1
+                    && if earlier {
+                        p.arrive < first.arrive
+                            && p.depart < first.depart
+                            && p.depart + HOUR > first.depart
+                    } else {
+                        p.arrive > first.arrive
+                            && p.depart > first.depart
+                            && p.depart < first.depart + HOUR
+                    }
+            };
+            if plans
+                .iter()
+                .chain(&out)
+                .any(|p| is_other(p) && trains_without_metro(&self.modes_of(p)))
+            {
+                continue;
+            }
+            let mut only = opts.clone();
+            only.departures = 0;
+            only.avoid_modes.extend(
+                (0..)
+                    .map_while(Mode::from_u32)
+                    .map(|m| m as u32)
+                    .filter(|m| !modes.contains(m)),
+            );
+            let found = if earlier {
+                let Some(deadline) = first.arrive.checked_sub(1) else {
+                    continue;
+                };
+                let day = self.check_day(opts.epoch_day)?;
+                let latest = self.latest_journeys(from, to, &only, 0, deadline, 0)?;
+                prune(latest.map(|l| l.journeys).unwrap_or_default())
+                    .iter()
+                    .map(|j| self.describe(&self.timetable(), day, j, from, to, opts))
+                    .collect()
+            } else {
+                only.minutes = first.depart + 1;
+                if only.minutes > MAX_QUERY_MINUTES {
+                    continue;
+                }
+                self.plan(from.clone(), to.clone(), &only)?
+            };
+            out.extend(
+                found
+                    .into_iter()
+                    .filter(|p| is_other(p) && trains_without_metro(&self.modes_of(p)))
+                    .min_by_key(|p| (p.transfers > first.transfers, p.arrive, p.transfers)),
+            );
+        }
+        Ok(out)
+    }
+
+    /// Modes des véhicules d'un trajet, sans doublon et triés.
+    fn modes_of(&self, p: &JourneyPlan) -> Vec<u32> {
+        let mut modes: Vec<u32> = p
+            .legs
+            .iter()
+            .filter_map(|l| self.network.line(l.line?))
+            .map(|l| l.mode)
+            .collect();
+        modes.sort_unstable();
+        modes.dedup();
+        modes
     }
 
     /// Comme [`Engine::suggest`], limité aux trajets qui respectent `bound`.
@@ -1139,6 +1250,7 @@ impl Engine {
         found.sort_by_key(|p| (std::cmp::Reverse(p.depart), p.arrive, p.transfers));
         let mut seen = std::collections::HashSet::new();
         found.retain(|p| seen.insert(plan_signature(p)));
+        found.extend(self.other_trains(&from, &to, opts, &found, true)?);
         found.sort_by_key(|p| (self.has_bus(p), std::cmp::Reverse(p.depart), p.transfers));
         Ok(found)
     }
@@ -1675,6 +1787,16 @@ impl Engine {
             legs,
         }
     }
+}
+
+/// Trajet en train de banlieue ou régional, sans métro ni train à réservation.
+fn trains_without_metro(modes: &[u32]) -> bool {
+    let has = |m: Mode| modes.contains(&(m as u32));
+    [Mode::Rer, Mode::Transilien, Mode::Ter, Mode::Intercites]
+        .into_iter()
+        .any(has)
+        && !has(Mode::Metro)
+        && !has(Mode::Tgv)
 }
 
 /// Nombre de suites de lignes différentes parmi les trajets trouvés.

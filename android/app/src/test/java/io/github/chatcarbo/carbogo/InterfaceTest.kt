@@ -106,6 +106,29 @@ class InterfaceTest {
     }
 
     @Test
+    fun `sans metro, le deuxieme train de l'heure suit le premier`() {
+        fun at(i: Int, line: UInt, depart: Int) = IndexedValue(i, plan(ride(line, depart, depart + 25)))
+        fun rows(vararg groups: List<IndexedValue<PlanInfo>>, arriveBy: Boolean = false, cut: Int? = null) =
+            tripRows(groups.toList(), arriveBy, blocked = { it.depart.toInt() == cut }) { it.legs.first().line == 1u }.map { it.index }
+        val bus = listOf(at(1, 2u, 522))
+        assertEquals(listOf(0, 2, 1), rows(listOf(at(0, 1u, 521), at(2, 1u, 551)), bus))
+        assertEquals(listOf(2, 0, 1), rows(listOf(at(2, 1u, 551), at(0, 1u, 521)), bus, arriveBy = true))
+        // Trains fréquents, une heure plus tard ou interrompu : l'ordre ne change pas.
+        assertEquals(listOf(0, 1, 2), rows(listOf(at(0, 1u, 521), at(2, 1u, 526)), bus))
+        assertEquals(listOf(0, 1, 2), rows(listOf(at(0, 1u, 521), at(2, 1u, 581)), bus))
+        assertEquals(listOf(0, 1, 2), rows(listOf(at(0, 1u, 521), at(2, 1u, 551)), bus, cut = 551))
+    }
+
+    @Test
+    fun `un trajet en train avec du metro ou un TGV n'est pas un train sans metro`() {
+        val modes = mapOf(1u to 1u, 2u to 6u, 3u to 0u, 4u to 9u, 5u to 4u)
+        val byIdx = modes.mapValues { (i, m) -> lines.values.first().copy(idx = i, mode = m) }
+        fun ok(vararg l: UInt) = trainWithoutMetro(plan(*l.map { ride(it, 480, 500) }.toTypedArray()), byIdx)
+        assertEquals(listOf(true, true, true), listOf(ok(1u), ok(2u), ok(5u, 1u)))
+        assertEquals(listOf(false, false, false), listOf(ok(1u, 3u), ok(2u, 4u), ok(5u)))
+    }
+
+    @Test
     fun `l'heure se lit en une phrase`() {
         val today = LocalDate.of(2026, 12, 26)
         assertEquals("Partir maintenant", whenLabel(PlannerState(), today))

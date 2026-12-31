@@ -62,6 +62,7 @@ import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.duration
 import io.github.chatcarbo.carbogo.endedNote
 import io.github.chatcarbo.carbogo.soberExtras
+import io.github.chatcarbo.carbogo.trainWithoutMetro
 import io.github.chatcarbo.carbogo.tripRows
 import io.github.chatcarbo.carbogo.walkMinutes
 
@@ -156,7 +157,9 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     // l'ancienne première carte, et un trajet passé à la fin semblait en tête
     // (retour du 18/12, bus 277 « trafic interrompu »).
     val listState = rememberLazyListState()
-    val rows = remember(groups, s.arriveBy, s.lineAlerts) { tripRows(groups, s.arriveBy, vm::isBlocked) }
+    val rows = remember(groups, s.arriveBy, s.lineAlerts, s.lines) {
+        tripRows(groups, s.arriveBy, vm::isBlocked) { shown == SortMode.RAPIDE && trainWithoutMetro(it, s.lines) }
+    }
     val order = rows.map { it.index }
     LaunchedEffect(shown, order) { listState.scrollToItem(0) }
     val ecolo = shown == SortMode.ECOLO
