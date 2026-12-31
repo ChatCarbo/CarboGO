@@ -67,6 +67,7 @@ import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.StationExit
+import io.github.chatcarbo.carbogo.TightChange
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.core.LegType
@@ -151,7 +152,8 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         val notices = tripNotices(plan, s, vm::station, s.detours[s.selected]).filterNot { it.inStep }
         if (notices.isNotEmpty()) item { NoticeBox(notices) }
         if (rides) item { LiveOutage(s) }
-        itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
+        val changes = tightChanges(plan, s, vm::station).associateBy { it.leg }
+        itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm, changes[i]) }
         item { ArrivalStep(plan, vm) }
         if (plan.carCo2G > 0u) item { Co2Line(plan, s) }
         item { FaresBox(Fares.of(plan, s.lines, vm::station)) }
@@ -345,7 +347,7 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewModel) {
+private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewModel, change: TightChange?) {
     val line = leg.line?.let(s.lines::get)
     val from = vm.station(leg.fromStation)
     val to = vm.station(leg.toStation)
@@ -366,6 +368,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
             when (leg.kind) {
                 LegType.RIDE -> {
                     Text(from?.label ?: "", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    change?.let { ChangeNote(it) }
                     val direction = vm.station(leg.direction)?.name
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (open) "Replier l'étape" else "Déplier l'étape") { open = !open },

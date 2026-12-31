@@ -206,6 +206,21 @@ pub struct LegInfo {
     /// Dernière marche : sortie à prendre en descendant. `path` part de cette sortie.
     #[uniffi(default = None)]
     pub exit: Option<ExitInfo>,
+    /// En véhicule, en descendant d'un autre : le temps qu'il faut pour changer.
+    #[uniffi(default = None)]
+    pub change: Option<ChangeInfo>,
+}
+
+/// Changement avant une étape en véhicule (voir `carbogo_core::Change`).
+#[derive(uniffi::Record)]
+pub struct ChangeInfo {
+    /// Minutes nécessaires, marche comprise.
+    pub needed: u32,
+    /// Véhicule suivant vers la même gare ; `None` si rien ne part dans les deux heures.
+    #[uniffi(default = None)]
+    pub next_depart: Option<u32>,
+    #[uniffi(default = None)]
+    pub next_arrive: Option<u32>,
 }
 
 /// Sortie d'une gare : numéro affiché et nom, l'un des deux pouvant être vide.
@@ -570,6 +585,7 @@ fn leg_info(l: JourneyLeg) -> LegInfo {
             code: e.code,
             name: e.name,
         }),
+        change: None,
     }
 }
 
@@ -631,7 +647,7 @@ fn to_i32(x: f64) -> i32 {
 
 fn plan_infos(
     engine: &Engine,
-    epoch_day: u32,
+    opts: &PlanOptions,
     plans: Vec<carbogo_core::JourneyPlan>,
 ) -> Result<Vec<PlanInfo>, CarboError> {
     plans
@@ -642,18 +658,20 @@ fn plan_infos(
             let crowds: Vec<_> = p
                 .legs
                 .iter()
-                .map(|l| engine.leg_crowd(l, epoch_day))
+                .map(|l| engine.leg_crowd(l, opts.epoch_day))
                 .collect();
+            let changes = engine.changes(&p, opts);
             // Les enrichissements doivent couvrir chaque étape : un `zip` tronquerait
             // le trajet sans le dire (C38).
             let n = p.legs.len();
-            if co2.legs.len() != n || places.len() != n || crowds.len() != n {
+            if [co2.legs.len(), places.len(), crowds.len(), changes.len()] != [n; 4] {
                 return Err(CarboError::Failure {
                     message: format!(
-                        "trajet incohérent : {n} étapes, {} CO₂, {} placements, {} affluences",
+                        "trajet incohérent : {n} étapes, {} CO₂, {} placements, {} affluences, {} changements",
                         co2.legs.len(),
                         places.len(),
-                        crowds.len()
+                        crowds.len(),
+                        changes.len()
                     ),
                 });
             }
@@ -665,8 +683,8 @@ fn plan_infos(
                     .legs
                     .into_iter()
                     .zip(&co2.legs)
-                    .zip(places.iter().zip(&crowds))
-                    .map(|((l, &(m, g)), (place, crowd))| LegInfo {
+                    .zip(places.iter().zip(&crowds).zip(&changes))
+                    .map(|((l, &(m, g)), ((place, crowd), change))| LegInfo {
                         distance_m: to_u32(m),
                         co2_g: to_u32(g),
                         crowd_board: crowd.map_or(0, |c| c.0),
@@ -678,6 +696,11 @@ fn plan_infos(
                             CarPosition::Back => 3,
                         }),
                         placement_m: place.map_or(0, |p| to_i32(p.offset_m)),
+                        change: change.map(|c| ChangeInfo {
+                            needed: c.needed,
+                            next_depart: c.next.map(|n| n.depart),
+                            next_arrive: c.next.map(|n| n.arrive),
+                        }),
                         ..leg_info(l)
                     })
                     .collect(),
@@ -869,22 +892,14 @@ impl CarboGo {
 
     pub fn plan(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        plan_infos(
-            &self.engine,
-            opts.epoch_day,
-            self.engine.plan(from, to, &opts)?,
-        )
+        plan_infos(&self.engine, &opts, self.engine.plan(from, to, &opts)?)
     }
 
     /// Liste « Suggérés » : toutes les possibilités, sans bus d'abord, chacune
     /// par heure d'arrivée (voir `Engine::suggest`).
     pub fn suggest(&self, request: PlanRequest) -> Result<Vec<PlanInfo>, CarboError> {
         let (from, to, opts) = split(request);
-        plan_infos(
-            &self.engine,
-            opts.epoch_day,
-            self.engine.suggest(from, to, &opts)?,
-        )
+        plan_infos(&self.engine, &opts, self.engine.suggest(from, to, &opts)?)
     }
 
     /// « Sobre » : vélo ou marche (au plus 30 min) jusqu'à une gare, puis
@@ -893,7 +908,7 @@ impl CarboGo {
         let (from, to, opts) = split(request);
         plan_infos(
             &self.engine,
-            opts.epoch_day,
+            &opts,
             self.engine.suggest_sober(from, to, &opts)?,
         )
     }
@@ -905,7 +920,7 @@ impl CarboGo {
         let (from, to, opts) = split(request);
         plan_infos(
             &self.engine,
-            opts.epoch_day,
+            &opts,
             self.engine.suggest_arrive_by(from, to, &opts)?,
         )
     }

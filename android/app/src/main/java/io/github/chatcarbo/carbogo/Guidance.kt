@@ -22,6 +22,8 @@ data class GuideState(
     /** Consigne en grand sur la carte (« Descends dans 3 arrêts »), et le lieu en dessous. */
     val headline: String = title,
     val place: String = text,
+    /** Correspondances serrées encore à venir. */
+    val changes: List<TightChange> = emptyList(),
 )
 
 /**
@@ -31,7 +33,8 @@ data class GuideState(
  * progression suit l'horaire.
  *
  * Alertes : « Départ dans 2 min » avant chaque montée, « Descends à la
- * prochaine » une gare avant la descente, avec la correspondance suivante.
+ * prochaine » une gare avant la descente, avec la correspondance suivante, et
+ * une fois par correspondance qu'un retard annoncé menace.
  */
 object Guidance {
     /** Avance de l'alerte de départ, en minutes. */
@@ -77,12 +80,19 @@ object Guidance {
         if (i >= legs.size) {
             return GuideState(legs.lastIndex, "Arrivée", "Tu es arrivé à ${formatTime(plan.arrive)}.", alerts = alerts)
         }
+        val changes = Changes.of(legs, delay).filter { it.leg > i }
+        changes.filter { it.risk != TightChange.Risk.TIGHT }.forEach { c ->
+            val key = "change-${c.leg}-${c.risk}"
+            if (key !in fired) alerts += GuideAlert(key, "${c.risk.title} à ${name(legs[c.leg].fromStation)}", listOfNotNull(line(legs[c.leg].line), c.detail.takeIf { it.isNotEmpty() }).joinToString(" · "))
+        }
         val leg = legs[i]
         val nextRide = legs.drop(i + 1).firstOrNull { it.kind == LegType.RIDE }
         // Descente suivie de la dernière marche : la sortie à prendre.
         val exit = legs.getOrNull(i + 1)?.exit?.takeIf { leg.kind == LegType.RIDE } ?: leg.exit
+        // Seulement celle de cette descente, sans répéter l'alerte d'un retard.
+        val tight = if (changes.any { legs[it.leg] === nextRide && it.risk == TightChange.Risk.TIGHT }) " · correspondance serrée" else ""
         val thenRide = nextRide?.let { "puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}${quay(it)}" }
-        return when (leg.kind) {
+        val state = when (leg.kind) {
             LegType.RIDE -> {
                 val dep = leg.depart.toInt() + delay(leg)
                 if (now < dep) {
@@ -114,7 +124,7 @@ object Guidance {
                     // donner la même heure à l'avant-dernière gare et au terminus de l'étape.
                     val soon = left <= 1 || now - late >= leg.arrive.toInt() - 1
                     if (soon && key !in fired && now - late <= leg.arrive.toInt() + 1) {
-                        alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide ?: exit?.let(StationExit::inline))?.let { " · $it" }.orEmpty())
+                        alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide ?: exit?.let(StationExit::inline))?.let { " · $it" }.orEmpty() + tight)
                     }
                     GuideState(i, "${line(leg.line)} ${dir(leg)}", text, stopsLeft = left, alerts = alerts,
                         headline = if (left <= 1) "Descends à la prochaine" else "Descends dans $left arrêts",
@@ -145,6 +155,7 @@ object Guidance {
                 )
             }
         }
+        return state.copy(changes = changes)
     }
 
     /** « · voie 2 · train long » ; le mot « quai » ou « voie » quand PRIM le donne déjà. */

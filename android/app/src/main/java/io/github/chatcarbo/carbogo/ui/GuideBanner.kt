@@ -88,10 +88,13 @@ private const val MAX_DOTS = 14
 /** « Ensuite » : les deux étapes d'après, ou l'arrivée. */
 @Composable
 internal fun UpNext(g: GuideState, plan: PlanInfo, s: PlannerState, vm: PlannerViewModel) {
-    val next = plan.legs.drop(g.leg + 1).take(2)
+    val next = plan.legs.withIndex().drop(g.leg + 1).take(2)
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Ensuite", fontSize = 13.sp, color = Muted)
-        next.forEach { NextStep(it, s, vm) }
+        next.forEach { (i, leg) ->
+            NextStep(leg, s, vm)
+            g.changes.firstOrNull { it.leg == i }?.let { ChangeNote(it) }
+        }
         if (next.size < 2) {
             val name = vm.station(plan.legs.lastOrNull()?.toStation)?.label ?: endpointName(s.to)
             StepRow(CarboIcons.Flag, "Arrivée : $name")
