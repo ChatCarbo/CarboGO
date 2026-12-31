@@ -3,8 +3,11 @@
 # (R8 peut retirer du code appelé par réflexion : JNA, UniFFI, MapLibre).
 # essayer-apk.sh <apk x86_64> <dossier de sortie> [sans-horaires]
 # « sans-horaires » : version F-Droid, on appuie d'abord sur « Télécharger les horaires ».
+# L'émulateur est en anglais : cet essai-là garde l'app en anglais, l'autre la met en français.
 set -euo pipefail
 apk=$1 out=$2 mode=${3:-}
+bouton='Télécharger les horaires' accueil='Activer la localisation'
+[ "$mode" != sans-horaires ] || { bouton='Download timetables'; accueil='Turn on location'; }
 pkg=io.github.chatcarbo.carbogo
 image="system-images;android-34;default;x86_64"
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -21,6 +24,7 @@ trap '"$adb" emu kill > /dev/null 2>&1 || kill "$emu" 2> /dev/null || true' EXIT
 timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 "$adb" install "$apk"
+[ "$mode" = sans-horaires ] || "$adb" shell cmd locale set-app-locales "$pkg" --locales fr-FR
 "$adb" logcat -c
 "$adb" shell am start -n "$pkg/.MainActivity"
 # Pendant que les horaires se préparent, l'app doit répondre : une touche sans effet, et Android
@@ -36,8 +40,8 @@ fi
 if [ "$mode" = sans-horaires ]; then
   "$adb" shell uiautomator dump /sdcard/premier.xml > /dev/null
   "$adb" pull /sdcard/premier.xml "$out/premier.xml" > /dev/null
-  zone=$(grep -o 'text="Télécharger les horaires"[^>]*bounds="[^"]*"' "$out/premier.xml" | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
-  [ -n "$zone" ] || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
+  zone=$(grep -o "text=\"$bouton\"[^>]*bounds=\"[^\"]*\"" "$out/premier.xml" | sed 's/.*bounds="//; s/[^0-9]\+/ /g' || true)
+  [ -n "$zone" ] || { echo "::error title=Premier lancement::Le bouton « $bouton » manque."; exit 1; }
   read -r x1 y1 x2 y2 <<< "$zone"
   "$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
   sleep 60
@@ -55,7 +59,7 @@ fi
 textes=$(grep -o 'text="[^"]\+"' "$out/ecran.xml" | cut -d'"' -f2 | paste -sd'|' | sed 's/%/%25/g')
 echo "::notice title=Textes à l'écran::$textes"
 grep -E "UnsatisfiedLink|ClassNotFound|NoSuchMethod|NoSuchField| E (AndroidRuntime|Mbgl)" "$out/journal.txt" | cut -c1-200 | head -20 || true
-if ! grep -q 'Activer la localisation' "$out/ecran.xml"; then
+if ! grep -q "$accueil" "$out/ecran.xml"; then
   echo "::error title=Accueil absent::L'app est ouverte mais l'écran d'accueil attendu ne s'affiche pas."
   exit 1
 fi
