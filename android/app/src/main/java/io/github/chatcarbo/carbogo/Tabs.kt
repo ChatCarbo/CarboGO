@@ -13,10 +13,13 @@ import io.github.chatcarbo.carbogo.core.PlanInfo
  * L'ancien onglet « Écolo » des transports en commun est remplacé par une
  * feuille sur le trajet qui émet le moins de CO₂, là où il apparaît.
  */
-enum class SortMode(val label: String) {
-    RAPIDE("Rapide"),
-    CONFORT("Confort"),
-    ECOLO("Écolo"),
+enum class SortMode(private val fr: String, private val en: String) {
+    RAPIDE("Rapide", "Fast"),
+    CONFORT("Confort", "Comfort"),
+    ECOLO("Écolo", "Green"),
+    ;
+
+    val label: String get() = tr(fr, en)
 }
 
 /** Onglet enregistré : l'ancien « Sobre » devient « Écolo ». */

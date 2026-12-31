@@ -8,7 +8,7 @@ Application Android gratuite pour se déplacer dans toute l'Île-de-France. Les 
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni
 services Google.
 
-**[Notice d'utilisation](docs/NOTICE.md)** : installer l'app, chercher un trajet, se faire guider,
+**[Notice d'utilisation](docs/NOTICE.md)** ([in English](docs/USER-GUIDE.md)) : installer l'app, chercher un trajet, se faire guider,
 résoudre un problème.
 
 <p align="center">
@@ -68,6 +68,8 @@ la plus proche n'est plus cachée par des arrêts de bus sur l'accueil.
 
 À partir de la 1.0.6 : les gares juste après l'Île-de-France (Dreux, Montargis, Vernon, Chantilly, Orry-la-Ville…)
 ne sont plus annoncées couvertes par le forfait Navigo.
+
+À partir de la 1.0.7 : l'app existe aussi en anglais, au choix dans Réglages ou selon la langue du téléphone.
 
 ## Téléphone
 

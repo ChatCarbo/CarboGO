@@ -30,9 +30,10 @@ class GuideService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Lang.apply(this)
         val n = GuideNotes.ongoing(
             this,
-            intent?.getStringExtra(EXTRA_TITLE) ?: "Trajet en cours",
+            intent?.getStringExtra(EXTRA_TITLE) ?: tr("Trajet en cours", "Trip in progress"),
             intent?.getStringExtra(EXTRA_TEXT).orEmpty(),
         )
         // Toujours se déclarer d'abord : un service lancé par startForegroundService() et arrêté
@@ -114,20 +115,26 @@ object GuideNotes {
     /** Incrémenté par « Arrêter » dans la notification : le ViewModel arrête alors le suivi. */
     val stopRequests = MutableStateFlow(0)
 
+    /** Langue des canaux de notification (vrai = anglais) ; null avant le premier passage. */
+    private var named: Boolean? = null
+
     private fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CH_ONGOING) == null) {
+        // Un canal déjà créé garde ses réglages ; seuls son nom et sa description suivent la langue.
+        val renamed = named != Lang.en
+        named = Lang.en
+        if (renamed || nm.getNotificationChannel(CH_ONGOING) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CH_ONGOING, "Guidage en cours", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Étape en cours pendant « Y aller »"
+                NotificationChannel(CH_ONGOING, tr("Guidage en cours", "Guidance in progress"), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = tr("Étape en cours pendant « Y aller »", "Current step while “Go” is on")
                     setShowBadge(false)
                 },
             )
         }
-        if (nm.getNotificationChannel(CH_ALERT) == null) {
+        if (renamed || nm.getNotificationChannel(CH_ALERT) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CH_ALERT, "Alertes du trajet", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Départ imminent, « Descends à la prochaine », correspondances"
+                NotificationChannel(CH_ALERT, tr("Alertes du trajet", "Trip alerts"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = tr("Départ imminent, « Descends à la prochaine », correspondances", "Departure soon, “Get off at the next stop”, changes")
                     enableVibration(true)
                     vibrationPattern = longArrayOf(0, 300, 150, 300)
                 },
@@ -161,7 +168,7 @@ object GuideNotes {
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
-            .addAction(0, "Arrêter", stop)
+            .addAction(0, tr("Arrêter", "Stop"), stop)
             .build()
     }
 

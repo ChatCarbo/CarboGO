@@ -52,6 +52,8 @@ import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.Visit
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LineInfo
+import io.github.chatcarbo.carbogo.Lang
+import io.github.chatcarbo.carbogo.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -100,9 +102,9 @@ fun legLive(leg: LegInfo, s: PlannerState, terminus: String?): LegLive? {
 fun MatchStatus(v: Visit) {
     val delay = v.delayMin ?: 0
     val (text, color) = when {
-        v.cancelled -> "supprimé" to AlertRed
-        delay >= 2 -> "retardé ${clock(v.expectedS)} (+$delay min)" to AlertRed
-        else -> "à l'heure" to Forest
+        v.cancelled -> tr("supprimé", "cancelled") to AlertRed
+        delay >= 2 -> tr("retardé ${clock(v.expectedS)} (+$delay min)", "delayed ${clock(v.expectedS)} (+$delay min)") to AlertRed
+        else -> tr("à l'heure", "on time") to Forest
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).background(color, CircleShape))
@@ -130,16 +132,16 @@ fun LegLiveRow(leg: LegInfo, s: PlannerState, terminus: String?) {
                 val now = System.currentTimeMillis() / 1000
                 val parts = live.next.map { v ->
                     val min = ((v.expectedS - now) / 60).coerceAtLeast(0)
-                    (if (min == 0L) "à quai" else "$min min") + (v.platform?.let { " (quai $it)" } ?: "")
+                    (if (min == 0L) tr("à quai", "now") else "$min min") + (v.platform?.let { tr(" (quai $it)", " (platform $it)") } ?: "")
                 }
-                Text("En direct : " + parts.joinToString(" · "), fontSize = 13.sp, color = Ink)
+                Text(tr("En direct : ", "Live: ") + parts.joinToString(" · "), fontSize = 13.sp, color = Ink)
             }
         }
         // La raison est donnée une fois, en haut du trajet ([LiveOutage]).
         s.dayOffset == 0 && station != null && s.live[station]?.error != null ->
-            Hint("Temps réel indisponible : horaire prévu.")
+            Hint(tr("Temps réel indisponible : horaire prévu.", "Real time unavailable: scheduled time."))
         s.realtime && s.dayOffset == 0 && station != null && s.live.containsKey(station) ->
-            Hint("Pas de passage en direct pour cette ligne : horaire théorique.")
+            Hint(tr("Pas de passage en direct pour cette ligne : horaire théorique.", "No live times for this line: scheduled time."))
     }
 }
 
@@ -169,7 +171,7 @@ fun DisruptionCard(d: Disruption, line: LineInfo?) {
                 AlertDot(d.severity)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    d.title.ifBlank { if (d.severity == Severity.BLOCKING) "Trafic interrompu" else "Trafic perturbé" },
+                    d.title.ifBlank { if (d.severity == Severity.BLOCKING) tr("Trafic interrompu", "Service suspended") else tr("Trafic perturbé", "Service disrupted") },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Ink,
@@ -178,7 +180,7 @@ fun DisruptionCard(d: Disruption, line: LineInfo?) {
                 )
             }
             if (open && d.message.isNotBlank()) Text(d.message, fontSize = 13.sp, color = Ink)
-            if (!open && d.message.isNotBlank()) Text("Voir le message", fontSize = 12.sp, color = Muted)
+            if (!open && d.message.isNotBlank()) Text(tr("Voir le message", "Show message"), fontSize = 12.sp, color = Muted)
         }
     }
 }
@@ -192,22 +194,22 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
-                Text("État du trafic", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.weight(1f))
-                TextButton(onClick = { vm.refreshTraffic(force = true) }) { Text("Actualiser", color = Forest) }
+                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back"), tint = Navy) }
+                Text(tr("État du trafic", "Service status"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.weight(1f))
+                TextButton(onClick = { vm.refreshTraffic(force = true) }) { Text(tr("Actualiser", "Refresh"), color = Forest) }
             }
             val t = s.traffic
             if (!s.realtime) {
-                Hint("Temps réel non configuré : ajoutez votre clé PRIM dans Réglages → Temps réel.")
+                Hint(tr("Temps réel non configuré : ajoutez votre clé PRIM dans Réglages → Temps réel.", "Real time not set up: add your PRIM key in Settings → Real time."))
                 return@Column
             }
             s.trafficError?.let { Text(Outage.traffic(it, s.personalKey), fontSize = 14.sp, color = AlertRed) }
             if (t == null) {
-                if (s.trafficError == null) Hint("Info trafic pas encore reçue. Vérifiez la connexion puis « Actualiser ».")
+                if (s.trafficError == null) Hint(tr("Info trafic pas encore reçue. Vérifiez la connexion puis « Actualiser ».", "Traffic info not received yet. Check your connection, then “Refresh”."))
                 return@Column
             }
             val ageMin = ((System.currentTimeMillis() - t.updatedMs) / 60_000).coerceAtLeast(0)
-            Hint("Info trafic IDFM de ${clock(t.updatedMs / 1000)}" + if (ageMin >= 10) " (il y a $ageMin min)" else "")
+            Hint(tr("Info trafic IDFM de ${clock(t.updatedMs / 1000)}", "IDFM traffic info from ${clock(t.updatedMs / 1000)}") + if (ageMin >= 10) tr(" (il y a $ageMin min)", " ($ageMin min ago)") else "")
             // Bus : seulement ceux des trajets affichés, sinon la liste serait noyée.
             val myBuses = (s.plans + listOfNotNull(s.selectedPlan)).flatMap { p -> p.legs.mapNotNull { it.line } }.toSet() + s.avoidedCuts.map { it.line }
             val shown = s.lines.values.filter { it.mode != 4u || it.idx in myBuses }
@@ -215,12 +217,12 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                 .sortedWith(compareByDescending<Pair<LineInfo, Disruption>> { it.second.severity }.thenBy { it.first.mode }.thenBy { it.first.shortName })
             // Gares non desservies retenues pour le calcul des trajets du jour (TRJ-03).
             if (s.closedNotes.isNotEmpty()) {
-                Text("Gares évitées dans les trajets", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(tr("Gares évitées dans les trajets", "Stations avoided in trips"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
                 s.closedNotes.forEach { Text(it, fontSize = 14.sp, color = Ink) }
             }
             // En panne, une liste vide ne veut pas dire que tout roule.
             if (rows.isEmpty() && s.trafficError == null) {
-                Text("Aucune perturbation en cours.", fontSize = 15.sp, color = Forest, fontWeight = FontWeight.SemiBold)
+                Text(tr("Aucune perturbation en cours.", "No current disruptions."), fontSize = 15.sp, color = Forest, fontWeight = FontWeight.SemiBold)
             }
             // Une perturbation touche souvent plusieurs lignes : un seul message, toutes les pastilles.
             rows.groupBy { it.second.id }.values.forEach { group ->
@@ -239,7 +241,7 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                 .flatMap { l -> t.active(l.id, includeInfo = true).filter { it.first.severity == Severity.INFO }.map { (d, _) -> l to d } }
                 .sortedWith(compareBy<Pair<LineInfo, Disruption>> { it.first.mode }.thenBy { it.first.shortName })
             if (infos.isNotEmpty()) {
-                Text("Informations", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 6.dp))
+                Text(tr("Informations", "Information"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.padding(top = 6.dp))
                 infos.groupBy { it.second.id }.values.forEach { group ->
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (group.size > 1) {
@@ -251,8 +253,9 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
                     }
                 }
             }
-            Hint("Bus : seules les lignes de vos trajets en cours sont affichées.")
-            LicenceMobilitesHint("Info trafic", "PRIM, Île-de-France Mobilités", IDFM_PRIM)
+            Hint(tr("Bus : seules les lignes de vos trajets en cours sont affichées.", "Buses: only the lines in your current trips are shown."))
+            if (Lang.en) Hint("Disruption messages are written by Île-de-France Mobilités, in French.")
+        LicenceMobilitesHint(tr("Info trafic", "Traffic info"), "PRIM, Île-de-France Mobilités", IDFM_PRIM)
         }
     }
 }
@@ -260,27 +263,27 @@ fun TrafficScreen(s: PlannerState, vm: PlannerViewModel) {
 /** Réglages → Temps réel : état du relais et clé PRIM personnelle en secours. */
 @Composable
 fun RealtimePrefs(s: PlannerState, vm: PlannerViewModel) {
-    Text("Temps réel", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Text(tr("Temps réel", "Real time"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
     Hint(
         when {
-            s.personalKey -> "Votre clé PRIM est utilisée : l'app appelle PRIM directement, avec votre propre quota."
-            s.relayConfigured -> "Prochains passages et info trafic par le relais CarboGO, sans compte."
-            else -> "Relais CarboGO pas encore en service : ajoutez votre clé PRIM pour le temps réel."
+            s.personalKey -> tr("Votre clé PRIM est utilisée : l'app appelle PRIM directement, avec votre propre quota.", "Your PRIM key is in use: the app calls PRIM directly, with your own quota.")
+            s.relayConfigured -> tr("Prochains passages et info trafic par le relais CarboGO, sans compte.", "Next departures and traffic info through the CarboGO relay, no account needed.")
+            else -> tr("Relais CarboGO pas encore en service : ajoutez votre clé PRIM pour le temps réel.", "CarboGO relay not in service yet: add your PRIM key for real time.")
         },
     )
     var key by remember { mutableStateOf("") }
     OutlinedTextField(
         value = key,
         onValueChange = { key = it.trim() },
-        label = { Text(if (s.personalKey) "Remplacer ma clé PRIM" else "Ma clé PRIM (facultatif)") },
+        label = { Text(if (s.personalKey) tr("Remplacer ma clé PRIM", "Replace my PRIM key") else tr("Ma clé PRIM (facultatif)", "My PRIM key (optional)")) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { vm.setPersonalKey(key); key = "" }, enabled = key.length >= 16) { Text("Enregistrer", color = Navy) }
-        if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text("Retirer ma clé", color = Navy) }
+        OutlinedButton(onClick = { vm.setPersonalKey(key); key = "" }, enabled = key.length >= 16) { Text(tr("Enregistrer", "Save"), color = Navy) }
+        if (s.personalKey) OutlinedButton(onClick = { vm.setPersonalKey(null) }) { Text(tr("Retirer ma clé", "Remove my key"), color = Navy) }
     }
-    Hint("Compte gratuit sur prim.iledefrance-mobilites.fr. La clé reste chiffrée sur ce téléphone et n'est envoyée qu'à PRIM.")
+    Hint(tr("Compte gratuit sur prim.iledefrance-mobilites.fr. La clé reste chiffrée sur ce téléphone et n'est envoyée qu'à PRIM.", "Free account at prim.iledefrance-mobilites.fr. The key stays encrypted on this phone and is only sent to PRIM."))
 }

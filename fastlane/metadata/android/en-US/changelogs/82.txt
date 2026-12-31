@@ -1,0 +1,3 @@
+* The app is now available in English: screens, guidance, notifications and messages.
+* Choose the language at the top of Settings. By default, the app is in French if the phone is in French, otherwise in English.
+* User guide and privacy policy in English.
