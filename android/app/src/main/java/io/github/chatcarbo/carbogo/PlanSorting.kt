@@ -15,6 +15,16 @@ fun usesBus(plan: PlanInfo, lines: Map<UInt, LineInfo>): Boolean =
 fun bikeMinutes(plan: PlanInfo): Int =
     plan.legs.filter { it.kind == LegType.BIKE }.sumOf { (it.arrive - it.depart).toInt() }
 
+/** Attente (min) à partir de laquelle le détail la montre : en dessous, elle se lit dans les heures. */
+private const val WAIT_SHOWN_MIN = 10
+
+/** Attente après l'étape [i], avant le véhicule suivant ; `null` si elle est courte. */
+fun waitAfter(plan: PlanInfo, i: Int): Int? {
+    val leg = plan.legs[i]
+    val next = plan.legs.getOrNull(i + 1)?.takeIf { it.kind == LegType.RIDE } ?: return null
+    return (next.depart.toInt() - leg.arrive.toInt()).takeIf { it >= WAIT_SHOWN_MIN }
+}
+
 fun duration(plan: PlanInfo): Int = plan.arrive.toInt() - plan.depart.toInt()
 
 /** Fenêtre de « Rapide » : départs dans les 20 min qui suivent l'heure demandée (arrivées dans les 20 min avant, en « Arriver à »). */

@@ -154,6 +154,8 @@ Puis :
   sans moins de correspondances, est écarté ;
 - un trajet **battu sur tous les plans** (départ, arrivée, correspondances, marche,
   CO₂) par un autre n'est pas proposé ;
+- quand une correspondance fait attendre plus de **20 min**, le départ est retardé (mêmes lignes, même
+  arrivée) en gardant au moins **10 min** de marge ; le détail d'un trajet affiche une attente dès 10 min ;
 - un trajet sans véhicule, vers une adresse proche, devient une **marche directe**, proposée une seule
   fois, au lieu de deux marches bout à bout par une gare.
 

@@ -95,6 +95,18 @@ class TabsTest {
         assertEquals(0, resultTabs(listOf(proche, court), at = at).top?.index)
     }
 
+    /** Retour du 31/12 : « Correspondance 6 min » à Bercy, puis 1 h 19 sans rien dire. */
+    @Test
+    fun attenteAffichee() {
+        fun plan(leave: Int) = PlanInfo(
+            475u, (leave + 320).toUInt(), 1u,
+            listOf(leg(LegType.RIDE, 475, 477, 14u), leg(LegType.TRANSFER, 477, 483), leg(LegType.RIDE, leave, leave + 320, 100u)),
+            40u, 1000u, 0u,
+        )
+        assertEquals(listOf<Int?>(null, 79, null), plan(562).legs.indices.map { waitAfter(plan(562), it) })
+        assertNull(waitAfter(plan(492), 1))
+    }
+
     @Test
     fun moinsDeMarcheSeulementSiNettementMoins() {
         val rapide = plan(at, 6, listOf(1u to 10), 40)
