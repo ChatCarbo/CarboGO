@@ -38,6 +38,9 @@ Sauvegarde), désinstaller, installer depuis le Play Store, puis importer : la c
 
 ## Fiche
 
+La fiche de la V2 se met en ligne avec la V2, jamais avant : elle promet toute la France. La
+modifier pendant un examen de Google peut aussi relancer cet examen.
+
 | Champ | Valeur |
 |---|---|
 | Nom | `fastlane/metadata/android/fr-FR/title.txt` |
@@ -46,7 +49,8 @@ Sauvegarde), désinstaller, installer depuis le Play Store, puis importer : la c
 | Catégorie | Plans et navigation |
 | Icône 512 × 512 | `fastlane/metadata/android/en-US/images/icon.png` |
 | Image de présentation 1024 × 500 | `fastlane/metadata/android/fr-FR/images/featureGraphic.png` |
-| Captures de téléphone (2 à 8) | `fastlane/metadata/android/en-US/images/phoneScreenshots/` |
+| Captures de téléphone (2 à 8) | `fastlane/metadata/android/en-US/images/phoneScreenshots/`, 1080 × 1920, titres en français |
+| Vidéo | lien YouTube, en non répertorié ou public, sans publicité ni limite d'âge ; seules les 30 premières secondes se lancent toutes seules |
 | Règles de confidentialité | `https://github.com/ChatCarbo/CarboGO/blob/main/docs/CONFIDENTIALITE.md` |
 
 ## Déclarations (Contenu de l'application)
@@ -87,7 +91,7 @@ déclarer ce qui part à l'IGN. Ces réponses sont volontairement prudentes.
 | Création de compte | Non |
 | Moyen de demander la suppression | Non : rien n'est conservé par CarboGO |
 | **Position exacte** | collectée et partagée (IGN) ; pas de traitement éphémère déclaré, l'IGN ayant ses propres règles ; facultative ; finalité : fonctionnement de l'application |
-| **Position approximative** (V2, météo) | collectée et partagée (Open-Meteo, secteurs d'environ 10 km, journaux gardés 90 jours au plus) ; facultative ; finalité : fonctionnement de l'application |
+| **Position approximative** (V2) | collectée et partagée ; facultative ; finalité : fonctionnement de l'application. Trois destinataires : Open-Meteo pour la pluie (secteurs d'environ 10 km, journaux gardés 90 jours au plus), GitHub pour la carte et les horaires (carrés d'environ 6 km, nom de la région), OpenFreeMap pour la carte en ligne (zone affichée) |
 | **Historique des recherches dans l'application** (adresses saisies) | collecté ; pas « partagé », car envoyé à l'IGN sur action de l'utilisateur ; facultatif ; finalité : fonctionnement de l'application |
 | Tout le reste (contacts, identifiants, diagnostics, activité…) | Non |
 

@@ -1,20 +1,25 @@
-CarboGO plans trips in the Paris region (Île-de-France) and the five regions around it, directly on your phone. No ads, no account, no tracking, no Google services. The app is in French.
+CarboGO plans trips by public transport, on foot and by bike, directly on your phone. No ads, no account, no tracking, no Google services. The app is in French.
 
-* Every mode: metro, RER, suburban trains, trams, cable car, buses, walking, cycling and Vélib bike sharing.
-* Five neighbouring regions: Centre-Val de Loire, Hauts-de-France, Normandy, Burgundy-Franche-Comté and Grand Est, with their trains, city buses and coaches.
-* TGV and OUIGO trains across France.
-* Three tabs: fastest, most comfortable (fewer changes or less walking) and greenest.
-* CO₂ saved compared with driving, with summaries and achievements.
-* Step-by-step guidance, with a "get off at the next stop" alert.
-* Real time in Île-de-France: next departures, disruptions and detours.
-* Lines, modes and stations to avoid.
-* Estimated crowding and advice on where to board the train.
-* Offline map kept automatically around you and your trips.
+All of France: trains, including TGV and OUIGO, plus the metros, trams, buses, coaches and boats of more than 350 networks. Guadeloupe, Martinique, French Guiana, Réunion, Mayotte and Greater Nouméa are covered too. A few networks are still missing, such as the trains in Corsica.
 
-On first launch the app offers to download the timetables (about 16 MB). Trip planning then works offline, and timetables are updated every week. Buses and coaches of a neighbouring region (2 to 4 MB) are added automatically as soon as a trip, a favourite or your location leads there.
+* Three tabs: fastest, most comfortable (fewer changes or less walking) and greenest (walking, cycling, Vélib or Vélo'v).
+* CO₂ saved compared with driving, by month and by year.
+* Step-by-step guidance, even with the screen off, with a "get off at the next stop" alert.
+* Real time in Île-de-France: next departures, disruptions and detours. Elsewhere in mainland France: delays and cancellations for trains and many networks.
+* Trains and coaches that need a booking are flagged, with trips that don't alongside when there are some.
+* Departures from a station, even without Internet.
+* Likely rain flagged on the walking and cycling parts.
+* The passes that match each trip: Navigo, the regional one or the local network's.
+* Lines, modes and stations to avoid, adjustable walking pace.
+* In Île-de-France, estimated crowding and advice on where to board the train.
+* A list of the stations you have visited, kept on the phone.
 
-The online map, address search, walking routes, Vélib and real time need an Internet connection.
+Trip planning between stations and stops works offline. Trains and Île-de-France are already in the app. Buses and coaches of another region are added automatically (5 MB at most) as soon as a trip, a favourite or your location leads there. Timetables are updated every week.
 
-Recommended phone: Android 14 or later, 6 GB of RAM, 1 GB free. Minimum: Android 10, 3 GB of RAM, 500 MB free.
+If you agree, the map is kept on the phone around you, your favourites and your trips. It does not cover the overseas territories.
 
-Independent app, not affiliated with Île-de-France Mobilités or the transport operators. Île-de-France: timetables, real time and disruptions from Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), under the "Licence Mobilités". Trains: SNCF (ODbL). Regions: open data from https://transport.data.gouv.fr, sources and licences listed in the app.
+The online map, address search, walking routes, weather, bike sharing and real time need an Internet connection.
+
+Recommended phone: Android 14 or later, 6 GB of RAM, 1 GB free. Minimum: Android 10, 3 GB of RAM, 500 MB free. A 32-bit processor works, more slowly.
+
+Independent app, not affiliated with the transport operators; it does not sell tickets. Île-de-France: timetables, real time and disruptions from Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), under the "Licence Mobilités". Trains: SNCF (ODbL). Other networks: open data from https://transport.data.gouv.fr. Sources and licences are listed in the app.

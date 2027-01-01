@@ -1,20 +1,25 @@
-CarboGO calcule vos trajets en Île-de-France et dans les cinq régions voisines, directement sur le téléphone. Ni publicité, ni compte, ni pistage, ni services Google.
+CarboGO calcule tes trajets en transports, à pied et à vélo, directement sur le téléphone. Ni publicité, ni compte, ni pistage, ni services Google.
 
-* Tous les transports : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et Vélib.
-* Cinq régions voisines : Centre-Val de Loire, Hauts-de-France, Normandie, Bourgogne-Franche-Comté et Grand Est, avec leurs trains, les bus des villes et les cars.
-* TGV et OUIGO de toute la France.
-* Trois onglets : Rapide, Confort (moins de correspondances ou de marche) et Écolo.
-* CO₂ économisé par rapport à la voiture, avec bilans et succès.
-* Guidage « Y aller », avec l'alerte « Descends à la prochaine ».
-* Temps réel en Île-de-France : prochains passages, perturbations et contournements.
-* Lignes, modes et gares à éviter.
-* Affluence estimée et conseil de placement dans la rame.
-* Carte hors ligne gardée toute seule autour de vous et de vos trajets.
+Toute la France : les trains, TGV et OUIGO compris, et les métros, trams, bus, cars et bateaux de plus de 350 réseaux. La Guadeloupe, la Martinique, la Guyane, La Réunion, Mayotte et le Grand Nouméa y sont aussi. Quelques réseaux manquent encore, comme les trains de Corse.
 
-Au premier lancement, l'app propose de télécharger les horaires (environ 16 Mo). La recherche fonctionne ensuite sans réseau, et les horaires sont mis à jour chaque semaine. Les bus et les cars d'une région voisine (2 à 4 Mo) s'ajoutent tout seuls dès qu'un trajet, un favori ou votre position y mène.
+* Trois onglets : Rapide, Confort (moins de correspondances ou de marche) et Écolo (à pied, à vélo, en Vélib ou en Vélo'v).
+* CO₂ économisé par rapport à la voiture, avec un bilan par mois et par année.
+* Guidage « Y aller », même écran éteint, avec l'alerte « Descends à la prochaine ».
+* Temps réel en Île-de-France : prochains passages, perturbations et contournements. Ailleurs en métropole : retards et suppressions des trains et de nombreux réseaux.
+* TGV et cars à réserver signalés, avec des trajets sans réservation à côté quand il y en a.
+* Horaires d'une gare, même sans Internet.
+* Pluie probable signalée sur les parties à pied et à vélo.
+* Abonnements utiles nommés sur chaque trajet : Navigo, celui de la région ou celui du réseau.
+* Lignes, modes et gares à éviter, allure de marche réglable.
+* En Île-de-France, affluence estimée et conseil pour monter au bon endroit de la rame.
+* Liste des gares visitées, gardée sur le téléphone.
 
-La carte en ligne, les adresses, les chemins à pied, Vélib et le temps réel ont besoin d'Internet.
+La recherche entre gares et arrêts fonctionne sans réseau. Les trains et l'Île-de-France sont déjà dans l'app. Les bus et les cars d'une autre région s'ajoutent tout seuls (5 Mo au plus) dès qu'un trajet, un favori ou ta position y mène. Les horaires sont mis à jour chaque semaine.
 
-Téléphone conseillé : Android 14 ou plus, 6 Go de mémoire, 1 Go libre. Minimum : Android 10, 3 Go de mémoire, 500 Mo libres.
+Si tu l'acceptes, la carte se garde sur le téléphone autour de toi, de tes favoris et de tes trajets. Elle ne couvre pas l'outre-mer.
 
-Application indépendante, sans lien avec Île-de-France Mobilités ni les transporteurs. Île-de-France : horaires, temps réel et info trafic d'Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), sous Licence Mobilités. Trains : SNCF (ODbL). Régions : données ouvertes de https://transport.data.gouv.fr, sources et licences dans l'app.
+La carte en ligne, les adresses, les chemins à pied, la météo, les vélos en libre-service et le temps réel ont besoin d'Internet.
+
+Téléphone conseillé : Android 14 ou plus, 6 Go de mémoire, 1 Go libre. Minimum : Android 10, 3 Go de mémoire, 500 Mo libres. Un processeur 32 bits suffit, en plus lent.
+
+Application indépendante, sans lien avec les transporteurs ; elle ne vend pas de billets. Île-de-France : horaires, temps réel et info trafic d'Île-de-France Mobilités (https://prim.iledefrance-mobilites.fr), sous Licence Mobilités. Trains : SNCF (ODbL). Autres réseaux : données ouvertes de https://transport.data.gouv.fr. Sources et licences dans l'app.
