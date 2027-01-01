@@ -25,7 +25,7 @@ import java.io.File
 /** Allure de marche réglable (28/12). L'effet sur les trajets est vérifié dans [PlannerTest]. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class WalkPaceTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

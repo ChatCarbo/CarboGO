@@ -37,11 +37,13 @@ enum class BikeShare(val label: String, val operator: String, val licence: Strin
 }
 
 /** Type de vélo voulu en libre-service (Réglages → Vélib et Vélo'v). */
-enum class BikeKind(val label: String) {
-    ANY("Peu importe"),
-    MECHANICAL("Mécanique"),
-    ELECTRIC("Électrique"),
+enum class BikeKind(private val fr: String, private val en: String) {
+    ANY("Peu importe", "Any"),
+    MECHANICAL("Mécanique", "Mechanical"),
+    ELECTRIC("Électrique", "Electric"),
     ;
+
+    val label: String get() = tr(fr, en)
 
     companion object {
         fun of(name: String?): BikeKind = entries.firstOrNull { it.name == name } ?: ANY

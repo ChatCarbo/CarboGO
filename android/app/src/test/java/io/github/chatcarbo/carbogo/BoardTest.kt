@@ -34,7 +34,7 @@ import java.io.File
 /** Horaires d'une gare, ouverts depuis la recherche. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class BoardTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

@@ -68,6 +68,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.chatcarbo.carbogo.monthName
+import io.github.chatcarbo.carbogo.Lang
+import io.github.chatcarbo.carbogo.fullDate
+import io.github.chatcarbo.carbogo.tr
 import java.time.LocalDate
 
 /** Accueil : le CO₂ économisé sur une ligne ; un appui ouvre « Mon CO₂ ». */
@@ -83,12 +86,12 @@ fun Co2HomeLine(s: PlannerState, vm: PlannerViewModel) {
         Text(
             when {
                 st == null && s.loading -> ""
-                st == null || st.isEmpty -> "Le CO₂ économisé avec « Y aller » s'ajoutera ici"
+                st == null || st.isEmpty -> tr("Le CO₂ économisé avec « Y aller » s'ajoutera ici", "The CO₂ saved with “Go” will be added here")
                 else -> {
                     val month = st.month > 0
                     val g = if (month) st.month else st.total
-                    (if (s.cowUnit) "${formatPets(g, s.fartLitre)} évités" else "${formatCo2(g)} de CO₂ économisés") +
-                        if (month) " ce mois-ci" else " depuis le début"
+                    (if (s.cowUnit) tr("${formatPets(g, s.fartLitre)} évités", "${formatPets(g, s.fartLitre)} avoided") else tr("${formatCo2(g)} de CO₂ économisés", "${formatCo2(g)} of CO₂ saved")) +
+                        if (month) tr(" ce mois-ci", " this month") else tr(" depuis le début", " in total")
                 }
             },
             fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Co2Green, modifier = Modifier.weight(1f),
@@ -109,16 +112,16 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
-                Text("Mon CO₂", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back"), tint = Navy) }
+                Text(tr("Mon CO₂", "My CO₂"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
             }
             // Compteur du jour et succès : seulement avec l'unité ludique (retour du 25/12).
             if (s.cowUnit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LinkTile("Compteur de prout", "Bilan du jour", Modifier.weight(1f), { CowIcon(30.dp) }, vm::openPets)
+                    LinkTile(tr("Compteur de prout", "Fart counter"), tr("Bilan du jour", "Today's summary"), Modifier.weight(1f), { CowIcon(30.dp) }, vm::openPets)
                     LinkTile(
-                        "Succès",
-                        "${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}",
+                        tr("Succès", "Achievements"),
+                        tr("${s.achievements.count { it.unlocked != null }} sur ${s.achievements.size.coerceAtLeast(6)}", "${s.achievements.count { it.unlocked != null }} of ${s.achievements.size.coerceAtLeast(6)}"),
                         Modifier.weight(1f),
                         { Icon(CarboIcons.Trophy, null, tint = Forest, modifier = Modifier.size(22.dp)) },
                         vm::openAchievements,
@@ -127,16 +130,16 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             }
             PeriodToggle(s.co2YearView, vm::setCo2YearView)
             if (st == null || st.isEmpty) {
-                Hint("Aucun trajet suivi pour l'instant. Choisis un trajet puis « Y aller » : à l'arrivée, le CO₂ économisé par rapport à la voiture s'ajoute ici.")
+                Hint(tr("Aucun trajet suivi pour l'instant. Choisis un trajet puis « Y aller » : à l'arrivée, le CO₂ économisé par rapport à la voiture s'ajoute ici.", "No trip followed yet. Choose a trip, then “Go”: when you arrive, the CO₂ saved compared with driving is added here."))
             } else if (!s.co2YearView) {
-                Co2Total("Économisé en ${monthName(today.monthValue)} ${today.year}", st.month, s)
-                SavedChart("par mois", st.last12.map { it.grams }, st.last12.map { monthName(it.month).take(1).uppercase() }, st.last12.map { "${monthName(it.month)} ${it.year}" })
+                Co2Total(tr("Économisé en ${monthName(today.monthValue)} ${today.year}", "Saved in ${monthName(today.monthValue)} ${today.year}"), st.month, s)
+                SavedChart(tr("par mois", "per month"), st.last12.map { it.grams }, st.last12.map { monthName(it.month).take(1).uppercase() }, st.last12.map { "${monthName(it.month)} ${it.year}" })
                 if (s.cowUnit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("Meilleur mois", st.bestMonth?.let { "${monthName(it.month).replaceFirstChar { c -> c.uppercase() }} · ${formatCo2(it.grams)}" } ?: "—", Modifier.weight(1f))
-                    StatTile("Régularité", "${st.streakWeeks} semaine${if (st.streakWeeks > 1) "s" else ""}", Modifier.weight(1f))
+                    StatTile(tr("Meilleur mois", "Best month"), st.bestMonth?.let { "${monthName(it.month).replaceFirstChar { c -> c.uppercase() }} · ${formatCo2(it.grams)}" } ?: "—", Modifier.weight(1f))
+                    StatTile(tr("Régularité", "Streak"), tr("${st.streakWeeks} semaine${if (st.streakWeeks > 1) "s" else ""}", "${st.streakWeeks} week${if (st.streakWeeks == 1) "" else "s"}"), Modifier.weight(1f))
                 }
                 if (s.cowUnit && st.ranking.isNotEmpty()) {
-                    SectionTitle("Classement des mois")
+                    SectionTitle(tr("Classement des mois", "Best months"))
                     st.ranking.forEachIndexed { i, m ->
                         Row {
                             Text("${i + 1}. ${monthName(m.month).replaceFirstChar { it.uppercase() }} ${m.year}", fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
@@ -147,23 +150,23 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
             } else {
                 val current = st.years.firstOrNull { it.first == today.year }?.second ?: 0
                 val previous = st.years.firstOrNull { it.first == today.year - 1 }?.second
-                Co2Total("Économisé en ${today.year}", current, s) {
+                Co2Total(tr("Économisé en ${today.year}", "Saved in ${today.year}"), current, s) {
                     if (previous != null && previous > 0) {
                         val pct = ((current - previous) * 100.0 / previous).toInt()
-                        Text("${if (pct >= 0) "+" else "−"} ${kotlin.math.abs(pct)} % par rapport à ${today.year - 1}", fontSize = 13.sp, color = Ink)
+                        Text(tr("${if (pct >= 0) "+" else "−"} ${kotlin.math.abs(pct)} % par rapport à ${today.year - 1}", "${if (pct >= 0) "+" else "−"} ${kotlin.math.abs(pct)}% compared with ${today.year - 1}"), fontSize = 13.sp, color = Ink)
                     }
                 }
                 val years = st.years.takeLast(8)
-                SavedChart("par an", years.map { it.second }, years.map { it.first.toString() }, years.map { it.first.toString() })
+                SavedChart(tr("par an", "per year"), years.map { it.second }, years.map { it.first.toString() }, years.map { it.first.toString() })
                 if (s.cowUnit) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("Depuis le début", formatCo2(st.total), Modifier.weight(1f))
-                    StatTile("Équivalent", Co2Equivalent.forTrip(st.total), Modifier.weight(1f))
+                    StatTile(tr("Depuis le début", "All time"), formatCo2(st.total), Modifier.weight(1f))
+                    StatTile(tr("Équivalent", "Equivalent"), Co2Equivalent.forTrip(st.total), Modifier.weight(1f))
                 }
             }
-            LinkCard("Gares visitées", visitedSummary(s.visited.size), CarboIcons.Train) { vm.open(Screen.VISITED) }
-            Hint("Tout est calculé et gardé sur ce téléphone, rien n'est envoyé. Seuls les trajets suivis jusqu'à l'arrivée sont comptés. Estimations : facteurs ADEME (Base Empreinte, via Impact CO₂).")
+            LinkCard(tr("Gares visitées", "Stations visited"), visitedSummary(s.visited.size), CarboIcons.Train) { vm.open(Screen.VISITED) }
+            Hint(tr("Tout est calculé et gardé sur ce téléphone, rien n'est envoyé. Seuls les trajets suivis jusqu'à l'arrivée sont comptés. Estimations : facteurs ADEME (Base Empreinte, via Impact CO₂).", "Everything is calculated and kept on this phone, nothing is sent. Only trips followed to the end are counted. Estimates: ADEME factors (Base Empreinte, via Impact CO₂)."))
             if (st != null && !st.isEmpty) {
-                TextButton(onClick = { confirmReset = true }) { Text("Remettre à zéro", color = Color(0xFFB3261E)) }
+                TextButton(onClick = { confirmReset = true }) { Text(tr("Remettre à zéro", "Reset"), color = Color(0xFFB3261E)) }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -171,10 +174,10 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Remettre le compteur à zéro ?") },
-            text = { Text("Tout l'historique du CO₂ économisé sera effacé de ce téléphone.") },
-            confirmButton = { TextButton(onClick = { vm.resetCo2(); confirmReset = false }) { Text("Effacer") } },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Annuler") } },
+            title = { Text(tr("Remettre le compteur à zéro ?", "Reset the counter?")) },
+            text = { Text(tr("Tout l'historique du CO₂ économisé sera effacé de ce téléphone.", "The whole history of CO₂ saved will be deleted from this phone.")) },
+            confirmButton = { TextButton(onClick = { vm.resetCo2(); confirmReset = false }) { Text(tr("Effacer", "Delete")) } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("Annuler", "Cancel")) } },
         )
     }
 }
@@ -183,7 +186,7 @@ fun Co2Screen(s: PlannerState, vm: PlannerViewModel) {
 @Composable
 private fun PeriodToggle(year: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().background(Mist, RoundedCornerShape(12.dp)).padding(4.dp).selectableGroup()) {
-        listOf("Mois" to false, "Année" to true).forEach { (label, value) ->
+        listOf(tr("Mois", "Month") to false, tr("Année", "Year") to true).forEach { (label, value) ->
             val on = year == value
             Box(
                 Modifier.weight(1f)
@@ -218,15 +221,15 @@ private fun SavedChart(per: String, values: List<Int>, labels: List<String>, nam
     val kg = top >= 1000
     fun num(g: Int): String {
         val v = if (kg) g / 1000.0 else g.toDouble()
-        return (if (kg && v < 100) "%.1f".format(java.util.Locale.FRANCE, v).removeSuffix(",0") else "%.0f".format(java.util.Locale.FRANCE, v))
+        return (if (kg && v < 100) "%.1f".format(Lang.numbers, v).removeSuffix(tr(",0", ".0")) else "%.0f".format(Lang.numbers, v))
     }
     val read = names.indices.filter { values[it] > 0 }.joinToString(", ") { "${names[it]} ${formatCo2(values[it])}" }
     Column(
         Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp)).border(1.dp, Hairline, RoundedCornerShape(18.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("CO₂ économisé $per, en ${if (kg) "kg" else "g"}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Canvas(Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = "Graphique : $read" }) {
+        Text(tr("CO₂ économisé $per, en ${if (kg) "kg" else "g"}", "CO₂ saved $per, in ${if (kg) "kg" else "g"}"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Canvas(Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = tr("Graphique : $read", "Chart: $read") }) {
             fun text(t: String, strong: Boolean = false) = measurer.measure(
                 t,
                 TextStyle(fontSize = 12.sp, color = if (strong) Ink else Muted, fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal),
@@ -306,7 +309,7 @@ private fun LinkTile(title: String, sub: String, modifier: Modifier, icon: @Comp
 @Composable
 private fun ScreenHeader(title: String, vm: PlannerViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
+        IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back"), tint = Navy) }
         Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
     }
 }
@@ -320,34 +323,34 @@ fun PetsScreen(s: PlannerState, vm: PlannerViewModel) {
             Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ScreenHeader("Compteur de prout", vm)
+            ScreenHeader(tr("Compteur de prout", "Fart counter"), vm)
             ProutHero(day?.savedG ?: 0, s)
             if (day == null || day.trips.isEmpty()) {
-                Hint("Aucun trajet suivi aujourd'hui. Choisis un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.")
+                Hint(tr("Aucun trajet suivi aujourd'hui. Choisis un trajet puis « Y aller » : à l'arrivée, il s'ajoute à ce bilan.", "No trip followed today. Choose a trip, then “Go”: when you arrive, it is added to this summary."))
             } else {
-                Text("Aujourd'hui · ${day.trips.size} trajet${if (day.trips.size > 1) "s" else ""} suivi${if (day.trips.size > 1) "s" else ""}", fontSize = 13.sp, color = Muted)
+                Text(tr("Aujourd'hui · ${day.trips.size} trajet${if (day.trips.size > 1) "s" else ""} suivi${if (day.trips.size > 1) "s" else ""}", "Today · ${day.trips.size} trip${if (day.trips.size > 1) "s" else ""} followed"), fontSize = 13.sp, color = Muted)
                 Column(
                     Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(16.dp)).border(1.dp, Hairline, RoundedCornerShape(16.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val max = maxOf(day.tripG, day.carG)
-                    Co2Bar("Toi", day.tripG, max, Forest, s)
-                    Co2Bar("En voiture", day.carG, max, Muted, s)
+                    Co2Bar(tr("Toi", "You"), day.tripG, max, Forest, s)
+                    Co2Bar(tr("En voiture", "By car"), day.carG, max, Muted, s)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CowIcon(22.dp)
                         Spacer(Modifier.width(6.dp))
-                        Text("${formatPets(day.savedG, s.fartLitre)} évités aujourd'hui", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                        Text(tr("${formatPets(day.savedG, s.fartLitre)} évités aujourd'hui", "${formatPets(day.savedG, s.fartLitre)} avoided today"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
                     }
-                    Text("soit environ ${formatCo2(day.savedG)} de CO₂ · ${Co2Equivalent.forTrip(day.savedG)}", fontSize = 13.sp, color = Muted)
+                    Text(tr("soit environ ${formatCo2(day.savedG)} de CO₂ · ${Co2Equivalent.forTrip(day.savedG)}", "about ${formatCo2(day.savedG)} of CO₂ · ${Co2Equivalent.forTrip(day.savedG)}"), fontSize = 13.sp, color = Muted)
                 }
-                SectionTitle("Trajets du jour")
+                SectionTitle(tr("Trajets du jour", "Today's trips"))
                 day.trips.forEach { t ->
                     Row(
                         Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp)).border(1.dp, Hairline, RoundedCornerShape(12.dp)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (t.lines.isEmpty()) "À pied" else t.lines.joinToString(" · "), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy, maxLines = 1)
+                            Text(if (t.lines.isEmpty()) tr("À pied", "On foot") else t.lines.joinToString(" · "), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Navy, maxLines = 1)
                             Text(t.label, fontSize = 13.sp, color = Ink, maxLines = 1)
                         }
                         Spacer(Modifier.width(8.dp))
@@ -372,10 +375,10 @@ fun AchievementsScreen(s: PlannerState, vm: PlannerViewModel) {
             Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeader("Succès", vm)
-            Text("${list.count { it.unlocked != null }} sur ${list.size}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+            ScreenHeader(tr("Succès", "Achievements"), vm)
+            Text(tr("${list.count { it.unlocked != null }} sur ${list.size}", "${list.count { it.unlocked != null }} of ${list.size}"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Co2Green)
             list.forEach { AchievementRow(it) }
-            Hint("Les succès sont calculés et gardés sur ce téléphone, sans classement entre utilisateurs. Les seuils sont des choix de jeu.")
+            Hint(tr("Les succès sont calculés et gardés sur ce téléphone, sans classement entre utilisateurs. Les seuils sont des choix de jeu.", "Achievements are calculated and kept on this phone, with no ranking between users. The thresholds are rules of the game."))
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -405,7 +408,7 @@ private fun AchievementRow(a: AchievementState) {
             if (done) {
                 val d = a.unlocked!!
                 Text(
-                    if (d == today) "Débloqué aujourd'hui" else "Débloqué le %02d/%02d/%d".format(d.dayOfMonth, d.monthValue, d.year),
+                    if (d == today) tr("Débloqué aujourd'hui", "Unlocked today") else tr("Débloqué le ", "Unlocked on ") + fullDate(d),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Co2Green,
@@ -438,9 +441,9 @@ private fun Co2Total(label: String, grams: Int, s: PlannerState, more: @Composab
             Text(label, fontSize = 14.sp, color = Muted)
             Text(formatCo2(grams), fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Co2Green)
             if (!s.cowUnit) {
-                Text("par rapport à la voiture", fontSize = 14.sp, color = Muted)
+                Text(tr("par rapport à la voiture", "compared with driving"), fontSize = 14.sp, color = Muted)
             } else if (grams > 0) {
-                Text("soit ${Co2Equivalent.forTotal(grams)}", fontSize = 13.sp, color = Muted)
+                Text(tr("soit ${Co2Equivalent.forTotal(grams)}", "that's ${Co2Equivalent.forTotal(grams)}"), fontSize = 13.sp, color = Muted)
                 CowLine(grams, s)
             }
             more()
@@ -453,7 +456,7 @@ private fun CowLine(grams: Int, s: PlannerState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         CowIcon(16.dp)
         Spacer(Modifier.width(4.dp))
-        Text("${formatPets(grams, s.fartLitre)} évités", fontSize = 13.sp, color = Co2Green)
+        Text(tr("${formatPets(grams, s.fartLitre)} évités", "${formatPets(grams, s.fartLitre)} avoided"), fontSize = 13.sp, color = Co2Green)
     }
 }
 
@@ -482,7 +485,7 @@ private fun ProutHero(savedG: Int, s: PlannerState) {
     ) {
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(io.github.chatcarbo.carbogo.R.drawable.vache_prout),
-            contentDescription = "Vache qui pète",
+            contentDescription = tr("Vache qui pète", "Farting cow"),
             modifier = Modifier.width(150.dp).graphicsLayer {
                 rotationZ = tilt
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
@@ -491,8 +494,8 @@ private fun ProutHero(savedG: Int, s: PlannerState) {
         Spacer(Modifier.width(10.dp))
         Column {
             Text(formatLitres(savedG, s.fartLitre), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Co2Green)
-            Text("de prout évités aujourd'hui", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text("La vache garde ses gaz quand tu laisses la voiture.", fontSize = 12.sp, color = Muted)
+            Text(tr("de prout évités aujourd'hui", "of cow fart avoided today"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(tr("La vache garde ses gaz quand tu laisses la voiture.", "The cow keeps its gas when you leave the car at home."), fontSize = 12.sp, color = Muted)
         }
     }
 }

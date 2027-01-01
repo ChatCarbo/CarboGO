@@ -416,25 +416,25 @@ object Outage {
 
     /** Au-dessus des trajets : pourquoi, ce qui reste valable, et quoi faire. */
     fun arrivals(reason: String, personalKey: Boolean): String =
-        "Temps réel indisponible" + cause(reason, personalKey) + " Les horaires prévus restent valables." + advice(reason, personalKey)
+        tr("Temps réel indisponible", "Real time unavailable") + cause(reason, personalKey) + tr(" Les horaires prévus restent valables.", " Scheduled times still apply.") + advice(reason, personalKey)
 
     /** Écran « État du trafic ». */
     fun traffic(reason: String, personalKey: Boolean): String =
-        "Info trafic indisponible" + cause(reason, personalKey) +
-            " Les horaires prévus restent valables, mais une perturbation récente peut manquer." + advice(reason, personalKey)
+        tr("Info trafic indisponible", "Traffic info unavailable") + cause(reason, personalKey) +
+            tr(" Les horaires prévus restent valables, mais une perturbation récente peut manquer.", " Scheduled times still apply, but a recent disruption may be missing.") + advice(reason, personalKey)
 
     private fun cause(reason: String, personalKey: Boolean): String = when {
-        reason == OFFLINE -> " : pas de connexion Internet."
-        !personalKey -> " pour le moment."
-        reason == QUOTA -> " : le quota de ta clé PRIM est atteint."
-        reason == KEY -> " : ta clé PRIM est refusée."
-        else -> " : PRIM ne répond pas."
+        reason == OFFLINE -> tr(" : pas de connexion Internet.", ": no Internet connection.")
+        !personalKey -> tr(" pour le moment.", " at the moment.")
+        reason == QUOTA -> tr(" : le quota de ta clé PRIM est atteint.", ": your PRIM key's quota has been reached.")
+        reason == KEY -> tr(" : ta clé PRIM est refusée.", ": your PRIM key is refused.")
+        else -> tr(" : PRIM ne répond pas.", ": PRIM is not responding.")
     }
 
     private fun advice(reason: String, personalKey: Boolean): String = when {
         reason == OFFLINE -> ""
-        !personalKey -> " Tu peux saisir ta propre clé PRIM (gratuite) dans Réglages → Temps réel."
-        reason == KEY -> " Vérifie-la dans Réglages → Temps réel."
+        !personalKey -> tr(" Tu peux saisir ta propre clé PRIM (gratuite) dans Réglages → Temps réel.", " You can enter your own PRIM key (free) in Settings → Real time.")
+        reason == KEY -> tr(" Vérifie-la dans Réglages → Temps réel.", " Check it in Settings → Real time.")
         else -> ""
     }
 }
@@ -613,7 +613,7 @@ class RealtimeClient(
                 304 -> Http.NotModified(staleMs(conn))
                 429 -> Http.Fail(Outage.QUOTA)
                 401, 403 -> Http.Fail(Outage.KEY)
-                else -> Http.Fail("erreur $code")
+                else -> Http.Fail(tr("erreur $code", "error $code"))
             }
         } finally {
             conn.disconnect()

@@ -1,5 +1,7 @@
 # Notice d'utilisation de CarboGO V2
 
+[English version](USER-GUIDE.md)
+
 Version 2.0.0 pour Android · 30 décembre 2026
 
 CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, bateaux, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
@@ -55,8 +57,8 @@ Dans la liste de recherche, touche l'horloge à droite d'une gare, d'un arrêt o
 ### Choisir l'heure
 
 - « Partir à » et « Arriver à » indiquent si l'heure est celle du départ ou de l'arrivée.
-- Touche « Aujourd'hui · Maintenant » pour changer l'heure et le jour. Les horaires couvrent environ deux semaines.
-- « −15m » et « +15m » décalent la recherche. La croix revient à maintenant.
+- Touche « Partir maintenant » pour changer l'heure et le jour. Les horaires couvrent environ deux semaines.
+- « − 15 » et « + 15 » décalent l'heure de 15 minutes.
 
 ### Choisir un onglet
 
@@ -66,7 +68,7 @@ Dans la liste de recherche, touche l'horloge à droite d'une gare, d'un arrêt o
 | Confort | Moins de correspondances ou de marche ; absent si le plus rapide est déjà le plus confortable |
 | Écolo | À pied, à vélo, en Vélib (Paris) ou Vélo'v (Lyon), ou à vélo ou à pied jusqu'aux transports, 30 min au plus |
 
-La feuille « Le plus écolo » marque le trajet en transport qui émet le moins de CO₂.
+La feuille marque le trajet en transport qui émet le moins de CO₂.
 
 ### Prendre un TGV, ou s'en passer
 
@@ -111,7 +113,7 @@ La localisation est nécessaire. Ouvre un trajet, puis touche « Y aller ».
 - **En transport :** l'app compte les arrêts restants et t'alerte avec « Descends à la prochaine ». Sous terre, sans GPS, elle suit les horaires ; reste attentif aux annonces.
 - **À pied :** un bandeau vert donne la prochaine direction et la distance. Si tu quittes le chemin, l'app le recalcule. Si tu t'éloignes beaucoup du trajet, elle te propose « Recalculer ».
 - **Écran éteint :** le guidage continue, avec une notification permanente.
-- **À l'arrivée :** le guidage s'arrête seul et le CO₂ économisé s'ajoute à ton bilan. Pour arrêter avant, touche « En route · arrêter le suivi » ou « Arrêter » dans la notification.
+- **À l'arrivée :** le guidage s'arrête seul et le CO₂ économisé s'ajoute à ton bilan. Pour arrêter avant, touche « Arrêter », dans l'app ou dans la notification.
 
 Si les alertes n'arrivent pas téléphone dans la poche, ouvre Réglages, puis « Ne plus limiter CarboGO ». Accepte ensuite la demande d'Android.
 
@@ -122,12 +124,12 @@ Si les alertes n'arrivent pas téléphone dans la poche, ouvre Réglages, puis �
 
 ## Suivre le trafic
 
-- **En Île-de-France :** la ligne « Trafic » de l'accueil ouvre les perturbations en cours. Un « i » orange signale une ligne perturbée, un « i » rouge une ligne interrompue. L'app ne propose plus la ligne ou le tronçon interrompu, dit pourquoi au-dessus des trajets, et évite les gares non desservies.
+- **En Île-de-France :** la ligne « Trafic » de l'accueil ouvre les perturbations en cours, avec une rangée par ligne : d'abord les lignes interrompues, puis les lignes perturbées, puis les informations. Chaque rangée dit ce qui se passe et jusqu'à quand. Touche-la pour lire les messages officiels. Un « i » orange signale une ligne perturbée, un « i » rouge une ligne interrompue. L'app ne propose plus la ligne ou le tronçon interrompu, dit pourquoi au-dessus des trajets, et évite les gares non desservies.
 - **Ailleurs en métropole :** l'app affiche les retards et les suppressions des trains et des réseaux qu'elle suit en direct. Pour les autres, elle écrit « horaire prévu ».
 
 ## Voir son CO₂ économisé
 
-Touche « Voir le bilan » à l'accueil pour lire ton total par mois ou par année, par rapport à la voiture. Seuls les trajets suivis avec « Y aller » jusqu'à l'arrivée comptent. Ce sont des estimations, d'après les facteurs de l'ADEME.
+Touche la ligne du CO₂ économisé à l'accueil pour lire ton total par mois ou par année, par rapport à la voiture. Seuls les trajets suivis avec « Y aller » jusqu'à l'arrivée comptent. Ce sont des estimations, d'après les facteurs de l'ADEME.
 
 Pour changer d'unité, active « Compter en litres de prout » dans Réglages. Cette unité ludique ajoute aussi des succès à débloquer.
 
@@ -141,6 +143,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 
 | Réglage | À quoi il sert |
 | --- | --- |
+| Langue · Language | Choisir le français, l'anglais ou la langue du téléphone |
 | Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
 | Marche | Choisir ton allure : lente, normale ou rapide. Les correspondances en tiennent compte |
 | Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir ta propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |

@@ -116,8 +116,8 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
                 Closures.closedStops(t).forEach { cs ->
                     val line = lines.values.firstOrNull { it.id == cs.lineId }
                     stationsHit(c, line?.idx, cs.areas, cs.names).forEach { st ->
-                        val until = Closures.untilLabel(cs.until).let { u -> if (u.isEmpty()) "" else " jusqu'au $u" }
-                        val label = (c.station(st)?.name ?: "?") + (line?.let { " (${lineLabel(it)})" } ?: "") + " : non desservie$until"
+                        val until = Closures.untilLabel(cs.until).let { u -> if (u.isEmpty()) "" else tr(" jusqu'au $u", " until $u") }
+                        val label = (c.station(st)?.name ?: "?") + (line?.let { " (${lineLabel(it)})" } ?: "") + tr(" : non desservie$until", ": not served$until")
                         if (st !in found) found[st] = label
                     }
                 }
@@ -305,7 +305,7 @@ internal class LivePart(ctx: PlannerContext) : PlannerPart(ctx) {
             used !in known && used.none { it in avoidLines }
         }.take(2)
         if (fresh.isEmpty()) return
-        val label = "Évite " + blocked.keys.mapNotNull { state.value.lines[it] }.joinToString(", ") { lineLabel(it) } + " (interrompu)"
+        val label = tr("Évite ", "Avoids ") + blocked.keys.mapNotNull { state.value.lines[it] }.joinToString(", ") { lineLabel(it) } + tr(" (interrompu)", " (suspended)")
         state.update { st ->
             if (st.plans !== plans) return@update st
             val all = st.plans + fresh

@@ -50,7 +50,7 @@ import java.time.format.DateTimeFormatter
  * et l'Île-de-France de out/. Ignoré sans paquets.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class PlannerTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

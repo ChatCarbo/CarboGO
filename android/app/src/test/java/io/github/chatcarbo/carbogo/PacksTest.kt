@@ -59,7 +59,7 @@ class PacksTest {
         val ter = mapOf("TER" to LocalDate.of(2026, 12, 20))
         assertEquals(ter, m.base!!.verified)
         assertEquals(ter, DataManifest.parse(m.toJson())!!.base!!.verified)
-        assertEquals(mapOf("a" to "décembre 2026", "b" to "20/12/2026"), DataManifest.parse(m.toJson())!!.base!!.verifiedLines)
+        assertEquals(mapOf("a" to "2026-12", "b" to "2026-12-20"), DataManifest.parse(m.toJson())!!.base!!.verifiedLines)
         assertEquals(emptyMap<String, LocalDate>(), all.base!!.compared)
         assertEquals(mapOf("OUIGO" to LocalDate.of(2026, 12, 26)), DataManifest.parse(m.toJson())!!.base!!.compared)
     }

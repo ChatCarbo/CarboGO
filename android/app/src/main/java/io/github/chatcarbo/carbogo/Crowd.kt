@@ -15,18 +15,18 @@ import io.github.chatcarbo.carbogo.core.LegInfo
  */
 object Crowd {
     fun label(level: Int): String? = when (level) {
-        1 -> "calme"
-        2 -> "normale"
-        3 -> "chargée"
-        4 -> "très chargée"
+        1 -> tr("calme", "quiet")
+        2 -> tr("normale", "normal")
+        3 -> tr("chargée", "busy")
+        4 -> tr("très chargée", "very busy")
         else -> null
     }
 
     /** « en tête de rame » ; null sans conseil. */
     fun placement(leg: LegInfo): String? = when (leg.placement.toInt()) {
-        1 -> "en tête de rame"
-        2 -> "au milieu de la rame"
-        3 -> "en queue de rame"
+        1 -> tr("en tête de rame", "at the front of the train")
+        2 -> tr("au milieu de la rame", "in the middle of the train")
+        3 -> tr("en queue de rame", "at the rear of the train")
         else -> null
     }
 

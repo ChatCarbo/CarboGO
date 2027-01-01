@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Collection des gares visitées : une liste cochée, sans succès ni points (demande du 28/12). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xxhdpi")
 class GaresVisiteesTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

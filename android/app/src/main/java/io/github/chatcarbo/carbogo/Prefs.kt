@@ -17,6 +17,11 @@ data class FavTrip(val from: UInt?, val to: UInt)
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("carbogo", Context.MODE_PRIVATE)
 
+    /** Langue de l'app ; par défaut, celle du téléphone. */
+    var lang: LangChoice
+        get() = LangChoice.entries.firstOrNull { it.code == sp.getString("lang", null) } ?: LangChoice.AUTO
+        set(v) = sp.edit().putString("lang", v.code).apply()
+
     var avoidModes: Set<UInt>
         get() = uints("avoid_modes")
         set(v) = putUints("avoid_modes", v)

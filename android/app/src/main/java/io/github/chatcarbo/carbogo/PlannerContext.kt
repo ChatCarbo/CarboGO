@@ -31,11 +31,13 @@ internal class PlannerContext(val app: Application, val scope: CoroutineScope) {
     val visited = VisitedLog(app)
 
     init {
+        Lang.apply(app)
         CarboData.watchCrashes(app)
     }
 
     val state = MutableStateFlow(
         PlannerState(
+            lang = prefs.lang,
             avoidModes = prefs.avoidModes,
             avoidLines = prefs.avoidLines,
             avoidStations = prefs.avoidStations,

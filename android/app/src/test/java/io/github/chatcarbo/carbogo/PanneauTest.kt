@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
  * du panneau, pas seulement depuis la poignée (retour du 23/12).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class PanneauTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

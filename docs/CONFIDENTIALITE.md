@@ -1,5 +1,7 @@
 # Règles de confidentialité de CarboGO
 
+[English version](PRIVACY.md)
+
 Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
 Dernière mise à jour : 30 décembre 2026.
 

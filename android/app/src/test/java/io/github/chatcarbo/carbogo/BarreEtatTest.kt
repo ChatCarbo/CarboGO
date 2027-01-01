@@ -10,7 +10,7 @@ import org.robolectric.annotation.Config
 
 /** L'app est claire : l'heure et la batterie restent lisibles quand le téléphone est en thème sombre. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-night-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-night-xhdpi")
 class BarreEtatTest {
     @Test
     fun `heure et batterie en sombre même en thème sombre`() {

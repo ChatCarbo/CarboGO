@@ -49,11 +49,11 @@ object Guidance {
     ): GuideState {
         val legs = plan.legs
         val alerts = ArrayList<GuideAlert>()
-        val dir = { l: LegInfo -> l.direction?.let { "direction ${name(it)}" } ?: "" }
+        val dir = { l: LegInfo -> l.direction?.let { tr("direction ${name(it)}", "towards ${name(it)}") } ?: "" }
         // « · voie 2 · train long », d'après les passages en direct.
         val quay = { l: LegInfo -> visit(l)?.let(::quayText).orEmpty() }
         // « · monte en queue de rame » pour la correspondance suivante.
-        val place = { l: LegInfo -> Crowd.placement(l)?.let { " · monte $it" }.orEmpty() }
+        val place = { l: LegInfo -> Crowd.placement(l)?.let { tr(" · monte $it", " · board $it") }.orEmpty() }
 
         // Retard annoncé en direct au départ de l'étape (min) : les heures théoriques
         // sont décalées d'autant, pour ne pas dire « Descends à la prochaine » trop tôt.
@@ -65,7 +65,7 @@ object Guidance {
             val dep = l.depart.toInt() + delay(l)
             val key = "depart-$i"
             if (key !in fired && now in (dep - DEPART_WARN)..dep && current(legs, now, position, delay) <= i) {
-                alerts += GuideAlert(key, "${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}${quay(l)}${place(l)}")
+                alerts += GuideAlert(key, tr("${line(l.line)} dans ${(dep - now).coerceAtLeast(0)} min", "${line(l.line)} in ${(dep - now).coerceAtLeast(0)} min"), tr("${dir(l)} · départ de ${name(l.fromStation)} à ${formatTime(l.depart)}${quay(l)}${place(l)}", "${dir(l)} · leaves ${name(l.fromStation)} at ${formatTime(l.depart)}${quay(l)}${place(l)}"))
             }
         }
 
@@ -75,11 +75,11 @@ object Guidance {
         val overdue = i >= legs.size && ArrivalWatch.endsOnFoot(plan)
         if (overdue) i = legs.lastIndex
         if (i >= legs.size) {
-            return GuideState(legs.lastIndex, "Arrivée", "Tu es arrivé à ${formatTime(plan.arrive)}.", alerts = alerts)
+            return GuideState(legs.lastIndex, tr("Arrivée", "To"), tr("Tu es arrivé à ${formatTime(plan.arrive)}.", "You arrived at ${formatTime(plan.arrive)}."), alerts = alerts)
         }
         val leg = legs[i]
         val nextRide = legs.drop(i + 1).firstOrNull { it.kind == LegType.RIDE }
-        val thenRide = nextRide?.let { "puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}${quay(it)}" }
+        val thenRide = nextRide?.let { tr("puis ${line(it.line)} ${dir(it)} à ${formatTime(it.depart)}${quay(it)}", "then ${line(it.line)} ${dir(it)} at ${formatTime(it.depart)}${quay(it)}") }
         return when (leg.kind) {
             LegType.RIDE -> {
                 val dep = leg.depart.toInt() + delay(leg)
@@ -88,12 +88,12 @@ object Guidance {
                     GuideState(
                         i,
                         "${line(leg.line)} ${dir(leg)}",
-                        "Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}" + (if (wait > 0) " (dans $wait min)" else " (maintenant)") + quay(leg) + place(leg),
+                        tr("Départ de ${name(leg.fromStation)} à ${formatTime(leg.depart)}", "Leaves ${name(leg.fromStation)} at ${formatTime(leg.depart)}") + (if (wait > 0) tr(" (dans $wait min)", " (in $wait min)") else tr(" (maintenant)", " (now)")) + quay(leg) + place(leg),
                         alerts = alerts,
                         headline = when {
-                            wait >= 60 -> "Monte à ${formatTime(leg.depart)}"
-                            wait > 0 -> "Monte dans $wait min"
-                            else -> "Monte maintenant"
+                            wait >= 60 -> tr("Monte à ${formatTime(leg.depart)}", "Board at ${formatTime(leg.depart)}")
+                            wait > 0 -> tr("Monte dans $wait min", "Board in $wait min")
+                            else -> tr("Monte maintenant", "Board now")
                         },
                         place = listOf(name(leg.fromStation), dir(leg)).filter { it.isNotEmpty() }.joinToString(", ") + quay(leg) + place(leg),
                     )
@@ -103,42 +103,42 @@ object Guidance {
                     val left = (leg.stations.size - 1 - at).coerceAtLeast(1)
                     val to = name(leg.toStation)
                     val text = if (left <= 1) {
-                        "Descends à la prochaine : $to (${formatTime(leg.arrive)})"
+                        tr("Descends à la prochaine : $to (${formatTime(leg.arrive)})", "Get off at the next stop: $to (${formatTime(leg.arrive)})")
                     } else {
-                        "Descends à $to dans $left arrêts (${formatTime(leg.arrive)}) · prochain arrêt : ${name(leg.stations.getOrNull(at + 1))}"
+                        tr("Descends à $to dans $left arrêts (${formatTime(leg.arrive)}) · prochain arrêt : ${name(leg.stations.getOrNull(at + 1))}", "Get off at $to in $left stops (${formatTime(leg.arrive)}) · next stop: ${name(leg.stations.getOrNull(at + 1))}")
                     }
                     val key = "prochaine-$i"
                     // Une minute avant l'arrivée au plus tard : les horaires à la minute peuvent
                     // donner la même heure à l'avant-dernière gare et au terminus de l'étape.
                     val soon = left <= 1 || now - late >= leg.arrive.toInt() - 1
                     if (soon && key !in fired && now - late <= leg.arrive.toInt() + 1) {
-                        alerts += GuideAlert(key, "Descends à la prochaine", to + (thenRide?.let { " · $it" } ?: ""))
+                        alerts += GuideAlert(key, tr("Descends à la prochaine", "Get off at the next stop"), to + (thenRide?.let { " · $it" } ?: ""))
                     }
                     GuideState(i, "${line(leg.line)} ${dir(leg)}", text, stopsLeft = left, alerts = alerts,
-                        headline = if (left <= 1) "Descends à la prochaine" else "Descends dans $left arrêts",
+                        headline = if (left <= 1) tr("Descends à la prochaine", "Get off at the next stop") else tr("Descends dans $left arrêts", "Get off in $left stops"),
                         place = to,
                     )
                 }
             }
             LegType.TRANSFER -> GuideState(
                 i,
-                "Correspondance à ${name(leg.fromStation)}",
-                thenRide?.replaceFirstChar { it.uppercase() } ?: "Suis la signalétique.",
+                tr("Correspondance à ${name(leg.fromStation)}", "Change at ${name(leg.fromStation)}"),
+                thenRide?.replaceFirstChar { it.uppercase() } ?: tr("Suis la signalétique.", "Follow the signs."),
                 alerts = alerts,
             )
             LegType.BIKE -> GuideState(
                 i,
-                "À vélo",
-                if (overdue) "Arrivée prévue à ${formatTime(plan.arrive)}" else "Environ ${(leg.arrive.toInt() - now).coerceAtLeast(1)} min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
+                tr("À vélo", "By bike"),
+                if (overdue) tr("Arrivée prévue à ${formatTime(plan.arrive)}", "Arrival expected at ${formatTime(plan.arrive)}") else tr("Environ ${(leg.arrive.toInt() - now).coerceAtLeast(1)} min", "About ${(leg.arrive.toInt() - now).coerceAtLeast(1)} min") + (thenRide?.let { " · $it" } ?: tr(" · arrivée prévue à ${formatTime(plan.arrive)}", " · arrival expected at ${formatTime(plan.arrive)}")),
                 alerts = alerts,
             )
             LegType.WALK -> {
-                val dest = leg.toStation?.let { name(it) } ?: "l'arrivée"
+                val dest = leg.toStation?.let { name(it) } ?: tr("l'arrivée", "your destination")
                 val minutes = (leg.arrive.toInt() - now).coerceAtLeast(1)
                 GuideState(
                     i,
-                    "À pied jusqu'à $dest",
-                    if (overdue) "Arrivée prévue à ${formatTime(plan.arrive)}" else "Environ $minutes min" + (thenRide?.let { " · $it" } ?: " · arrivée prévue à ${formatTime(plan.arrive)}"),
+                    tr("À pied jusqu'à $dest", "Walk to $dest"),
+                    if (overdue) tr("Arrivée prévue à ${formatTime(plan.arrive)}", "Arrival expected at ${formatTime(plan.arrive)}") else tr("Environ $minutes min", "About $minutes min") + (thenRide?.let { " · $it" } ?: tr(" · arrivée prévue à ${formatTime(plan.arrive)}", " · arrival expected at ${formatTime(plan.arrive)}")),
                     alerts = alerts,
                 )
             }
@@ -149,9 +149,9 @@ object Guidance {
     fun quayText(v: Visit): String {
         val parts = ArrayList<String>()
         v.platform?.trim()?.takeIf { it.isNotEmpty() }?.let { q ->
-            parts += if (q.first().isLetter() && q.length > 3) q else "voie $q"
+            parts += if (q.first().isLetter() && q.length > 3) q else tr("voie $q", "platform $q")
         }
-        v.length?.let { parts += "train $it" }
+        v.length?.let { parts += if (Lang.en) (if (it == "court") "short train" else "long train") else "train $it" }
         return parts.joinToString("") { " · $it" }
     }
 
