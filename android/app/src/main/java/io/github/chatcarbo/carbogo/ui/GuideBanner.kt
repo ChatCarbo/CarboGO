@@ -30,6 +30,7 @@ import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.Rain
+import io.github.chatcarbo.carbogo.StationExit
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -88,10 +89,13 @@ private const val MAX_DOTS = 14
 /** « Ensuite » : les deux étapes d'après, ou l'arrivée. */
 @Composable
 internal fun UpNext(g: GuideState, plan: PlanInfo, s: PlannerState, vm: PlannerViewModel) {
-    val next = plan.legs.drop(g.leg + 1).take(2)
+    val next = plan.legs.withIndex().drop(g.leg + 1).take(2)
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("Ensuite", "Then"), fontSize = 13.sp, color = Muted)
-        next.forEach { NextStep(it, s, vm) }
+        next.forEach { (i, leg) ->
+            NextStep(leg, s, vm)
+            g.changes.firstOrNull { it.leg == i }?.let { ChangeNote(it) }
+        }
         if (next.size < 2) {
             val name = vm.station(plan.legs.lastOrNull()?.toStation)?.label ?: endpointName(s.to)
             StepRow(CarboIcons.Flag, tr("Arrivée : $name", "Arrive at $name"))
@@ -112,7 +116,10 @@ private fun NextStep(leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
         }
         LegType.TRANSFER -> StepRow(CarboIcons.Walk, tr("Correspondance, $time", "Change, $time"))
         LegType.BIKE -> StepRow(CarboIcons.Bike, tr("$time à vélo", "$time by bike"), rain = rainAhead(leg, s))
-        LegType.WALK -> StepRow(CarboIcons.Walk, tr("$time à pied", "$time walk"), rain = rainAhead(leg, s))
+        LegType.WALK -> {
+            leg.exit?.let { StepRow(CarboIcons.Exit, StationExit.label(it)) }
+            StepRow(CarboIcons.Walk, tr("$time à pied", "$time walk"), rain = rainAhead(leg, s))
+        }
     }
 }
 

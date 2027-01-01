@@ -521,6 +521,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
         item {
             DataWarning(s, vm)
             RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(bottom = 10.dp))
+            s.reminders.forEach { ReminderRow(it, vm) }
             NearbyTitle(s, vm)
         }
         when {

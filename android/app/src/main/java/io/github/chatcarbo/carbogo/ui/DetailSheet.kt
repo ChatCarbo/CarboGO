@@ -66,6 +66,8 @@ import io.github.chatcarbo.carbogo.Notifier
 import io.github.chatcarbo.carbogo.MODE_TGV
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.StationExit
+import io.github.chatcarbo.carbogo.TightChange
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.core.LegType
@@ -99,6 +101,7 @@ fun DetailHeader(s: PlannerState, vm: PlannerViewModel) {
                     fontSize = 15.sp, color = Muted, modifier = Modifier.alignByBaseline(),
                 )
             }
+            ReminderButton(s, vm)
             TripMenu(plan, s, vm)
         }
     }
@@ -144,6 +147,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         s.arrivedSavedG?.let { g -> item { ArrivalCard(g, s, vm) } }
         if (s.following && s.offRoute) item { OffRouteCard(vm) }
         s.followNote?.let { note -> item { Hint(note, Modifier.padding(bottom = 10.dp)) } }
+        if (!s.following) vm.reminder(s)?.let { r -> item { Hint(tr("Rappel ${reminderTime(r)}", "Reminder ${reminderTime(r)}"), Modifier.padding(bottom = 10.dp)) } }
         // « Y aller », panneau réduit : la suite seulement.
         if (s.following && !s.guideExpanded) {
             s.guide?.let { g -> item { UpNext(g, plan, s, vm) } }
@@ -152,7 +156,8 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         val notices = tripNotices(plan, s, vm::station, s.detours[s.selected]).filterNot { it.inStep }
         if (notices.isNotEmpty()) item { NoticeBox(notices) }
         if (rides) item { LiveOutage(s) }
-        itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm, waitAfter(plan, i)) }
+        val changes = tightChanges(plan, s, vm::station).associateBy { it.leg }
+        itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm, changes[i], waitAfter(plan, i)) }
         item { ArrivalStep(plan, vm) }
         if (plan.carCo2G > 0u) item { Co2Line(plan, s) }
         item { FaresBox(Fares.of(plan, s.lines, vm::station)) }
@@ -346,7 +351,7 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewModel, wait: Int?) {
+private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewModel, change: TightChange?, wait: Int?) {
     val line = leg.line?.let(s.lines::get)
     val from = vm.station(leg.fromStation)
     val to = vm.station(leg.toStation)
@@ -367,6 +372,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
             when (leg.kind) {
                 LegType.RIDE -> {
                     Text(from?.label ?: "", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    change?.let { ChangeNote(it) }
                     val direction = vm.station(leg.direction)?.name
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (open) tr("Replier l'étape", "Collapse this step") else tr("Déplier l'étape", "Expand this step")) { open = !open },
@@ -407,6 +413,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                 }
                 LegType.WALK -> {
                     Text(from?.label ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    leg.exit?.let { Text(StationExit.label(it), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CarboIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))

@@ -232,6 +232,7 @@ mod tests {
             times,
             trip_id: None,
             service_day: None,
+            exit: None,
         };
         // Pas besoin d'un vrai moteur : la garde répond avant toute lecture.
         let ok = |l: &JourneyLeg| {

@@ -74,6 +74,31 @@ CREATE TABLE quays (                  -- position moyenne des quais d'une ligne 
     PRIMARY KEY (station_idx, line_idx)
 ) WITHOUT ROWID;
 
+CREATE TABLE station_exits (          -- sorties d'une gare vers la rue ; une app plus ancienne les ignore
+    station_idx INTEGER NOT NULL,
+    exit INTEGER NOT NULL,            -- rang dans la gare
+    code TEXT NOT NULL,               -- numéro affiché (« 4 »), vide si inconnu
+    name TEXT NOT NULL,               -- « boulevard Voltaire », vide si inconnu
+    lat REAL NOT NULL,
+    lon REAL NOT NULL,
+    PRIMARY KEY (station_idx, exit)
+) WITHOUT ROWID;
+
+CREATE TABLE exit_lines (             -- lignes d'où l'on accède à une sortie
+    station_idx INTEGER NOT NULL,
+    exit INTEGER NOT NULL,
+    line_idx INTEGER NOT NULL,
+    metres INTEGER NOT NULL,          -- chemin du quai à la sortie
+    PRIMARY KEY (station_idx, exit, line_idx)
+) WITHOUT ROWID;
+
+CREATE TABLE step_free (               -- quais d'une ligne accessibles sans escalier ; ligne absente = inconnu
+    station_idx INTEGER NOT NULL,
+    line_idx INTEGER NOT NULL,
+    ok INTEGER NOT NULL,              -- 1 = sans escalier depuis la rue, 0 = avec
+    PRIMARY KEY (station_idx, line_idx)
+) WITHOUT ROWID;
+
 CREATE TABLE trip_ids (               -- courses GTFS d'origine de chaque course du paquet (C16)
     trip INTEGER NOT NULL,            -- rang global de la course dans timetable.bin
     days INTEGER NOT NULL,            -- jours de service (bit 0 = premier jour du paquet)
@@ -211,6 +236,18 @@ pub fn write(
         for q in &m.quays {
             st.execute(params![q.station, q.line, q.lat, q.lon])?;
         }
+        let mut st = tx.prepare("INSERT INTO station_exits VALUES (?1, ?2, ?3, ?4, ?5, ?6)")?;
+        let mut el = tx.prepare("INSERT INTO exit_lines VALUES (?1, ?2, ?3, ?4)")?;
+        for e in &m.exits {
+            st.execute(params![e.station, e.rank, e.code, e.name, e.lat, e.lon])?;
+            for (line, metres) in &e.lines {
+                el.execute(params![e.station, e.rank, line, metres])?;
+            }
+        }
+        let mut st = tx.prepare("INSERT INTO step_free VALUES (?1, ?2, ?3)")?;
+        for a in &m.step_free {
+            st.execute(params![a.station, a.line, a.ok])?;
+        }
         if let Some(c) = crowd {
             let mut st = tx.prepare("INSERT INTO crowd VALUES (?1, ?2, ?3)")?;
             for (station, levels) in crowd_by_station(m, c) {
@@ -274,6 +311,18 @@ pub fn check(path: &Path, tt: &carbogo_raptor::Timetable) -> Result<()> {
         (
             "SELECT COUNT(*) FROM quays WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR line_idx NOT IN (SELECT line_idx FROM lines)",
             "quays",
+        ),
+        (
+            "SELECT COUNT(*) FROM station_exits WHERE station_idx NOT IN (SELECT station_idx FROM stations)",
+            "station_exits",
+        ),
+        (
+            "SELECT COUNT(*) FROM step_free WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR line_idx NOT IN (SELECT line_idx FROM lines) OR ok NOT IN (0, 1)",
+            "step_free",
+        ),
+        (
+            "SELECT COUNT(*) FROM exit_lines WHERE line_idx NOT IN (SELECT line_idx FROM lines) OR (station_idx, exit) NOT IN (SELECT station_idx, exit FROM station_exits)",
+            "exit_lines",
         ),
         (
             "SELECT COUNT(*) FROM crowd WHERE station_idx NOT IN (SELECT station_idx FROM stations) OR length(levels) != 24 OR levels GLOB '*[^0-4]*'",
@@ -533,6 +582,8 @@ mod tests {
             timetable: Default::default(),
             stats: Stats::default(),
             quays: vec![],
+            exits: vec![],
+            step_free: vec![],
             navigo_zones_known: true,
             trip_sources: Vec::new(),
             train_numbers: Vec::new(),

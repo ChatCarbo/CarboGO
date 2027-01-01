@@ -202,6 +202,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (state.value.selectedPlan == null || !position.locationAllowed()) return
         val lm = app.getSystemService(LocationManager::class.java) ?: return
         stopFollowing()
+        // Le guidage prend le relais.
+        reminders.current()?.let(reminders::remove)
         onRoute = false
         offRouteFixes = 0
         offWalkFixes = 0
@@ -306,6 +308,11 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return
         }
         val original = s.selectedPlan?.legs?.getOrNull(g.leg)
+        if (original != null && inStation(original, leg, here)) {
+            // La consigne reste « Sortie 4 » tant que le voyageur n'est pas dans la rue.
+            if (s.nav != null || s.navPoint != null) state.update { it.copy(nav = null, navPoint = null) }
+            return
+        }
         val steps = original?.let { walkKey(it) }?.let { s.streetSteps[it] }.orEmpty()
         val path = leg.path.map { GeoPoint(it.lat, it.lon) }
         val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
@@ -321,6 +328,12 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val fix = WalkNavigator.project(here, path)
         val shown = if (fix.offM < WalkNavigator.SNAP_M) fix.point else here
         state.update { it.copy(nav = nav, navPoint = shown) }
+    }
+
+    /** Descendu du train, pas encore dans la rue (voir [StationExit.inside]). */
+    private fun inStation(original: LegInfo, shown: LegInfo, here: GeoPoint): Boolean {
+        val st = station(original.fromStation) ?: return false
+        return StationExit.inside(original, GeoPoint(st.lat, st.lon), shown.path.map { GeoPoint(it.lat, it.lon) }, here, tripMinutes())
     }
 
     fun toggleGuideExpanded() = state.update { it.copy(guideExpanded = !it.guideExpanded) }
@@ -535,7 +548,8 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
         // Trajet consulté de loin (autre départ que « Ma position ») : rien à recalculer d'ici avant de l'avoir rejoint.
         val joined = onRoute || s.from == Endpoint.Here
-        if (nearest != null && joined && !state.value.rerouting) {
+        val inStation = nearest != null && inStation(original.legs[nearest], plan.legs[nearest], p)
+        if (nearest != null && joined && !inStation && !state.value.rerouting) {
             val walkOff = distanceToPath(p, plan.legs[nearest].path.map { GeoPoint(it.lat, it.lon) })
             offWalkFixes = when (walkOffVerdict(walkOff, accuracy)) {
                 WalkOff.OFF -> offWalkFixes + 1

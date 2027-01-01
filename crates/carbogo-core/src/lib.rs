@@ -3,6 +3,7 @@
 //!
 //! L'app Android l'utilise à travers `carbogo-ffi` (UniFFI).
 
+mod change;
 pub mod cities;
 pub mod co2;
 pub mod crowd;
@@ -13,13 +14,14 @@ pub mod shape;
 mod stops;
 pub mod zones;
 
+pub use change::{Change, NextRide};
 pub use co2::Co2Factors;
 pub use crowd::{CarPosition, Placement};
 pub use engine::{
     CancelledTrip, Departure, Engine, JourneyLeg, JourneyPlan, LegKind, Place, PlanCo2,
     PlanOptions, Section, TripStop, query_minutes, valid_point,
 };
-pub use network::{Line, Network, Station, area_number};
+pub use network::{Exit, Line, Network, Station, area_number};
 pub use stops::{RegionStop, StopIndex, names_stop};
 
 #[derive(Debug, thiserror::Error)]

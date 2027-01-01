@@ -64,7 +64,7 @@ Dans la liste de recherche, touche l'horloge à droite d'une gare, d'un arrêt o
 
 | Onglet | Ce qu'il propose |
 | --- | --- |
-| Rapide | Les trajets les plus courts, parmi les départs des 20 prochaines minutes |
+| Rapide | Les trajets les plus courts, parmi les départs des 20 prochaines minutes. Sans métro, le train suivant de l'heure est montré aussi |
 | Confort | Moins de correspondances ou de marche ; absent si le plus rapide est déjà le plus confortable |
 | Écolo | À pied, à vélo, en Vélib (Paris) ou Vélo'v (Lyon), ou à vélo ou à pied jusqu'aux transports, 30 min au plus |
 
@@ -80,6 +80,18 @@ Pour acheter un billet, ouvre le trajet et touche « Ouvrir SNCF Connect » : tu
 
 Touche « Éviter… » sur l'écran de recherche, puis ajoute ce que tu ne veux pas prendre. Ce choix est gardé pour les recherches suivantes. Dans le détail d'un trajet, le bouton « Éviter » (suivi du nom de la ligne, ou « Éviter cette ligne ») ne vaut que pour la recherche en cours ; « Toujours éviter », dans les résultats, le garde.
 
+### Éviter les escaliers des gares
+
+Touche « Éviter… », puis « Escaliers des gares ». CarboGO ne propose alors que les métros et les trains pris dans une gare que son réseau annonce accessible sans escalier, de la rue au quai, souvent par ascenseur. Les bus et les trams restent proposés.
+
+Avant de partir, garde trois choses en tête :
+
+- L'app ne sait pas si un ascenseur est en panne : vérifie auprès du réseau si tu ne peux pas prendre d'escalier.
+- Elle ne connaît pas les escaliers dans les rues.
+- Hors d'Île-de-France, l'accès aux trains est inconnu, donc ils ne sont pas proposés. Pour les métros, Lille, Rennes et Toulouse l'annoncent ; Marseille n'annonce aucune station sans escalier.
+
+En fauteuil roulant, tu peux aussi avoir besoin d'un agent pour monter dans le train : l'app ne le dit pas.
+
 ## Lire un trajet
 
 Touche un trajet pour voir ses étapes. Pour chaque ligne, tu trouves :
@@ -91,6 +103,8 @@ Touche un trajet pour voir ses étapes. Pour chaque ligne, tu trouves :
 - parfois, en Île-de-France, un conseil pour monter au bon endroit de la rame avant une correspondance.
 
 Chaque trajet nomme les abonnements qui lui correspondent : Navigo en Île-de-France, celui de la région dans ses trains (Rémi, Nomad, Aléop…), celui du réseau dans ses bus, trams et cars. Vérifie les conditions avant d'acheter : dans les trains, un abonnement régional vaut souvent pour un seul parcours. « Partager le trajet » envoie les étapes sous forme de texte.
+
+« Correspondance serrée » apparaît quand il reste peu de marge pour changer et que rater le véhicule te ferait attendre longtemps. L'étape dit combien de minutes tu as et quand passe le suivant. Si un retard est annoncé, elle peut devenir « risquée » ou « sans doute ratée ». Pas d'avertissement dans le métro si le suivant passe tout de suite.
 
 « Pluie probable » apparaît si une partie à pied ou à vélo risque d'être sous la pluie, aujourd'hui ou demain. Tu peux couper cet avertissement dans Réglages > Météo.
 
@@ -106,11 +120,21 @@ Le détail d'un trajet indique si ses réseaux ont été contrôlés :
 
 Dans le détail du trajet, touche « Signaler une erreur », puis choisis ce qui ne va pas : horaire faux, arrêt mal placé, ligne manquante ou autre. Tu vois le texte exact avant tout envoi. « Ouvrir GitHub » prépare un message public, à valider avec un compte gratuit ; « Copier » te laisse l'envoyer autrement.
 
+## Être prévenu avant de partir
+
+Dans le détail d'un trajet, touche la cloche, puis choisis quand être prévenu : au moment de partir, ou de 5 min à 1 h avant. La notification dit à quelle heure partir et quoi prendre. Touche-la pour revoir le trajet avec les retards : elle ne connaît que les heures prévues.
+
+Tes rappels à venir sont à l'accueil ; la croix les retire. Si le trajet commence directement par un train ou un bus, l'heure est celle de son départ : ajoute le temps d'aller à l'arrêt.
+
+Si l'app te le propose, touche « Autoriser les rappels à l'heure ». Sans cet accord, Android peut retarder le rappel, parfois d'une heure.
+
 ## Se faire guider avec « Y aller »
 
 La localisation est nécessaire. Ouvre un trajet, puis touche « Y aller ».
 
 - **En transport :** l'app compte les arrêts restants et t'alerte avec « Descends à la prochaine ». Sous terre, sans GPS, elle suit les horaires ; reste attentif aux annonces.
+- **Correspondance menacée :** si un retard annoncé risque de te la faire rater, l'app t'alerte et donne l'heure du véhicule suivant.
+- **En descendant :** en Île-de-France, l'app dit quelle sortie prendre pour aller à une adresse, par exemple « Sortie 4, boulevard Voltaire ». Si la sortie est fermée, suis la signalétique.
 - **À pied :** un bandeau vert donne la prochaine direction et la distance. Si tu quittes le chemin, l'app le recalcule. Si tu t'éloignes beaucoup du trajet, elle te propose « Recalculer ».
 - **Écran éteint :** le guidage continue, avec une notification permanente.
 - **À l'arrivée :** le guidage s'arrête seul et le CO₂ économisé s'ajoute à ton bilan. Pour arrêter avant, touche « Arrêter », dans l'app ou dans la notification.
@@ -144,7 +168,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Réglage | À quoi il sert |
 | --- | --- |
 | Langue · Language | Choisir le français, l'anglais ou la langue du téléphone |
-| Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
+| À éviter | Lignes, gares, modes et escaliers des gares que l'app écarte de tous les trajets |
 | Marche | Choisir ton allure : lente, normale ou rapide. Les correspondances en tiennent compte |
 | Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir ta propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |
@@ -192,6 +216,7 @@ Certaines fonctions envoient des données. Pour tracer un chemin à pied, ses po
 | « Plus aucun trajet à cette heure » | Touche « Voir ce trajet » si un prochain départ est proposé, ou retire un élément à éviter. |
 | « Temps réel indisponible » | Vérifie la connexion. Les horaires prévus restent valables. |
 | « Horaires expirés » | Connecte-toi à Internet et rouvre l'app : elle télécharge les horaires de la semaine. |
+| Rappel de départ absent ou en retard | Ouvre la cloche du trajet : elle dit quoi autoriser. Un arrêt forcé de l'app efface l'alarme jusqu'à sa prochaine ouverture. |
 | Pas d'alerte pendant le guidage | Autorise les notifications de CarboGO dans Android, puis touche « Ne plus limiter CarboGO » dans Réglages. |
 
 ## Nous écrire

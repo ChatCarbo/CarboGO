@@ -61,7 +61,7 @@ In the search list, tap the clock to the right of a station, a stop or a favouri
 
 | Tab | What it offers |
 | --- | --- |
-| Fast | The shortest trips, among departures in the next 20 minutes |
+| Fast | The shortest trips, among departures in the next 20 minutes. Without a metro, the next train within the hour is shown too |
 | Comfort | Fewer changes or less walking; absent if the fastest trip is already the most comfortable |
 | Green | On foot, by bike, by Vélib (Paris) or Vélo'v (Lyon), or cycling or walking to public transport, 30 min at most |
 
@@ -77,6 +77,18 @@ To buy a ticket, open the trip and tap "Open SNCF Connect": you choose your outw
 
 Tap "Avoid…" on the search screen, then add what you do not want to take. This choice is kept for later searches. In the details of a trip, the "Avoid" button (followed by the name of the line, or "Avoid this line") only applies to the current search; "Always avoid", in the results, keeps it.
 
+### Avoiding station stairs
+
+Tap "Avoid…", then "Station stairs". CarboGO then only offers metros and trains taken at a station its network lists as step-free, from street to platform, often by lift. Buses and trams are still offered.
+
+Before you leave, keep three things in mind:
+
+- The app does not know if a lift is out of order: check with the network if you cannot use stairs.
+- It does not know about stairs in the streets.
+- Outside Île-de-France, access to trains is unknown, so they are not offered. For metros, Lille, Rennes and Toulouse publish it; Marseille lists no step-free station.
+
+In a wheelchair, you may also need staff help to board the train: the app does not say so.
+
 ## Reading a trip
 
 Tap a trip to see its steps. For each line, you will find:
@@ -89,7 +101,9 @@ Tap a trip to see its steps. For each line, you will find:
 
 Each trip names the passes that match it: Navigo in Île-de-France, the region's pass on its trains (Rémi, Nomad, Aléop…), the network's pass on its buses, trams and coaches. Check the conditions before you buy: on trains, a regional pass is often valid for a single route only. "Share trip" sends the steps as text.
 
-"Likely rain" appears if part of the trip on foot or by bike may be in the rain, today or tomorrow. You can turn this warning off in Settings > Weather.
+"Tight connection" appears when there is little time to change and missing the vehicle would make you wait a long time. The step says how many minutes you have and when the next one leaves. If a delay is announced, it can become "risky" or "probably missed". There is no warning in the metro if the next one comes right away.
+
+"Rain likely" appears if part of the trip on foot or by bike may be in the rain, today or tomorrow. You can turn this warning off in Settings > Weather.
 
 ### Knowing whether a network has been checked
 
@@ -103,11 +117,21 @@ The details of a trip say whether its networks have been checked:
 
 In the details of the trip, tap "Report an error", then choose what is wrong: wrong time, misplaced stop, missing line or something else. You see the exact text before anything is sent. "Open GitHub" prepares a public message, to submit with a free account; "Copy" lets you send it another way.
 
+## Being reminded before you leave
+
+In the details of a trip, tap the bell, then choose when to be reminded: when it is time to leave, or from 5 min to 1 h before. The notification says when to leave and what to take. Tap it to see the trip again with its delays: the reminder only knows the scheduled times.
+
+Your upcoming reminders are on the home screen; the cross removes them. If the trip starts directly with a train or a bus, the time is that of its departure: add the time to get to the stop.
+
+If the app offers it, tap "Allow on-time reminders". Without this permission, Android may delay the reminder, sometimes by an hour.
+
 ## Being guided with "Go"
 
 Location is required. Open a trip, then tap "Go".
 
 - **On public transport:** the app counts the remaining stops and alerts you with "Get off at the next stop". Underground, without GPS, it follows the timetable; keep listening to the announcements.
+- **Connection at risk:** if an announced delay may make you miss it, the app alerts you and gives the time of the next vehicle.
+- **Getting off:** in Île-de-France, the app says which exit to take to reach an address, for example "Exit 4, boulevard Voltaire". If the exit is closed, follow the signs.
 - **On foot:** a green banner gives the next direction and the distance. If you leave the route, the app recalculates it. If you move far away from the trip, it offers "Recalculate".
 - **Screen off:** guidance continues, with a permanent notification.
 - **On arrival:** guidance stops by itself and the CO₂ saved is added to your summary. To stop earlier, tap "Stop", in the app or in the notification.
@@ -141,7 +165,7 @@ Open the settings with the icon to the right of the search bar.
 | Setting | What it is for |
 | --- | --- |
 | Langue · Language | Choose French, English or the phone's language |
-| To avoid | Change which lines, stations and modes the app leaves out of all trips |
+| To avoid | Lines, stations, modes and station stairs the app leaves out of all trips |
 | Walking | Choose your pace: slow, normal or fast. Changes take it into account |
 | Real time | Turn off real time outside Île-de-France, for a small data plan. Enter your own PRIM key for Île-de-France; optional, the app works without it |
 | Weather | Show or hide likely rain |
@@ -191,6 +215,7 @@ Some features send data. To draw a walking route, its start and end points, whic
 | "No more trips at this time" | Tap "Show this trip" if a next departure is offered, or remove an item to avoid. |
 | "Real time unavailable" | Check the connection. Scheduled times still apply. |
 | "Timetables expired" | Connect to the Internet and reopen the app: it downloads the timetables of the week. |
+| Departure reminder missing or late | Open the bell of the trip: it says what to allow. Force-stopping the app clears the alarm until you open it again. |
 | No alert during guidance | Allow CarboGO notifications in Android, then tap "Stop limiting CarboGO" in Settings. |
 
 ## Contact

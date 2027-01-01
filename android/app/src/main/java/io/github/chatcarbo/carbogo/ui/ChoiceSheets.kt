@@ -38,6 +38,7 @@ import io.github.chatcarbo.carbogo.AvoidCandidate
 import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.Steps
 import io.github.chatcarbo.carbogo.walkMinutes
 import io.github.chatcarbo.carbogo.tr
 
@@ -112,6 +113,15 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                     FilterChip(selected = mode in s.avoidModes, onClick = { vm.toggleMode(mode) }, label = { Text(name) })
                 }
             }
+        }
+        item {
+            FilterChip(
+                selected = s.avoidSteps,
+                onClick = vm::toggleSteps,
+                enabled = s.knowsSteps || s.avoidSteps,
+                label = { Text(tr("Escaliers des gares", "Station stairs")) },
+            )
+            Steps.setting(s.avoidSteps, s.knowsSteps)?.let { Hint(it) }
         }
         item {
             OutlinedTextField(

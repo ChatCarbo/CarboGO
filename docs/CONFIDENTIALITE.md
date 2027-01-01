@@ -3,7 +3,7 @@
 [English version](PRIVACY.md)
 
 Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
-Dernière mise à jour : 30 décembre 2026.
+Dernière mise à jour : 1er janvier 2027.
 
 Cette page décrit la version 2. La version 1, limitée à l'Île-de-France, envoie moins de données : ni météo,
 ni réseaux des autres régions, ni signalement d'erreur.
@@ -74,7 +74,7 @@ sans l'enregistrer. Les autres services appliquent leurs propres règles.
 
 ## Ce qui reste sur le téléphone
 
-Favoris, réglages, compteur de CO₂, succès, gares visitées (avec la date du premier passage) et les
+Favoris, réglages, rappels de départ (le trajet et son heure, effacés une fois passés), compteur de CO₂, succès, gares visitées (avec la date du premier passage) et les
 200 derniers chemins à pied restent sur le téléphone. Ils ne sont pas copiés dans la sauvegarde en ligne d'Android. Ils en sortent seulement si
 tu exportes une sauvegarde, partages un trajet ou transfères tes données vers un nouveau téléphone.
 

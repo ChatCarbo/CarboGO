@@ -219,6 +219,15 @@ struct Closed {
     skip: BitSet,
 }
 
+impl Closed {
+    fn none(positions: usize) -> Self {
+        Closed {
+            cut: BitSet::new(positions),
+            skip: BitSet::new(positions),
+        }
+    }
+}
+
 /// Ce qu'il faut éviter pendant une recherche.
 #[derive(Debug, Clone)]
 pub struct Avoid {
@@ -322,15 +331,33 @@ impl Avoid {
         if hit.is_empty() {
             return;
         }
-        let closed = self.closed.entry(r as u32).or_insert_with(|| Closed {
-            cut: BitSet::new(ranks.len()),
-            skip: BitSet::new(ranks.len()),
-        });
+        let closed = self
+            .closed
+            .entry(r as u32)
+            .or_insert_with(|| Closed::none(ranks.len()));
         for p in hit {
             if through {
                 closed.skip.set(p);
             } else {
                 closed.cut.set(p);
+            }
+        }
+    }
+
+    /// Interdit de monter et de descendre là où `closed(ligne, gare)` est vrai ; le véhicule
+    /// passe quand même, voyageurs à bord.
+    pub fn avoid_boarding(&mut self, tt: &Timetable, closed: impl Fn(u32, u32) -> bool) {
+        for r in 0..tt.n_routes() {
+            let line = tt.route_line[r];
+            let n = tt.route_stops(r).len();
+            for (p, s) in stations(tt, r).enumerate() {
+                if closed(line, s) {
+                    self.closed
+                        .entry(r as u32)
+                        .or_insert_with(|| Closed::none(n))
+                        .skip
+                        .set(p);
+                }
             }
         }
     }

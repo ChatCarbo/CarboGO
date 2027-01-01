@@ -70,8 +70,13 @@ fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo
             add(TripNotice(tr("Retardé de $delay min, départ ${clock(v.expectedS)}", "Delayed by $delay min, leaves ${clock(v.expectedS)}"), NoticeTone.ALERT, inStep = true))
         }
     }
+    // Une seule, la plus menacée ; le détail dit à chaque étape de quoi il s'agit.
+    val change = tightChanges(plan, s, station).maxByOrNull { it.risk }
+        ?.let { TripNotice("${it.risk.title}${station(plan.legs[it.leg].fromStation)?.let { st -> tr(" à ${st.name}", " at ${st.name}") }.orEmpty()}", it.tone, inStep = true) }
+    change?.takeIf { it.tone == NoticeTone.ALERT }?.let(::add)
     detour?.let { add(TripNotice(it, NoticeTone.GOOD)) }
     if (s.needsBooking(plan)) add(TripNotice(tr("Réservation obligatoire", "Booking required"), inStep = true))
+    change?.takeIf { it.tone == NoticeTone.WARN }?.let(::add)
     if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice(tr("Sans réservation", "No booking"), NoticeTone.GOOD, inStep = true))
     rainNotice(plan, s)?.let(::add)
     when (Crowd.peak(plan.legs)) {

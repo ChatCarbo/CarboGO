@@ -55,12 +55,14 @@ import io.github.chatcarbo.carbogo.RegionAdd
 import io.github.chatcarbo.carbogo.ResultTabs
 import io.github.chatcarbo.carbogo.SOFT_MAX_MIN
 import io.github.chatcarbo.carbogo.SortMode
+import io.github.chatcarbo.carbogo.Steps
 import io.github.chatcarbo.carbogo.VelibTrip
 import io.github.chatcarbo.carbogo.bikeMinutes
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.duration
 import io.github.chatcarbo.carbogo.endedNote
 import io.github.chatcarbo.carbogo.soberExtras
+import io.github.chatcarbo.carbogo.trainWithoutMetro
 import io.github.chatcarbo.carbogo.tripRows
 import io.github.chatcarbo.carbogo.walkMinutes
 import io.github.chatcarbo.carbogo.shortDate
@@ -79,6 +81,7 @@ private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
         } + if (trains) tr(" CarboGO cherche avec les trains, TGV compris, et les cars.", " CarboGO searches trains, including TGV, and coaches.") else "",
         Modifier.padding(top = 12.dp),
     )
+    if (s.avoidSteps && s.knowsSteps) Hint(Steps.NO_TRIP, Modifier.padding(top = 8.dp))
     when {
         s.searchingNext -> Hint(tr("Recherche du prochain départ…", "Looking for the next departure…"), Modifier.padding(vertical = 8.dp))
         next != null -> {
@@ -156,7 +159,9 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     // l'ancienne première carte, et un trajet passé à la fin semblait en tête
     // (retour du 18/12, bus 277 « trafic interrompu »).
     val listState = rememberLazyListState()
-    val rows = remember(groups, s.arriveBy, s.lineAlerts) { tripRows(groups, s.arriveBy, vm::isBlocked) }
+    val rows = remember(groups, s.arriveBy, s.lineAlerts, s.lines) {
+        tripRows(groups, s.arriveBy, vm::isBlocked) { shown == SortMode.RAPIDE && trainWithoutMetro(it, s.lines) }
+    }
     val order = rows.map { it.index }
     LaunchedEffect(shown, order) { listState.scrollToItem(0) }
     val ecolo = shown == SortMode.ECOLO
@@ -283,7 +288,7 @@ internal fun AvoidedCuts(s: PlannerState) {
 private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
     val lines = (s.avoidLines + s.tempAvoidLines).mapNotNull { s.lines[it] }
     val stations = (s.avoidStations + s.tempAvoidStations).toList()
-    if (lines.isEmpty() && stations.isEmpty() && s.avoidModes.isEmpty()) return
+    if (s.avoidCount == 0) return
     FlowRow(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -291,6 +296,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
     ) {
         Text(tr("Évite :", "Avoiding:"), fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
         s.avoidModes.forEach { m -> SmallChip("${modeName(m)} ✕", true) { vm.toggleMode(m) } }
+        if (s.avoidSteps) SmallChip(tr("Escaliers des gares ✕", "Station stairs ✕"), true) { vm.toggleSteps() }
         lines.forEach { l -> SmallChip("${lineTitle(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
         stations.forEach { st -> SmallChip("${vm.station(st)?.label ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
         if (s.tempAvoidLines.isNotEmpty() || s.tempAvoidStations.isNotEmpty()) {
@@ -298,6 +304,7 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
         }
         SmallChip(tr("Plus…", "More…"), false) { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }
     }
+    if (s.avoidSteps) Hint(Steps.results(s.knowsSteps), Modifier.padding(bottom = 8.dp))
 }
 
 /** À pied, à vélo ou en libre-service, d'un bout à l'autre. */

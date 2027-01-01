@@ -169,6 +169,9 @@ pub struct Stop {
     pub lon: f64,
     pub parent: Option<String>,
     pub zone_id: String,
+    /// De la rue au quai sans escalier (`wheelchair_boarding`) : oui, non, ou inconnu. Un
+    /// quai qui n'en dit rien reprend ce que dit sa gare.
+    pub step_free: Option<bool>,
 }
 
 impl Stop {
@@ -185,6 +188,17 @@ pub fn valid_coords(lat: f64, lon: f64) -> bool {
         && (-90.0..=90.0).contains(&lat)
         && (-180.0..=180.0).contains(&lon)
         && !(lat == 0.0 && lon == 0.0)
+}
+
+/// Accès d'une gare vers la rue (`location_type` 2), relié à des quais par pathways.txt.
+#[derive(Debug, Clone)]
+pub struct Entrance {
+    /// Arrêt correspondant dans `Gtfs::stops`.
+    pub stop: u32,
+    /// Numéro affiché dans la gare (« 4 ») ; vide si le GTFS n'en donne pas.
+    pub code: String,
+    /// Quais d'où l'on peut sortir par ici, et longueur du chemin (m) si elle est connue.
+    pub from_quays: Vec<(u32, Option<f64>)>,
 }
 
 #[derive(Debug, Clone)]
@@ -286,6 +300,8 @@ pub struct Gtfs {
     pub agencies: HashMap<String, Agency>,
     pub routes: Vec<Route>,
     pub stops: Vec<Stop>,
+    /// Accès des gares, quand le GTFS les décrit (Île-de-France).
+    pub entrances: Vec<Entrance>,
     pub trips: Vec<Trip>,
     pub services: Vec<Service>,
     pub stop_times: Vec<StopTime>,
@@ -475,6 +491,8 @@ impl Gtfs {
                 t.col("stop_lon")?,
             );
             let (par, zone) = (t.opt("parent_station"), t.opt("zone_id"));
+            let (kind, code) = (t.opt("location_type"), t.opt("stop_code"));
+            let wheelchair = t.opt("wheelchair_boarding");
             t.for_each(|r| {
                 let sid = r.s(id);
                 if sid.is_empty() {
@@ -496,6 +514,13 @@ impl Gtfs {
                     _ => (la, lo),
                 };
                 let ok = valid_coords(la, lo);
+                if ok && !parent.is_empty() && r.os(kind) == "2" {
+                    g.entrances.push(Entrance {
+                        stop: g.stops.len() as u32,
+                        code: r.os(code).to_string(),
+                        from_quays: Vec::new(),
+                    });
+                }
                 g.stops.push(Stop {
                     id: sid.to_string(),
                     name: r.s(name).to_string(),
@@ -503,9 +528,20 @@ impl Gtfs {
                     lon: if ok { lo } else { f64::NAN },
                     parent: (!parent.is_empty()).then(|| parent.to_string()),
                     zone_id: r.os(zone).to_string(),
+                    step_free: match r.os(wheelchair) {
+                        "1" => Some(true),
+                        "2" => Some(false),
+                        _ => None,
+                    },
                 });
                 Ok(())
             })?;
+            for i in 0..g.stops.len() {
+                if g.stops[i].step_free.is_none() {
+                    let parent = g.stops[i].parent.as_deref().and_then(|p| stop_ids.get(p));
+                    g.stops[i].step_free = parent.and_then(|&p| g.stops[p as usize].step_free);
+                }
+            }
             // Coordonnées manquantes : celles de la zone d'arrêt parente, sinon diagnostic.
             for i in 0..g.stops.len() {
                 if g.stops[i].has_coords() {
@@ -545,6 +581,32 @@ impl Gtfs {
                 let id = &g.stops[p].id;
                 g.diagnostics.stops_bad_coords.retain(|s| s != id);
             }
+        }
+
+        if !g.entrances.is_empty()
+            && let Some(t) = src.csv("pathways.txt")?
+        {
+            let by_stop: HashMap<u32, usize> = (g.entrances.iter().enumerate())
+                .map(|(i, e)| (e.stop, i))
+                .collect();
+            let (from, to) = (t.col("from_stop_id")?, t.col("to_stop_id")?);
+            let (both, length) = (t.opt("is_bidirectional"), t.opt("length"));
+            t.for_each(|r| {
+                let (Some(&a), Some(&b)) = (stop_ids.get(r.s(from)), stop_ids.get(r.s(to))) else {
+                    return Ok(());
+                };
+                // Un accès à sens unique vers le quai est une entrée : on n'en sort pas.
+                let (exit, quay) = match (by_stop.get(&a), by_stop.get(&b)) {
+                    (None, Some(&e)) => (e, a),
+                    (Some(&e), None) if r.os(both) == "1" => (e, b),
+                    _ => return Ok(()),
+                };
+                let m = r.os(length).parse::<f64>().ok();
+                g.entrances[exit]
+                    .from_quays
+                    .push((quay, m.filter(|m| m.is_finite() && *m >= 0.0)));
+                Ok(())
+            })?;
         }
 
         let mut service_ids: HashMap<String, u32> = HashMap::new();

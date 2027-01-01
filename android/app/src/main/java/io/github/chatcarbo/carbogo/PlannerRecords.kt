@@ -38,8 +38,9 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(screen = Screen.ACHIEVEMENTS, achievements = ledger.achievements(today)) }
     }
 
-    /** Ouverture depuis une notification de succès ; sans l'unité ludique, « Mon CO₂ » seulement. */
+    /** Ouverture depuis un rappel de départ, ou une notification de succès (sans l'unité ludique, « Mon CO₂ » seulement). */
     fun openFromNotification(target: String?) {
+        if (target?.startsWith(Reminders.OPEN) == true) return reminders.open(target.removePrefix(Reminders.OPEN))
         if (target == Notifier.OPEN_ACHIEVEMENTS) {
             if (prefs.cowUnit) openAchievements() else openCo2()
         }
@@ -110,6 +111,7 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     regionalLive = prefs.regionalLive,
                     rainOn = prefs.rain,
                     walkPace = prefs.walkPace,
+                    avoidSteps = prefs.avoidSteps,
                     co2 = ledger.stats(today),
                     today = ledger.day(today),
                     achievements = ledger.achievements(today),

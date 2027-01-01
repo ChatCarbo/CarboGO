@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.chatcarbo.carbogo.Changes
 import io.github.chatcarbo.carbogo.Disruption
 import io.github.chatcarbo.carbogo.LiveMatch
 import io.github.chatcarbo.carbogo.Outage
@@ -43,10 +44,13 @@ import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.RegionalLive
 import io.github.chatcarbo.carbogo.Severity
+import io.github.chatcarbo.carbogo.TightChange
 import io.github.chatcarbo.carbogo.Visit
 import io.github.chatcarbo.carbogo.tr
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LineInfo
+import io.github.chatcarbo.carbogo.core.PlanInfo
+import io.github.chatcarbo.carbogo.core.StationInfo
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -89,6 +93,22 @@ fun legLive(leg: LegInfo, s: PlannerState, terminus: String?): LegLive? {
     val now = System.currentTimeMillis() / 1000
     return LegLive(match, visits.filter { !it.cancelled && it.expectedS >= now - 30 }.take(3))
 }
+
+/** Correspondances serrées d'un trajet ; pendant « Y aller », celles que le guidage voit encore venir. */
+fun tightChanges(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo?): List<TightChange> {
+    s.guide?.takeIf { s.following && plan == s.selectedPlan }?.let { return it.changes }
+    return Changes.of(plan.legs) { leg ->
+        legLive(leg, s, station(leg.direction)?.name)?.match?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 60) ?: 0
+    }
+}
+
+/** « Correspondance serrée : 5 min pour changer. Suivant à 9:12 », à l'étape où l'on monte. */
+@Composable
+fun ChangeNote(c: TightChange) {
+    NoticeRow(TripNotice(c.risk.title, c.tone, more = c.detail.takeIf { it.isNotEmpty() }?.let { tr(" : $it", ": $it") }.orEmpty()), full = true)
+}
+
+val TightChange.tone: NoticeTone get() = if (risk == TightChange.Risk.TIGHT) NoticeTone.WARN else NoticeTone.ALERT
 
 /** « à l'heure » (vert), « retardé 22:50 » ou « supprimé » (rouge). */
 @Composable

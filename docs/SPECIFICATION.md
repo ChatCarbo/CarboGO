@@ -22,21 +22,22 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 5. [Écran de résultats et onglets](#écran-de-résultats-et-onglets)
 6. [Détail d'un trajet](#détail-dun-trajet)
 7. [Marche, vélo et Vélib](#marche-vélo-et-vélib)
-8. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
-9. [Temps réel et perturbations](#temps-réel-et-perturbations)
-10. [CO₂ économisé](#co₂-économisé)
-11. [Litres de prout et succès](#litres-de-prout-et-succès)
-12. [Affluence et placement dans la rame](#affluence-et-placement-dans-la-rame)
-13. [Favoris, évitements, export et import](#favoris-évitements-export-et-import)
-14. [Données hors ligne](#données-hors-ligne)
-15. [Carte](#carte)
-16. [Relais temps réel](#relais-temps-réel)
-17. [Vie privée et permissions](#vie-privée-et-permissions)
-18. [Performances mesurées](#performances-mesurées)
-19. [Build et intégration continue](#build-et-intégration-continue)
-20. [Identité visuelle](#identité-visuelle)
-21. [Feuille de route](#feuille-de-route)
-22. [Sources](#sources)
+8. [Rappel de départ](#rappel-de-départ)
+9. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
+10. [Temps réel et perturbations](#temps-réel-et-perturbations)
+11. [CO₂ économisé](#co₂-économisé)
+12. [Litres de prout et succès](#litres-de-prout-et-succès)
+13. [Affluence et placement dans la rame](#affluence-et-placement-dans-la-rame)
+14. [Favoris, évitements, export et import](#favoris-évitements-export-et-import)
+15. [Données hors ligne](#données-hors-ligne)
+16. [Carte](#carte)
+17. [Relais temps réel](#relais-temps-réel)
+18. [Vie privée et permissions](#vie-privée-et-permissions)
+19. [Performances mesurées](#performances-mesurées)
+20. [Build et intégration continue](#build-et-intégration-continue)
+21. [Identité visuelle](#identité-visuelle)
+22. [Feuille de route](#feuille-de-route)
+23. [Sources](#sources)
 
 ## Principes
 
@@ -47,7 +48,7 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
   Vélib, au fond de carte en ligne et à la mise à jour hebdomadaire des horaires.
 - **Seulement ce qui sert.** Les trains de toute la France sont toujours là ; les horaires d'une région
   et les morceaux de carte arrivent au premier besoin.
-- **Sobre.** Aucune activité en arrière-plan hors mise à jour des horaires et trajet
+- **Sobre.** Aucune activité en arrière-plan hors mise à jour des horaires, rappel de départ demandé et trajet
   lancé par l'utilisateur ; le GPS ne tourne que l'app ouverte ou pendant « Y aller ».
 - **Rien ne quitte le téléphone** : favoris, compteur de CO₂ et succès restent en local
   et sont exclus des sauvegardes Android dans le cloud.
@@ -145,7 +146,11 @@ La liste « Suggérés » (`suggest`) enchaîne plusieurs passes et fusionne les
 3. calcul avec au plus **400 m** de marche au départ et à l'arrivée, pour ne pas
    masquer les trajets en transport derrière une longue marche vers une gare lointaine ;
 4. alternatives : la ligne principale de chaque trajet trouvé est interdite tour à
-   tour, jusqu'à **10** suites de lignes distinctes.
+   tour, jusqu'à **10** suites de lignes distinctes ;
+5. **sans métro, le train d'après** : pour un trajet en RER, Transilien, TER ou Intercités (avec ou sans
+   bus ou tram), le train suivant est ajouté s'il part moins d'une heure après le premier, même après les
+   20 minutes. Avec deux trains par heure, les deux sont donc proposés. Il peut être d'une autre ligne et
+   compter une correspondance de plus. En « Arriver à », c'est le train d'avant.
 
 Puis :
 
@@ -208,11 +213,18 @@ Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul on
 
 **Un cadre par trajet** : la durée en grand, les pastilles des lignes, le départ, l'arrivée et les
 correspondances (la marche aussi dans Confort). D'abord le meilleur départ de chaque suite de lignes, puis au
-plus trois autres départs de chacune, par heure.
+plus trois autres départs de chacune, par heure. Dans Rapide, sans métro, le train d'après est placé juste sous
+le premier s'il part 10 à 59 min plus tard.
 
 - **Un seul avertissement par trajet**, le plus important, dans cet ordre : ligne interrompue, départ supprimé
-  ou retardé, contournement, réservation obligatoire (ou « Sans réservation » quand d'autres trajets
-  en demandent une), pluie, affluence. Le détail les montre tous.
+  ou retardé, correspondance menacée par un retard, contournement, réservation obligatoire, correspondance serrée,
+  « Sans réservation » (quand d'autres trajets en demandent une), pluie, affluence. Le détail les montre tous.
+- **Correspondance serrée** (« Correspondance serrée à Juvisy ») : 2 min de marge au plus, en plus du temps
+  nécessaire pour changer, et au moins 20 min perdues si on la rate, d'après le véhicule suivant vers la même gare,
+  toutes lignes permises. Un métro raté ne coûte que quelques minutes : rien n'est dit. Avec les retards annoncés,
+  elle devient « risquée » quand le temps nécessaire n'y est plus, ou « sans doute ratée » quand le suivant part
+  avant l'arrivée, dès 10 min perdues. Le détail ajoute à l'étape « 5 min pour changer. Suivant à 9:12 ». Limites :
+  le véhicule suivant est celui des horaires, et la liste ne connaît que les retards du premier départ.
 - **Abonnements** : chaque trajet en transport nomme ceux qui lui correspondent (« Navigo + Rémi »), voir le détail.
 - **Pluie** : « Pluie probable à l'arrivée » (au départ, ou « vers 9:00 »), si au moins 2 min à pied ou à vélo
   tombent dans un quart d'heure pluvieux ; le détail ajoute la durée dehors, « Y aller » le dit à l'étape. Aujourd'hui
@@ -254,6 +266,10 @@ plus trois autres départs de chacune, par heure.
 - **Signaler une erreur** : horaire faux, arrêt mal placé, ligne manquante ou autre. L'app montre le
   texte exact, puis ouvre un ticket GitHub prérempli ou le copie. Arrêts, date et heure n'y sont que
   si l'on coche la case ; jamais la position ni une adresse.
+- **Sortie à prendre** en arrivant (« Sortie 4, boulevard Voltaire »), au-dessus de la marche vers une adresse :
+  celle qui donne le chemin le plus court, couloirs compris, et le chemin dans les rues part d'elle. Île-de-France
+  seulement, d'après le GTFS (`stops.txt` et `pathways.txt`) ; les accès réservés à l'entrée sont écartés. Rien
+  n'est affiché si la gare n'a qu'une sortie, si la meilleure n'a ni numéro ni nom, ou si l'arrivée est une gare.
 - Menu « ⋮ » : partager le trajet en texte, l'ajouter aux favoris, signaler une erreur.
 - Pendant **« Y aller »**, une seule consigne en grand en haut de la carte (« Descends dans 3 arrêts »), et en
   bas l'heure d'arrivée et les deux étapes suivantes. « Tout le trajet » montre toutes les étapes.
@@ -294,6 +310,22 @@ l'électrique va 15 % plus vite que le mécanique.
 
 Les trajets mixtes ne sont pas calculés en « Arriver à ».
 
+## Rappel de départ
+
+La cloche du détail demande une notification avant le départ : au moment de partir (trajet qui commence à pied ou
+à vélo), 5, 10, 15, 30 min ou 1 h avant. Seules les avances encore possibles sont proposées ; la cloche disparaît
+quand il est trop tard. Valable pour tous les trajets, dans toute la France, jusqu'au dernier jour des horaires.
+
+- **La notification** dit « Pars à 8:02 » avec un compte à rebours, puis le premier véhicule et l'arrivée. Un trajet
+  qui commence par un véhicule dit « RER C à 8:10 » : l'app ne sait pas d'où l'on vient.
+- **Un appui** cherche de nouveau le trajet à la même heure, pour avoir les retards. Les heures de la notification
+  sont celles des horaires : rien n'est lu en ligne avant l'appui.
+- **À venir** : les rappels sont à l'accueil, avec une croix pour les retirer. « Y aller » retire celui du trajet.
+- **Heure exacte** : depuis Android 14, le voyageur l'accorde dans « Alarmes et rappels » ; la fenêtre de la cloche le
+  propose. Sans cet accord, Android peut retarder le rappel, parfois d'une heure.
+- **Téléphone éteint** : le rappel est reprogrammé au démarrage, et dit en retard jusqu'à 15 min après le départ.
+- Une seule alarme Android à la fois, pour le prochain rappel ; aucun service ne tourne entre-temps.
+
 ## « Y aller » : guidage et notifications
 
 Un appui sur « Y aller » lance un **service au premier plan** avec une notification
@@ -302,7 +334,10 @@ permanente (étape en cours, bouton « Arrêter »). Il s'arrête à l'arrivée 
 - **Consigne en cours**, en haut du trajet et dans la notification : « Métro 4 direction
   Porte de Clignancourt · Descends à Strasbourg–Saint-Denis dans 3 arrêts ».
 - **Alertes sonores** : départ dans 2 min (ligne, direction, voie si connue), puis
-  « Descends à la prochaine » avec la correspondance suivante.
+  « Descends à la prochaine » avec la correspondance suivante (en disant si elle est serrée), ou la sortie à prendre.
+  Une alerte aussi, une seule fois, quand un retard annoncé rend une correspondance risquée ou sans doute ratée.
+- **Dans la gare d'arrivée** : la consigne est la sortie (« Sortie 4, boulevard Voltaire »), sans suivre le chemin ni
+  juger un écart, jusqu'à la rue ou 5 min après l'heure de descente.
 - **Progression** : estimée par les horaires (sous terre), recalée par le GPS en surface.
   Dans un véhicule, ou au-delà de 20 km/h dans les 3 dernières minutes, le GPS ne sert
   qu'à compter les arrêts : jamais de « trajet quitté » ; une position toutes les 30 s,
@@ -503,6 +538,15 @@ conseil pour la dernière descente.
   localisation est accordée, avec l'état du trafic. Tous les arrêts à moins de 800 m sont lus, jusqu'à 12 lignes, et la gare
   ou la station la plus proche y garde sa place. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
+- **Escaliers des gares** (dans « À éviter ») : on ne monte, ne descend et ne change que là où le GTFS annonce un accès
+  sans escalier de la rue au quai (`wheelchair_boarding` du quai, sinon de sa gare). Une gare à escaliers est traversée à bord.
+  - Métro, train, bateau : accès annoncé seulement ; inconnu, il ne compte pas. Un seul quai avec escalier suffit à écarter
+    la ligne dans cette gare. Tram et câble : sauf refus annoncé. Bus et cars : toujours, ils se prennent sur le trottoir.
+  - Couverture relevée le 31/12/2026 : tous les métros et trams d'Île-de-France ; ses RER et Transilien en partie (oui ou
+    inconnu, jamais non) ; métros de Lille, Rennes et Toulouse ; aucun accès au métro à Marseille. Rien dans le flux SNCF :
+    hors d'Île-de-France, aucun train n'est proposé.
+  - Aucune sortie n'est conseillée : les données ne disent pas laquelle a l'ascenseur.
+  - Inconnus, et dits à l'écran ou dans la notice : ascenseurs en panne, escaliers dans les rues, aide pour monter à bord.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
   « Valables jusqu'au 22 janv. ») : langue, à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
@@ -617,7 +661,9 @@ Quotas PRIM obtenus d'IDFM : 1 000 000 d'appels par jour sur « Prochains passag
 | `INTERNET`, `ACCESS_NETWORK_STATE` | temps réel, adresses, chemin piéton, Vélib et Vélo'v, météo, carte, horaires |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | demandées au premier usage ; app ouverte et « Y aller » seulement |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `WAKE_LOCK` | guidage « Y aller » (verrou de 3 h au plus) |
-| `POST_NOTIFICATIONS` | guidage et succès, demandée au premier « Y aller » (Android 13+) |
+| `POST_NOTIFICATIONS` | guidage, rappels de départ et succès, demandée au premier « Y aller » ou au premier rappel (Android 13+) |
+| `SCHEDULE_EXACT_ALARM` | rappel de départ à la minute choisie ; à accorder par le voyageur depuis Android 14 |
+| `RECEIVE_BOOT_COMPLETED` | reprogrammer le prochain rappel après un redémarrage |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | proposée pour le guidage écran éteint ; absente de la version Google Play, qui ouvre la liste des réglages |
 
 Ce qui sort du téléphone : [règles de confidentialité](CONFIDENTIALITE.md).

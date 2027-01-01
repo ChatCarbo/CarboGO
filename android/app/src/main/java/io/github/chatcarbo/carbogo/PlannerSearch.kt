@@ -240,7 +240,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     val dir = station(leg.direction)?.name?.let { tr(" direction $it", " towards $it") } ?: ""
                     lines += tr("• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}", "• ${t(leg.depart)} $l$dir, from ${station(leg.fromStation)?.label ?: "?"} to ${station(leg.toStation)?.label ?: "?"}")
                 }
-                LegType.WALK -> lines += tr("• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} walk ${(leg.arrive - leg.depart).toInt()} min") + (station(leg.toStation)?.label?.let { tr(" jusqu'à $it", " to $it") } ?: "")
+                LegType.WALK -> lines += tr("• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} walk ${(leg.arrive - leg.depart).toInt()} min") + (station(leg.toStation)?.label?.let { tr(" jusqu'à $it", " to $it") } ?: "") + leg.exit?.let { " (${StationExit.inline(it)})" }.orEmpty()
                 LegType.TRANSFER -> {}
                 LegType.BIKE -> lines += tr("• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} cycle ${(leg.arrive - leg.depart).toInt()} min")
             }
@@ -320,6 +320,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         cancelled = if (s.regionalLive) s.cancelled.toList() else emptyList(),
         cancelledAt = s.cancelledAt,
         walkSpeed = s.walkPace.metersPerMinute,
+        stepFree = s.avoidSteps,
     )
 
     /** La même recherche sans les lignes à réservation obligatoire, sauf celles de [keep]. */

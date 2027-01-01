@@ -121,6 +121,10 @@ data class PlannerState(
     val rainOn: Boolean = true,
     /** Allure de marche des recherches. */
     val walkPace: WalkPace = WalkPace.NORMALE,
+    /** Éviter les escaliers des gares ([Steps]). */
+    val avoidSteps: Boolean = false,
+    /** Les horaires installés disent où sont les escaliers. */
+    val knowsSteps: Boolean = false,
     /** Quarts d'heure pluvieux (numérotés depuis 1970) par secteur, pour les trajets affichés. */
     val rain: Map<RainCell, Set<Long>> = emptyMap(),
     /** Régions installées, en plus des trains. */
@@ -210,6 +214,8 @@ data class PlannerState(
     val avoidStations: Set<UInt> = emptySet(),
     val places: List<FavPlace> = emptyList(),
     val trips: List<FavTrip> = emptyList(),
+    /** Rappels de départ à venir, le prochain d'abord. */
+    val reminders: List<Reminder> = emptyList(),
     val avoidQuery: String = "",
     val avoidCandidates: List<AvoidCandidate> = emptyList(),
     // Choix des stations sur la carte
@@ -293,7 +299,7 @@ data class PlannerState(
     /** Ce trajet prend-il un train ou un car à réservation obligatoire ? */
     fun needsBooking(plan: PlanInfo): Boolean = plan.legs.any { l -> l.line?.let { lines[it]?.reservation } == true }
 
-    val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size
+    val avoidCount: Int get() = avoidModes.size + (avoidLines + tempAvoidLines).size + (avoidStations + tempAvoidStations).size + (if (avoidSteps) 1 else 0)
     /** -1 = trajet à pied de la tuile. */
     val selectedPlan: PlanInfo? get() = when (selected) {
         PlannerViewModel.WALK_SELECTED -> tiles?.walk

@@ -11,9 +11,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.sun.net.httpserver.HttpServer
+import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlaceArg
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -33,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.io.ByteArrayInputStream
@@ -103,6 +106,10 @@ class PlannerTest {
         return plans()
     }
 
+    private fun capture(name: String) {
+        System.getProperty("carbogo.captures")?.let { rule.onRoot().captureRoboImage(java.io.File(it, "$name.png").path) }
+    }
+
     private val lm get() = shadowOf(app.getSystemService(LocationManager::class.java))
 
     private fun gps() {
@@ -161,6 +168,38 @@ class PlannerTest {
         Prefs(app).walkPace = WalkPace.RAPIDE
         Backup.import(core, Prefs(app), Co2Ledger(app), VisitedLog(app), saved, LocalDate.now(PARIS))
         assertEquals(WalkPace.LENTE, Prefs(app).walkPace)
+    }
+
+    /** Sans escaliers : le métro 1 et ses gares à escaliers laissent la place au RER A ; un appui rend le métro. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sansEscaliers() {
+        assumeTrue("horaires d'avant la V2.5", s.knowsSteps)
+        search("Nation", "La Défense")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        val used = { p: List<PlanInfo> -> p.flatMap { it.legs }.mapNotNull { it.line }.map { s.lines[it]!! } }
+        val metro1 = { p: List<PlanInfo> -> used(p).any { it.mode == 0u && it.shortName == "1" } }
+        assertTrue(metro1(plans()))
+        vm.open(Screen.SETTINGS)
+        rule.onNodeWithText("Escaliers des gares").performClick()
+        rule.waitForIdle()
+        assertEquals(1, s.avoidCount)
+        capture("sans-escaliers-reglage")
+        rule.onNodeWithText("Terminé").performClick()
+        val free = plans()
+        assertFalse("métro 1 encore proposé", metro1(free))
+        assertTrue("RER A absent", used(free).any { it.mode == 1u && it.shortName == "A" })
+        rule.onNodeWithText("CarboGO ne sait pas si un ascenseur est en panne", substring = true).assertExists()
+        capture("sans-escaliers-resultats")
+
+        val core = CarboData.open(app)!!
+        val saved = Backup.export(core, Prefs(app), Co2Ledger(app), VisitedLog(app))
+        Prefs(app).avoidSteps = false
+        Backup.import(core, Prefs(app), Co2Ledger(app), VisitedLog(app), saved, LocalDate.now(PARIS))
+        assertTrue(Prefs(app).avoidSteps)
+
+        rule.onNodeWithText("Escaliers des gares ✕").performClick()
+        assertTrue(metro1(plans()))
     }
 
     @Test
@@ -508,6 +547,61 @@ class PlannerTest {
         rule.onNodeWithText("Activer la localisation").assertExists()
         vm.onLocationPermission(true)
         assertNull("message périmé", s.error)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `rappel de départ, la notification rouvre le trajet, Y aller le retire`() {
+        vm.startSearch(Field.FROM)
+        vm.chooseAddress(address)
+        choose(Field.TO, "La Défense")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        val plan = plans().first()
+        vm.select(0)
+        assertEquals(Reminder.LEADS, vm.reminderLeads(s))
+        vm.setReminder(10)
+        ShadowLooper.idleMainLooper()
+        val r = vm.reminder(s)!!
+        assertEquals(plan.depart.toInt(), r.minute)
+        assertEquals("Rue de Picpus → ${(s.to as Endpoint.At).station.label}", r.trip)
+        val to = s.to
+        rule.waitForIdle()
+        capture("10-rappel-detail")
+
+        // Le lendemain, dans une app rouverte par la notification.
+        vm.clearAll()
+        vm.postponeOfflineMap()
+        vm.open(Screen.HOME)
+        rule.waitForIdle()
+        rule.onNodeWithText(r.trip).assertExists()
+        capture("10-rappel-accueil")
+        vm.openFromNotification(Reminders.OPEN + r.json())
+        assertEquals(tuesday to plan.depart.toInt(), s.dayOffset to s.minutes)
+        assertEquals(to, s.to)
+        assertTrue("même trajet", plans().any { it.depart == plan.depart && it.arrive == plan.arrive })
+        vm.select(s.plans.indexOfFirst { it.depart == plan.depart && it.arrive == plan.arrive })
+        assertEquals(r, vm.reminder(s))
+
+        gps()
+        vm.onLocationPermission(true)
+        vm.startFollowing()
+        ShadowLooper.idleMainLooper()
+        assertEquals(emptyList<Reminder>(), s.reminders)
+        vm.stopFollowing()
+    }
+
+    @Test
+    fun `rappel au départ de Ma position, la recherche attend le GPS`() {
+        val defense = ReminderPlace("La Défense", 48.8919, 2.2380)
+        gps()
+        vm.onLocationPermission(true)
+        val at = System.currentTimeMillis() + 3_600_000
+        vm.openReminder(Reminder(at, at + 1_800_000, LocalDate.now(PARIS).toEpochDay() + tuesday, 510, 10, "", "", null, defense))
+        assertEquals(Screen.SEARCH, s.screen)
+        assertNull(s.error)
+        fix(GeoPoint(address.lat, address.lon))
+        assertTrue(plans().isNotEmpty())
+        assertEquals(tuesday to 510, s.dayOffset to s.minutes)
     }
 
     @Test

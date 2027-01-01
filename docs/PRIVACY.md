@@ -75,7 +75,7 @@ without recording it. The other services apply their own policies.
 
 ## What stays on the phone
 
-Favourites, settings, CO₂ counter, achievements, stations visited (with the date of the first visit) and the
+Favourites, settings, departure reminders (the trip and its time, deleted once past), CO₂ counter, achievements, stations visited (with the date of the first visit) and the
 last 200 walking routes stay on the phone. They are not copied to Android's online backup. They only leave it if
 you export a backup, share a trip or transfer your data to a new phone.
 

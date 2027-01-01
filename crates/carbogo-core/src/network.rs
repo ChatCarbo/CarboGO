@@ -35,6 +35,24 @@ pub struct Station {
     pub lines: Vec<u32>,
 }
 
+/// Sortie d'une gare vers la rue.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Exit {
+    /// Numéro affiché dans la gare (« 4 ») ; vide s'il est inconnu.
+    pub code: String,
+    /// « boulevard Voltaire » ; vide s'il est inconnu.
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+/// Une ligne absente des sorties (un TGV du paquet des trains) prend celles de la ligne de
+/// train dont les quais sont les plus proches des siens, jusqu'à cette distance.
+const SAME_TRACKS_M: f64 = 400.0;
+
+/// Détour d'une marche par rapport au vol d'oiseau, comme les longueurs de `exit_lines`.
+const WALK_DETOUR: f64 = 1.2;
+
 /// Taille d'une case de la grille : environ 500 m.
 const CELL_DEG: f64 = 0.005;
 
@@ -42,6 +60,10 @@ pub struct Network {
     db: Mutex<Connection>,
     /// La base garde-t-elle les `trip_id` GTFS (table `trip_ids`, C16) ?
     trip_ids: bool,
+    /// Sorties des gares (table `station_exits`), lues à la demande.
+    exits: bool,
+    /// (gare, ligne) → quais accessibles sans escalier ; absente = inconnu.
+    step_free: HashMap<(u32, u32), bool>,
     lines: Vec<Line>,
     stations: Vec<Station>,
     grid: HashMap<(i32, i32), Vec<u32>>,
@@ -536,8 +558,21 @@ impl Network {
                 quays.insert((s, l), (lat, lon));
             }
         }
+        let mut step_free: HashMap<(u32, u32), bool> = HashMap::new();
+        if has_table(&db, "step_free")? {
+            let mut st = db.prepare("SELECT station_idx, line_idx, ok FROM step_free")?;
+            let mut rows = st.query([])?;
+            while let Some(r) = rows.next()? {
+                let (s, l): (u32, u32) = (r.get(0)?, r.get(1)?);
+                if s as usize >= stations.len() || l as usize >= lines.len() {
+                    return Err(invalid("step_free"));
+                }
+                step_free.insert((s, l), r.get(2)?);
+            }
+        }
         // Courses GTFS d'origine (C16) : lues à la demande, contrôlées à la première ouverture.
         let trip_ids = has_table(&db, "trip_ids")?;
+        let exits = has_table(&db, "station_exits")? && has_table(&db, "exit_lines")?;
         if trip_ids && full {
             let bad: i64 = db.query_row(
                 "SELECT COUNT(*) FROM trip_ids WHERE typeof(trip) != 'integer' OR trip < 0 \
@@ -552,6 +587,8 @@ impl Network {
         }
         Ok(Network {
             trip_ids,
+            exits,
+            step_free,
             crowd,
             quays,
             db: Mutex::new(db),
@@ -575,9 +612,102 @@ impl Network {
         self.crowd.get(&(station, day_type))
     }
 
+    /// Les horaires disent-ils, au moins quelque part, où il y a des escaliers ?
+    pub fn knows_steps(&self) -> bool {
+        !self.step_free.is_empty()
+    }
+
+    /// Peut-on prendre `line` à `station` sans escalier, d'après son réseau ? Un métro, un train
+    /// ou un bateau dont l'accès est inconnu ne compte pas. Un bus se prend sur le trottoir, et
+    /// un tram au niveau de la rue, sauf si son réseau dit le contraire.
+    pub fn without_steps(&self, station: u32, line: u32) -> bool {
+        let known = || self.step_free.get(&(station, line)).copied();
+        match self.line(line).and_then(|l| Mode::from_u32(l.mode)) {
+            Some(Mode::Bus | Mode::Autocar) => true,
+            Some(Mode::Tram | Mode::Cable) => known() != Some(false),
+            _ => known() == Some(true),
+        }
+    }
+
     /// Position moyenne des quais d'une ligne dans une gare.
     pub fn quay(&self, station: u32, line: u32) -> Option<(f64, f64)> {
         self.quays.get(&(station, line)).copied()
+    }
+
+    /// Sortie à prendre en descendant de `line` à `station` pour aller à pied vers `to` : celle
+    /// qui donne le chemin le plus court, couloirs compris. `None` s'il n'y a pas de choix à
+    /// faire, ou si la meilleure n'a ni numéro ni nom.
+    pub fn exit_towards(&self, station: u32, line: u32, to: (f64, f64)) -> Option<Exit> {
+        if !self.exits {
+            return None;
+        }
+        let rows: Vec<(u32, f64, Exit)> = {
+            let db = self.db.lock().unwrap_or_else(|e| e.into_inner());
+            let mut st = db
+                .prepare_cached(
+                    "SELECT l.line_idx, l.metres, e.code, e.name, e.lat, e.lon FROM station_exits e \
+                     JOIN exit_lines l USING (station_idx, exit) WHERE station_idx = ?1 ORDER BY exit",
+                )
+                .ok()?;
+            let rows = st.query_map([station], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    Exit {
+                        code: r.get(2)?,
+                        name: r.get(3)?,
+                        lat: r.get(4)?,
+                        lon: r.get(5)?,
+                    },
+                ))
+            });
+            // Un conseil illisible n'empêche pas le trajet.
+            rows.ok()?.collect::<rusqlite::Result<_>>().ok()?
+        };
+        let known = |l: u32| rows.iter().any(|r| r.0 == l);
+        let line = if known(line) {
+            line
+        } else {
+            self.same_tracks(station, line, known)?
+        };
+        let choices: Vec<_> = (rows.iter())
+            .filter(|(l, _, e)| *l == line && crate::valid_point(e.lat, e.lon))
+            .collect();
+        if choices.len() < 2 {
+            return None;
+        }
+        let walk = |(_, inside, e): &(u32, f64, Exit)| {
+            inside + WALK_DETOUR * distance_m((e.lat, e.lon), to)
+        };
+        choices
+            .into_iter()
+            .min_by(|a, b| walk(a).total_cmp(&walk(b)))
+            .map(|(_, _, e)| e.clone())
+            .filter(|e| !e.code.is_empty() || !e.name.is_empty())
+    }
+
+    /// Ligne de train aux sorties connues dont les quais sont les plus proches de ceux de `line`.
+    fn same_tracks(&self, station: u32, line: u32, known: impl Fn(u32) -> bool) -> Option<u32> {
+        let train = |l: u32| {
+            [
+                Mode::Rer,
+                Mode::Transilien,
+                Mode::Ter,
+                Mode::Intercites,
+                Mode::Tgv,
+            ]
+            .iter()
+            .any(|&m| self.lines[l as usize].mode == m as u32)
+        };
+        let here = self.quay(station, line).filter(|_| train(line))?;
+        self.station(station)?
+            .lines
+            .iter()
+            .filter(|&&l| train(l) && known(l))
+            .filter_map(|&l| Some((l, distance_m(here, self.quay(station, l)?))))
+            .filter(|&(_, d)| d <= SAME_TRACKS_M)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(l, _)| l)
     }
 
     /// Zones d'arrêt IDFM d'une gare (« IDFM:71264 »).

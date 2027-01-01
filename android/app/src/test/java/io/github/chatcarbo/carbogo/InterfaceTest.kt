@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.chatcarbo.carbogo.core.ExitInfo
+import io.github.chatcarbo.carbogo.core.LatLon
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
@@ -105,6 +107,29 @@ class InterfaceTest {
     }
 
     @Test
+    fun `sans metro, le deuxieme train de l'heure suit le premier`() {
+        fun at(i: Int, line: UInt, depart: Int) = IndexedValue(i, plan(ride(line, depart, depart + 25)))
+        fun rows(vararg groups: List<IndexedValue<PlanInfo>>, arriveBy: Boolean = false, cut: Int? = null) =
+            tripRows(groups.toList(), arriveBy, blocked = { it.depart.toInt() == cut }) { it.legs.first().line == 1u }.map { it.index }
+        val bus = listOf(at(1, 2u, 522))
+        assertEquals(listOf(0, 2, 1), rows(listOf(at(0, 1u, 521), at(2, 1u, 551)), bus))
+        assertEquals(listOf(2, 0, 1), rows(listOf(at(2, 1u, 551), at(0, 1u, 521)), bus, arriveBy = true))
+        // Trains fréquents, une heure plus tard ou interrompu : l'ordre ne change pas.
+        assertEquals(listOf(0, 1, 2), rows(listOf(at(0, 1u, 521), at(2, 1u, 526)), bus))
+        assertEquals(listOf(0, 1, 2), rows(listOf(at(0, 1u, 521), at(2, 1u, 581)), bus))
+        assertEquals(listOf(0, 1, 2), rows(listOf(at(0, 1u, 521), at(2, 1u, 551)), bus, cut = 551))
+    }
+
+    @Test
+    fun `un trajet en train avec du metro ou un TGV n'est pas un train sans metro`() {
+        val modes = mapOf(1u to 1u, 2u to 6u, 3u to 0u, 4u to 9u, 5u to 4u)
+        val byIdx = modes.mapValues { (i, m) -> lines.values.first().copy(idx = i, mode = m) }
+        fun ok(vararg l: UInt) = trainWithoutMetro(plan(*l.map { ride(it, 480, 500) }.toTypedArray()), byIdx)
+        assertEquals(listOf(true, true, true), listOf(ok(1u), ok(2u), ok(5u, 1u)))
+        assertEquals(listOf(false, false, false), listOf(ok(1u, 3u), ok(2u, 4u), ok(5u)))
+    }
+
+    @Test
     fun `l'heure se lit en une phrase`() {
         val today = LocalDate.of(2026, 12, 26)
         assertEquals("Partir maintenant", whenLabel(PlannerState(), today))
@@ -168,6 +193,71 @@ class InterfaceTest {
         rule.onNodeWithText("Descends dans 2 arrêts").assertIsDisplayed()
         rule.onNodeWithText("4 min à pied").assertExists()
         rule.onNodeWithText("Arrêter").assertExists()
+    }
+
+    private val toStreet = LegInfo(
+        LegType.WALK, null, 11u, null, null, 546u, 550u, 0u,
+        listOf(LatLon(48.8450, 2.3200), LatLon(48.8470, 2.3200)), emptyList(), emptyList(), 270u, 0u, exit = ExitInfo("4", "rue de Rennes"),
+    )
+
+    @Test
+    fun `la sortie de la gare est dite dans le detail`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val s = PlannerState(lines = lines, plans = listOf(plan(ride(1u, 521, 546), toStreet)), selected = 0, dayOffset = 1)
+        rule.setContent { CarboGoTheme { Column(Modifier.fillMaxSize()) { DetailSheet(s, vm) {} } } }
+        rule.onNodeWithText("Sortie 4, rue de Rennes").assertIsDisplayed()
+        capture("05-sortie")
+    }
+
+    @Test
+    fun `y aller, la sortie est dite avant la descente puis dans la gare`() {
+        val vm = PlannerViewModel(ApplicationProvider.getApplicationContext<Application>())
+        val trip = plan(ride(1u, 521, 546), toStreet)
+        val guide = { now: Int -> Guidance.compute(trip, now, null, { if (it == 11u) "Montparnasse" else "?" }, { "Métro 6" }, emptySet()) }
+        assertEquals("Montparnasse", guide(523).place)
+        val near = guide(545)
+        assertEquals("Descends à la prochaine" to "Montparnasse · sortie 4", near.headline to near.place)
+        assertEquals("Montparnasse · sortie 4, rue de Rennes", near.alerts.single { it.key == "prochaine-0" }.text)
+        val down = guide(547)
+        assertEquals("Sortie 4, rue de Rennes" to "Environ 3 min · arrivée prévue à 9:10", down.headline to down.place)
+        val s = PlannerState(lines = lines, plans = listOf(trip), selected = 0, following = true, guide = near)
+        rule.setContent {
+            CarboGoTheme {
+                Box(Modifier.fillMaxSize()) {
+                    GuideBanner(near, s)
+                    Column(Modifier.align(Alignment.BottomCenter)) {
+                        DetailHeader(s, vm)
+                        DetailSheet(s, vm) {}
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText("Montparnasse · sortie 4").assertIsDisplayed()
+        rule.onNodeWithText("Sortie 4, rue de Rennes").assertIsDisplayed()
+        capture("06-sortie")
+    }
+
+    @Test
+    fun `noms des sorties`() {
+        assertEquals("Sortie 4", StationExit.label(ExitInfo("4", "")))
+        assertEquals("Sortie place de la Gare", StationExit.label(ExitInfo("", "place de la Gare")))
+        assertEquals("Sortie place de la Gare", StationExit.short(ExitInfo("", "place de la Gare")))
+    }
+
+    @Test
+    fun `dans la gare, pas de chemin ni d'ecart avant la rue`() {
+        val station = GeoPoint(48.8435, 2.3200)
+        val path = toStreet.path.map { GeoPoint(it.lat, it.lon) }
+        val inside = { p: GeoPoint, now: Int -> StationExit.inside(toStreet, station, path, p, now) }
+        assertEquals(true, inside(station, 547))
+        // Trop longtemps après la descente, devant la sortie, ou plus loin dans la rue : dehors.
+        assertEquals(false, inside(station, 552))
+        assertEquals(false, inside(GeoPoint(48.8451, 2.3200), 547))
+        assertEquals(false, inside(GeoPoint(48.8460, 2.3200), 547))
+        // Parti par une autre sortie, loin de la gare, ou chemin déjà recalculé.
+        assertEquals(false, inside(GeoPoint(48.8400, 2.3200), 547))
+        assertEquals(false, StationExit.inside(toStreet, station, listOf(GeoPoint(48.8430, 2.3190), path.last()), station, 547))
+        assertEquals(false, StationExit.inside(toStreet.copy(exit = null), station, path, station, 547))
     }
 
     @Test
