@@ -163,9 +163,9 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Vélib, affluence, carte hors ligne, export / import, badge Navigo | fait |
 | Recherche plus rapide, relais plus économe | fait |
 | Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
-| Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
+| Google Play | en test fermé ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
-| [V2, toute la France](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md) | en test, préversion 2.0.0-beta.1 publiée |
+| [V2, toute la France](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md) | en test interne sur Google Play, préversion 2.0.0-beta.2 publiée |
 
 En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
 [spécification](docs/SPECIFICATION.md) ·
