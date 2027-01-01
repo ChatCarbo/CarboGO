@@ -34,7 +34,7 @@ import java.io.File
 /** Sources et licences de l'onglet « À propos », repliées par thème (demande de ChatCarbo du 25/12). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h1300dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "fr-rFR-w400dp-h1300dp-xhdpi")
 class AProposTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

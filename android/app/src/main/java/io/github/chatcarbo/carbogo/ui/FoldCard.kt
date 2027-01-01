@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.chatcarbo.carbogo.tr
 
 /** Carte blanche : réglages, « À propos », premier lancement et trajets proposés. */
 @Composable
@@ -75,7 +76,7 @@ internal fun FoldCard(
     PlainCard {
         CardTitle(
             title, summary, icon, summaryColor,
-            Modifier.clickable(role = Role.Button) { open = !open }.semantics { stateDescription = if (open) "Ouvert" else "Fermé" },
+            Modifier.clickable(role = Role.Button) { open = !open }.semantics { stateDescription = if (open) tr("Ouvert", "Open") else tr("Fermé", "Closed") },
         ) { Arrow(open) }
         if (!open) return@PlainCard
         HorizontalDivider(color = Hairline)

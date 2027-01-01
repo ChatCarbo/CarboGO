@@ -38,6 +38,7 @@ import io.github.chatcarbo.carbogo.BoardRow
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.endedNote
+import io.github.chatcarbo.carbogo.tr
 
 /** Horaires d'une gare : chaque ligne, chaque direction, les trois prochains départs prévus. */
 @Composable
@@ -47,32 +48,32 @@ fun BoardScreen(s: PlannerState, vm: PlannerViewModel) {
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
+                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back"), tint = Navy) }
                 Column(Modifier.weight(1f)) {
                     Text(cityLabel(b.station), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Hint("Horaires prévus, sans le temps réel")
+                    Hint(tr("Horaires prévus, sans le temps réel", "Scheduled times, without real time"))
                 }
             }
             if (b.station.idx in s.closedStations) {
-                Text("Gare non desservie en ce moment, d'après l'info trafic.", fontSize = 14.sp, color = AlertRed, modifier = Modifier.padding(bottom = 6.dp))
+                Text(tr("Gare non desservie en ce moment, d'après l'info trafic.", "Station not served at the moment, according to traffic info."), fontSize = 14.sp, color = AlertRed, modifier = Modifier.padding(bottom = 6.dp))
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 if (b.loading) {
-                    item { Hint("Calcul des départs…", Modifier.padding(vertical = 12.dp)) }
+                    item { Hint(tr("Calcul des départs…", "Calculating departures…"), Modifier.padding(vertical = 12.dp)) }
                 } else if (b.soon.isEmpty()) {
-                    val none = if (b.later.isEmpty()) "Aucun départ dans les prochaines 24 heures." else "Aucun départ dans les deux heures."
+                    val none = if (b.later.isEmpty()) tr("Aucun départ dans les prochaines 24 heures.", "No departures in the next 24 hours.") else tr("Aucun départ dans les deux heures.", "No departures in the next two hours.")
                     item { Hint(b.day?.let { endedNote(b.ended, it) } ?: none, Modifier.padding(vertical = 12.dp)) }
                 }
                 items(b.soon) { BoardLine(it, b.now, s, vm) }
                 if (b.later.isNotEmpty()) {
                     // Rien avant : les départs suivants se lisent tout de suite.
                     if (b.soon.isEmpty() || showLater) {
-                        item { SectionTitle("Plus tard", Modifier.padding(top = 14.dp, bottom = 2.dp)) }
+                        item { SectionTitle(tr("Plus tard", "Later"), Modifier.padding(top = 14.dp, bottom = 2.dp)) }
                         items(b.later) { BoardLine(it, b.now, s, vm) }
                     } else {
                         item {
                             TextButton(onClick = { showLater = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                Text("Voir les départs plus tard", color = Forest)
+                                Text(tr("Voir les départs plus tard", "Show later departures"), color = Forest)
                             }
                         }
                     }
@@ -82,7 +83,7 @@ fun BoardScreen(s: PlannerState, vm: PlannerViewModel) {
                 onClick = { vm.goTo(b.station) },
                 colors = ButtonDefaults.buttonColors(containerColor = Forest),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).height(52.dp),
-            ) { Text("Aller à cette gare", fontSize = 16.sp) }
+            ) { Text(tr("Aller à cette gare", "Go to this station"), fontSize = 16.sp) }
         }
     }
 }
@@ -94,7 +95,7 @@ private fun BoardLine(r: BoardRow, now: Int, s: PlannerState, vm: PlannerViewMod
         s.lines[r.line]?.let { LineBadge(it, large = true) }
         Spacer(Modifier.width(12.dp))
         Text(
-            "vers ${vm.station(r.direction)?.name ?: "?"}",
+            tr("vers ${vm.station(r.direction)?.name ?: "?"}", "to ${vm.station(r.direction)?.name ?: "?"}"),
             fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )

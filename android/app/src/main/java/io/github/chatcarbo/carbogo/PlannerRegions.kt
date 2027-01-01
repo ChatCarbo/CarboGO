@@ -167,7 +167,7 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 data.installNow()
                 lastAutoTry = 0
                 // Encore absente : le réseau n'a pas pu être refait.
-                if (installed.containsAll(ids)) null else RegionAdd(names, RegionAdd.Status.FAILED, reason = "vérifie la place libre sur le téléphone")
+                if (installed.containsAll(ids)) null else RegionAdd(names, RegionAdd.Status.FAILED, reason = tr("vérifie la place libre sur le téléphone", "check the free space on the phone"))
             }
             is DataUpdater.Outcome.WaitingWifi -> RegionAdd(names, RegionAdd.Status.WAITING_WIFI, size = outcome.size)
             is DataUpdater.Outcome.Failed -> RegionAdd(names, RegionAdd.Status.FAILED, reason = outcome.reason)

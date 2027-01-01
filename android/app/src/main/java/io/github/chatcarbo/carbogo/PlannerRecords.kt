@@ -54,10 +54,10 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 try {
                     val text = Backup.export(c, prefs, ledger, visited)
                     app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
-                        ?: throw java.io.IOException("fichier inaccessible")
-                    "Données exportées"
+                        ?: throw java.io.IOException(tr("fichier inaccessible", "file not accessible"))
+                    tr("Données exportées", "Data exported")
                 } catch (e: Exception) {
-                    "Export impossible : ${e.message ?: e}"
+                    tr("Export impossible : ${e.message ?: e}", "Export failed: ${e.message ?: e}")
                 }
             }
             state.update { it.copy(backupNote = note) }
@@ -78,21 +78,21 @@ internal class RecordsPart(ctx: PlannerContext) : PlannerPart(ctx) {
                             val n = input.read(chunk)
                             if (n < 0) break
                             buf.write(chunk, 0, n)
-                            if (buf.size() > Backup.MAX_BYTES) throw IllegalArgumentException("fichier trop gros")
+                            if (buf.size() > Backup.MAX_BYTES) throw IllegalArgumentException(tr("fichier trop gros", "file too large"))
                         }
                         buf.toByteArray()
-                    } ?: throw java.io.IOException("fichier inaccessible")
+                    } ?: throw java.io.IOException(tr("fichier inaccessible", "file not accessible"))
                     val text = String(bytes)
                     // Les favoris d'une région ne se retrouvent qu'une fois ses horaires installés.
                     val regionsReady = withContext(Dispatchers.Main) {
-                        state.update { it.copy(backupNote = "Import en cours…") }
+                        state.update { it.copy(backupNote = tr("Import en cours…", "Importing…")) }
                         regions.addForAreas(Backup.areas(text))
                     }
-                    val c = core ?: throw IllegalStateException("horaires absents")
+                    val c = core ?: throw IllegalStateException(tr("horaires absents", "timetables missing"))
                     Backup.import(c, prefs, ledger, visited, text, today).text() +
-                        if (regionsReady) "" else " Une région n'a pas pu être ajoutée : connecte-toi à Internet et recommence l'import."
+                        if (regionsReady) "" else tr(" Une région n'a pas pu être ajoutée : connecte-toi à Internet et recommence l'import.", " A region could not be added: connect to the Internet and import again.")
                 } catch (e: Exception) {
-                    "Import impossible : ${e.message ?: e}"
+                    tr("Import impossible : ${e.message ?: e}", "Import failed: ${e.message ?: e}")
                 }
             }
             state.update {

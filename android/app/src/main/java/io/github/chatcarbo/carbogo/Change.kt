@@ -13,20 +13,22 @@ data class TightChange(
     /** Ce qu'il reste ensuite : « Suivant à 9:12 » ; vide si on ne le sait pas. */
     val then: String,
 ) {
-    enum class Risk(val title: String) {
+    enum class Risk(private val fr: String, private val en: String) {
         /** Faisable, sans marge. */
-        TIGHT("Correspondance serrée"),
+        TIGHT("Correspondance serrée", "Tight connection"),
 
         /** Un retard annoncé ne laisse plus le temps nécessaire. */
-        RISKY("Correspondance risquée"),
+        RISKY("Correspondance risquée", "Risky connection"),
 
         /** D'après les retards annoncés, le suivant part avant qu'on arrive. */
-        LOST("Correspondance sans doute ratée"),
+        LOST("Correspondance sans doute ratée", "Connection probably missed");
+
+        val title: String get() = tr(fr, en)
     }
 
     /** « 5 min pour changer. Suivant à 9:12 ». */
     val detail: String
-        get() = listOfNotNull("$minutes min pour changer".takeIf { risk != Risk.LOST }, then.takeIf { it.isNotEmpty() }).joinToString(". ")
+        get() = listOfNotNull(tr("$minutes min pour changer", "$minutes min to change").takeIf { risk != Risk.LOST }, then.takeIf { it.isNotEmpty() }).joinToString(". ")
 }
 
 /**
@@ -71,10 +73,10 @@ object Changes {
         if (loss != null && loss < if (risk == TightChange.Risk.TIGHT) LOSS_MIN else LOSS_LATE_MIN) return null
         val next = leg.change?.nextDepart
         val then = when {
-            next == null -> "Rien d'autre dans les 2 h"
+            next == null -> tr("Rien d'autre dans les 2 h", "Nothing else within 2 h")
             // Trop en retard pour celui-là aussi : on ne sait pas lequel sera le bon.
             next.toInt() < off + needed -> ""
-            else -> "Suivant à ${formatTime(next)}"
+            else -> tr("Suivant à ${formatTime(next)}", "Next at ${formatTime(next)}")
         }
         return TightChange(i, minutes, risk, then)
     }

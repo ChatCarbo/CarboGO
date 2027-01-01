@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Ligne « Trafic » de l'accueil : « +8 » reste entier quand la place manque. Vraies largeurs de texte. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class LignesPerturbeesTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

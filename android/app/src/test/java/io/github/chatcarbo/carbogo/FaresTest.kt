@@ -35,7 +35,7 @@ import java.io.File
 /** Abonnements nommés sur un trajet : Navigo, celui de la région, celui du réseau. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], application = Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [35], application = Application::class, qualifiers = "fr-rFR-w411dp-h891dp-xxhdpi")
 class FaresTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

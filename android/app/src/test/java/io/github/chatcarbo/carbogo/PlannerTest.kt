@@ -53,7 +53,7 @@ import java.time.format.DateTimeFormatter
  * et l'Île-de-France de out/. Ignoré sans paquets.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class PlannerTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -256,11 +256,16 @@ class PlannerTest {
             val day = LocalDate.now(PARIS)
             val from = PlaceArg.Station((s.from as Endpoint.At).station.idx)
             val to = PlaceArg.Station((s.to as Endpoint.At).station.idx)
-            val train = c.suggest(PlanRequest(from, to, day.toEpochDay().toUInt(), 720u))
-                .firstNotNullOf { p -> p.legs.first { it.kind == LegType.RIDE }.tripId?.takeIf { it.startsWith("OCE") } }
+            // Une course décrite deux fois ce jour-là par le réseau n'a pas d'identifiant : on cherche
+            // une heure dont le train en a un.
+            val ids = (12 * 60..20 * 60 step 60).associateWith { at ->
+                c.suggest(PlanRequest(from, to, day.toEpochDay().toUInt(), at.toUInt())).map { p -> p.legs.first { it.kind == LegType.RIDE }.tripId }
+            }
+            val (at, train) = ids.firstNotNullOfOrNull { (at, found) -> found.firstOrNull { it?.startsWith("OCE") == true }?.let { at to it } }
+                ?: throw AssertionError("aucun train de la SNCF le $day : $ids")
             file += gtfsRt(2 to gtfsRt(3 to gtfsRt(1 to gtfsRt(1 to train, 3 to day.format(DateTimeFormatter.BASIC_ISO_DATE), 4 to 3))))
 
-            vm.setWhen(0, 720)
+            vm.setWhen(0, at)
             waitFor("train supprimé écarté") { s.cancelledAvoided && !s.searching && s.plans.isNotEmpty() }
             assertTrue(s.plans.none { p -> p.legs.any { it.tripId == train } })
             rule.onNodeWithText("Un départ supprimé par le réseau a été écarté des trajets.").assertExists()
@@ -591,7 +596,7 @@ class PlannerTest {
         gps()
         vm.onLocationPermission(true)
         val at = System.currentTimeMillis() + 3_600_000
-        vm.openReminder(Reminder(at, at + 1_800_000, LocalDate.now(PARIS).toEpochDay() + tuesday, 510, 10, "", "", "", null, defense))
+        vm.openReminder(Reminder(at, at + 1_800_000, LocalDate.now(PARIS).toEpochDay() + tuesday, 510, 10, "", "", null, defense))
         assertEquals(Screen.SEARCH, s.screen)
         assertNull(s.error)
         fix(GeoPoint(address.lat, address.lon))

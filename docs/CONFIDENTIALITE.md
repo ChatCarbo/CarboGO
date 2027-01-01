@@ -1,7 +1,9 @@
 # Règles de confidentialité de CarboGO
 
+[English version](PRIVACY.md)
+
 Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
-Dernière mise à jour : 31 décembre 2026.
+Dernière mise à jour : 1er janvier 2027.
 
 Cette page décrit la version 2. La version 1, limitée à l'Île-de-France, envoie moins de données : ni météo,
 ni réseaux des autres régions, ni signalement d'erreur.

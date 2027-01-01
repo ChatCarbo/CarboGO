@@ -41,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.chatcarbo.carbogo.MapRegion
 import io.github.chatcarbo.carbogo.PlannerState
+import io.github.chatcarbo.carbogo.tr
 
 /** Premier lancement, plein écran : rien n'est téléchargé avant ce choix. */
 @Composable
@@ -62,18 +63,18 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Cartes et temps réel", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
-                Hint("Modifiable à tout moment dans Réglages.")
+                Text(tr("Cartes et temps réel", "Maps and real time"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy, modifier = Modifier.semantics { heading() })
+                Hint(tr("Modifiable à tout moment dans Réglages.", "You can change this at any time in Settings."))
                 Spacer(Modifier.height(4.dp))
                 ChoiceCard {
-                    SwitchRow("Garder la carte autour de moi", auto) { auto = it }
-                    Hint("Pour la voir sans réseau : quartier, favoris et trajets. En général 10 à 25 Mo.")
+                    SwitchRow(tr("Garder la carte autour de moi", "Keep the map around me"), auto) { auto = it }
+                    Hint(tr("Pour la voir sans réseau : quartier, favoris et trajets. En général 10 à 25 Mo.", "To see it without a connection: neighbourhood, favourites and trips. Usually 10 to 25 MB."))
                 }
                 ChoiceCard { RegionalLiveSwitch(live) { live = it } }
                 // Fermé : un choix rare ne doit pas remplir l'écran.
                 FoldCard(
-                    "Garder une région entière",
-                    if (picked.isEmpty()) "Facultatif, avec ses bus et ses cars" else "${picked.size} choisie${if (picked.size > 1) "s" else ""}",
+                    tr("Garder une région entière", "Keep a whole region"),
+                    if (picked.isEmpty()) tr("Facultatif, avec ses bus et ses cars", "Optional, with its buses and coaches") else tr("${picked.size} choisie${if (picked.size > 1) "s" else ""}", "${picked.size} chosen"),
                     CarboIcons.Map,
                 ) {
                     for (r in regions) {
@@ -94,10 +95,10 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
                 val total = regions.filter { it.id in picked }.sumOf { it.megabytes }
                 Text(
                     when {
-                        picked.size > 1 -> "${picked.size} régions entières : environ $total Mo, téléchargés en Wi-Fi."
-                        picked.size == 1 -> "1 région entière : environ $total Mo, téléchargés en Wi-Fi."
-                        auto -> "La carte se remplit au fil de tes déplacements."
-                        else -> "Aucune carte gardée : elle s'affichera seulement avec du réseau."
+                        picked.size > 1 -> tr("${picked.size} régions entières : environ $total Mo, téléchargés en Wi-Fi.", "${picked.size} whole regions: about $total MB, downloaded on Wi-Fi.")
+                        picked.size == 1 -> tr("1 région entière : environ $total Mo, téléchargés en Wi-Fi.", "1 whole region: about $total MB, downloaded on Wi-Fi.")
+                        auto -> tr("La carte se remplit au fil de tes déplacements.", "The map fills in as you travel.")
+                        else -> tr("Aucune carte gardée : elle s'affichera seulement avec du réseau.", "No map kept: it will only show with a connection.")
                     },
                     fontSize = 14.sp, color = Ink,
                 )
@@ -107,7 +108,7 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
                     onClick = { onChoose(auto, picked.toSet(), live) },
                     colors = ButtonDefaults.buttonColors(containerColor = Forest),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(if (picked.isEmpty()) "Continuer" else "Télécharger et continuer") }
+                ) { Text(if (picked.isEmpty()) tr("Continuer", "Continue") else tr("Télécharger et continuer", "Download and continue")) }
             }
         }
     }
@@ -118,8 +119,8 @@ private fun ChoiceCard(content: @Composable ColumnScope.() -> Unit) {
     PlainCard { Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), content = content) }
 }
 
-private const val REGION_NOTICE =
-    "Ses horaires de bus et de cars viennent avec. Les trains de toute la France sont toujours là."
+private val REGION_NOTICE: String
+    get() = tr("Ses horaires de bus et de cars viennent avec. Les trains de toute la France sont toujours là.", "Its bus and coach timetables come with it. Trains for the whole of France are always there.")
 
 /**
  * Réglages : régions entières gardées ; liste ouverte, toutes les régions, chacune à sa place.
@@ -140,19 +141,19 @@ internal fun MapRegionPrefs(s: PlannerState, onAdd: (String) -> Unit, onRemove: 
                 r.name,
                 when {
                     !kept -> r.sizeLabel
-                    cover?.complete == true -> "Sur le téléphone"
-                    cover?.available == false -> "Carte pas encore disponible ; ses horaires, eux, s'ajoutent"
-                    busy -> "${r.sizeLabel}, en cours"
-                    cover != null && cover.held > 0.01 -> "${(cover.held * 100).toInt()} % sur le téléphone, la suite en Wi-Fi"
-                    else -> "${r.sizeLabel}, au prochain Wi-Fi"
+                    cover?.complete == true -> tr("Sur le téléphone", "On the phone")
+                    cover?.available == false -> tr("Carte pas encore disponible ; ses horaires, eux, s'ajoutent", "Map not available yet; its timetables are added")
+                    busy -> tr("${r.sizeLabel}, en cours", "${r.sizeLabel}, in progress")
+                    cover != null && cover.held > 0.01 -> tr("${(cover.held * 100).toInt()} % sur le téléphone, la suite en Wi-Fi", "${(cover.held * 100).toInt()}% on the phone, the rest on Wi-Fi")
+                    else -> tr("${r.sizeLabel}, au prochain Wi-Fi", "${r.sizeLabel}, on next Wi-Fi")
                 },
-                if (!kept) "Ajouter" else if (busy) "Arrêter" else "Retirer",
+                if (!kept) tr("Ajouter", "Add") else if (busy) tr("Arrêter", "Stop") else tr("Retirer", "Remove"),
                 kept,
             ) { if (kept) onRemove(r.id) else onAdd(r.id) }
         }
     }
     if (open || s.mapRegions.any { it.id !in s.mapChosen }) {
-        TextButton(onClick = { open = !open }) { Text(if (open) "Masquer les autres régions" else "Garder une région entière…", color = Forest) }
+        TextButton(onClick = { open = !open }) { Text(if (open) tr("Masquer les autres régions", "Hide the other regions") else tr("Garder une région entière…", "Keep a whole region…"), color = Forest) }
     }
 }
 

@@ -63,6 +63,7 @@ object CarboIcons {
         stroke("Bike", "M6 13a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", "M18 13a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", "M6 17l4-8h6l2 8M10 9l3 8h-7M16 9l-1-4h3M8 6h3")
     }
     val Rain: ImageVector by lazy { stroke("Rain", "M7 15a4 4 0 0 1-.5-8 5.5 5.5 0 0 1 10.6-.6A4.3 4.3 0 0 1 17 15z", "M8 18l-1 3M12.5 18l-1 3M17 18l-1 3") }
+    val Globe: ImageVector by lazy { stroke("Globe", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M3 12h18", "M12 3c5 5 5 13 0 18c-5-5-5-13 0-18z") }
     val Map: ImageVector by lazy { stroke("Map", "M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z", "M9 4v14M15 6v14") }
     val Code: ImageVector by lazy { stroke("Code", "M8 7l-5 5 5 5M16 7l5 5-5 5") }
 }

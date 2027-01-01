@@ -547,8 +547,19 @@ impl Engine {
     /// Calcule les trajets : le plus rapide, ceux avec moins de correspondances,
     /// puis quelques départs suivants. Triés par heure d'arrivée.
     pub fn plan(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
+        self.plan_with(&from, &to, opts, false)
+    }
+
+    /// `shorten` : partir plus tard plutôt qu'attendre longtemps en route, comme `suggest`.
+    fn plan_with(
+        &self,
+        from: &Place,
+        to: &Place,
+        opts: &PlanOptions,
+        shorten: bool,
+    ) -> Result<Vec<JourneyPlan>> {
         let tt = self.timetable();
-        let day = self.check_request(&from, &to, opts)?;
+        let day = self.check_request(from, to, opts)?;
         let modes: Vec<Mode> = opts
             .avoid_modes
             .iter()
@@ -556,8 +567,8 @@ impl Engine {
             .collect();
         let avoid = self.avoid(&tt, opts, &opts.avoid_lines, &modes)?;
         let query = Query {
-            origins: self.endpoints(&from, opts),
-            targets: self.endpoints(&to, opts),
+            origins: self.endpoints(from, opts),
+            targets: self.endpoints(to, opts),
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
@@ -571,10 +582,15 @@ impl Engine {
         if opts.departures > 0 {
             journeys.extend(raptor.successive(&query, &avoid, opts.departures as usize + 1));
         }
+        if shorten {
+            for j in &mut journeys {
+                carbogo_raptor::shorten_waits(&tt, &avoid, day, j);
+            }
+        }
         let kept = prune(journeys);
         Ok(kept
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to, opts))
+            .map(|j| self.describe(&tt, day, j, from, to, opts))
             .collect())
     }
 
@@ -677,7 +693,7 @@ impl Engine {
                 if only.minutes > MAX_QUERY_MINUTES {
                     continue;
                 }
-                self.plan(from.clone(), to.clone(), &only)?
+                self.plan_with(from, to, &only, true)?
             };
             out.extend(
                 found
@@ -846,6 +862,11 @@ impl Engine {
             i += 1;
         }
 
+        // Partir plus tard plutôt qu'attendre longtemps en route.
+        for j in &mut found {
+            carbogo_raptor::shorten_waits(&tt, &base, day, j);
+        }
+
         // Dédoublonnage : une même signature commerciale (ligne, gare de montée,
         // gare de descente de chaque étape) garde au plus deux départs ; deux
         // branches ou gares de montée différentes d'une même ligne restent (C04).
@@ -1012,7 +1033,8 @@ impl Engine {
             };
             for modes in [&no_bus, &base_modes] {
                 let avoid = self.avoid(&tt, opts, &opts.avoid_lines, modes)?;
-                for j in raptor.route(&query, &avoid) {
+                for mut j in raptor.route(&query, &avoid) {
+                    carbogo_raptor::shorten_waits(&tt, &avoid, day, &mut j);
                     let soft: u32 = j
                         .legs
                         .iter()

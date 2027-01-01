@@ -96,7 +96,7 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     state.update {
                         it.copy(
                             offlineView = null, offlineVersion = null, offlineBytes = 0, mapCover = emptyMap(),
-                            offlineNote = if (it.offlineView == null) null else "Carte supprimée du téléphone",
+                            offlineNote = if (it.offlineView == null) null else tr("Carte supprimée du téléphone", "Map deleted from the phone"),
                         )
                     }
                 }
@@ -168,9 +168,9 @@ internal class MapPart(ctx: PlannerContext) : PlannerPart(ctx) {
         }
         val note = when (outcome) {
             OfflineMap.Outcome.UpToDate, OfflineMap.Outcome.Installed ->
-                if (wifiOnly) "Les régions entières se téléchargent au prochain Wi-Fi." else null
-            OfflineMap.Outcome.WaitingWifi -> "La suite se télécharge au prochain Wi-Fi."
-            is OfflineMap.Outcome.Failed -> "Échec : ${outcome.reason}. Nouvel essai à la prochaine ouverture."
+                if (wifiOnly) tr("Les régions entières se téléchargent au prochain Wi-Fi.", "Whole regions download on next Wi-Fi.") else null
+            OfflineMap.Outcome.WaitingWifi -> tr("La suite se télécharge au prochain Wi-Fi.", "The rest downloads on next Wi-Fi.")
+            is OfflineMap.Outcome.Failed -> tr("Échec : ${outcome.reason}. Nouvel essai à la prochaine ouverture.", "Failed: ${outcome.reason}. It will try again next time you open the app.")
         }
         state.update { it.copy(offlineProgress = null, offlineNote = note) }
         // Un échec peut avoir gardé une partie des morceaux.

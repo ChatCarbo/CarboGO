@@ -33,12 +33,14 @@ import java.time.LocalDate
  *
  *   cd android && ./gradlew testDebugUnitTest -x cargoNdk -Pcarbogo.captures --tests '*CapturesTest*'
  *
+ * Avec -Pcarbogo.lang=en, les écrans sont en anglais, réglages compris.
+ *
  * Sans -Pcarbogo.captures, le test est ignoré (CI).
  */
 // SDK 34 : Robolectric demande Java 21 pour les SDK 35 et plus, la CI est en Java 17.
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class CapturesTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -151,6 +153,8 @@ class CapturesTest {
         } catch (e: Throwable) {
             throw AssertionError("ouverture des horaires", e)
         }
+        val lang = LangChoice.entries.firstOrNull { it.code == System.getProperty("carbogo.lang") }
+        lang?.let { Prefs(app).lang = it }
         val vm = PlannerViewModel(app)
         vmRef = vm
         rule.setContent {
@@ -218,7 +222,7 @@ class CapturesTest {
         vm.select(tabs.rapide.first().first().index)
         waitFor("détail") { vm.state.value.screen == Screen.DETAIL }
         shot("05-detail", vm)
-        rule.onAllNodes(androidx.compose.ui.test.hasText("arrêts ·", substring = true))[0].performClick()
+        rule.onAllNodes(androidx.compose.ui.test.hasText(tr("arrêts ·", "stops ·"), substring = true))[0].performClick()
         rule.waitForIdle()
         Thread.sleep(1000)
         shot("05-detail-etape", vm)
@@ -239,5 +243,9 @@ class CapturesTest {
         shot("06-co2", vm)
         vm.openAchievements()
         shot("07-succes", vm)
+        if (lang != null) {
+            vm.open(Screen.PREFS)
+            shot("11-reglages", vm)
+        }
     }
 }

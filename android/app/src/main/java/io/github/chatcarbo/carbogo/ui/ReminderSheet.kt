@@ -44,24 +44,26 @@ import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.Reminder
 import io.github.chatcarbo.carbogo.Reminders
+import io.github.chatcarbo.carbogo.shortDate
+import io.github.chatcarbo.carbogo.tr
 import java.time.LocalDate
 
 /** « 10 min avant », « 1 h avant » ou « Au moment de partir ». */
 internal fun leadLabel(lead: Int): String = when {
-    lead == 0 -> "Au moment de partir"
-    lead % 60 == 0 -> "${lead / 60} h avant"
-    else -> "$lead min avant"
+    lead == 0 -> tr("Au moment de partir", "When it's time to leave")
+    lead % 60 == 0 -> tr("${lead / 60} h avant", "${lead / 60} h before")
+    else -> tr("$lead min avant", "$lead min before")
 }
 
 /** « à 7:52 », « demain à 7:52 » ou « le 02/01 à 7:52 », dans l'heure du lieu de départ. */
 internal fun reminderTime(r: Reminder, today: LocalDate = LocalDate.now(io.github.chatcarbo.carbogo.LOCAL_ZONE)): String {
     val total = r.minute - r.lead
     val date = LocalDate.ofEpochDay(r.day + Math.floorDiv(total, 1440))
-    val time = "à ${formatTime(Math.floorMod(total, 1440).toUInt())}"
+    val time = formatTime(Math.floorMod(total, 1440).toUInt()).let { tr("à $it", "at $it") }
     return when (date) {
         today -> time
-        today.plusDays(1) -> "demain $time"
-        else -> "le %02d/%02d %s".format(date.dayOfMonth, date.monthValue, time)
+        today.plusDays(1) -> tr("demain $time", "tomorrow $time")
+        else -> tr("le ${shortDate(date)} $time", "on ${shortDate(date)} $time")
     }
 }
 
@@ -74,7 +76,7 @@ internal fun ReminderButton(s: PlannerState, vm: PlannerViewModel) {
     IconButton(onClick = { open = true }) {
         Icon(
             if (set != null) CarboIcons.BellOn else CarboIcons.Bell,
-            set?.let { "Rappel ${reminderTime(it)}, modifier" } ?: "Me prévenir avant le départ",
+            set?.let { tr("Rappel ${reminderTime(it)}, modifier", "Reminder ${reminderTime(it)}, edit") } ?: tr("Me prévenir avant le départ", "Remind me before departure"),
             tint = if (set != null) Forest else Navy,
         )
     }
@@ -104,20 +106,20 @@ private fun ReminderDialog(set: Reminder?, s: PlannerState, vm: PlannerViewModel
     }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Me prévenir") },
+        title = { Text(tr("Me prévenir", "Remind me")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 // En haut : sous les choix, un petit écran le cacherait.
                 if (refused) {
-                    Hint("Android bloque les notifications de CarboGO : sans elles, pas de rappel.")
+                    Hint(tr("Android bloque les notifications de CarboGO : sans elles, pas de rappel.", "Android is blocking CarboGO notifications: without them, no reminder."))
                     TextButton(onClick = {
                         runCatching {
                             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                         }
-                    }) { Text("Autoriser les notifications", color = Forest) }
+                    }) { Text(tr("Autoriser les notifications", "Allow notifications"), color = Forest) }
                 } else if (set != null && !exact) {
-                    Hint("Rappel ${reminderTime(set)}, mais Android peut le retarder, parfois d'une heure.")
-                    TextButton(onClick = { Reminders.askExact(context) }) { Text("Autoriser les rappels à l'heure", color = Forest) }
+                    Hint(tr("Rappel ${reminderTime(set)}, mais Android peut le retarder, parfois d'une heure.", "Reminder ${reminderTime(set)}, but Android may delay it, sometimes by an hour."))
+                    TextButton(onClick = { Reminders.askExact(context) }) { Text(tr("Autoriser les rappels à l'heure", "Allow on-time reminders"), color = Forest) }
                 }
                 vm.reminderLeads(s).forEach { lead ->
                     Row(
@@ -134,8 +136,8 @@ private fun ReminderDialog(set: Reminder?, s: PlannerState, vm: PlannerViewModel
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } },
-        dismissButton = set?.let { r -> { TextButton(onClick = { vm.removeReminder(r); onClose() }) { Text("Retirer le rappel") } } },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Fermer", "Close")) } },
+        dismissButton = set?.let { r -> { TextButton(onClick = { vm.removeReminder(r); onClose() }) { Text(tr("Retirer le rappel", "Remove reminder")) } } },
     )
 }
 
@@ -149,9 +151,9 @@ internal fun ReminderRow(r: Reminder, vm: PlannerViewModel) {
         Icon(CarboIcons.BellOn, null, tint = Forest, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("Rappel ${reminderTime(r)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(tr("Rappel ${reminderTime(r)}", "Reminder ${reminderTime(r)}"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
             Text(r.trip, fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = { vm.removeReminder(r) }) { Icon(CarboIcons.Clear, "Retirer le rappel", tint = Muted, modifier = Modifier.size(16.dp)) }
+        IconButton(onClick = { vm.removeReminder(r) }) { Icon(CarboIcons.Clear, tr("Retirer le rappel", "Remove reminder"), tint = Muted, modifier = Modifier.size(16.dp)) }
     }
 }

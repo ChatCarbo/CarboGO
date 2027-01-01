@@ -37,20 +37,21 @@ data class Reminder(
     /** « Pars à 8:02 » ou « RER C à 8:10 ». */
     val title: String,
     val text: String,
-    /** « Austerlitz → Étampes ». */
-    val trip: String,
     /** null = « Ma position ». */
     val from: ReminderPlace?,
     val to: ReminderPlace,
 ) {
     val at: Long get() = departAt - lead * 60_000L
 
-    /** Le même trajet, quelle que soit l'avance choisie ; sans [text], dont les noms suivent les horaires installés. */
-    val key: String get() = "$departAt|$arriveAt|$trip"
+    /** « Austerlitz → Étampes ». */
+    val trip: String get() = "${from?.label ?: PlannerViewModel.HERE_LABEL} → ${to.label}"
+
+    /** Le même trajet, quelles que soient l'avance et la langue ; sans [text], dont les noms suivent les horaires installés. */
+    val key: String get() = "$departAt|$arriveAt|${from?.label.orEmpty()}|${to.label}"
 
     fun json(): JSONObject = JSONObject()
         .put("depart", departAt).put("arrive", arriveAt).put("day", day).put("minute", minute).put("lead", lead)
-        .put("title", title).put("text", text).put("trip", trip)
+        .put("title", title).put("text", text)
         .put("to", placeJson(to)).apply { from?.let { put("from", placeJson(it)) } }
 
     companion object {
@@ -69,7 +70,7 @@ data class Reminder(
         fun parse(o: JSONObject): Reminder? = try {
             Reminder(
                 o.getLong("depart"), o.getLong("arrive"), o.getLong("day"), o.getInt("minute"), o.getInt("lead"),
-                o.getString("title"), o.getString("text"), o.getString("trip"),
+                o.getString("title"), o.getString("text"),
                 o.optJSONObject("from")?.let(::place), place(o.getJSONObject("to")),
             )
         } catch (e: JSONException) {
@@ -109,11 +110,11 @@ data class Reminder(
             fun clock(m: UInt) = formatTime(m % 1440u)
             val depart = plan.depart.toInt()
             val ride = plan.legs.firstOrNull { it.kind == LegType.RIDE }
-            val arrival = "Arrivée à ${clock(plan.arrive)}, ${to.label}."
+            val arrival = tr("Arrivée à ${clock(plan.arrive)}, ${to.label}.", "Arrival at ${clock(plan.arrive)}, ${to.label}.")
             val first = when {
-                ride == null -> if (plan.legs.any { it.kind == LegType.BIKE }) "À vélo." else "À pied."
-                !startsOutside(plan) -> "Départ de ${line(ride.line)} à ${clock(ride.depart)}, ${name(ride.fromStation) ?: from?.label ?: "?"}."
-                else -> "${line(ride.line)} à ${clock(ride.depart)}, ${name(ride.fromStation) ?: "?"}."
+                ride == null -> if (plan.legs.any { it.kind == LegType.BIKE }) tr("À vélo.", "By bike.") else tr("À pied.", "On foot.")
+                !startsOutside(plan) -> (name(ride.fromStation) ?: from?.label ?: "?").let { tr("Départ de ${line(ride.line)} à ${clock(ride.depart)}, $it.", "${line(ride.line)} leaves at ${clock(ride.depart)}, $it.") }
+                else -> (name(ride.fromStation) ?: "?").let { tr("${line(ride.line)} à ${clock(ride.depart)}, $it.", "${line(ride.line)} at ${clock(ride.depart)}, $it.") }
             }
             return Reminder(
                 departAt = instant(day, depart, zone),
@@ -121,9 +122,8 @@ data class Reminder(
                 day = day.toEpochDay() + depart / 1440,
                 minute = depart % 1440,
                 lead = lead,
-                title = if (startsOutside(plan)) "Pars à ${clock(plan.depart)}" else "${line(ride?.line)} à ${clock(plan.depart)}",
+                title = if (startsOutside(plan)) tr("Pars à ${clock(plan.depart)}", "Leave at ${clock(plan.depart)}") else tr("${line(ride?.line)} à ${clock(plan.depart)}", "${line(ride?.line)} at ${clock(plan.depart)}"),
                 text = "$first $arrival",
-                trip = "${from?.label ?: PlannerViewModel.HERE_LABEL} → ${to.label}",
                 from = from,
                 to = to,
             )
@@ -216,14 +216,13 @@ object Reminders {
     private fun notify(context: Context, r: Reminder, now: Long) {
         if (!Notifier.allowed(context)) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Rappels de départ", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Quand partir, pour les trajets où tu l'as demandé"
-                    enableVibration(true)
-                },
-            )
-        }
+        // Recréé à chaque rappel, ce qui est rare : le nom suit la langue, les réglages du téléphone restent.
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, tr("Rappels de départ", "Departure reminders"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = tr("Quand partir, pour les trajets où tu l'as demandé", "When to leave, for the trips you chose")
+                enableVibration(true)
+            },
+        )
         val id = 2000 + (r.key.hashCode() and 0xFFFF)
         val open = PendingIntent.getActivity(
             context,
@@ -235,9 +234,9 @@ object Reminders {
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (now > r.departAt) "Départ prévu à ${formatTime(r.minute.toUInt())}" else r.title)
+            .setContentTitle(if (now > r.departAt) tr("Départ prévu à ${formatTime(r.minute.toUInt())}", "Planned departure at ${formatTime(r.minute.toUInt())}") else r.title)
             .setContentText(r.text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(r.text + "\nHeures prévues : touche pour voir les retards."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(r.text + tr("\nHeures prévues : touche pour voir les retards.", "\nPlanned times: tap to see delays.")))
             // Compte à rebours tenu par Android : juste même si la notification est lue plus tard.
             .setWhen(r.departAt)
             .setShowWhen(true)
@@ -260,5 +259,9 @@ object Reminders {
 
 /** Heure d'un rappel, téléphone redémarré, app mise à jour ou autorisation accordée. */
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Reminders.sync(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        // Réveil sans écran ouvert : la langue n'est pas encore lue.
+        Lang.apply(context)
+        Reminders.sync(context)
+    }
 }

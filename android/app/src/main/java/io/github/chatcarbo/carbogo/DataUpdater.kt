@@ -47,16 +47,16 @@ class DataUpdater(private val context: Context) {
     /** Télécharge les régions [ids], sans toucher aux autres horaires : quelques Mo. Bloquant. */
     fun fetchRegions(ids: Set<String>, allowMetered: Boolean): Outcome {
         val ready = { CarboData.usable(context, ids, LocalDate.now(LOCAL_ZONE)) }
-        if (dataUrl.isBlank()) return if (ready()) Outcome.Ready else Outcome.Failed("aucun paquet publié")
-        return update(allowMetered, { if (ready()) Outcome.Ready else Outcome.Failed("région absente cette semaine") }) { it.id in ids }
+        if (dataUrl.isBlank()) return if (ready()) Outcome.Ready else Outcome.Failed(tr("aucun paquet publié", "no package published"))
+        return update(allowMetered, { if (ready()) Outcome.Ready else Outcome.Failed(tr("région absente cette semaine", "region missing this week")) }) { it.id in ids }
     }
 
     private fun update(allowMetered: Boolean, upToDate: () -> Outcome, wanted: (PackInfo) -> Boolean): Outcome = synchronized(LOCK) {
         val remote = try {
             DataManifest.parse(fetch("$base/manifest.json").toString(Charsets.UTF_8))
-                ?: return Outcome.Failed("paquet illisible")
+                ?: return Outcome.Failed(tr("paquet illisible", "unreadable package"))
         } catch (e: Exception) {
-            return Outcome.Failed(if (e is HttpStatus && e.code == 404) "aucun paquet publié" else "hors ligne")
+            return Outcome.Failed(if (e is HttpStatus && e.code == 404) tr("aucun paquet publié", "no package published") else tr("hors ligne", "offline"))
         }
         return try {
             for (f in CarboData.missingStops(context, remote)) CarboData.storeStops(context, f, fetchFile(f, newTmpDir()))
@@ -69,7 +69,7 @@ class DataUpdater(private val context: Context) {
             missing.forEach(::download)
             Outcome.Ready
         } catch (e: Exception) {
-            Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) "fichier abîmé" else "téléchargement interrompu")
+            Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) tr("fichier abîmé", "damaged file") else tr("téléchargement interrompu", "download interrupted"))
         } finally {
             tmpDir().deleteRecursively()
         }
