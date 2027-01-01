@@ -26,7 +26,7 @@ import java.time.LocalDate
 
 /** Choix de la langue (demande de ChatCarbo du 31/12) : anglais ou français, sinon celle du téléphone. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "fr-rFR")
+@Config(sdk = [34], application = EssaiApp::class, qualifiers = "fr-rFR")
 class LangueTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
