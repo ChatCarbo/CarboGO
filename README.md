@@ -9,7 +9,7 @@ trains, métros, trams, cars et bus de plus de 350 réseaux. Les itinéraires
 sont calculés sur le téléphone, sans réseau. Ni publicité, ni collecte de données, ni services
 Google.
 
-**[Notice d'utilisation](docs/NOTICE.md)** : installer l'app, chercher un trajet, se faire guider,
+**[Notice d'utilisation](docs/NOTICE.md)** ([in English](docs/USER-GUIDE.md)) : installer l'app, chercher un trajet, se faire guider,
 résoudre un problème.
 
 <p align="center">
@@ -231,7 +231,9 @@ L'app a été testée en conditions réelles par 3 testeurs.
 En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
 [spécification](docs/SPECIFICATION.md) ·
 [développement](docs/DEVELOPPEMENT.md) ·
-[confidentialité](docs/CONFIDENTIALITE.md).
+[confidentialité](docs/CONFIDENTIALITE.md) ([in English](docs/PRIVACY.md)).
+
+L'app existe en français et en anglais, au choix dans Réglages ou selon la langue du téléphone.
 
 ## Licence et données
 

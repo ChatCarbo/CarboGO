@@ -42,7 +42,7 @@ internal class RemindersPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val plan: PlanInfo = s.selectedPlan ?: return null
         val to = s.to?.let(::place) ?: return null
         val from = s.from?.let(::place)
-        return Reminder.of(plan, day(s), LOCAL_ZONE, lead, from, to, { station(it)?.name }) { i -> i?.let { s.lines[it] }?.let(::lineLabel) ?: "Ligne" }
+        return Reminder.of(plan, day(s), LOCAL_ZONE, lead, from, to, { station(it)?.name }) { i -> i?.let { s.lines[it] }?.let(::lineLabel) ?: tr("Ligne", "Line") }
     }
 
     private fun place(e: Endpoint): ReminderPlace? = when (e) {

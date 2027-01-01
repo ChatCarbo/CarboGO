@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 
 /** Réglages, régions entières : le bouton touché reste sous le doigt et sur sa région (retour du 25/12). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w400dp-h1200dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h1200dp-xhdpi")
 class RegionsCarteTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

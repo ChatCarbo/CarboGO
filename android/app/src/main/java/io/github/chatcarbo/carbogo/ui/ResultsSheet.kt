@@ -65,6 +65,8 @@ import io.github.chatcarbo.carbogo.soberExtras
 import io.github.chatcarbo.carbogo.trainWithoutMetro
 import io.github.chatcarbo.carbogo.tripRows
 import io.github.chatcarbo.carbogo.walkMinutes
+import io.github.chatcarbo.carbogo.shortDate
+import io.github.chatcarbo.carbogo.tr
 
 /** Aucun trajet : on dit pourquoi, et on propose le premier possible. */
 @Composable
@@ -73,24 +75,24 @@ private fun NoTrip(s: PlannerState, vm: PlannerViewModel) {
     val trains = s.lines.values.any { it.mode == io.github.chatcarbo.carbogo.MODE_TGV }
     Hint(
         when {
-            s.arriveBy -> "Aucun trajet n'arrive à temps."
-            next != null || s.searchingNext -> "Plus aucun trajet à cette heure."
-            else -> "Aucun trajet trouvé à cette heure, ni les jours suivants."
-        } + if (trains) " CarboGO cherche avec les trains, TGV compris, et les cars." else "",
+            s.arriveBy -> tr("Aucun trajet n'arrive à temps.", "No trip arrives in time.")
+            next != null || s.searchingNext -> tr("Plus aucun trajet à cette heure.", "No more trips at this time.")
+            else -> tr("Aucun trajet trouvé à cette heure, ni les jours suivants.", "No trip found at this time or on the following days.")
+        } + if (trains) tr(" CarboGO cherche avec les trains, TGV compris, et les cars.", " CarboGO searches trains, including TGV, and coaches.") else "",
         Modifier.padding(top = 12.dp),
     )
     if (s.avoidSteps && s.knowsSteps) Hint(Steps.NO_TRIP, Modifier.padding(top = 8.dp))
     when {
-        s.searchingNext -> Hint("Recherche du prochain départ…", Modifier.padding(vertical = 8.dp))
+        s.searchingNext -> Hint(tr("Recherche du prochain départ…", "Looking for the next departure…"), Modifier.padding(vertical = 8.dp))
         next != null -> {
             val today = java.time.LocalDate.now(LOCAL_ZONE)
             val day = dayLabel(next.dayOffset, today.plusDays(next.dayOffset.toLong()))
             val arriveDay = if (next.arriveDayOffset == next.dayOffset) "" else " (" + dayLabel(next.arriveDayOffset, today.plusDays(next.arriveDayOffset.toLong())).lowercase() + ")"
             Hint(
-                "Prochain trajet : $day, départ ${formatTime(next.depart.toUInt())}, arrivée ${formatTime(next.arrive.toUInt())}$arriveDay.",
+                tr("Prochain trajet : $day, départ ${formatTime(next.depart.toUInt())}, arrivée ${formatTime(next.arrive.toUInt())}$arriveDay.", "Next trip: $day, leave ${formatTime(next.depart.toUInt())}, arrive ${formatTime(next.arrive.toUInt())}$arriveDay."),
                 Modifier.padding(top = 8.dp),
             )
-            Button(onClick = { vm.showNextTrip() }, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Text("Voir ce trajet") }
+            Button(onClick = { vm.showNextTrip() }, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) { Text(tr("Voir ce trajet", "Show this trip")) }
         }
     }
 }
@@ -109,7 +111,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     var choosing by remember { mutableStateOf(false) }
     Row(
         Modifier.padding(vertical = 6.dp).clip(RoundedCornerShape(12.dp)).background(Mist)
-            .clickable(onClickLabel = "Changer l'heure") { choosing = true }
+            .clickable(onClickLabel = tr("Changer l'heure", "Change the time")) { choosing = true }
             .heightIn(min = 44.dp).padding(start = 14.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -125,7 +127,7 @@ private fun ResultsHeader(s: PlannerState, vm: PlannerViewModel, tabs: ResultTab
     RegionBanner(s.regionAdd, vm::addRegions, Modifier.padding(vertical = 8.dp))
     AvoidRecall(s, vm)
     LiveOutage(s)
-    if (s.cancelledAvoided) Hint("Un départ supprimé par le réseau a été écarté des trajets.", Modifier.padding(top = 8.dp))
+    if (s.cancelledAvoided) Hint(tr("Un départ supprimé par le réseau a été écarté des trajets.", "A departure cancelled by the network has been left out of the trips."), Modifier.padding(top = 8.dp))
     AvoidedCuts(s)
     s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     // Sans trajet ni prochain départ, la recherche a aussi essayé les jours suivants.
@@ -172,8 +174,8 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
     )
     val soft = s.tiles?.takeIf { ecolo && !noStart }?.let { t ->
         listOfNotNull(
-            t.walk?.let { SoftTrip("À pied", CarboIcons.Walk, it, null, PlannerViewModel.WALK_SELECTED, vm::selectWalk) },
-            t.bike?.let { SoftTrip("Vélo", CarboIcons.Bike, it, null, PlannerViewModel.BIKE_SELECTED, vm::selectBike) },
+            t.walk?.let { SoftTrip(tr("À pied", "On foot"), CarboIcons.Walk, it, null, PlannerViewModel.WALK_SELECTED, vm::selectWalk) },
+            t.bike?.let { SoftTrip(tr("Vélo", "Bike"), CarboIcons.Bike, it, null, PlannerViewModel.BIKE_SELECTED, vm::selectBike) },
             t.velib?.let { v -> SoftTrip(v.service.label, CarboIcons.Bike, v.plan, bikesNote(v), PlannerViewModel.VELIB_SELECTED, vm::selectVelib) },
         ).filter { duration(it.plan) <= SOFT_MAX_MIN }.sortedBy { duration(it.plan) }
     }.orEmpty()
@@ -199,9 +201,9 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                     item(key = "ecolo-velib") {
                         Hint(
                             service.label + when {
-                                t.velibOtherKind -> " : pas de vélo ${s.bikeKind.label.lowercase()} à proximité."
-                                t.velibChecked -> " : pas de station proche."
-                                else -> " : recherche des stations…"
+                                t.velibOtherKind -> tr(" : pas de vélo ${s.bikeKind.label.lowercase()} à proximité.", ": no ${s.bikeKind.label.lowercase()} bike nearby.")
+                                t.velibChecked -> tr(" : pas de station proche.", ": no station nearby.")
+                                else -> tr(" : recherche des stations…", ": looking for stations…")
                             },
                         )
                     }
@@ -212,12 +214,12 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
                 TripLine(
                     plan,
                     main = false,
-                    detail = if (bike > 0) "$bike min de vélo" else "${walkMinutes(plan)} min à pied",
+                    detail = if (bike > 0) tr("$bike min de vélo", "$bike min by bike") else tr("${walkMinutes(plan)} min à pied", "${walkMinutes(plan)} min walk"),
                     notice = tripNotices(plan, s, vm::station).firstOrNull(),
                     fares = faresLabel(Fares.of(plan, s.lines, vm::station)),
                     onClick = { vm.selectSober(k) },
                 ) {
-                    Icon(if (bike > 0) CarboIcons.Bike else CarboIcons.Walk, if (bike > 0) "Vélo, puis" else "À pied, puis", tint = Forest, modifier = Modifier.size(22.dp))
+                    Icon(if (bike > 0) CarboIcons.Bike else CarboIcons.Walk, if (bike > 0) tr("Vélo, puis", "Cycle, then") else tr("À pied, puis", "Walk, then"), tint = Forest, modifier = Modifier.size(22.dp))
                     rideLines(plan, s.lines).forEach { LineBadge(it) }
                 }
             }
@@ -227,13 +229,13 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
             TripLine(
                 plan,
                 main = at == 0 && !vm.isBlocked(plan),
-                detail = transfersLabel(plan.transfers).lowercase() + if (shown == SortMode.CONFORT) walkMinutes(plan).let { if (it > 0) " · $it min à pied" else " · sans marche" } else "",
+                detail = transfersLabel(plan.transfers).lowercase() + if (shown == SortMode.CONFORT) walkMinutes(plan).let { if (it > 0) tr(" · $it min à pied", " · $it min walk") else tr(" · sans marche", " · no walking") } else "",
                 notice = tripNotices(plan, s, vm::station, s.detours[i]).firstOrNull(),
                 fares = faresLabel(Fares.of(plan, s.lines, vm::station)),
                 onClick = { vm.select(i) },
             ) {
                 rideLines(plan, s.lines).forEach { LineBadge(it) }
-                if (i == tabs.greenest) Icon(CarboIcons.Leaf, "Le moins de CO₂", tint = Forest, modifier = Modifier.size(16.dp))
+                if (i == tabs.greenest) Icon(CarboIcons.Leaf, tr("Le moins de CO₂", "Least CO₂"), tint = Forest, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -242,7 +244,11 @@ fun ColumnScope.ResultsSheet(s: PlannerState, vm: PlannerViewModel) {
 /** « 3 vélos », ou « 3 vélos électriques » quand le type est choisi ou qu'il ne reste que ceux-là. */
 internal fun bikesNote(v: VelibTrip): String? = v.fromStatus?.count(v.kind)?.let { n ->
     val s = if (n > 1) "s" else ""
-    "$n vélo$s" + if (v.electric) " électrique$s" else if (v.kind == BikeKind.MECHANICAL) " mécanique$s" else ""
+    when {
+        v.electric -> tr("$n vélo$s électrique$s", "$n electric bike$s")
+        v.kind == BikeKind.MECHANICAL -> tr("$n vélo$s mécanique$s", "$n mechanical bike$s")
+        else -> tr("$n vélo$s", "$n bike$s")
+    }
 }
 
 /** « Paris · Nation → Gare Montparnasse » : la ville n'est pas répétée. */
@@ -271,7 +277,7 @@ internal fun AvoidedCuts(s: PlannerState) {
     if (s.avoidedCuts.isEmpty()) return
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         s.avoidedCuts.forEach { cut ->
-            Text(cut.label + if (s.plans.isEmpty()) "." else ". Les trajets proposés l'évitent.", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed)
+            Text(cut.label + if (s.plans.isEmpty()) "." else tr(". Les trajets proposés l'évitent.", ". The trips shown avoid it."), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed)
         }
         s.avoidedCuts.map { it.disruption }.distinctBy { it.id }.forEach { DisruptionCard(it, line = null) }
     }
@@ -288,15 +294,15 @@ private fun AvoidRecall(s: PlannerState, vm: PlannerViewModel) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Évite :", fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
+        Text(tr("Évite :", "Avoiding:"), fontSize = 13.sp, color = Muted, modifier = Modifier.align(Alignment.CenterVertically))
         s.avoidModes.forEach { m -> SmallChip("${modeName(m)} ✕", true) { vm.toggleMode(m) } }
-        if (s.avoidSteps) SmallChip("Escaliers des gares ✕", true) { vm.toggleSteps() }
+        if (s.avoidSteps) SmallChip(tr("Escaliers des gares ✕", "Station stairs ✕"), true) { vm.toggleSteps() }
         lines.forEach { l -> SmallChip("${lineTitle(l)} ✕", true) { vm.dropLineAvoid(l.idx) } }
         stations.forEach { st -> SmallChip("${vm.station(st)?.label ?: "?"} ✕", true) { vm.dropStationAvoid(st) } }
         if (s.tempAvoidLines.isNotEmpty() || s.tempAvoidStations.isNotEmpty()) {
-            SmallChip("Toujours éviter", false) { vm.keepAvoids() }
+            SmallChip(tr("Toujours éviter", "Always avoid"), false) { vm.keepAvoids() }
         }
-        SmallChip("Plus…", false) { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }
+        SmallChip(tr("Plus…", "More…"), false) { vm.open(io.github.chatcarbo.carbogo.Screen.SETTINGS) }
     }
     if (s.avoidSteps) Hint(Steps.results(s.knowsSteps), Modifier.padding(bottom = 8.dp))
 }
@@ -316,7 +322,7 @@ private fun SmallChip(text: String, active: Boolean, onClick: () -> Unit) {
 }
 
 internal fun dayLabel(offset: Int, d: java.time.LocalDate): String = when (offset) {
-    0 -> "Aujourd'hui"
-    1 -> "Demain"
-    else -> "%02d/%02d".format(d.dayOfMonth, d.monthValue)
+    0 -> tr("Aujourd'hui", "Today")
+    1 -> tr("Demain", "Tomorrow")
+    else -> shortDate(d)
 }

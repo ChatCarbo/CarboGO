@@ -24,6 +24,7 @@ import io.github.chatcarbo.carbogo.MapGround
 import io.github.chatcarbo.carbogo.MapLine
 import io.github.chatcarbo.carbogo.OfflineView
 import io.github.chatcarbo.carbogo.PickStation
+import io.github.chatcarbo.carbogo.tr
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -344,7 +345,7 @@ fun MapPane(
         if (follow && paused) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             FloatingRound(
-                "Recentrer",
+                tr("Recentrer", "Recentre"),
                 { paused = false; recenterTick++ },
                 Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = with(density) { bottomPaddingPx.toDp() } + 16.dp),

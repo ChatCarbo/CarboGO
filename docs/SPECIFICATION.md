@@ -159,6 +159,8 @@ Puis :
   sans moins de correspondances, est écarté ;
 - un trajet **battu sur tous les plans** (départ, arrivée, correspondances, marche,
   CO₂) par un autre n'est pas proposé ;
+- quand une correspondance fait attendre plus de **20 min**, le départ est retardé (mêmes lignes, même
+  arrivée) en gardant au moins **10 min** de marge ; le détail d'un trajet affiche une attente dès 10 min ;
 - un trajet sans véhicule, vers une adresse proche, devient une **marche directe**, proposée une seule
   fois, au lieu de deux marches bout à bout par une gare.
 
@@ -205,7 +207,7 @@ Trois onglets se partagent la liste. **Un trajet n'apparaît que dans un seul on
 
 | Onglet | Contenu | Ordre |
 |---|---|---|
-| **Rapide** (par défaut) | les trajets qui ne sont pas dans Confort | d'abord, parmi les départs des 20 prochaines minutes, le temps de trajet le plus court ; puis les autres par heure d'arrivée (de départ en « Arriver à ») |
+| **Rapide** (par défaut) | les trajets qui ne sont pas dans Confort | d'abord, parmi les départs des 20 prochaines minutes, le temps de trajet le plus court (sauf si un autre trajet part après et arrive avant : il passe devant) ; puis les autres par heure d'arrivée (de départ en « Arriver à ») |
 | **Confort** | les trajets avec moins de correspondances que le plus rapide, ou au moins **3 min de marche en moins** à correspondances égales ; l'onglet disparaît s'il n'y en a aucun | correspondances, puis marche, puis heure |
 | **Écolo** | à pied, à vélo, en Vélib, puis les trajets mixtes vélo ou marche + transports | voir [Marche, vélo et Vélib](#marche-vélo-et-vélib) |
 
@@ -391,7 +393,9 @@ L'info trafic, les gares non desservies et le contournement n'existent qu'en Îl
   jour pour un train SNCF.
 - **Info trafic** : pastilles « i » orange (perturbé) ou rouge (interrompu) sur les lignes,
   écran « État du trafic » avec le message officiel IDFM (bus seulement s'ils figurent
-  dans les trajets affichés). Dernière info connue affichée sans réseau.
+  dans les trajets affichés). Une rangée par ligne (`LineStatus.kt`), en trois parties : lignes interrompues,
+  lignes perturbées, informations. Chaque rangée donne l'état, la date de fin et un titre court ; le message
+  entier s'ouvre en touchant la ligne. Dernière info connue affichée sans réseau.
 - **Gares non desservies** : évitées à la montée et à la descente pour les recherches du
   jour, et listées dans « État du trafic ». Des arrêts non desservis rendent la ligne
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
@@ -544,8 +548,11 @@ conseil pour la dernière descente.
   - Aucune sortie n'est conseillée : les données ne disent pas laquelle a l'ascenseur.
   - Inconnus, et dits à l'écran ou dans la notice : ascenseurs en panne, escaliers dans les rues, aide pour monter à bord.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
-  « Valables jusqu'au 22 janv. ») : à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
+  « Valables jusqu'au 22 janv. ») : langue, à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
+- **Langue** (en tête des réglages) : automatique, français ou anglais. Automatique suit le téléphone :
+  français s'il est en français, sinon anglais. Chaque texte est écrit dans les deux langues avec `tr()`
+  (`Lang.kt`). Restent en français : les noms des gares et des rues, et les messages d'info trafic d'IDFM.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂,
   succès et gares visitées dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
   permission). Gares notées par leurs zones d'arrêt et lignes par leur identifiant

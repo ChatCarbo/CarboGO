@@ -18,7 +18,7 @@ object StationExit {
     fun inline(e: ExitInfo): String = label(e).replaceFirstChar(Char::lowercase)
 
     /** Le numéro seul s'il existe, sinon le nom. */
-    fun short(e: ExitInfo): String = "Sortie ${e.code.ifEmpty { e.name }}"
+    fun short(e: ExitInfo): String = e.code.ifEmpty { e.name }.let { tr("Sortie $it", "Exit $it") }
 
     /**
      * Encore dans la gare, d'où la position est imprécise : on montre la sortie, sans suivre le

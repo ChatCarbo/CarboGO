@@ -1057,11 +1057,18 @@ fn deux_trains_par_heure() {
         let mut f = std::fs::OpenOptions::new().append(true).open(path).unwrap();
         f.write_all(rows.as_bytes()).unwrap();
     };
-    add("trips.txt", "TRP,SEM,p_2\nTRP,SEM,p_3\n");
+    add(
+        "trips.txt",
+        "TRP,SEM,p_2\nTRP,SEM,p_3\nTRP,SEM,a_1\nTRP,SEM,a_2\nTRP,SEM,a_3\n",
+    );
+    add("stops.txt", "AMONT,Amont,48.9000,2.6000,5,0,,,\n");
     add(
         "stop_times.txt",
         "p_2,08:11:00,08:11:00,MEAUX,1\np_2,09:10:00,09:10:00,CHTH,2\n\
-         p_3,09:11:00,09:11:00,MEAUX,1\np_3,10:10:00,10:10:00,CHTH,2\n",
+         p_3,09:11:00,09:11:00,MEAUX,1\np_3,10:10:00,10:10:00,CHTH,2\n\
+         a_1,07:30:00,07:30:00,AMONT,1\na_1,07:35:00,07:35:00,MEAUX,2\n\
+         a_2,07:38:00,07:38:00,AMONT,1\na_2,07:43:00,07:43:00,MEAUX,2\n\
+         a_3,07:51:00,07:51:00,AMONT,1\na_3,07:56:00,07:56:00,MEAUX,2\n",
     );
     let (_d, e) = engine_of(gtfs.path());
     let (meaux, chth) = (station(&e, "Meaux"), station(&e, "Château-Thierry"));
@@ -1087,4 +1094,10 @@ fn deux_trains_par_heure() {
         )
     };
     assert_eq!(arrive(9 * 60 + 15), [8 * 60 + 11, 7 * 60 + 41]);
+    // Avec un changement, le train suivant non plus ne fait pas attendre : 7 h 51 et pas 7 h 38.
+    let amont = Place::Station(station(&e, "Amont"));
+    let plans = e
+        .suggest(amont, to.clone(), &at(7 * 60 + 15, vec![]))
+        .unwrap();
+    assert_eq!(departs(plans), [7 * 60 + 30, 7 * 60 + 51]);
 }

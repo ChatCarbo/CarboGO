@@ -35,17 +35,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.Lang
+import io.github.chatcarbo.carbogo.tr
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal fun visitedSummary(n: Int): String = when (n) {
-    0 -> "Aucune pour l'instant"
-    1 -> "1 gare ou station"
-    else -> "$n gares et stations"
+    0 -> tr("Aucune pour l'instant", "None yet")
+    1 -> tr("1 gare ou station", "1 station")
+    else -> tr("$n gares et stations", "$n stations")
 }
 
 private val DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRENCH)
+private val DAY_EN = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 /** Gares et stations où l'on est passé avec « Y aller » : une liste cochée, sans objectif ni points. */
 @Composable
@@ -54,9 +57,9 @@ fun VisitedScreen(s: PlannerState, vm: PlannerViewModel) {
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp)) {
             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
+                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back"), tint = Navy) }
                 Column {
-                    Text("Gares visitées", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
+                    Text(tr("Gares visitées", "Stations visited"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Navy)
                     if (s.visited.isNotEmpty()) Hint(visitedSummary(s.visited.size))
                 }
             }
@@ -73,19 +76,19 @@ fun VisitedScreen(s: PlannerState, vm: PlannerViewModel) {
                             fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         )
-                        Text(LocalDate.ofEpochDay(v.day).format(DAY), fontSize = 13.sp, color = Muted)
+                        Text(LocalDate.ofEpochDay(v.day).format(if (Lang.en) DAY_EN else DAY), fontSize = 13.sp, color = Muted)
                     }
                     HorizontalDivider(color = Hairline)
                 }
                 item {
                     Hint(
-                        "Les gares et stations de train, métro, tram ou câble où tu montes, changes ou descends pendant « Y aller » se cochent ici, " +
-                            "avec la date de ton premier passage. La liste reste sur ce téléphone.",
+                        tr("Les gares et stations de train, métro, tram ou câble où tu montes, changes ou descends pendant « Y aller » se cochent ici, ", "The train, metro, tram and cable car stations where you board, change or get off during “Go” are ticked here, ") +
+                            tr("avec la date de ton premier passage. La liste reste sur ce téléphone.", "with the date of your first visit. The list stays on this phone."),
                         Modifier.padding(top = 14.dp),
                     )
                 }
                 if (s.visited.isNotEmpty()) {
-                    item { TextButton(onClick = { confirmClear = true }, contentPadding = PaddingValues(0.dp)) { Text("Effacer la liste", color = AlertRed) } }
+                    item { TextButton(onClick = { confirmClear = true }, contentPadding = PaddingValues(0.dp)) { Text(tr("Effacer la liste", "Clear the list"), color = AlertRed) } }
                 }
             }
         }
@@ -93,10 +96,10 @@ fun VisitedScreen(s: PlannerState, vm: PlannerViewModel) {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Effacer les gares visitées ?") },
-            text = { Text("Toute la liste sera effacée de ce téléphone. Ton CO₂ économisé reste.") },
-            confirmButton = { TextButton(onClick = { vm.clearVisited(); confirmClear = false }) { Text("Effacer") } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Annuler") } },
+            title = { Text(tr("Effacer les gares visitées ?", "Clear the stations visited?")) },
+            text = { Text(tr("Toute la liste sera effacée de ce téléphone. Ton CO₂ économisé reste.", "The whole list will be deleted from this phone. Your CO₂ saved stays.")) },
+            confirmButton = { TextButton(onClick = { vm.clearVisited(); confirmClear = false }) { Text(tr("Effacer", "Delete")) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(tr("Annuler", "Cancel")) } },
         )
     }
 }

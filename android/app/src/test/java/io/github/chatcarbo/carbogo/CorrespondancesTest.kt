@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.chatcarbo.carbogo.TightChange.Risk
 import io.github.chatcarbo.carbogo.core.ChangeInfo
+import io.github.chatcarbo.carbogo.core.ExitInfo
 import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
@@ -36,7 +37,7 @@ import java.io.File
 /** Correspondance serrée : dite seulement quand la rater fait attendre (V2.5). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class CorrespondancesTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -105,6 +106,21 @@ class CorrespondancesTest {
         assertEquals("Juvisy · puis TER  à 8:25 · correspondance serrée", guide(499).alerts.single { it.key == "prochaine-0" }.text)
         // Sur le quai du second train, il n'y a plus rien à craindre.
         assertEquals(emptyList<TightChange>(), guide(502).changes)
+    }
+
+    @Test
+    fun `en anglais, correspondance et sortie`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        try {
+            Prefs(app).lang = LangChoice.EN
+            Lang.apply(app)
+            assertEquals(Risk.TIGHT to "5 min to change. Next at 9:12", tight(plan()))
+            assertEquals("Risky connection at Juvisy", guide(485, late = 3).alerts.single { it.key.startsWith("change") }.title)
+            assertEquals("Exit 4, boulevard Voltaire", StationExit.label(ExitInfo("4", "boulevard Voltaire")))
+        } finally {
+            Prefs(app).lang = LangChoice.FR
+            Lang.apply(app)
+        }
     }
 
     private val stations = { i: UInt? -> names[i]?.let { StationInfo(i!!, it, 48.7, 2.4, true, listOf(1u, 2u), "", it) } }

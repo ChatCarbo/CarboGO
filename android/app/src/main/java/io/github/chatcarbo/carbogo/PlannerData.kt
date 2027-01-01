@@ -87,7 +87,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             // Les arrêts des régions pas encore installées se cherchent seulement maintenant.
             if (previous == null) search.refreshSuggestions()
         } catch (e: Exception) {
-            state.update { it.copy(loading = false, error = e.message ?: e.toString()) }
+            state.update { it.copy(loading = false, error = tr(e.message ?: e.toString(), "Could not open the timetables.")) }
         }
     }
 
@@ -104,17 +104,17 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return
         }
         dataJob = scope.launch {
-            state.update { it.copy(dataBusy = true, dataNote = if (force) "Vérification…" else it.dataNote) }
+            state.update { it.copy(dataBusy = true, dataNote = if (force) tr("Vérification…", "Checking…") else it.dataNote) }
             val last = state.value.dataLast
             val expiring = last == null || !last.isAfter(LocalDate.now(LOCAL_ZONE).plusDays(2))
             val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
             val note = when (outcome) {
-                DataUpdater.Outcome.UpToDate -> "Horaires à jour"
-                DataUpdater.Outcome.Ready -> "Nouveaux horaires téléchargés"
+                DataUpdater.Outcome.UpToDate -> tr("Horaires à jour", "Timetables up to date")
+                DataUpdater.Outcome.Ready -> tr("Nouveaux horaires téléchargés", "New timetables downloaded")
                 is DataUpdater.Outcome.WaitingWifi ->
-                    "Nouveaux horaires disponibles (${outcome.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi"
-                is DataUpdater.Outcome.Failed -> "Vérification impossible : ${outcome.reason}"
+                    tr("Nouveaux horaires disponibles (${outcome.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi", "New timetables available (${outcome.size / 1_000_000} MB): download on next Wi-Fi")
+                is DataUpdater.Outcome.Failed -> tr("Vérification impossible : ${outcome.reason}", "Check failed: ${outcome.reason}")
             }
             state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
             if (outcome is DataUpdater.Outcome.Ready) onDataReady()
@@ -136,10 +136,10 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             if (ready || withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) {
                 if (ready) prefs.dataCheckedAt = System.currentTimeMillis()
                 load(null)
-                state.update { it.copy(dataBusy = false, dataNote = if (core == null) "Horaires illisibles : réessaie" else null) }
+                state.update { it.copy(dataBusy = false, dataNote = if (core == null) tr("Horaires illisibles : réessaie", "Unreadable timetables: please try again") else null) }
             } else {
-                val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: "aucun paquet pour cette version"
-                state.update { it.copy(dataBusy = false, dataNote = "Téléchargement impossible : $why") }
+                val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: tr("aucun paquet pour cette version", "no package for this version")
+                state.update { it.copy(dataBusy = false, dataNote = tr("Téléchargement impossible : $why", "Download failed: $why")) }
             }
         }
     }
@@ -157,7 +157,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             if (reread) return@launch
             reread = true
             if (!withContext(Dispatchers.IO) { CarboData.forgetIfDamaged(app) }) return@launch
-            state.update { it.copy(error = "Horaires abîmés sur le téléphone : reconstruction en cours…") }
+            state.update { it.copy(error = tr("Horaires abîmés sur le téléphone : reconstruction en cours…", "Timetables damaged on the phone: rebuilding…")) }
             try {
                 installNow()
             } catch (e: Exception) {
@@ -166,7 +166,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 load(null)
             }
             // Sans effet si la recherche relancée a déjà le sien.
-            state.update { if (it.error?.startsWith("Horaires abîmés") == true) it.copy(error = null) else it }
+            state.update { if (it.error?.startsWith(tr("Horaires abîmés", "Timetables damaged")) == true) it.copy(error = null) else it }
         }
     }
 
@@ -201,7 +201,7 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
             it.copy(
                 dataPending = false,
                 dataBusy = false,
-                dataNote = if (kept) "Installation impossible : vérifie la place libre sur le téléphone" else "Nouveaux horaires installés",
+                dataNote = if (kept) tr("Installation impossible : vérifie la place libre sur le téléphone", "Could not install: check the free space on the phone") else tr("Nouveaux horaires installés", "New timetables installed"),
             )
         }
     }

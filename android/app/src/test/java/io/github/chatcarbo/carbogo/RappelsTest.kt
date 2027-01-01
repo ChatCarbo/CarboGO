@@ -29,6 +29,7 @@ import io.github.chatcarbo.carbogo.ui.DetailSheet
 import io.github.chatcarbo.carbogo.ui.ReminderRow
 import io.github.chatcarbo.carbogo.ui.leadLabel
 import io.github.chatcarbo.carbogo.ui.reminderTime
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,7 +49,7 @@ import java.time.ZoneId
 /** Rappel de départ : quand il sonne, ce qu'il dit, et ce qui le garde (V2.5). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class RappelsTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -89,6 +90,28 @@ class RappelsTest {
         }
         assertEquals("RER C à 8:10" to "Départ de RER C à 8:10, Austerlitz. Arrivée à 8:45, Étampes.", reminder(rideOnly).let { it.title to it.text })
         assertEquals("À pied. Arrivée à 8:08, Étampes.", reminder(plan(leg(LegType.WALK, 482, 488))).text)
+    }
+
+    @After
+    fun `retour au francais`() {
+        Prefs(app).lang = LangChoice.FR
+        Lang.apply(app)
+    }
+
+    @Test
+    fun `en anglais, le meme rappel`() {
+        val key = reminder().key
+        Prefs(app).lang = LangChoice.EN
+        // Téléphone réveillé par l'alarme : l'app n'a pas encore lu la langue.
+        ReminderReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals("Leave at 8:02" to "RER C at 8:10, Austerlitz. Arrival at 8:45, Étampes.", reminder().let { it.title to it.text })
+        assertEquals("RER C leaves at 8:10, Austerlitz. Arrival at 8:45, Étampes.", reminder(rideOnly).text)
+        assertEquals("tomorrow at 7:52", reminderTime(reminder(), day.minusDays(1)))
+        assertEquals("on 4 Jan at 7:52", reminderTime(reminder(), day.minusDays(3)))
+        val here = Reminder.of(walkThenRide, day, PARIS, 10, null, etampes, { "Austerlitz" }) { "RER C" }
+        assertEquals("My location → Étampes", here.trip)
+        // Demandé en français, il reste le rappel du même trajet.
+        assertEquals(key, reminder().key)
     }
 
     @Test

@@ -25,6 +25,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
  * L'app entière, les vrais horaires de out/ et l'info trafic réelle du 27/12 : le RER B interrompu entre
@@ -32,7 +34,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class InterruptionsTrajetTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -135,16 +137,19 @@ class InterruptionsTrajetTest {
     /** Retour du 31/12 : la carte dessinait le premier trajet trouvé, pas celui en tête de liste. */
     @Test
     fun `la carte montre le trajet en tête de liste`() {
-        val differs = listOf(8 * 60, 10 * 60, 15 * 60 + 54, 18 * 60).count { at ->
+        // Les horaires changent d'un jour et d'une livraison à l'autre : on cherche, sur une journée
+        // de semaine, une heure où l'ordre de la liste n'est pas celui du calcul.
+        val tuesday = (1..7).first { LocalDate.now(PARIS).plusDays(it.toLong()).dayOfWeek == DayOfWeek.TUESDAY }
+        val differs = (6 * 60..22 * 60 step 30).any { at ->
             if (s.from == null) search("Antony", "Le Guichet")
             vm.chooseSort(SortMode.RAPIDE)
-            vm.setWhen(1, at)
+            vm.setWhen(tuesday, at)
             waitFor("itinéraires à $at") { !s.searching && s.plans.isNotEmpty() }
             val head = tripRows(vm.tabs(s).rapide, s.arriveBy, vm::isBlocked).first()
             waitFor("carte à $at") { s.selectedPlan == s.plans[head.index] }
             head.index != 0
         }
-        assertTrue("aucun cas où l'ordre de la liste diffère", differs > 0)
+        assertTrue("aucun cas où l'ordre de la liste diffère", differs)
         vm.chooseSort(SortMode.ECOLO)
         rule.waitForIdle()
         waitFor("carte en Écolo") { s.selected < 0 }

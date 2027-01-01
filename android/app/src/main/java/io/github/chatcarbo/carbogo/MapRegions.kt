@@ -17,7 +17,7 @@ class MapRegion(
     /** Environs d'abord, puis les rues : la région s'affiche avant la fin du téléchargement. */
     val cells: Set<MapCell> = streets.mapTo(LinkedHashSet()) { it.parent(MapCell.AREA) } + streets
 
-    val sizeLabel: String get() = (if (measured) "" else "≈ ") + "$megabytes Mo"
+    val sizeLabel: String get() = (if (measured) "" else "≈ ") + tr("$megabytes Mo", "$megabytes MB")
 
     companion object {
         /** Toutes les régions, par ordre alphabétique (assets/regions-carte.json, .github/scripts/regions-carte.py). */

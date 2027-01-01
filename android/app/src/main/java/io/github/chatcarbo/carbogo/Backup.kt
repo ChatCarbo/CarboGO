@@ -35,15 +35,15 @@ object Backup {
     ) {
         fun text(): String {
             val parts = listOfNotNull(
-                places.takeIf { it > 0 }?.let { "$it lieu${if (it > 1) "x" else ""} favori${if (it > 1) "s" else ""}" },
-                trips.takeIf { it > 0 }?.let { "$it trajet${if (it > 1) "s" else ""} favori${if (it > 1) "s" else ""}" },
-                avoid.takeIf { it > 0 }?.let { "$it élément${if (it > 1) "s" else ""} à éviter" },
-                co2Trips.takeIf { it > 0 }?.let { "$it trajet${if (it > 1) "s" else ""} suivi${if (it > 1) "s" else ""} pour le CO₂" },
-                visited.takeIf { it > 0 }?.let { "$it gare${if (it > 1) "s" else ""} visitée${if (it > 1) "s" else ""}" },
+                places.takeIf { it > 0 }?.let { tr("$it lieu${if (it > 1) "x" else ""} favori${if (it > 1) "s" else ""}", "$it favourite place${if (it > 1) "s" else ""}") },
+                trips.takeIf { it > 0 }?.let { tr("$it trajet${if (it > 1) "s" else ""} favori${if (it > 1) "s" else ""}", "$it favourite trip${if (it > 1) "s" else ""}") },
+                avoid.takeIf { it > 0 }?.let { tr("$it élément${if (it > 1) "s" else ""} à éviter", "$it item${if (it > 1) "s" else ""} to avoid") },
+                co2Trips.takeIf { it > 0 }?.let { tr("$it trajet${if (it > 1) "s" else ""} suivi${if (it > 1) "s" else ""} pour le CO₂", "$it trip${if (it > 1) "s" else ""} followed for CO₂") },
+                visited.takeIf { it > 0 }?.let { tr("$it gare${if (it > 1) "s" else ""} visitée${if (it > 1) "s" else ""}", "$it station${if (it > 1) "s" else ""} visited") },
             )
-            val added = if (parts.isEmpty()) "Rien de nouveau à ajouter" else "Ajouté : " + parts.joinToString(", ")
-            val lost = if (missing > 0) " · $missing gare${if (missing > 1) "s" else ""} ou ligne${if (missing > 1) "s" else ""} introuvable${if (missing > 1) "s" else ""} dans les horaires actuels" else ""
-            return "$added. Réglages repris du fichier$lost."
+            val added = if (parts.isEmpty()) tr("Rien de nouveau à ajouter", "Nothing new to add") else tr("Ajouté : ", "Added: ") + parts.joinToString(", ")
+            val lost = if (missing > 0) tr(" · $missing gare${if (missing > 1) "s" else ""} ou ligne${if (missing > 1) "s" else ""} introuvable${if (missing > 1) "s" else ""} dans les horaires actuels", " · $missing station${if (missing > 1) "s" else ""} or line${if (missing > 1) "s" else ""} not found in the current timetables") else ""
+            return tr("$added. Réglages repris du fichier$lost.", "$added. Settings restored from the file$lost.")
         }
     }
 
@@ -110,11 +110,11 @@ object Backup {
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
-            throw IllegalArgumentException("ce fichier n'est pas une sauvegarde CarboGO")
+            throw IllegalArgumentException(tr("ce fichier n'est pas une sauvegarde CarboGO", "this file is not a CarboGO backup"))
         }
-        if (root.optString("app") != APP) throw IllegalArgumentException("ce fichier n'est pas une sauvegarde CarboGO")
+        if (root.optString("app") != APP) throw IllegalArgumentException(tr("ce fichier n'est pas une sauvegarde CarboGO", "this file is not a CarboGO backup"))
         if (root.optInt("format", 0) !in 1..FORMAT) {
-            throw IllegalArgumentException("sauvegarde d'une version plus récente de l'app : mets CarboGO à jour")
+            throw IllegalArgumentException(tr("sauvegarde d'une version plus récente de l'app : mets CarboGO à jour", "backup made by a newer version of the app: please update CarboGO"))
         }
         var missing = 0
         fun station(o: JSONObject?): UInt? {

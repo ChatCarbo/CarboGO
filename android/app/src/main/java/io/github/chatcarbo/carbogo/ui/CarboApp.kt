@@ -92,6 +92,11 @@ import io.github.chatcarbo.carbogo.fieldStatus
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.Screen
+import io.github.chatcarbo.carbogo.Lang
+import io.github.chatcarbo.carbogo.WalkNavigator
+import io.github.chatcarbo.carbogo.isHomePlace
+import io.github.chatcarbo.carbogo.placeLabel
+import io.github.chatcarbo.carbogo.tr
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -103,12 +108,12 @@ internal val LOCATION_PERMISSIONS = arrayOf(
     Manifest.permission.ACCESS_COARSE_LOCATION,
 )
 
-/** Doit rester d'accord avec docs/CONFIDENTIALITE.md. */
-private const val LOCATION_NOTICE =
-    "CarboGO utilise ta position pour montrer les départs autour de toi, partir de là où tu es et te guider pendant « Y aller », " +
-        "même écran éteint ou app en arrière-plan, jusqu'à l'arrivée ou « Arrêter ».\n\n" +
-        "Pour tracer un chemin à pied, le point de départ, donc parfois ta position, est envoyé au service d'itinéraire de l'IGN. " +
-        "CarboGO n'a ni compte, ni publicité, ni pistage."
+/** Doit rester d'accord avec docs/CONFIDENTIALITE.md et docs/PRIVACY.md. */
+private val LOCATION_NOTICE: String
+    get() = tr("CarboGO utilise ta position pour montrer les départs autour de toi, partir de là où tu es et te guider pendant « Y aller », ", "CarboGO uses your location to show departures near you, to start trips from where you are and to guide you during “Go”, ") +
+        tr("même écran éteint ou app en arrière-plan, jusqu'à l'arrivée ou « Arrêter ».\n\n", "even with the screen off or the app in the background, until you arrive or tap “Stop”.\n\n") +
+        tr("Pour tracer un chemin à pied, le point de départ, donc parfois ta position, est envoyé au service d'itinéraire de l'IGN. ", "To draw a walking route, its starting point, which may be your location, is sent to the IGN routing service. ") +
+        tr("CarboGO n'a ni compte, ni publicité, ni pistage.", "CarboGO has no account, no ads and no tracking.")
 
 /** Hauteur du panneau du bas, en part de l'écran, selon l'écran affiché. */
 private fun sheetFraction(screen: Screen): Float? = when (screen) {
@@ -140,15 +145,15 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
     if (explainLocation) {
         AlertDialog(
             onDismissRequest = { explainLocation = false },
-            title = { Text("Ta position") },
+            title = { Text(tr("Ta position", "Your location")) },
             text = { Text(LOCATION_NOTICE) },
             confirmButton = {
                 TextButton(onClick = {
                     explainLocation = false
                     launcher.launch(LOCATION_PERMISSIONS)
-                }) { Text("Continuer") }
+                }) { Text(tr("Continuer", "Continue")) }
             },
-            dismissButton = { TextButton(onClick = { explainLocation = false }) { Text("Pas maintenant") } },
+            dismissButton = { TextButton(onClick = { explainLocation = false }) { Text(tr("Pas maintenant", "Not now")) } },
         )
     }
     // Carte hors ligne : ce que GitHub en voit est dit avant le premier téléchargement.
@@ -174,7 +179,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             }
             if (slow) {
                 Text(
-                    "Préparation des horaires…\nCela peut prendre quelques secondes au premier démarrage.",
+                    tr("Préparation des horaires…\nCela peut prendre quelques secondes au premier démarrage.", "Preparing timetables…\nThis can take a few seconds the first time."),
                     fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
                 )
             }
@@ -182,16 +187,16 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         s.noData -> Splash {
             // Version sans horaires embarqués (F-Droid) : rien n'est téléchargé sans accord.
             Text(
-                "Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires des trains " +
-                    "(environ 1 Mo). Ceux de ta région (11 Mo en Île-de-France, 2 à 4 Mo ailleurs) s'ajouteront " +
-                    "dès qu'un trajet ou ta position y mène. Tout est ensuite mis à jour chaque semaine.",
+                tr("Pour calculer les trajets sur le téléphone, CarboGO a besoin des horaires des trains ", "To plan trips on your phone, CarboGO needs the train timetables ") +
+                    tr("(environ 1 Mo). Ceux de ta région (11 Mo en Île-de-France, 2 à 4 Mo ailleurs) s'ajouteront ", "(about 1 MB). Those for your region (11 MB for the Paris region, 2 to 4 MB elsewhere) will be added ") +
+                    tr("dès qu'un trajet ou ta position y mène. Tout est ensuite mis à jour chaque semaine.", "as soon as a trip or your location leads there. Everything is then updated every week."),
                 fontSize = 15.sp, color = Ink, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
             )
             Spacer(Modifier.height(16.dp))
             if (s.dataBusy) {
                 CircularProgressIndicator(color = Forest)
             } else {
-                Button(onClick = vm::downloadFirstData) { Text("Télécharger les horaires") }
+                Button(onClick = vm::downloadFirstData) { Text(tr("Télécharger les horaires", "Download timetables")) }
             }
             s.dataNote?.let {
                 Text(it, fontSize = 14.sp, color = AlertRed, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
@@ -303,14 +308,14 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
-                if (expired) "Horaires expirés depuis le ${frenchDate(last)}" else "Les horaires du téléphone s'arrêtent ce soir",
+                if (expired) tr("Horaires expirés depuis le ${frenchDate(last)}", "Timetables expired on ${frenchDate(last)}") else tr("Les horaires du téléphone s'arrêtent ce soir", "The timetables on this phone end tonight"),
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (expired) AlertRed else Ink,
             )
             Text(
                 when {
-                    s.dataBusy -> "Téléchargement des nouveaux horaires…"
-                    s.dataNote != null && s.dataNote.startsWith("Vérification impossible") -> s.dataNote + ". Touche pour réessayer."
-                    else -> "Touche pour télécharger les horaires de la semaine (environ 16 Mo)."
+                    s.dataBusy -> tr("Téléchargement des nouveaux horaires…", "Downloading new timetables…")
+                    s.dataNote != null && s.dataNote.startsWith(tr("Vérification impossible", "Check failed")) -> s.dataNote + tr(". Touche pour réessayer.", ". Tap to try again.")
+                    else -> tr("Touche pour télécharger les horaires de la semaine (environ 16 Mo).", "Tap to download this week's timetables (about 16 MB).")
                 },
                 fontSize = 13.sp, color = Muted,
             )
@@ -321,22 +326,22 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
 
 /** « 15 déc. » */
 fun frenchDate(d: java.time.LocalDate): String =
-    d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.FRENCH))
+    d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", if (Lang.en) java.util.Locale.ENGLISH else java.util.Locale.FRENCH))
 
 /** Titre de l'accueil et état du trafic : deux mots quand tout va bien, les lignes touchées sinon. */
 @Composable
 private fun NearbyTitle(s: PlannerState, vm: PlannerViewModel) {
     val alerts = s.lineAlerts.filterKeys { s.lines[it]?.mode != 4u }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("Autour de toi")
+        SectionTitle(tr("Autour de toi", "Near you"))
         if (s.locating) CircularProgressIndicator(Modifier.padding(start = 10.dp).size(16.dp), strokeWidth = 2.dp, color = Forest)
         Spacer(Modifier.weight(1f))
         if (s.realtime && alerts.isEmpty()) {
             // En panne, pas de « Trafic normal » d'après une info ancienne.
             val (text, color) = when {
-                s.trafficError != null -> "Info trafic indisponible" to AlertRed
-                s.traffic == null -> "Trafic" to Forest
-                else -> "Trafic normal" to Forest
+                s.trafficError != null -> tr("Info trafic indisponible", "Traffic info unavailable") to AlertRed
+                s.traffic == null -> tr("Trafic", "Status") to Forest
+                else -> tr("Trafic normal", "Good service") to Forest
             }
             TextButton(onClick = vm::openTraffic, contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = color)
@@ -348,12 +353,12 @@ private fun NearbyTitle(s: PlannerState, vm: PlannerViewModel) {
         val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = vm::openTraffic), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (blocking) "Trafic interrompu" else "Trafic perturbé",
+                if (blocking) tr("Trafic interrompu", "Service suspended") else tr("Trafic perturbé", "Service disrupted"),
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (blocking) AlertRed else WarnText,
             )
             Spacer(Modifier.width(10.dp))
             AlertedLines(lines, alerts.size, Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Voir le trafic", tint = Muted)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Voir le trafic", "Show service status"), tint = Muted)
         }
     }
 }
@@ -389,11 +394,11 @@ private fun NavBanner(n: io.github.chatcarbo.carbogo.WalkNav, modifier: Modifier
             TurnArrow(n.turn, Modifier.size(44.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (n.distanceM == 0 && n.action.startsWith("Recalcul")) "…" else formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(if (n.distanceM == 0 && n.action == WalkNavigator.REROUTING) "…" else formatMeters(n.distanceM), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(n.action, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                 n.street?.let { Text(it, fontSize = 15.sp, color = Color.White, maxLines = 1) }
                 Text(
-                    "Encore ${formatMeters(n.remainingM)} · ${n.minutes} min",
+                    tr("Encore ${formatMeters(n.remainingM)} · ${n.minutes} min", "${formatMeters(n.remainingM)} left · ${n.minutes} min"),
                     fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.85f),
                 )
@@ -441,13 +446,13 @@ private fun TurnArrow(turn: Int?, modifier: Modifier) {
 /** « 80 m », « 1,2 km ». */
 private fun formatMeters(m: Int): String = when {
     m < 1000 -> "${(m / 10) * 10} m"
-    else -> String.format(java.util.Locale.FRENCH, "%.1f km", m / 1000.0)
+    else -> String.format(Lang.numbers, "%.1f km", m / 1000.0)
 }
 
 /** Retour, flottant sur la carte. */
 @Composable
 private fun MapBack(vm: PlannerViewModel, modifier: Modifier) {
-    FloatingRound("Retour", { vm.back() }, modifier.statusBarsPadding().padding(16.dp)) {
+    FloatingRound(tr("Retour", "Back"), { vm.back() }, modifier.statusBarsPadding().padding(16.dp)) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Navy)
     }
 }
@@ -471,7 +476,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                 Spacer(Modifier.width(12.dp))
                 val dest = s.to?.let { endpointName(it) }
                 Text(
-                    dest?.let { "Vers $it" } ?: "Où vas-tu ?",
+                    dest?.let { tr("Vers $it", "To $it") } ?: tr("Où vas-tu ?", "Where are you going?"),
                     fontSize = 16.sp,
                     color = if (dest != null) Ink else Muted,
                     fontWeight = if (dest != null) FontWeight.SemiBold else FontWeight.Normal,
@@ -479,7 +484,7 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { vm.open(Screen.PREFS) }) {
-                    Icon(CarboIcons.Tune, "Réglages", tint = Navy)
+                    Icon(CarboIcons.Tune, tr("Réglages", "Settings"), tint = Navy)
                 }
             }
         }
@@ -494,16 +499,16 @@ private fun HomeOverlay(s: PlannerState, vm: PlannerViewModel, askLocation: () -
                         shadowElevation = 3.dp,
                     ) {
                         Row(Modifier.height(36.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (p.label == "Maison") Icons.Filled.Home else Icons.Filled.Star, null, tint = Forest, modifier = Modifier.size(16.dp))
+                            Icon(if (isHomePlace(p.label)) Icons.Filled.Home else Icons.Filled.Star, null, tint = Forest, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(p.label, fontSize = 13.sp, color = Ink, maxLines = 1)
+                            Text(placeLabel(p.label), fontSize = 13.sp, color = Ink, maxLines = 1)
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        FloatingRound("Me localiser", askLocation, Modifier.align(Alignment.End)) {
+        FloatingRound(tr("Me localiser", "Find my location"), askLocation, Modifier.align(Alignment.End)) {
             Icon(CarboIcons.Locate, null, tint = Forest)
         }
     }
@@ -520,26 +525,26 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
             NearbyTitle(s, vm)
         }
         when {
-            s.loading -> item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
+            s.loading -> item { Hint(tr("Préparation des horaires…", "Preparing timetables…"), Modifier.padding(vertical = 12.dp)) }
             !s.hasLocationPermission -> item {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text("Active la localisation pour voir les prochains départs autour de toi. Elle sert app ouverte et pendant « Y aller ».", fontSize = 14.sp, color = Ink)
+                    Text(tr("Active la localisation pour voir les prochains départs autour de toi. Elle sert app ouverte et pendant « Y aller ».", "Turn on location to see the next departures near you. It is used while the app is open and during “Go”."), fontSize = 14.sp, color = Ink)
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = askLocation) { Text("Activer la localisation") }
+                    Button(onClick = askLocation) { Text(tr("Activer la localisation", "Turn on location")) }
                 }
             }
             s.location == null -> item { NoLocation(s.locationIssue, askLocation) }
             s.nearby.isEmpty() -> item {
-                Hint(endedNote(s.endedNearby, LocalDate.now(LOCAL_ZONE)) ?: "Aucun départ dans l'heure et demie autour de toi.", Modifier.padding(vertical = 12.dp))
+                Hint(endedNote(s.endedNearby, LocalDate.now(LOCAL_ZONE)) ?: tr("Aucun départ dans l'heure et demie autour de toi.", "No departures near you in the next hour and a half."), Modifier.padding(vertical = 12.dp))
             }
             else -> {
                 items(if (allNearby) s.nearby else s.nearby.take(NEARBY_ROWS)) { n -> NearbyRow(n, s, vm) }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Hint("Horaires théoriques", Modifier.weight(1f))
+                        Hint(tr("Horaires théoriques", "Scheduled times"), Modifier.weight(1f))
                         if (s.nearby.size > NEARBY_ROWS) {
                             TextButton(onClick = { allNearby = !allNearby }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                Text(if (allNearby) "Voir moins" else "Voir plus", color = Forest)
+                                Text(if (allNearby) tr("Voir moins", "Show less") else tr("Voir plus", "Show more"), color = Forest)
                             }
                         }
                     }
@@ -548,7 +553,7 @@ private fun HomeSheet(s: PlannerState, vm: PlannerViewModel, askLocation: () -> 
         }
         // Leurs gares n'ont pas de nom tant que les horaires ne sont pas ouverts.
         if (s.trips.isNotEmpty() && !s.loading) {
-            item { SectionTitle("Trajets favoris", Modifier.padding(top = 10.dp, bottom = 2.dp)) }
+            item { SectionTitle(tr("Trajets favoris", "Favourite trips"), Modifier.padding(top = 10.dp, bottom = 2.dp)) }
             items(s.trips) { t -> TripRow(t, vm) }
         }
     }
@@ -569,7 +574,7 @@ private fun NearbyRow(n: NearbyDeparture, s: PlannerState, vm: PlannerViewModel)
         s.lines[n.line]?.let { LineBadge(it, large = true) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("vers ${vm.station(n.direction)?.name ?: "?"}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr("vers ${vm.station(n.direction)?.name ?: "?"}", "to ${vm.station(n.direction)?.name ?: "?"}"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${n.station.name} · ${formatDistance(n.distanceM)}", fontSize = 13.sp, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
@@ -588,17 +593,17 @@ private fun NoLocation(issue: LocationIssue?, retry: () -> Unit) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Hint(
             when (issue) {
-                LocationIssue.OFF -> "La localisation est coupée dans les réglages du téléphone."
-                LocationIssue.GPS_ONLY -> "Recherche de ta position par GPS seul. Près d'une fenêtre ou dehors, cela peut prendre une à trois minutes."
-                LocationIssue.NOT_FOUND -> "Position introuvable. Réessaie dehors ou près d'une fenêtre."
-                null -> "Recherche de ta position…"
+                LocationIssue.OFF -> tr("La localisation est coupée dans les réglages du téléphone.", "Location is turned off in the phone settings.")
+                LocationIssue.GPS_ONLY -> tr("Recherche de ta position par GPS seul. Près d'une fenêtre ou dehors, cela peut prendre une à trois minutes.", "Finding your location by GPS only. Near a window or outdoors, this can take one to three minutes.")
+                LocationIssue.NOT_FOUND -> tr("Position introuvable. Réessaie dehors ou près d'une fenêtre.", "Location not found. Try again outdoors or near a window.")
+                null -> tr("Recherche de ta position…", "Finding your location…")
             },
         )
         when (issue) {
             LocationIssue.OFF -> TextButton(onClick = {
                 runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
-            }) { Text("Ouvrir les réglages", color = Forest) }
-            LocationIssue.NOT_FOUND -> TextButton(onClick = retry) { Text("Réessayer", color = Forest) }
+            }) { Text(tr("Ouvrir les réglages", "Open settings"), color = Forest) }
+            LocationIssue.NOT_FOUND -> TextButton(onClick = retry) { Text(tr("Réessayer", "Try again"), color = Forest) }
             else -> {}
         }
     }
@@ -615,7 +620,7 @@ private fun TripRow(t: FavTrip, vm: PlannerViewModel) {
         Icon(Icons.Filled.Star, null, tint = Orange, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text("$from → $to", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f), maxLines = 2)
-        IconButton(onClick = { vm.removeTrip(t) }) { Icon(CarboIcons.Clear, "Retirer des favoris", tint = Muted, modifier = Modifier.size(16.dp)) }
+        IconButton(onClick = { vm.removeTrip(t) }) { Icon(CarboIcons.Clear, tr("Retirer des favoris", "Remove from favourites"), tint = Muted, modifier = Modifier.size(16.dp)) }
     }
 }
 
@@ -627,10 +632,10 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
     Surface(color = Meadow, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().imePadding().padding(horizontal = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour", tint = Navy) }
+                IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Retour", "Back"), tint = Navy) }
                 LogoMark(26.dp)
                 Spacer(Modifier.width(8.dp))
-                Text("Itinéraire", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(tr("Itinéraire", "Trip"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
             }
             Surface(shape = RoundedCornerShape(18.dp), color = Color.White, shadowElevation = 4.dp) {
                 Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -641,23 +646,23 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        EndpointField("Départ", s.fromText, s.from?.let(::endpointName), endpointCity(s.from), s.editing == Field.FROM, { vm.focus(Field.FROM) }) { vm.edit(Field.FROM, it) }
+                        EndpointField(tr("Départ", "From"), s.fromText, s.from?.let(::endpointName), endpointCity(s.from), s.editing == Field.FROM, { vm.focus(Field.FROM) }) { vm.edit(Field.FROM, it) }
                         HorizontalDivider(color = Mist)
-                        EndpointField("Arrivée", s.toText, s.to?.let(::endpointName), endpointCity(s.to), s.editing == Field.TO, { vm.focus(Field.TO) }) { vm.edit(Field.TO, it) }
+                        EndpointField(tr("Arrivée", "To"), s.toText, s.to?.let(::endpointName), endpointCity(s.to), s.editing == Field.TO, { vm.focus(Field.TO) }) { vm.edit(Field.TO, it) }
                     }
-                    IconButton(onClick = vm::swap) { Icon(CarboIcons.Swap, "Inverser départ et arrivée", tint = Navy) }
+                    IconButton(onClick = vm::swap) { Icon(CarboIcons.Swap, tr("Inverser départ et arrivée", "Swap start and destination"), tint = Navy) }
                 }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
             if (s.error != null && !s.hasLocationPermission && (s.from == Endpoint.Here || s.to == Endpoint.Here)) {
-                TextButton(onClick = askLocation) { Text("Activer la localisation", color = Forest, fontWeight = FontWeight.SemiBold) }
+                TextButton(onClick = askLocation) { Text(tr("Activer la localisation", "Turn on location"), color = Forest, fontWeight = FontWeight.SemiBold) }
             }
             if (canSearch(fieldStatus(s.fromText, s.from?.let(::endpointName)), fieldStatus(s.toText, s.to?.let(::endpointName)))) {
                 Button(
                     onClick = vm::plan,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Forest),
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
-                ) { Text("Voir les itinéraires", fontSize = 16.sp) }
+                ) { Text(tr("Voir les itinéraires", "Find trips"), fontSize = 16.sp) }
             }
             var options by remember { mutableStateOf(false) }
             val chosen = s.avoidCount + s.fromStations.size + s.toStations.size
@@ -667,7 +672,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                 }
                 Spacer(Modifier.weight(1f))
                 if (s.from != null || s.to != null || s.fromText.isNotEmpty() || s.toText.isNotEmpty()) {
-                    TextButton(onClick = vm::clearAll, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Tout effacer", color = Forest) }
+                    TextButton(onClick = vm::clearAll, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(tr("Tout effacer", "Clear all"), color = Forest) }
                 }
             }
             if (options) {
@@ -676,21 +681,21 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                         if (s.from != null) {
                             AssistChip(
                                 onClick = { vm.startPick(Field.FROM) },
-                                label = { Text(pickLabel("Stations de départ", s.fromStations.size)) },
+                                label = { Text(pickLabel(tr("Stations de départ", "Start stations"), s.fromStations.size)) },
                                 leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Forest, modifier = Modifier.size(16.dp)) },
                             )
                         }
                         if (s.to != null) {
                             AssistChip(
                                 onClick = { vm.startPick(Field.TO) },
-                                label = { Text(pickLabel("Stations d'arrivée", s.toStations.size)) },
+                                label = { Text(pickLabel(tr("Stations d'arrivée", "Destination stations"), s.toStations.size)) },
                                 leadingIcon = { Icon(Icons.Filled.LocationOn, null, tint = Orange, modifier = Modifier.size(16.dp)) },
                             )
                         }
                     }
                 }
                 Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) "Éviter (${s.avoidCount})" else "Éviter…") })
+                    AssistChip(onClick = { vm.open(Screen.SETTINGS) }, label = { Text(if (s.avoidCount > 0) tr("Éviter (${s.avoidCount})", "Avoid (${s.avoidCount})") else tr("Éviter…", "Avoid…")) })
                 }
             }
             LazyColumn(Modifier.fillMaxWidth()) {
@@ -708,13 +713,13 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                     }
                 }
                 if (s.loading) {
-                    item { Hint("Préparation des horaires…", Modifier.padding(vertical = 12.dp)) }
+                    item { Hint(tr("Préparation des horaires…", "Preparing timetables…"), Modifier.padding(vertical = 12.dp)) }
                 } else if (s.suggestions.isEmpty()) {
                     items(s.places) { p -> PlaceRow(p, vm) }
                 }
                 if (s.regionStopsFirst) {
                     regionStops(s, vm)
-                    if (s.suggestions.isNotEmpty()) item { Hint("Autres arrêts", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+                    if (s.suggestions.isNotEmpty()) item { Hint(tr("Autres arrêts", "Other stops"), Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                 }
                 items(s.suggestions, key = { it.idx.toLong() }) { st ->
                     SuggestionRow(st, s.lines, starred = vm.isFavorite(st.idx), onStar = { favDialog = st }, onBoard = { vm.openBoard(st) }) { vm.choose(st) }
@@ -722,7 +727,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
                 }
                 if (!s.regionStopsFirst) regionStops(s, vm)
                 if (s.addresses.isNotEmpty()) {
-                    item { Hint("Adresses", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+                    item { Hint(tr("Adresses", "Addresses"), Modifier.padding(top = 12.dp, bottom = 4.dp)) }
                     items(s.addresses) { a ->
                         Row(
                             Modifier.fillMaxWidth().clickable { vm.chooseAddress(a) }.padding(vertical = 10.dp),
@@ -745,9 +750,9 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
 }
 
 private fun pickLabel(base: String, n: Int) = when (n) {
-    0 -> "$base : sur la carte"
-    1 -> "$base : 1 choisie"
-    else -> "$base : $n choisies"
+    0 -> tr("$base : sur la carte", "$base: on the map")
+    1 -> tr("$base : 1 choisie", "$base: 1 chosen")
+    else -> tr("$base : $n choisies", "$base: $n chosen")
 }
 
 /**
@@ -776,21 +781,21 @@ private fun EndpointField(label: String, text: String, chosenName: String?, city
                 cursorBrush = SolidColor(Forest),
                 visualTransformation = if (recognized) cityTransformation(city) else VisualTransformation.None,
                 decorationBox = { inner ->
-                    if (text.isEmpty() && !recognized) Text("Gare, station, adresse…", fontSize = 16.sp, color = Muted)
+                    if (text.isEmpty() && !recognized) Text(tr("Gare, station, adresse…", "Station, stop, address…"), fontSize = 16.sp, color = Muted)
                     inner()
                 },
                 modifier = Modifier.weight(1f).padding(vertical = 2.dp).focusRequester(focus).onFocusChanged { if (it.isFocused && !focused) onFocus() },
             )
-            if (recognized) Icon(Icons.Filled.Check, "Lieu reconnu", tint = Forest, modifier = Modifier.size(18.dp))
+            if (recognized) Icon(Icons.Filled.Check, tr("Lieu reconnu", "Place recognised"), tint = Forest, modifier = Modifier.size(18.dp))
         }
-        if (status == FieldStatus.Unmatched) Text("Choisis dans la liste", fontSize = 12.sp, color = Muted)
+        if (status == FieldStatus.Unmatched) Text(tr("Choisis dans la liste", "Choose from the list"), fontSize = 12.sp, color = Muted)
     }
 }
 
 /** Arrêts des régions pas encore installées, qui s'ajoutent quand on les choisit. */
 private fun LazyListScope.regionStops(s: PlannerState, vm: PlannerViewModel) {
     if (s.regionStops.isEmpty()) return
-    item { Hint("Dans d'autres régions (horaires ajoutés si tu choisis)", Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+    item { Hint(tr("Dans d'autres régions (horaires ajoutés si tu choisis)", "In other regions (timetables added if you choose one)"), Modifier.padding(top = 12.dp, bottom = 4.dp)) }
     items(s.regionStops, key = { it.area }) { r ->
         Row(
             Modifier.fillMaxWidth().clickable { vm.chooseRegionStop(r) }.padding(vertical = 10.dp),
@@ -800,7 +805,7 @@ private fun LazyListScope.regionStops(s: PlannerState, vm: PlannerViewModel) {
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(cityLabel(r.label, r.city), fontWeight = FontWeight.SemiBold, color = Ink)
-                Hint(if (r.network.isBlank()) r.region else "Réseau ${r.network} · ${r.region}")
+                Hint(if (r.network.isBlank()) r.region else tr("Réseau ${r.network} · ${r.region}", "${r.network} network · ${r.region}"))
             }
         }
         HorizontalDivider(color = Mist)
@@ -813,16 +818,16 @@ private fun PlaceRow(p: FavPlace, vm: PlannerViewModel) {
         Modifier.fillMaxWidth().clickable { vm.station(p.station)?.let(vm::choose) }.padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (p.label == "Maison") Icons.Filled.Home else Icons.Filled.Star, null, tint = Forest)
+        Icon(if (isHomePlace(p.label)) Icons.Filled.Home else Icons.Filled.Star, null, tint = Forest)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.label, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(placeLabel(p.label), fontWeight = FontWeight.SemiBold, color = Ink)
             vm.station(p.station)?.let { Hint(cityLabel(it)) }
         }
         vm.station(p.station)?.let { st ->
-            IconButton(onClick = { vm.openBoard(st) }) { Icon(CarboIcons.Clock, "Horaires de ${st.name}", tint = Forest) }
+            IconButton(onClick = { vm.openBoard(st) }) { Icon(CarboIcons.Clock, tr("Horaires de ${st.name}", "Timetable for ${st.name}"), tint = Forest) }
         }
-        TextButton(onClick = { vm.removePlace(p) }) { Text("Retirer", color = Muted, fontSize = 13.sp) }
+        TextButton(onClick = { vm.removePlace(p) }) { Text(tr("Retirer", "Remove"), color = Muted, fontSize = 13.sp) }
     }
     HorizontalDivider(color = Mist)
 }
@@ -837,15 +842,15 @@ fun SuggestionRow(st: StationInfo, lines: Map<UInt, LineInfo>, starred: Boolean,
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                 badgeLines(st.lines.mapNotNull { lines[it] }.filter { it.mode != 4u }).take(8).forEach { LineBadge(it) }
                 val bus = st.lines.count { lines[it]?.mode == 4u }
-                if (bus > 0) Hint("+ $bus bus")
+                if (bus > 0) Hint(tr("+ $bus bus", "+ $bus bus${if (bus > 1) "es" else ""}"))
             }
         }
         if (onBoard != null) {
-            IconButton(onClick = onBoard) { Icon(CarboIcons.Clock, "Horaires de ${st.name}", tint = Forest) }
+            IconButton(onClick = onBoard) { Icon(CarboIcons.Clock, tr("Horaires de ${st.name}", "Timetable for ${st.name}"), tint = Forest) }
         }
         if (onStar != null) {
             IconButton(onClick = onStar) {
-                Icon(if (starred) Icons.Filled.Star else CarboIcons.StarOutline, if (starred) "Favori" else "Ajouter aux favoris", tint = Orange)
+                Icon(if (starred) Icons.Filled.Star else CarboIcons.StarOutline, if (starred) tr("Favori", "Favourite") else tr("Ajouter aux favoris", "Add to favourites"), tint = Orange)
             }
         }
     }
@@ -856,30 +861,30 @@ private fun FavoriteDialog(st: StationInfo, onDismiss: () -> Unit, onSave: (Stri
     var label by remember { mutableStateOf(st.name) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ajouter aux favoris") },
+        title = { Text(tr("Ajouter aux favoris", "Add to favourites")) },
         text = {
             Column {
                 Hint(st.label)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { label = "Maison" }, label = { Text("Maison") })
-                    AssistChip(onClick = { label = "Travail" }, label = { Text("Travail") })
+                    AssistChip(onClick = { label = tr("Maison", "Home") }, label = { Text(tr("Maison", "Home")) })
+                    AssistChip(onClick = { label = tr("Travail", "Work") }, label = { Text(tr("Travail", "Work")) })
                 }
-                OutlinedTextField(value = label, onValueChange = { label = it }, singleLine = true, label = { Text("Nom") })
+                OutlinedTextField(value = label, onValueChange = { label = it }, singleLine = true, label = { Text(tr("Nom", "Name")) })
             }
         },
-        confirmButton = { TextButton(onClick = { if (label.isNotBlank()) onSave(label.trim()) }) { Text("Enregistrer") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        confirmButton = { TextButton(onClick = { if (label.isNotBlank()) onSave(label.trim()) }) { Text(tr("Enregistrer", "Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Annuler", "Cancel")) } },
     )
 }
 
 /** Mesuré le 24/12 : de 11 Mo à Épernon à 33 Mo pour un trajet Meaux-Rambouillet, style et polices compris. */
-internal const val MAP_SIZE =
-    "En général 10 à 25 Mo à télécharger. La carte prend plus de place sur le téléphone, car elle y est décompressée."
+internal val MAP_SIZE: String
+    get() = tr("En général 10 à 25 Mo à télécharger. La carte prend plus de place sur le téléphone, car elle y est décompressée.", "Usually 10 to 25 MB to download. The map takes more space on the phone, where it is stored uncompressed.")
 
 /** Ce que voit l'hébergeur de la carte (docs/CONFIDENTIALITE.md). */
-internal const val MAP_NOTICE =
-    "GitHub, qui l'héberge, voit ton adresse IP et les carrés téléchargés, d'environ 6 km, jamais ta position précise."
+internal val MAP_NOTICE: String
+    get() = tr("GitHub, qui l'héberge, voit ton adresse IP et les carrés téléchargés, d'environ 6 km, jamais ta position précise.", "GitHub, which hosts it, sees your IP address and the squares you download, about 6 km wide, never your precise location.")
 
 /** Libellé d'une extrémité pour les en-têtes. */
 fun endpointName(e: Endpoint?): String = when (e) {

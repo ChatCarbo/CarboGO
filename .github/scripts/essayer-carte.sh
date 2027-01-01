@@ -20,6 +20,8 @@ trap '"$adb" emu kill > /dev/null 2>&1 || kill "$emu" 2> /dev/null || true' EXIT
 timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 "$adb" install "$apk" > /dev/null
+# L'émulateur est en anglais, l'essai cherche les textes français.
+"$adb" shell cmd locale set-app-locales "$pkg" --locales fr-FR
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_FINE_LOCATION
 "$adb" shell pm grant "$pkg" android.permission.ACCESS_COARSE_LOCATION
 "$adb" shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true

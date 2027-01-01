@@ -90,7 +90,7 @@ data class PackInfo(
                 compared = days(o.optJSONObject("compared")),
                 ended = days(o.optJSONObject("ended")),
                 verifiedLines = o.optJSONObject("verified_lines")
-                    ?.let { v -> v.keys().asSequence().associateWith { NetworkTrust.date(v.getString(it)) } }.orEmpty(),
+                    ?.let { v -> v.keys().asSequence().associateWith { v.getString(it) } }.orEmpty(),
             )
         }
 

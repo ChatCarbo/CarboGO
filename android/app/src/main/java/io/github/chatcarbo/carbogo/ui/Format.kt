@@ -2,23 +2,28 @@ package io.github.chatcarbo.carbogo.ui
 
 import androidx.compose.ui.graphics.Color
 import io.github.chatcarbo.carbogo.MODE_TGV
+import io.github.chatcarbo.carbogo.Lang
+import io.github.chatcarbo.carbogo.tr
 import io.github.chatcarbo.carbogo.core.LineInfo
 
 /** « dans 12 min », jusqu'à [at], quand il est [now] dans le même repère ; rien une fois l'heure passée. */
-fun timeLeft(at: Int, now: Int): String? = (at - now).takeIf { it in 1..<1440 }?.let { "dans ${formatDuration(it)}" }
+fun timeLeft(at: Int, now: Int): String? = (at - now).takeIf { it in 1..<1440 }?.let { tr("dans ${formatDuration(it)}", "in ${formatDuration(it)}") }
 
 /** Heure « 8 h 05 » à partir de minutes depuis minuit (peut dépasser 24 h). */
 fun formatTime(minutes: UInt): String {
     val m = minutes.toInt()
     val h = (m / 60) % 24
     val text = "%d:%02d".format(h, m % 60)
-    return if (m >= 1440) "$text (+1 j)" else text
+    return if (m >= 1440) tr("$text (+1 j)", "$text (+1 day)") else text
 }
 
 fun formatDuration(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "%d h %02d".format(minutes / 60, minutes % 60)
 
-val MODE_NAMES = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car", "TGV", "Bateau")
+private val MODES_FR = listOf("Métro", "RER", "Transilien", "Tram", "Bus", "Téléphérique", "TER", "Intercités", "Car", "TGV", "Bateau")
+private val MODES_EN = listOf("Metro", "RER", "Transilien", "Tram", "Bus", "Cable car", "TER", "Intercités", "Coach", "TGV", "Ferry")
+
+val MODE_NAMES: List<String> get() = if (Lang.en) MODES_EN else MODES_FR
 
 fun modeName(mode: UInt): String = MODE_NAMES.getOrElse(mode.toInt()) { "?" }
 
@@ -38,7 +43,7 @@ fun lineLabel(l: LineInfo): String {
         10 -> boatName(l)
         else -> "${modeName(l.mode)} ${l.shortName}"
     }
-    return if (l.replacement) "$base (bus de remplacement)" else base
+    return if (l.replacement) tr("$base (bus de remplacement)", "$base (replacement bus)") else base
 }
 
 /**
@@ -50,7 +55,7 @@ fun isTer(l: LineInfo): Boolean = l.mode == 6u || l.network == "TER"
 
 /** Réseau d'une ligne hors Île-de-France (« Réseau Rémi »), sauf si son nom le dit déjà. */
 fun networkLabel(l: LineInfo): String? =
-    l.network.takeIf { it.isNotBlank() && !isTer(l) && l.mode != MODE_TGV }?.let { "Réseau $it" }
+    l.network.takeIf { it.isNotBlank() && !isTer(l) && l.mode != MODE_TGV }?.let { tr("Réseau $it", "$it network") }
 
 /** Parcours d'une ligne TER (« Paris - Chartres - Nogent le Rotrou ») ; null s'il n'est pas connu. */
 fun terRoute(l: LineInfo): String? {
@@ -89,9 +94,9 @@ fun badgeText(l: LineInfo): String = when (l.mode.toInt()) {
 
 /** « Car 410 », « Car TER » ; « FlixBus 710 » dit déjà que c'est un car. */
 private fun coachName(l: LineInfo): String = when {
-    isTer(l) -> "Car TER"
+    isTer(l) -> tr("Car TER", "TER coach")
     l.shortName.startsWith("FlixBus") -> l.shortName
-    else -> "Car ${l.shortName}"
+    else -> tr("Car ${l.shortName}", "Coach ${l.shortName}")
 }
 
 private const val SNCF_CONNECT = "https://www.sncf-connect.com/"
@@ -110,7 +115,7 @@ fun bookingSite(l: LineInfo): Pair<String, String>? = when (l.network) {
  * Un nom long trop long pour une pastille est laissé de côté : « Calypso ».
  */
 private fun boatName(l: LineInfo): String = when {
-    l.shortName.length <= 4 -> "Bateau ${l.shortName}"
+    l.shortName.length <= 4 -> tr("Bateau ${l.shortName}", "Ferry ${l.shortName}")
     l.longName.length in 1..14 -> l.longName
     else -> l.shortName
 }
@@ -120,10 +125,10 @@ fun badgeLines(lines: List<LineInfo>): List<LineInfo> = lines.distinctBy { if (i
 
 /** « dans 3 min », « 14:32 » au-delà d'une heure. */
 fun formatWait(minutesUntil: Int, depart: UInt): String = when {
-    minutesUntil <= 0 -> "à quai"
+    minutesUntil <= 0 -> tr("à quai", "now")
     minutesUntil < 60 -> "$minutesUntil min"
     else -> formatTime(depart)
 }
 
 fun formatDistance(m: Double): String =
-    if (m < 1000) "${(m / 10).toInt() * 10} m" else "%.1f km".format(m / 1000).replace('.', ',')
+    if (m < 1000) "${(m / 10).toInt() * 10} m" else "%.1f km".format(Lang.numbers, m / 1000)

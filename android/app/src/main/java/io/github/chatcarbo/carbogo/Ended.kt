@@ -3,12 +3,9 @@ package io.github.chatcarbo.carbogo
 import io.github.chatcarbo.carbogo.core.CarboGo
 import io.github.chatcarbo.carbogo.core.LineInfo
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /** Un réseau concerne un lieu s'il y a un arrêt à moins de cette distance. */
 private const val NEAR_M = 800.0
-
-private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /** Parmi les réseaux [ended] (dernier jour d'horaires publiés), ceux qui ont un arrêt près de l'un de ces lieux. */
 fun endedNear(c: CarboGo, points: List<GeoPoint>, ended: Map<String, LocalDate>, lines: Map<UInt, LineInfo>): Map<String, LocalDate> {
@@ -23,6 +20,6 @@ fun endedNote(near: Map<String, LocalDate>, day: LocalDate): String? {
     val gone = near.filterValues { it.isBefore(day) }
     if (gone.isEmpty()) return null
     return gone.entries.sortedBy { it.key }.groupBy({ it.value }, { it.key }).toSortedMap()
-        .map { (last, names) -> "${names.joinToString(", ")} : horaires non disponibles après le ${last.format(DAY)}." }
-        .joinToString(" ") + if (gone.size == 1) " Le réseau n'a pas encore publié la suite." else " Ces réseaux n'ont pas encore publié la suite."
+        .map { (last, names) -> tr("${names.joinToString(", ")} : horaires non disponibles après le ${fullDate(last)}.", "${names.joinToString(", ")}: timetables not available after ${fullDate(last)}.") }
+        .joinToString(" ") + if (gone.size == 1) tr(" Le réseau n'a pas encore publié la suite.", " The network has not published the next ones yet.") else tr(" Ces réseaux n'ont pas encore publié la suite.", " These networks have not published the next ones yet.")
 }
