@@ -35,6 +35,7 @@ fn main() {
             day: rng.range(0, tt.header.num_days.min(7)),
             depart: rng.range(6 * 60, 21 * 60),
             max_transfers: 4,
+            walk_pct: 100,
         };
         let t = Instant::now();
         let res = raptor.route(&q, &avoid);
