@@ -289,6 +289,7 @@ Par le [relais gratuit](#relais-temps-réel) de CarboGO, ou avec sa propre clé 
   correspond au `trip_id` GTFS gardé dans le paquet, sinon prudemment (ligne, heure prévue
   à 90 s près, destination).
 - **Info trafic** : pastilles « i » orange (perturbé) ou rouge (interrompu) sur les lignes,
+  à côté de leur nom ; sur l'accueil, une rangée « Interrompu » et une rangée « Perturbé »,
   écran « État du trafic » avec le message officiel IDFM (bus seulement s'ils figurent
   dans les trajets affichés). Dernière info connue affichée sans réseau.
 - **Gares non desservies** : évitées à la montée et à la descente pour les recherches du

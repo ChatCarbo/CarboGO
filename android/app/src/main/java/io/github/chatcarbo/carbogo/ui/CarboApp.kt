@@ -267,7 +267,8 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Screen.PETS -> PetsScreen(s, vm)
                 Screen.PREFS -> PrefsScreen(s, vm)
                 Screen.ACHIEVEMENTS -> AchievementsScreen(s, vm)
-                Screen.TRAFFIC -> TrafficScreen(s, vm)
+                // Chaque message a déjà sa pastille et son titre : pas de second « i » sur la ligne.
+                Screen.TRAFFIC -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides emptyMap()) { TrafficScreen(s, vm) }
             }
         } }
     }
@@ -315,7 +316,6 @@ fun frenchDate(d: java.time.LocalDate): String =
 @Composable
 private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
     val alerts = s.lineAlerts.filterKeys { s.lines[it]?.mode != 4u }
-    val blocking = alerts.count { it.value == io.github.chatcarbo.carbogo.Severity.BLOCKING }
     Surface(
         onClick = vm::openTraffic,
         shape = RoundedCornerShape(14.dp),
@@ -329,12 +329,7 @@ private fun TrafficSummary(s: PlannerState, vm: PlannerViewModel) {
                     Text(tr("Info trafic indisponible", "Traffic info unavailable"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = AlertRed, modifier = Modifier.weight(1f))
                 s.traffic == null -> Text(tr("État du trafic", "Service status"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.weight(1f))
                 alerts.isEmpty() -> Text(tr("Trafic normal sur le métro, le RER, le train et le tram", "Good service on metro, RER, trains and trams"), fontSize = 14.sp, color = Forest, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                else -> {
-                    AlertDot(if (blocking > 0) io.github.chatcarbo.carbogo.Severity.BLOCKING else io.github.chatcarbo.carbogo.Severity.DISTURBED)
-                    Spacer(Modifier.width(8.dp))
-                    val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
-                    AlertedLines(lines, alerts.size, Modifier.weight(1f))
-                }
+                else -> AlertRows(alerts.mapNotNull { (i, level) -> s.lines[i]?.let { it to level } }.toMap(), Modifier.weight(1f))
             }
             Text(tr("Trafic ›", "Status ›"), fontSize = 13.sp, color = Forest, fontWeight = FontWeight.SemiBold)
         }
