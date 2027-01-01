@@ -42,14 +42,15 @@ import androidx.compose.ui.unit.sp
 import io.github.chatcarbo.carbogo.LOCAL_ZONE
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
+import io.github.chatcarbo.carbogo.tr
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** « Partir maintenant », « Demain, partir à 8:40 », « Aujourd'hui, arriver à 18:00 ». */
 fun whenLabel(s: PlannerState, today: LocalDate = LocalDate.now(LOCAL_ZONE)): String {
-    val minutes = s.minutes ?: return "Partir maintenant"
-    val verb = if (s.arriveBy) "arriver" else "partir"
-    return "${dayLabel(s.dayOffset, today.plusDays(s.dayOffset.toLong()))}, $verb à ${formatTime(minutes.toUInt())}"
+    val minutes = s.minutes ?: return tr("Partir maintenant", "Leave now")
+    val verb = if (s.arriveBy) tr("arriver à", "arrive by") else tr("partir à", "leave at")
+    return "${dayLabel(s.dayOffset, today.plusDays(s.dayOffset.toLong()))}, $verb ${formatTime(minutes.toUInt())}"
 }
 
 /** Panneau du jour et de l'heure ; rien n'est recherché avant « Voir les trajets ». */
@@ -82,17 +83,17 @@ internal fun WhenForm(s: PlannerState, vm: PlannerViewModel, onClose: () -> Unit
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth().background(GreenSoft, RoundedCornerShape(24.dp)).padding(4.dp)) {
-            Segment("Partir à", !arriveBy, Modifier.weight(1f)) { arriveBy = false }
-            Segment("Arriver à", arriveBy, Modifier.weight(1f)) {
+            Segment(tr("Partir à", "Leave at"), !arriveBy, Modifier.weight(1f)) { arriveBy = false }
+            Segment(tr("Arriver à", "Arrive by"), arriveBy, Modifier.weight(1f)) {
                 // Une arrivée « maintenant » n'a pas de sens : dans une heure, à cinq minutes près.
                 if (!arriveBy && picked == null) shift((shown + 60 + 4) / 5 * 5 - shown)
                 arriveBy = true
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DayChoice("Aujourd'hui", day == 0, Modifier.weight(1f)) { day = 0 }
-            DayChoice("Demain", day == 1, Modifier.weight(1f)) { day = 1; picked = shown }
-            DayChoice(if (day > 1) dayLabel(day, today.plusDays(day.toLong())) else "Autre jour", day > 1, Modifier.weight(1f)) {
+            DayChoice(tr("Aujourd'hui", "Today"), day == 0, Modifier.weight(1f)) { day = 0 }
+            DayChoice(tr("Demain", "Tomorrow"), day == 1, Modifier.weight(1f)) { day = 1; picked = shown }
+            DayChoice(if (day > 1) dayLabel(day, today.plusDays(day.toLong())) else tr("Autre jour", "Another day"), day > 1, Modifier.weight(1f)) {
                 val from = today.plusDays(day.toLong())
                 DatePickerDialog(context, { _, y, m, d ->
                     day = ChronoUnit.DAYS.between(today, LocalDate.of(y, m + 1, d)).toInt().coerceIn(0, PlannerViewModel.MAX_DAYS_AHEAD)
@@ -105,14 +106,14 @@ internal fun WhenForm(s: PlannerState, vm: PlannerViewModel, onClose: () -> Unit
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ShiftButton("− 15", "15 minutes plus tôt") { shift(-15) }
+            ShiftButton("− 15", tr("15 minutes plus tôt", "15 minutes earlier")) { shift(-15) }
             Box(
-                Modifier.weight(1f).clickable(onClickLabel = "Choisir l'heure") {
+                Modifier.weight(1f).clickable(onClickLabel = tr("Choisir l'heure", "Choose the time")) {
                     TimePickerDialog(context, { _, h, m -> picked = h * 60 + m }, shown / 60, shown % 60, true).show()
                 },
                 contentAlignment = Alignment.Center,
             ) { Text(formatTime(shown.toUInt()), fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Navy) }
-            ShiftButton("+ 15", "15 minutes plus tard") { shift(15) }
+            ShiftButton("+ 15", tr("15 minutes plus tard", "15 minutes later")) { shift(15) }
         }
         Button(
             onClick = {
@@ -122,10 +123,10 @@ internal fun WhenForm(s: PlannerState, vm: PlannerViewModel, onClose: () -> Unit
             },
             colors = ButtonDefaults.buttonColors(containerColor = Forest),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("Voir les trajets", fontSize = 16.sp) }
+        ) { Text(tr("Voir les trajets", "Find trips"), fontSize = 16.sp) }
         if (s.minutes != null) {
             TextButton(onClick = { vm.resetTime(); onClose() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Partir maintenant", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Forest)
+                Text(tr("Partir maintenant", "Leave now"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Forest)
             }
         }
     }

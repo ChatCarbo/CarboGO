@@ -358,7 +358,9 @@ L'info trafic, les gares non desservies et le contournement n'existent qu'en Îl
   jour pour un train SNCF.
 - **Info trafic** : pastilles « i » orange (perturbé) ou rouge (interrompu) sur les lignes,
   écran « État du trafic » avec le message officiel IDFM (bus seulement s'ils figurent
-  dans les trajets affichés). Dernière info connue affichée sans réseau.
+  dans les trajets affichés). Une rangée par ligne (`LineStatus.kt`), en trois parties : lignes interrompues,
+  lignes perturbées, informations. Chaque rangée donne l'état, la date de fin et un titre court ; le message
+  entier s'ouvre en touchant la ligne. Dernière info connue affichée sans réseau.
 - **Gares non desservies** : évitées à la montée et à la descente pour les recherches du
   jour, et listées dans « État du trafic ». Des arrêts non desservis rendent la ligne
   « perturbée », jamais « interrompue ». Une gare évitée l'est pour toutes ses lignes.
@@ -502,8 +504,11 @@ conseil pour la dernière descente.
   ou la station la plus proche y garde sa place. Le CO₂ économisé tient sur une ligne, en bas.
 - **À éviter** : modes, lignes et gares, pour une recherche ou de façon permanente.
 - **Réglages** : une carte fermée par thème, comme « À propos », avec son état en une ligne (« Activé partout »,
-  « Valables jusqu'au 22 janv. ») : à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
+  « Valables jusqu'au 22 janv. ») : langue, à éviter, marche, temps réel, météo, horaires, carte hors ligne, guidage, CO₂, sauvegarde.
   On touche une carte pour l'ouvrir. La carte « Mesures » n'existe que dans l'app d'essai.
+- **Langue** (en tête des réglages) : automatique, français ou anglais. Automatique suit le téléphone :
+  français s'il est en français, sinon anglais. Chaque texte est écrit dans les deux langues avec `tr()`
+  (`Lang.kt`). Restent en français : les noms des gares et des rues, et les messages d'info trafic d'IDFM.
 - **Export / import** (Réglages) : favoris, évitements, réglages, compteur de CO₂,
   succès et gares visitées dans un fichier JSON, via le sélecteur de fichiers d'Android (aucune
   permission). Gares notées par leurs zones d'arrêt et lignes par leur identifiant

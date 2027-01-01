@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.chatcarbo.carbogo.core.LegInfo
@@ -51,7 +52,7 @@ import java.time.LocalDate
 /** Interface simplifiée de la V2 : une ligne par trajet, un seul avertissement, étapes repliées (26/12). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class InterfaceTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -221,7 +222,9 @@ class InterfaceTest {
         assertEquals("Aucune, carte avec du réseau seulement", mapSummary(PlannerState(offlineOn = false)))
         rule.setContent { CarboGoTheme { PrefsScreen(s, vm) } }
         rule.onNodeWithText("Valables jusqu'au 22 janv.").assertIsDisplayed()
-        rule.onNodeWithText("Sauvegarde").assertIsDisplayed()
+        // Avec la carte « Langue », la dernière est sous le bord de l'écran.
+        rule.onNodeWithText("Sauvegarde").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Langue · Language").performScrollTo().assertIsDisplayed()
         // Rien d'ouvert : ni texte d'aide, ni champ.
         rule.onNodeWithText("Ma clé PRIM (facultatif)").assertDoesNotExist()
         capture("11-reglages")

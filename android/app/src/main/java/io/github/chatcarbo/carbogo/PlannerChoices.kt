@@ -19,7 +19,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun isFavorite(station: UInt) = state.value.places.any { it.station == station }
 
     fun addPlace(label: String, station: UInt) {
-        val places = state.value.places.filter { it.station != station && it.label != label } + FavPlace(label, station)
+        val places = state.value.places.filter { it.station != station && placeLabel(it.label) != placeLabel(label) } + FavPlace(label, station)
         prefs.places = places
         state.update { it.copy(places = places) }
         regions.onFavourites()
@@ -165,7 +165,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
             return
         }
         val center = search.endpointPoint(e) ?: run {
-            state.update { it.copy(error = "Position inconnue : active la localisation ou tape une adresse.") }
+            state.update { it.copy(error = tr("Position inconnue : active la localisation ou tape une adresse.", "Location unknown: turn on location or type an address.")) }
             return
         }
         search.whenOpen {
@@ -176,7 +176,7 @@ internal class ChoicesPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /** Appui long sur la carte : ce point devient l'arrivée, puis choix des stations. */
     fun pickPoint(p: GeoPoint) {
-        val a = Address("Point sur la carte", "%.5f, %.5f".format(p.lat, p.lon), p.lat, p.lon)
+        val a = Address(tr("Point sur la carte", "Point on the map"), "%.5f, %.5f".format(p.lat, p.lon), p.lat, p.lon)
         state.update {
             val from = it.from ?: if (it.location != null) Endpoint.Here else null
             it.copy(

@@ -49,7 +49,7 @@ import java.time.ZoneOffset
 /** Pluie probable sur les parties dehors d'un trajet (Open-Meteo). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class RainTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 fun formatCo2(grams: Int): String =
     if (grams >= 1000) {
         val kg = grams / 1000.0
-        if (kg >= 100) "${kg.roundToInt()} kg" else "%.1f kg".format(java.util.Locale.FRANCE, kg)
+        if (kg >= 100) "${kg.roundToInt()} kg" else "%.1f kg".format(Lang.numbers, kg)
     } else {
         "$grams g"
     }
@@ -30,32 +30,38 @@ const val FART_LITRE_G = 18.0
 fun formatLitres(grams: Int, fartG: Double = FART_LITRE_G): String {
     val litres = grams / fartG
     return when {
-        grams > 0 && litres < 0.05 -> "moins de 0,1 L"
-        litres < 9.95 -> String.format(java.util.Locale.FRANCE, "%.1f L", litres).replace(",0 L", " L")
-        else -> String.format(java.util.Locale.FRANCE, "%,d L", litres.roundToInt()).replace('\u202f', ' ').replace('\u00a0', ' ')
+        grams > 0 && litres < 0.05 -> tr("moins de 0,1 L", "less than 0.1 L")
+        litres < 9.95 -> String.format(Lang.numbers, "%.1f L", litres).replace(Regex("[,.]0 L"), " L")
+        else -> String.format(Lang.numbers, "%,d L", litres.roundToInt()).replace('\u202f', ' ').replace('\u00a0', ' ')
     }
 }
 
 /** « 22 L de prout », « moins de 0,1 L de prout ». */
-fun formatPets(grams: Int, fartG: Double = FART_LITRE_G): String = formatLitres(grams, fartG) + " de prout"
+fun formatPets(grams: Int, fartG: Double = FART_LITRE_G): String = formatLitres(grams, fartG) + tr(" de prout", " of cow fart")
 
 /**
  * Équivalents du quotidien (ADEME, Impact CO₂, relevés le 14/12/2026),
  * en kg CO₂e par unité. Voiture : Base Carbone, 26/12/2026.
  */
-enum class Co2Equivalent(val kgPerUnit: Double, private val one: String, private val many: String) {
-    CAR_KM(0.16, "km en voiture évité", "km en voiture évités"),
-    BEEF_MEAL(4.97, "repas avec du bœuf", "repas avec du bœuf"),
-    VEGGIE_MEAL(0.85, "repas végétarien", "repas végétariens"),
-    TGV_PARIS_MARSEILLE(4.4, "aller-retour Paris-Marseille en TGV", "allers-retours Paris-Marseille en TGV"),
-    JEAN(25.09, "jean fabriqué", "jeans fabriqués"),
-    SMARTPHONE(80.16, "smartphone fabriqué", "smartphones fabriqués"),
-    FLIGHT_NEW_YORK(2060.0, "aller-retour Paris-New York en avion", "allers-retours Paris-New York en avion"),
+enum class Co2Equivalent(
+    val kgPerUnit: Double,
+    private val one: String,
+    private val many: String,
+    private val oneEn: String,
+    private val manyEn: String,
+) {
+    CAR_KM(0.16, "km en voiture évité", "km en voiture évités", "km of driving avoided", "km of driving avoided"),
+    BEEF_MEAL(4.97, "repas avec du bœuf", "repas avec du bœuf", "meal with beef", "meals with beef"),
+    VEGGIE_MEAL(0.85, "repas végétarien", "repas végétariens", "vegetarian meal", "vegetarian meals"),
+    TGV_PARIS_MARSEILLE(4.4, "aller-retour Paris-Marseille en TGV", "allers-retours Paris-Marseille en TGV", "Paris-Marseille return trip by TGV", "Paris-Marseille return trips by TGV"),
+    JEAN(25.09, "jean fabriqué", "jeans fabriqués", "pair of jeans made", "pairs of jeans made"),
+    SMARTPHONE(80.16, "smartphone fabriqué", "smartphones fabriqués", "smartphone made", "smartphones made"),
+    FLIGHT_NEW_YORK(2060.0, "aller-retour Paris-New York en avion", "allers-retours Paris-New York en avion", "Paris-New York return flight", "Paris-New York return flights"),
     ;
 
     fun text(grams: Int): String {
         val n = (grams / 1000.0 / kgPerUnit).roundToInt()
-        return "$n ${if (n > 1) many else one}"
+        return "$n " + if (n > 1) tr(many, manyEn) else tr(one, oneEn)
     }
 
     companion object {
@@ -110,13 +116,23 @@ data class TripRecord(
     val lines: List<String>,
 )
 
-enum class Achievement(val id: String, val title: String, val condition: String) {
-    PETITE_VACHE("petite_vache", "Petite vache", "Premier trajet Écolo ou Sobre suivi jusqu'au bout"),
-    VACHE_VERTE("vache_verte", "Vache verte", "1 kg de CO₂ évité au total"),
-    REINE_DES_PRES("reine_des_pres", "Reine des prés", "100 kg de CO₂ évités au total"),
-    TROUPEAU("troupeau", "Troupeau", "7 jours d'affilée avec un trajet Écolo ou Sobre"),
-    PATURAGE("paturage_sans_moteur", "Pâturage sans moteur", "10 trajets entièrement à pied ou à vélo"),
-    MOIS_AU_VERT("mois_au_vert", "Mois au vert", "Un mois entier sans prendre le trajet le plus émetteur"),
+enum class Achievement(
+    val id: String,
+    private val titleFr: String,
+    private val conditionFr: String,
+    private val titleEn: String,
+    private val conditionEn: String,
+) {
+    PETITE_VACHE("petite_vache", "Petite vache", "Premier trajet Écolo ou Sobre suivi jusqu'au bout", "Little cow", "First Green trip followed to the end"),
+    VACHE_VERTE("vache_verte", "Vache verte", "1 kg de CO₂ évité au total", "Green cow", "1 kg of CO₂ avoided in total"),
+    REINE_DES_PRES("reine_des_pres", "Reine des prés", "100 kg de CO₂ évités au total", "Queen of the meadows", "100 kg of CO₂ avoided in total"),
+    TROUPEAU("troupeau", "Troupeau", "7 jours d'affilée avec un trajet Écolo ou Sobre", "The herd", "7 days in a row with a Green trip"),
+    PATURAGE("paturage_sans_moteur", "Pâturage sans moteur", "10 trajets entièrement à pied ou à vélo", "Engine-free pasture", "10 trips entirely on foot or by bike"),
+    MOIS_AU_VERT("mois_au_vert", "Mois au vert", "Un mois entier sans prendre le trajet le plus émetteur", "Green month", "A whole month without taking the highest-emission trip"),
+    ;
+
+    val title: String get() = tr(titleFr, titleEn)
+    val condition: String get() = tr(conditionFr, conditionEn)
 }
 
 /** Avancement d'un succès : `unlocked` = jour du déblocage. */
@@ -297,19 +313,19 @@ class Co2Ledger(context: Context) {
         fun state(a: Achievement, p: Float, text: String) =
             AchievementState(a, done[a.id]?.let { LocalDate.ofEpochDay(it) }, if (done[a.id] != null) 1f else p.coerceIn(0f, 1f), text)
         return listOf(
-            state(Achievement.PETITE_VACHE, if (ecoDays.isNotEmpty()) 1f else 0f, if (ecoDays.isNotEmpty()) "1 sur 1" else "0 sur 1"),
-            state(Achievement.VACHE_VERTE, total / 1000f, "${formatCo2(minOf(total, 1000))} sur 1 kg"),
-            state(Achievement.REINE_DES_PRES, total / 100_000f, "${minOf(total / 1000, 100)} kg sur 100"),
-            state(Achievement.TROUPEAU, best / 7f, "${minOf(best, 7)} jour${if (best > 1) "s" else ""} sur 7"),
-            state(Achievement.PATURAGE, active / 10f, "${minOf(active, 10)} sur 10"),
+            state(Achievement.PETITE_VACHE, if (ecoDays.isNotEmpty()) 1f else 0f, if (ecoDays.isNotEmpty()) tr("1 sur 1", "1 of 1") else tr("0 sur 1", "0 of 1")),
+            state(Achievement.VACHE_VERTE, total / 1000f, tr("${formatCo2(minOf(total, 1000))} sur 1 kg", "${formatCo2(minOf(total, 1000))} of 1 kg")),
+            state(Achievement.REINE_DES_PRES, total / 100_000f, tr("${minOf(total / 1000, 100)} kg sur 100", "${minOf(total / 1000, 100)} kg of 100")),
+            state(Achievement.TROUPEAU, best / 7f, tr("${minOf(best, 7)} jour${if (best > 1) "s" else ""} sur 7", "${minOf(best, 7)} day${if (best > 1) "s" else ""} of 7")),
+            state(Achievement.PATURAGE, active / 10f, tr("${minOf(active, 10)} sur 10", "${minOf(active, 10)} of 10")),
             state(
                 Achievement.MOIS_AU_VERT,
                 if (greenMonth) 1f else 0f,
                 when {
-                    greenMonth -> "Fait"
-                    monthSoFar.isEmpty() -> "Ce mois-ci : aucun trajet suivi"
-                    monthSoFar.any { it.worst } -> "Raté ce mois-ci"
-                    else -> "En bonne voie ce mois-ci"
+                    greenMonth -> tr("Fait", "Done")
+                    monthSoFar.isEmpty() -> tr("Ce mois-ci : aucun trajet suivi", "This month: no trip followed")
+                    monthSoFar.any { it.worst } -> tr("Raté ce mois-ci", "Missed this month")
+                    else -> tr("En bonne voie ce mois-ci", "On track this month")
                 },
             ),
         )
@@ -353,6 +369,11 @@ private val MONTHS = listOf(
     "juillet", "août", "septembre", "octobre", "novembre", "décembre",
 )
 
-fun monthName(m: Int): String = MONTHS[(m - 1).coerceIn(0, 11)]
+private val MONTHS_EN = listOf(
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
 
-fun monthShort(m: Int): String = listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")[(m - 1).coerceIn(0, 11)]
+fun monthName(m: Int): String = (if (Lang.en) MONTHS_EN else MONTHS)[(m - 1).coerceIn(0, 11)]
+
+fun monthShort(m: Int): String = if (Lang.en) monthName(m).take(3) else listOf("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")[(m - 1).coerceIn(0, 11)]

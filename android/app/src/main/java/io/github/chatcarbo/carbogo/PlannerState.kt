@@ -95,6 +95,8 @@ sealed interface AvoidCandidate {
 data class NextTrip(val dayOffset: Int, val depart: Int, val arriveDayOffset: Int, val arrive: Int)
 
 data class PlannerState(
+    /** Réglage de la langue (voir [Lang]). */
+    val lang: LangChoice = LangChoice.AUTO,
     val loading: Boolean = true,
     /** Horaires déjà vérifiés : l'accueil et la recherche s'affichent sans attendre leur ouverture. */
     val opensFast: Boolean = false,

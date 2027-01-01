@@ -37,6 +37,7 @@ import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.core.StationInfo
 import io.github.chatcarbo.carbogo.duration
 import io.github.chatcarbo.carbogo.rainOn
+import io.github.chatcarbo.carbogo.tr
 import java.time.LocalDate
 
 enum class NoticeTone { ALERT, WARN, GOOD }
@@ -60,22 +61,22 @@ data class TripNotice(
 fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo?, detour: String? = null): List<TripNotice> = buildList {
     plan.legs.mapNotNull { it.line }.distinct().filter { s.lineAlerts[it] == Severity.BLOCKING }.mapNotNull { s.lines[it] }
         .takeIf { it.isNotEmpty() }
-        ?.let { cut -> add(TripNotice("${cut.joinToString(", ") { lineLabel(it) }} : trafic interrompu", NoticeTone.ALERT)) }
+        ?.let { cut -> add(TripNotice(tr("${cut.joinToString(", ") { lineLabel(it) }} : trafic interrompu", "${cut.joinToString(", ") { lineLabel(it) }}: service suspended"), NoticeTone.ALERT)) }
     plan.legs.firstOrNull { it.kind == LegType.RIDE }?.let { legLive(it, s, station(it.direction)?.name) }?.match?.let { v ->
         val delay = v.delayMin ?: 0
         if (v.cancelled) {
-            add(TripNotice("Départ supprimé", NoticeTone.ALERT, inStep = true))
+            add(TripNotice(tr("Départ supprimé", "Departure cancelled"), NoticeTone.ALERT, inStep = true))
         } else if (delay >= 2) {
-            add(TripNotice("Retardé de $delay min, départ ${clock(v.expectedS)}", NoticeTone.ALERT, inStep = true))
+            add(TripNotice(tr("Retardé de $delay min, départ ${clock(v.expectedS)}", "Delayed by $delay min, leaves ${clock(v.expectedS)}"), NoticeTone.ALERT, inStep = true))
         }
     }
     detour?.let { add(TripNotice(it, NoticeTone.GOOD)) }
-    if (s.needsBooking(plan)) add(TripNotice("Réservation obligatoire", inStep = true))
-    if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice("Sans réservation", NoticeTone.GOOD, inStep = true))
+    if (s.needsBooking(plan)) add(TripNotice(tr("Réservation obligatoire", "Booking required"), inStep = true))
+    if (!s.needsBooking(plan) && s.plans.any(s::needsBooking)) add(TripNotice(tr("Sans réservation", "No booking"), NoticeTone.GOOD, inStep = true))
     rainNotice(plan, s)?.let(::add)
     when (Crowd.peak(plan.legs)) {
-        3 -> add(TripNotice("Trajet chargé"))
-        4 -> add(TripNotice("Trajet très chargé"))
+        3 -> add(TripNotice(tr("Trajet chargé", "Busy trip")))
+        4 -> add(TripNotice(tr("Trajet très chargé", "Very busy trip")))
     }
 }
 
@@ -83,11 +84,11 @@ fun tripNotices(plan: PlanInfo, s: PlannerState, station: (UInt?) -> StationInfo
 fun rainNotice(plan: PlanInfo, s: PlannerState): TripNotice? {
     val spell = rainOn(plan, LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong()), LOCAL_ZONE, s.rain) ?: return null
     val where = when {
-        spell.atStart -> "au départ"
-        spell.atEnd -> "à l'arrivée"
-        else -> "vers ${formatTime(spell.minute.toUInt())}"
+        spell.atStart -> tr("au départ", "when you leave")
+        spell.atEnd -> tr("à l'arrivée", "when you arrive")
+        else -> tr("vers ${formatTime(spell.minute.toUInt())}", "around ${formatTime(spell.minute.toUInt())}")
     }
-    return TripNotice("Pluie probable $where", more = " : ${formatDuration(spell.minutes)} dehors", icon = CarboIcons.Rain)
+    return TripNotice(tr("Pluie probable $where", "Rain likely $where"), more = tr(" : ${formatDuration(spell.minutes)} dehors", ": ${formatDuration(spell.minutes)} outdoors"), icon = CarboIcons.Rain)
 }
 
 @Composable
@@ -114,18 +115,18 @@ fun faresLabel(fares: List<Fare>): String? = fares.takeIf { it.isNotEmpty() }?.j
 fun FaresBox(fares: List<Fare>) {
     if (fares.isEmpty()) return
     if (fares.singleOrNull()?.name == Fares.NAVIGO) {
-        Hint("Couvert par le forfait Navigo", Modifier.padding(bottom = 6.dp))
+        Hint(tr("Couvert par le forfait Navigo", "Covered by the Navigo pass"), Modifier.padding(bottom = 6.dp))
         return
     }
     Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Abonnements et billets", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text(tr("Abonnements et billets", "Passes and tickets"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         fares.forEach { f ->
             Text(
-                "${f.name.replaceFirstChar(Char::uppercase)} : ${f.lines.map(::lineLabel).distinct().joinToString(", ")}",
+                tr("${f.name.replaceFirstChar(Char::uppercase)} : ${f.lines.map(::lineLabel).distinct().joinToString(", ")}", "${f.name.replaceFirstChar(Char::uppercase)}: ${f.lines.map(::lineLabel).distinct().joinToString(", ")}"),
                 fontSize = 14.sp, color = Ink,
             )
         }
-        Hint("À vérifier avant d'acheter : dans les trains, un abonnement régional vaut souvent pour un seul parcours.")
+        Hint(tr("À vérifier avant d'acheter : dans les trains, un abonnement régional vaut souvent pour un seul parcours.", "Check before you buy: on trains, a regional pass is often valid for a single route only."))
     }
 }
 

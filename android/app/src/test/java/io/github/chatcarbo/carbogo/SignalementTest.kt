@@ -35,7 +35,7 @@ import java.time.LocalDate
 /** Réseaux vérifiés ou « au mieux », et « Signaler une erreur » (demande de ChatCarbo du 24/12). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = Application::class, qualifiers = "w400dp-h860dp-xhdpi")
+@Config(sdk = [34], application = Application::class, qualifiers = "fr-rFR-w400dp-h860dp-xhdpi")
 class SignalementTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
@@ -81,7 +81,7 @@ class SignalementTest {
     @Test
     fun `une ligne prise a bord ne verifie pas tout son reseau`() {
         val autre = LineInfo(4u, "l4", "P3", "Chartres - Le Mans", 6u, 0u, 0u, false, "TER", false)
-        val s = state(compared = mapOf("Île-de-France" to jour), verifiedLines = mapOf("l1" to "décembre 2026", "l3" to "décembre 2026", "absente" to "x"))
+        val s = state(compared = mapOf("Île-de-France" to jour), verifiedLines = mapOf("l1" to "2026-12", "l3" to "2026-12", "absente" to "x"))
             .copy(lines = lines + (4u to autre))
         val t = NetworkTrust.of(plan(1u, 4u, 3u), s)
         assertEquals("TER Paris - Chartres (décembre 2026), RER B (décembre 2026)", NetworkTrust.names(t.verified))

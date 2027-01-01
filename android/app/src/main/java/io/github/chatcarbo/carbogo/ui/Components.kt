@@ -85,6 +85,8 @@ import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.formatLitres
 import io.github.chatcarbo.carbogo.formatPets
+import io.github.chatcarbo.carbogo.Lang
+import io.github.chatcarbo.carbogo.tr
 
 /** Le « C » du logo, en couleurs. */
 @Composable
@@ -100,9 +102,11 @@ fun LogoMark(size: Dp, modifier: Modifier = Modifier, description: String? = nul
 @Composable
 fun LineBadge(l: LineInfo, large: Boolean = false) {
     val text = badgeText(l)
-    val round = (l.mode == 0u || l.mode == 3u) && text.length <= 3
+    val urban = l.mode == 0u || l.mode == 3u
+    // « T14 » ou « T3a » ne tient pas dans un cercle : bords arrondis, largeur du texte.
+    val round = urban && text.length <= 2
     val h = if (large) 28.dp else 22.dp
-    val shape = if (round) CircleShape else RoundedCornerShape(5.dp)
+    val shape = if (urban && text.length <= 3) CircleShape else RoundedCornerShape(5.dp)
     val alert = LocalLineAlerts.current[l.idx]
     Box {
     Box(
@@ -157,7 +161,7 @@ fun BoxScope.Sheet(
                         Modifier
                             .fillMaxWidth()
                             .height(28.dp)
-                            .semantics { contentDescription = "Agrandir ou réduire le panneau" }
+                            .semantics { contentDescription = tr("Agrandir ou réduire le panneau", "Expand or collapse the panel") }
                             .pointerInput(Unit) { detectTapGestures(onTap = { resize(null) }) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -294,17 +298,17 @@ fun RegionBanner(add: RegionAdd?, onRetry: () -> Unit, modifier: Modifier = Modi
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (busy) "Ajout des horaires : $names" else "Horaires pas encore ajoutés : $names",
+                    if (busy) tr("Ajout des horaires : $names", "Adding timetables: $names") else tr("Horaires pas encore ajoutés : $names", "Timetables not added yet: $names"),
                     fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink,
                 )
                 Text(
                     when (add.status) {
-                        RegionAdd.Status.BUSY -> "Quelques secondes. Les trajets se mettront à jour tout seuls."
+                        RegionAdd.Status.BUSY -> tr("Quelques secondes. Les trajets se mettront à jour tout seuls.", "A few seconds. The trips will update by themselves.")
                         RegionAdd.Status.WAITING_WIFI ->
-                            "${megabytes(add.size)} à télécharger : au prochain Wi-Fi, ou maintenant."
+                            tr("${megabytes(add.size)} à télécharger : au prochain Wi-Fi, ou maintenant.", "${megabytes(add.size)} to download: on next Wi-Fi, or now.")
                         RegionAdd.Status.FAILED ->
-                            if (add.reason == "hors ligne") "Tu es hors ligne. Sans eux, il peut manquer des bus et des cars ; les trains sont là."
-                            else "Ajout impossible : ${add.reason}. Il peut manquer des bus et des cars ; les trains sont là."
+                            if (add.reason == tr("hors ligne", "offline")) tr("Tu es hors ligne. Sans eux, il peut manquer des bus et des cars ; les trains sont là.", "You are offline. Without them, some buses and coaches may be missing; the trains are all here.")
+                            else tr("Ajout impossible : ${add.reason}. Il peut manquer des bus et des cars ; les trains sont là.", "Could not add them: ${add.reason}. Some buses and coaches may be missing; the trains are all here.")
                     },
                     fontSize = 13.sp, color = Muted,
                 )
@@ -313,7 +317,7 @@ fun RegionBanner(add: RegionAdd?, onRetry: () -> Unit, modifier: Modifier = Modi
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Forest)
             } else {
                 TextButton(onClick = onRetry) {
-                    Text(if (add.status == RegionAdd.Status.FAILED) "Réessayer" else "Ajouter", color = Forest)
+                    Text(if (add.status == RegionAdd.Status.FAILED) tr("Réessayer", "Try again") else tr("Ajouter", "Add"), color = Forest)
                 }
             }
         }
@@ -321,7 +325,7 @@ fun RegionBanner(add: RegionAdd?, onRetry: () -> Unit, modifier: Modifier = Modi
 }
 
 /** « 1,6 Mo » */
-private fun megabytes(bytes: Long): String = String.format(java.util.Locale.FRENCH, "%.1f Mo", bytes / 1e6)
+private fun megabytes(bytes: Long): String = String.format(Lang.numbers, "%.1f ", bytes / 1e6) + tr("Mo", "MB")
 
 /** Texte de la Licence Mobilités (version du 03/02/2021). */
 internal const val LICENCE_MOBILITES = "https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf"
@@ -340,9 +344,9 @@ const val IDFM_PRIM = "https://prim.iledefrance-mobilites.fr"
 fun LicenceMobilitesHint(label: String, source: String, sourceUrl: String, suffix: String = "") {
     val links = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     val text = buildAnnotatedString {
-        append("$label : contient des informations de ")
+        append(tr("$label : contient des informations de ", "$label: contains information from "))
         withLink(LinkAnnotation.Url(sourceUrl, links)) { append(source) }
-        append(", mises à disposition aux conditions de la ")
+        append(tr(", mises à disposition aux conditions de la ", ", made available under the terms of the "))
         withLink(LinkAnnotation.Url(LICENCE_MOBILITES, links)) { append("Licence Mobilités") }
         append("$suffix.")
     }
@@ -368,7 +372,7 @@ fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean =
     } else {
         1f
     }
-    Canvas(modifier.size(size).semantics { contentDescription = "vache qui pète" }) {
+    Canvas(modifier.size(size).semantics { contentDescription = tr("vache qui pète", "farting cow") }) {
         val u = this.size.minDimension / 24f
         fun o(x: Float, y: Float) = Offset(x * u, y * u)
         fun sz(w: Float, h: Float) = androidx.compose.ui.geometry.Size(w * u, h * u)
@@ -411,8 +415,8 @@ fun CowIcon(size: Dp = 16.dp, modifier: Modifier = Modifier, animated: Boolean =
 
 internal fun transfersLabel(n: UInt): String = when (n.toInt()) {
     0 -> "Direct"
-    1 -> "1 correspondance"
-    else -> "$n correspondances"
+    1 -> tr("1 correspondance", "1 change")
+    else -> tr("$n correspondances", "$n changes")
 }
 
 @Composable
@@ -453,7 +457,7 @@ fun Amount(
             )
         }
     } else {
-        Text(prefix + formatCo2(grams) + (if (short) " CO₂" else " de CO₂") + suffix, fontSize = fontSize, fontWeight = weight, color = color)
+        Text(prefix + formatCo2(grams) + (if (short) " CO₂" else tr(" de CO₂", " of CO₂")) + suffix, fontSize = fontSize, fontWeight = weight, color = color)
     }
 }
 
@@ -492,7 +496,7 @@ fun AchievementBanner(a: Achievement, vm: PlannerViewModel) {
             Icon(CarboIcons.Trophy, null, tint = Color(0xFF8A4B00), modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Column {
-                Text("Succès débloqué : ${a.title}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(tr("Succès débloqué : ${a.title}", "Achievement unlocked: ${a.title}"), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text(a.condition, fontSize = 12.sp, color = Muted)
             }
         }

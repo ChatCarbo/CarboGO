@@ -255,12 +255,41 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCowUnit(on: Boolean) = records.setCowUnit(on)
 
+    /** Langue choisie dans les réglages (voir [Lang]). */
+    fun setLang(choice: LangChoice) {
+        ctx.prefs.lang = choice
+        ctx.state.update { it.copy(lang = choice) }
+        if (Lang.apply(getApplication())) languageChanged()
+    }
+
+    /**
+     * La langue vient de changer. Les écrans se redessinent seuls ; restent les textes déjà écrits
+     * dans l'état : « Ma position », les notes, et les lignes interrompues des trajets et du trafic.
+     */
+    fun languageChanged() {
+        ctx.state.update {
+            it.copy(
+                fromText = if (it.from == Endpoint.Here) HERE_LABEL else it.fromText,
+                toText = if (it.to == Endpoint.Here) HERE_LABEL else it.toText,
+                dataNote = null, offlineNote = null, backupNote = null, followNote = null, error = null,
+            )
+        }
+        live.applyTraffic(state.value.traffic)
+        val s = state.value
+        if (s.plans.isNotEmpty() && !s.following) {
+            search.plan()
+            // La recherche refaite ne change pas d'écran.
+            ctx.state.update { it.copy(screen = s.screen) }
+        }
+        if (s.following) follow.updateGuide()
+    }
+
     companion object {
-        const val HERE_LABEL = "Ma position"
+        val HERE_LABEL: String get() = tr("Ma position", "My location")
         const val WALK_SELECTED = -1
 
         /** Message du suivi tant qu'aucune position n'est arrivée depuis « Y aller ». */
-        const val WAITING_GPS = "En attente du GPS…"
+        val WAITING_GPS: String get() = tr("En attente du GPS…", "Waiting for GPS…")
 
         const val BIKE_SELECTED = -2
         const val VELIB_SELECTED = -3

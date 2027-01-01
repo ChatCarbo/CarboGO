@@ -120,7 +120,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     it.copy(
                         streetPaths = it.streetPaths + (key to points),
                         streetSteps = it.streetSteps + (key to street?.steps.orEmpty()),
-                        followNote = if (street != null) "Chemin recalculé depuis ta position." else "Chemin indisponible : direction en ligne droite.",
+                        followNote = if (street != null) tr("Chemin recalculé depuis ta position.", "Route recalculated from your location.") else tr("Chemin indisponible : direction en ligne droite.", "Route unavailable: straight-line direction."),
                     )
                 }
             } finally {
@@ -182,7 +182,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun arrivalName(): String {
         val s = state.value
         val last = s.selectedPlan?.legs?.lastOrNull()
-        return last?.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+        return last?.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: tr("l'arrivée", "your destination")
     }
 
     /** Dernière position GPS (pas réseau), et dernier cap donné par le GPS. */
@@ -231,7 +231,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         guideShown = null
         guideEpoch = LocalDate.now(LOCAL_ZONE).toEpochDay() + state.value.dayOffset
         val g = computeGuide()
-        GuideService.start(app, g?.title ?: "Trajet en cours", g?.text.orEmpty())
+        GuideService.start(app, g?.title ?: tr("Trajet en cours", "Trip in progress"), g?.text.orEmpty())
         guideJob?.cancel()
         guideJob = scope.launch {
             var tick = 0
@@ -272,7 +272,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
             now,
             pos,
             name = { idx -> station(idx)?.name ?: "?" },
-            line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: "Ligne" },
+            line = { idx -> idx?.let { s.lines[it] }?.let(::lineLabel) ?: tr("Ligne", "Line") },
             fired = guideFired,
             // Dernier passage connu de chaque étape : gardé après le départ, quand la gare ne
             // l'affiche plus, pour que le retard décale encore « Descends à la prochaine ».
@@ -310,12 +310,12 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val path = leg.path.map { GeoPoint(it.lat, it.lon) }
         val velibStop = s.tiles?.velib?.takeIf { s.selected == VELIB_SELECTED }?.let { v ->
             when {
-                leg.kind == LegType.BIKE -> "station ${v.service.label} ${v.to.name}"
-                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> "station ${v.service.label} ${v.from.name}"
+                leg.kind == LegType.BIKE -> tr("station ${v.service.label} ${v.to.name}", "${v.service.label} station ${v.to.name}")
+                g.leg == 0 && (plan?.legs?.size ?: 0) > 1 -> tr("station ${v.service.label} ${v.from.name}", "${v.service.label} station ${v.from.name}")
                 else -> null
             }
         }
-        val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: "l'arrivée"
+        val dest = velibStop ?: leg.toStation?.let { station(it)?.name } ?: s.to?.let { endpointLabel(it, null) } ?: tr("l'arrivée", "your destination")
         val pace = (leg.arrive.toDouble() - leg.depart.toDouble()).coerceAtLeast(1.0) / leg.distanceM.toDouble().coerceAtLeast(1.0)
         val nav = WalkNavigator.compute(path, steps, here, dest, pace, rerouting = s.rerouting)
         val fix = WalkNavigator.project(here, path)
@@ -398,7 +398,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private fun inVehicle(): Boolean =
         inRideLeg() || System.currentTimeMillis() - fastAt < 3 * 60_000
 
-    private fun updateGuide() {
+    fun updateGuide() {
         if (!state.value.following) return
         val g = computeGuide() ?: return
         g.alerts.forEach { a ->
@@ -556,7 +556,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (offRouteFixes >= 3 && !state.value.offRoute && System.currentTimeMillis() > offRouteMutedUntil) {
             state.update { it.copy(offRoute = true) }
             if (guideFired.add("ecart-${System.currentTimeMillis() / 600_000}")) {
-                GuideNotes.alert(app, GuideAlert("ecart", "Tu t'es écarté du trajet", "Ouvre CarboGO pour recalculer depuis ta position."))
+                GuideNotes.alert(app, GuideAlert("ecart", tr("Tu t'es écarté du trajet", "You have left the route"), tr("Ouvre CarboGO pour recalculer depuis ta position.", "Open CarboGO to recalculate from your location.")))
             }
         }
     }
@@ -646,7 +646,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                         plans = plans,
                         selected = best,
                         tiles = search.tiles(from, to, minutes),
-                        followNote = "Nouveau trajet depuis ta position.",
+                        followNote = tr("Nouveau trajet depuis ta position.", "New trip from your location."),
                     )
                 }
                 // Nouveau trajet : nouvelles alertes, partant d'aujourd'hui.
@@ -655,7 +655,7 @@ internal class FollowPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 updateGuide()
                 loadStreetPaths()
             } catch (e: CarboException) {
-                state.update { it.copy(followNote = "Recalcul impossible : ${e.message}") }
+                state.update { it.copy(followNote = tr("Recalcul impossible : ${e.message}", "Could not recalculate the trip.")) }
             } finally {
                 state.update { it.copy(rerouting = false) }
                 updateNav()

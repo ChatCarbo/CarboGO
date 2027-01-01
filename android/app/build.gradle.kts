@@ -123,7 +123,7 @@ android {
                 if (project.hasProperty("carbogo.captures")) {
                     test.systemProperty("carbogo.captures", File(repoRoot, "docs/captures/brut").path)
                     test.systemProperty("roborazzi.test.record", "true")
-                    listOf("from", "to").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
+                    listOf("from", "to", "lang").forEach { k -> findProperty("carbogo.$k")?.let { test.systemProperty("carbogo.$k", it) } }
                 }
             }
         }

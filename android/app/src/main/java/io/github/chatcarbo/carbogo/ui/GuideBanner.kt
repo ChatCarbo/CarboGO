@@ -34,6 +34,7 @@ import io.github.chatcarbo.carbogo.core.LegInfo
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.rainyMinutes
+import io.github.chatcarbo.carbogo.tr
 import java.time.LocalDate
 
 /** « Y aller » : une seule consigne, en grand, en haut de la carte (la notification dit la même chose). */
@@ -89,11 +90,11 @@ private const val MAX_DOTS = 14
 internal fun UpNext(g: GuideState, plan: PlanInfo, s: PlannerState, vm: PlannerViewModel) {
     val next = plan.legs.drop(g.leg + 1).take(2)
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Ensuite", fontSize = 13.sp, color = Muted)
+        Text(tr("Ensuite", "Then"), fontSize = 13.sp, color = Muted)
         next.forEach { NextStep(it, s, vm) }
         if (next.size < 2) {
             val name = vm.station(plan.legs.lastOrNull()?.toStation)?.label ?: endpointName(s.to)
-            StepRow(CarboIcons.Flag, "Arrivée : $name")
+            StepRow(CarboIcons.Flag, tr("Arrivée : $name", "Arrive at $name"))
         }
     }
 }
@@ -105,13 +106,13 @@ private fun NextStep(leg: LegInfo, s: PlannerState, vm: PlannerViewModel) {
         LegType.RIDE -> Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             leg.line?.let(s.lines::get)?.let { LineBadge(it) }
             Text(
-                listOfNotNull(vm.station(leg.direction)?.name?.let { "vers $it" }, "à ${formatTime(leg.depart)}").joinToString(" "),
+                listOfNotNull(vm.station(leg.direction)?.name?.let { tr("vers $it", "to $it") }, tr("à ${formatTime(leg.depart)}", "at ${formatTime(leg.depart)}")).joinToString(" "),
                 fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink,
             )
         }
-        LegType.TRANSFER -> StepRow(CarboIcons.Walk, "Correspondance, $time")
-        LegType.BIKE -> StepRow(CarboIcons.Bike, "$time à vélo", rain = rainAhead(leg, s))
-        LegType.WALK -> StepRow(CarboIcons.Walk, "$time à pied", rain = rainAhead(leg, s))
+        LegType.TRANSFER -> StepRow(CarboIcons.Walk, tr("Correspondance, $time", "Change, $time"))
+        LegType.BIKE -> StepRow(CarboIcons.Bike, tr("$time à vélo", "$time by bike"), rain = rainAhead(leg, s))
+        LegType.WALK -> StepRow(CarboIcons.Walk, tr("$time à pied", "$time walk"), rain = rainAhead(leg, s))
     }
 }
 
@@ -123,6 +124,6 @@ private fun StepRow(icon: ImageVector, text: String, rain: Boolean = false) {
     Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Navy, modifier = Modifier.width(22.dp))
         Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(start = 10.dp).weight(1f))
-        if (rain) NoticeRow(TripNotice("Pluie probable", icon = CarboIcons.Rain))
+        if (rain) NoticeRow(TripNotice(tr("Pluie probable", "Likely rain"), icon = CarboIcons.Rain))
     }
 }

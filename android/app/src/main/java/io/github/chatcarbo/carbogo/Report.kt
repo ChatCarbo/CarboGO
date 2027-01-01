@@ -23,8 +23,8 @@ fun networkName(l: LineInfo): String = l.network.ifBlank { IDFM_NETWORK }
  */
 data class NetworkTrust(val verified: Map<String, String>, val compared: Map<String, String>, val bestEffort: List<String>) {
     companion object {
-        private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH)
+        private val MONTH_EN = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
         fun of(plan: PlanInfo, s: PlannerState): NetworkTrust {
             val verified = linkedMapOf<String, String>()
@@ -33,9 +33,9 @@ data class NetworkTrust(val verified: Map<String, String>, val compared: Map<Str
             plan.legs.mapNotNull { leg -> leg.line?.let(s.lines::get) }.forEach { l ->
                 val network = networkName(l)
                 when {
-                    network in s.verified -> verified[network] = s.verified.getValue(network).format(DAY)
-                    l.id in s.verifiedLines -> verified[lineName(l)] = s.verifiedLines.getValue(l.id)
-                    network in s.compared -> compared[network] = s.compared.getValue(network).format(DAY)
+                    network in s.verified -> verified[network] = fullDate(s.verified.getValue(network))
+                    l.id in s.verifiedLines -> verified[lineName(l)] = date(s.verifiedLines.getValue(l.id))
+                    network in s.compared -> compared[network] = fullDate(s.compared.getValue(network))
                     else -> others += network
                 }
             }
@@ -44,19 +44,19 @@ data class NetworkTrust(val verified: Map<String, String>, val compared: Map<Str
 
         /** Mention d'une seule ligne, pour un signalement. */
         fun label(l: LineInfo, s: PlannerState): String = when {
-            networkName(l) in s.verified || l.id in s.verifiedLines -> "vérifié"
-            networkName(l) in s.compared -> "comparé"
-            else -> "au mieux"
+            networkName(l) in s.verified || l.id in s.verifiedLines -> tr("vérifié", "checked")
+            networkName(l) in s.compared -> tr("comparé", "compared")
+            else -> tr("au mieux", "best effort")
         }
 
         /** Tout ce qui est vérifié dans les horaires installés : réseaux, puis lignes. */
         fun allVerified(s: PlannerState): Map<String, String> =
-            days(s.verified) + s.lines.values.filter { it.id in s.verifiedLines }.associate { lineName(it) to s.verifiedLines.getValue(it.id) }
+            days(s.verified) + s.lines.values.filter { it.id in s.verifiedLines }.associate { lineName(it) to date(s.verifiedLines.getValue(it.id)) }
 
-        fun days(networks: Map<String, LocalDate>): Map<String, String> = networks.mapValues { it.value.format(DAY) }
+        fun days(networks: Map<String, LocalDate>): Map<String, String> = networks.mapValues { fullDate(it.value) }
 
         /** « 2026-12-20 » → « 20/12/2026 » ; « 2026-12 », sans jour connu → « décembre 2026 ». */
-        fun date(s: String): String = if (s.length == 7) YearMonth.parse(s).format(MONTH) else LocalDate.parse(s).format(DAY)
+        fun date(s: String): String = if (s.length == 7) YearMonth.parse(s).format(if (Lang.en) MONTH_EN else MONTH) else fullDate(LocalDate.parse(s))
 
         /** « Île-de-France (20/12/2026), RER C (décembre 2026) ». */
         fun names(dated: Map<String, String>): String = dated.entries.joinToString(", ") { (name, day) -> "$name ($day)" }
@@ -66,11 +66,14 @@ data class NetworkTrust(val verified: Map<String, String>, val compared: Map<Str
 /** « RER C », « TER Paris - Chartres ». */
 private fun lineName(l: LineInfo): String = listOfNotNull(lineLabel(l), terRoute(l) ?: tgvRoute(l)).joinToString(" ")
 
-enum class ReportKind(val label: String) {
-    TIME("Horaire faux"),
-    STOP("Arrêt mal placé ou fermé"),
-    LINE("Ligne ou passage manquant"),
-    OTHER("Autre erreur"),
+enum class ReportKind(private val fr: String, private val en: String) {
+    TIME("Horaire faux", "Wrong time"),
+    STOP("Arrêt mal placé ou fermé", "Stop misplaced or closed"),
+    LINE("Ligne ou passage manquant", "Missing line or departure"),
+    OTHER("Autre erreur", "Other error"),
+    ;
+
+    val label: String get() = tr(fr, en)
 }
 
 /**
@@ -91,13 +94,13 @@ data class Report(val title: String, val text: String) {
             val name = lineName(line)
             val network = networkName(line)
             val text = listOfNotNull(
-                "Erreur : ${kind.label}",
-                "Réseau : $network ($trust)",
-                "Ligne : $name",
-                ride?.let { "Passage : $it" },
-                "CarboGO $appVersion, horaires ${dataVersion ?: "inconnus"}",
+                tr("Erreur : ${kind.label}", "Error: ${kind.label}"),
+                tr("Réseau : $network ($trust)", "Network: $network ($trust)"),
+                tr("Ligne : $name", "Line: $name"),
+                ride?.let { tr("Passage : $it", "Departure: $it") },
+                tr("CarboGO $appVersion, horaires ${dataVersion ?: "inconnus"}", "CarboGO $appVersion, timetables ${dataVersion ?: "unknown"}"),
             ).joinToString("\n")
-            return Report("$network, $name : ${kind.label.replaceFirstChar(Char::lowercase)}", text)
+            return Report("$network, $name" + tr(" : ", ": ") + kind.label.replaceFirstChar(Char::lowercase), text)
         }
     }
 }

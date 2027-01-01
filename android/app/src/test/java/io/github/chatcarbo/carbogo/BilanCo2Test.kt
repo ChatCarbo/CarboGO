@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 /** « Mon CO₂ » : sans l'unité ludique, seulement le total et le graphe (retours du 25/12). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "fr-rFR-w400dp-h860dp-xxhdpi")
 class BilanCo2Test {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

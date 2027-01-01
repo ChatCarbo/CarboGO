@@ -76,6 +76,7 @@ import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.formatPets
 import io.github.chatcarbo.carbogo.waitAfter
 import io.github.chatcarbo.carbogo.walkKey
+import io.github.chatcarbo.carbogo.tr
 
 /** Haut du détail : durée et heures, ou heure d'arrivée pendant « Y aller ». Le reste est dans le menu. */
 @Composable
@@ -84,11 +85,11 @@ fun DetailHeader(s: PlannerState, vm: PlannerViewModel) {
     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (s.following) {
             Column(Modifier.weight(1f)) {
-                Text("Arrivée ${formatTime(plan.arrive)}", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
+                Text(tr("Arrivée ${formatTime(plan.arrive)}", "Arrive ${formatTime(plan.arrive)}"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Navy)
                 timeLeft(plan.arrive.toInt(), vm.tripNow(s))?.let { Text(it, fontSize = 15.sp, color = Muted) }
             }
             TextButton(onClick = vm::toggleGuideExpanded) {
-                Text(if (s.guideExpanded) "Réduire" else "Tout le trajet", color = Forest, fontWeight = FontWeight.SemiBold)
+                Text(if (s.guideExpanded) tr("Réduire", "Collapse") else tr("Tout le trajet", "Whole trip"), color = Forest, fontWeight = FontWeight.SemiBold)
             }
         } else {
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -111,25 +112,25 @@ private fun TripMenu(plan: PlanInfo, s: PlannerState, vm: PlannerViewModel) {
     var reporting by remember { mutableStateOf(false) }
     if (reporting) ReportDialog(plan, s, { vm.station(it)?.label }) { reporting = false }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "Partager, favori, signaler", tint = Navy) }
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, tr("Partager, favori, signaler", "Share, favourite, report"), tint = Navy) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("Partager le trajet") }, onClick = {
+            DropdownMenuItem(text = { Text(tr("Partager le trajet", "Share trip")) }, onClick = {
                 open = false
                 vm.shareText()?.let { text ->
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND)
                         .setType("text/plain")
                         .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                    context.startActivity(android.content.Intent.createChooser(send, "Partager le trajet"))
+                    context.startActivity(android.content.Intent.createChooser(send, tr("Partager le trajet", "Share trip")))
                 }
             })
             vm.currentTrip()?.let { trip ->
                 DropdownMenuItem(
-                    text = { Text(if (trip in s.trips) "Retirer des favoris" else "Ajouter aux favoris") },
+                    text = { Text(if (trip in s.trips) tr("Retirer des favoris", "Remove from favourites") else tr("Ajouter aux favoris", "Add to favourites")) },
                     onClick = { open = false; vm.toggleCurrentTrip() },
                 )
             }
             if (plan.legs.any { it.kind == LegType.RIDE }) {
-                DropdownMenuItem(text = { Text("Signaler une erreur") }, onClick = { open = false; reporting = true })
+                DropdownMenuItem(text = { Text(tr("Signaler une erreur", "Report an error")) }, onClick = { open = false; reporting = true })
             }
         }
     }
@@ -159,7 +160,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
     }
     if (s.following) {
         OutlinedButton(onClick = vm::stopFollowing, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp)) {
-            Text("Arrêter", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Navy)
+            Text(tr("Arrêter", "Stop"), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Navy)
         }
     } else if (s.arrivedSavedG == null) {
         val context = LocalContext.current
@@ -186,10 +187,10 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         already?.let { d ->
             AlertDialog(
                 onDismissRequest = { already = null },
-                title = { Text("Tu es déjà à ${if (d < 10) "moins de 10" else "${(d / 10) * 10}"} m de ${vm.arrivalName()}") },
-                text = { Text("Le guidage dira « Arrivée » dès la première position GPS.") },
-                confirmButton = { TextButton(onClick = { already = null; go() }) { Text("Y aller quand même") } },
-                dismissButton = { TextButton(onClick = { already = null }) { Text("Fermer") } },
+                title = { Text(tr("Tu es déjà à ${if (d < 10) "moins de 10" else "${(d / 10) * 10}"} m de ${vm.arrivalName()}", "You are already ${if (d < 10) "less than 10" else "${(d / 10) * 10}"} m from ${vm.arrivalName()}")) },
+                text = { Text(tr("Le guidage dira « Arrivée » dès la première position GPS.", "Guidance will say “Arrived” at the first GPS fix.")) },
+                confirmButton = { TextButton(onClick = { already = null; go() }) { Text(tr("Y aller quand même", "Go anyway")) } },
+                dismissButton = { TextButton(onClick = { already = null }) { Text(tr("Fermer", "Close")) } },
             )
         }
     }
@@ -201,11 +202,11 @@ internal fun GoButton(permitted: Boolean, checkLocation: () -> Boolean, askLocat
     var refused by remember { mutableStateOf(false) }
     if (refused && !permitted) {
         Text(
-            "Active la localisation pour suivre le trajet. Si Android ne la propose pas, autorise-la dans les réglages du téléphone.",
+            tr("Active la localisation pour suivre le trajet. Si Android ne la propose pas, autorise-la dans les réglages du téléphone.", "Turn on location to follow the trip. If Android does not offer it, allow it in the phone settings."),
             color = MaterialTheme.colorScheme.error,
             fontSize = 13.sp,
         )
-        TextButton(onClick = askLocation) { Text("Activer la localisation", color = Forest, fontWeight = FontWeight.SemiBold) }
+        TextButton(onClick = askLocation) { Text(tr("Activer la localisation", "Turn on location"), color = Forest, fontWeight = FontWeight.SemiBold) }
     }
     Button(
         onClick = {
@@ -214,7 +215,7 @@ internal fun GoButton(permitted: Boolean, checkLocation: () -> Boolean, askLocat
         },
         colors = ButtonDefaults.buttonColors(containerColor = Forest),
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).height(50.dp),
-    ) { Text("Y aller", fontSize = 16.sp) }
+    ) { Text(tr("Y aller", "Go"), fontSize = 16.sp) }
 }
 
 /**
@@ -231,7 +232,7 @@ internal fun NoStartCard(permitted: Boolean) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Active la localisation ou choisis un point de départ pour voir les trajets à pied et à vélo", fontSize = 14.sp, color = Ink)
+        Text(tr("Active la localisation ou choisis un point de départ pour voir les trajets à pied et à vélo", "Turn on location or choose a starting point to see walking and cycling trips"), fontSize = 14.sp, color = Ink)
         Button(
             onClick = {
                 val intent = if (permitted) {
@@ -242,7 +243,7 @@ internal fun NoStartCard(permitted: Boolean) {
                 runCatching { context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             },
             colors = ButtonDefaults.buttonColors(containerColor = Forest),
-        ) { Text("Activer la localisation") }
+        ) { Text(tr("Activer la localisation", "Turn on location")) }
     }
 }
 
@@ -255,11 +256,11 @@ private fun OffRouteCard(vm: PlannerViewModel) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Tu t'es écarté du trajet", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
-        Text("Recalculer un trajet depuis ta position ?", fontSize = 14.sp, color = Muted)
+        Text(tr("Tu t'es écarté du trajet", "You have left the route"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Navy)
+        Text(tr("Recalculer un trajet depuis ta position ?", "Recalculate a trip from your location?"), fontSize = 14.sp, color = Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { vm.confirmReroute() }, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text("Recalculer") }
-            OutlinedButton(onClick = { vm.dismissOffRoute() }) { Text("Ignorer", color = Navy) }
+            Button(onClick = { vm.confirmReroute() }, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text(tr("Recalculer", "Recalculate")) }
+            OutlinedButton(onClick = { vm.dismissOffRoute() }) { Text(tr("Ignorer", "Ignore"), color = Navy) }
         }
     }
 }
@@ -275,9 +276,9 @@ private fun Co2Line(plan: PlanInfo, s: PlannerState) {
             Spacer(Modifier.width(8.dp))
             Text(
                 when {
-                    saved <= 0 -> "Pas d'économie de CO₂ par rapport à la voiture"
-                    s.cowUnit -> "${formatPets(saved, s.fartLitre)} de moins qu'en voiture"
-                    else -> "${formatCo2(saved)} de CO₂ de moins qu'en voiture"
+                    saved <= 0 -> tr("Pas d'économie de CO₂ par rapport à la voiture", "No CO₂ saved compared with driving")
+                    s.cowUnit -> tr("${formatPets(saved, s.fartLitre)} de moins qu'en voiture", "${formatPets(saved, s.fartLitre)} less than driving")
+                    else -> tr("${formatCo2(saved)} de CO₂ de moins qu'en voiture", "${formatCo2(saved)} of CO₂ less than driving")
                 },
                 fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (saved > 0) Co2Green else Muted, modifier = Modifier.weight(1f),
             )
@@ -286,7 +287,7 @@ private fun Co2Line(plan: PlanInfo, s: PlannerState) {
         if (open) {
             Co2Summary(plan, s)
             Hint(
-                "Estimation : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture moyenne sur 1,3 × la distance à vol d'oiseau.",
+                tr("Estimation : facteurs ADEME (Base Empreinte) par voyageur et par km ; voiture moyenne sur 1,3 × la distance à vol d'oiseau.", "Estimate: ADEME factors (Base Empreinte) per passenger and per km; average car over 1.3 × the straight-line distance."),
                 Modifier.padding(top = 6.dp),
             )
         }
@@ -305,17 +306,17 @@ private fun Co2Summary(plan: PlanInfo, s: PlannerState) {
         if (plan.savedCo2G > 0u) {
             val g = plan.savedCo2G.toInt()
             if (s.cowUnit) {
-                Amount(g, s, suffix = " évités", fontSize = 17.sp, weight = FontWeight.Bold)
-                Text("soit environ ${formatCo2(g)} de CO₂ · ${Co2Equivalent.forTrip(g)}", fontSize = 13.sp, color = Co2Green)
+                Amount(g, s, suffix = tr(" évités", " avoided"), fontSize = 17.sp, weight = FontWeight.Bold)
+                Text(tr("soit environ ${formatCo2(g)} de CO₂ · ${Co2Equivalent.forTrip(g)}", "about ${formatCo2(g)} of CO₂ · ${Co2Equivalent.forTrip(g)}"), fontSize = 13.sp, color = Co2Green)
             } else {
-                Text("Environ ${formatCo2(g)} de CO₂ économisé", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
-                Text("soit ${Co2Equivalent.forTrip(g)}", fontSize = 13.sp, color = Co2Green)
+                Text(tr("Environ ${formatCo2(g)} de CO₂ économisé", "About ${formatCo2(g)} of CO₂ saved"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+                Text(tr("soit ${Co2Equivalent.forTrip(g)}", "that's ${Co2Equivalent.forTrip(g)}"), fontSize = 13.sp, color = Co2Green)
             }
         } else {
-            Text("Pas d'économie de CO₂ par rapport à la voiture sur ce trajet", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(tr("Pas d'économie de CO₂ par rapport à la voiture sur ce trajet", "No CO₂ saved compared with driving on this trip"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         }
-        Co2Bar("Ce trajet", trip, maxOf(trip, car), Forest, s)
-        Co2Bar("En voiture", car, maxOf(trip, car), Muted, s)
+        Co2Bar(tr("Ce trajet", "This trip"), trip, maxOf(trip, car), Forest, s)
+        Co2Bar(tr("En voiture", "By car"), car, maxOf(trip, car), Muted, s)
     }
 }
 
@@ -325,19 +326,19 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
         Modifier.fillMaxWidth().padding(bottom = 10.dp).background(Co2Soft, RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Tu es arrivé", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
+        Text(tr("Tu es arrivé", "You have arrived"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Co2Green)
         if (grams > 0) {
-            Amount(grams, s, prefix = "Environ ", suffix = " évités, ajoutés au compteur", fontSize = 14.sp, weight = FontWeight.Normal)
-            if (s.cowUnit) Hint("soit ${formatCo2(grams)} de CO₂")
+            Amount(grams, s, prefix = tr("Environ ", "About "), suffix = tr(" évités, ajoutés au compteur", " avoided, added to the counter"), fontSize = 14.sp, weight = FontWeight.Normal)
+            if (s.cowUnit) Hint(tr("soit ${formatCo2(grams)} de CO₂", "that's ${formatCo2(grams)} of CO₂"))
         } else {
-            Text("Trajet terminé.", fontSize = 14.sp, color = Co2Green)
+            Text(tr("Trajet terminé.", "Trip finished."), fontSize = 14.sp, color = Co2Green)
         }
         if (s.cowUnit) s.justUnlocked.forEach { a -> AchievementBanner(a, vm) }
         Row {
             if (s.cowUnit) {
-                TextButton(onClick = vm::openPets) { Text("Compteur du jour", color = Co2Green) }
+                TextButton(onClick = vm::openPets) { Text(tr("Compteur du jour", "Today's counter"), color = Co2Green) }
             } else {
-                TextButton(onClick = vm::openCo2) { Text("Mon CO₂", color = Co2Green) }
+                TextButton(onClick = vm::openCo2) { Text(tr("Mon CO₂", "My CO₂"), color = Co2Green) }
             }
             TextButton(onClick = vm::dismissArrival) { Text("OK", color = Co2Green) }
         }
@@ -368,25 +369,25 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     Text(from?.label ?: "", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     val direction = vm.station(leg.direction)?.name
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (open) "Replier l'étape" else "Déplier l'étape") { open = !open },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (open) tr("Replier l'étape", "Collapse this step") else tr("Déplier l'étape", "Expand this step")) { open = !open },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         line?.let { LineBadge(it, large = true) }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            direction?.let { Text("vers $it", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink) }
-                            Hint("${leg.stops} arrêt${if (leg.stops > 1u) "s" else ""} · ${formatDuration((leg.arrive - leg.depart).toInt())}")
+                            direction?.let { Text(tr("vers $it", "to $it"), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Ink) }
+                            Hint(tr("${leg.stops} arrêt${if (leg.stops > 1u) "s" else ""} · ${formatDuration((leg.arrive - leg.depart).toInt())}", "${leg.stops} stop${if (leg.stops > 1u) "s" else ""} · ${formatDuration((leg.arrive - leg.depart).toInt())}"))
                         }
                         Chevron(open)
                     }
                     // Ce qui change le voyage reste visible, étape repliée.
-                    if (line?.replacement == true) Hint("Bus de remplacement")
+                    if (line?.replacement == true) Hint(tr("Bus de remplacement", "Replacement bus"))
                     if (line?.reservation == true) {
                         // Un car à la demande se réserve auprès de son réseau.
                         val site = bookingSite(line)
                         PlainCard {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                NoticeRow(TripNotice("Réservation obligatoire"))
+                                NoticeRow(TripNotice(tr("Réservation obligatoire", "Booking required")))
                                 site?.let { (name, url) -> Booking(name, url) }
                             }
                         }
@@ -394,7 +395,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                     if (!open) {
                         legLive(leg, s, direction)?.match?.let { MatchStatus(it) }
                         if (line != null && s.lineAlerts[line.idx] == Severity.DISTURBED) {
-                            Text("Trafic perturbé", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = WarnText)
+                            Text(tr("Trafic perturbé", "Service disrupted"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = WarnText)
                         }
                     } else {
                         LegLiveRow(leg, s, direction)
@@ -402,24 +403,24 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         RideDetails(leg, line, s, vm)
                     }
                     // Changement sur place : pas d'étape à pied pour porter l'attente.
-                    wait?.let { Hint("Puis attente ${formatDuration(it)}") }
+                    wait?.let { Hint(tr("Puis attente ${formatDuration(it)}", "Then wait ${formatDuration(it)}")) }
                 }
                 LegType.WALK -> {
                     Text(from?.label ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(CarboIcons.Walk, null, tint = Muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Hint("${formatDuration((leg.arrive - leg.depart).toInt())} à pied")
+                        Hint(tr("${formatDuration((leg.arrive - leg.depart).toInt())} à pied", "${formatDuration((leg.arrive - leg.depart).toInt())} walk"))
                     }
-                    wait?.let { Hint("Puis attente ${formatDuration(it)}") }
+                    wait?.let { Hint(tr("Puis attente ${formatDuration(it)}", "Then wait ${formatDuration(it)}")) }
                     if (leg.distanceM >= 60u && !s.online && walkKey(leg)?.let { s.streetPaths[it] } == null) {
-                        Hint("Sans réseau, le chemin est dessiné en ligne droite.")
+                        Hint(tr("Sans réseau, le chemin est dessiné en ligne droite.", "Without a connection, the route is drawn as a straight line."))
                     }
                 }
                 LegType.TRANSFER -> {
                     Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
-                    wait?.let { Hint("Attente ${formatDuration(it)}") }
+                    Hint(tr("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}", "Change ${formatDuration((leg.arrive - leg.depart).toInt())}"))
+                    wait?.let { Hint(tr("Attente ${formatDuration(it)}", "Wait ${formatDuration(it)}")) }
                 }
                 LegType.BIKE -> BikeStep(leg, index, s, to?.name)
             }
@@ -437,25 +438,25 @@ private fun RideDetails(leg: LegInfo, line: LineInfo?, s: PlannerState, vm: Plan
     }
     Column {
         rides?.takeIf { it.isNotEmpty() }?.let { list ->
-            InfoRow("Prochains", list.filter { it.depart >= leg.depart }.ifEmpty { list }.take(3).joinToString(" · ") { formatTime(it.depart) }, ridesOpen) { ridesOpen = !ridesOpen }
+            InfoRow(tr("Prochains", "Next"), list.filter { it.depart >= leg.depart }.ifEmpty { list }.take(3).joinToString(" · ") { formatTime(it.depart) }, ridesOpen) { ridesOpen = !ridesOpen }
             if (ridesOpen) NextRides(list, leg, s, vm)
         }
         Crowd.label(maxOf(leg.crowdBoard, leg.crowdPeak).toInt())?.let { level ->
             val at = leg.crowdPeakStation?.takeIf { leg.crowdPeak > leg.crowdBoard }?.let { vm.station(it)?.name }
-            InfoRow("Affluence estimée", level + (at?.let { " à $it" } ?: ""))
+            InfoRow(tr("Affluence estimée", "Estimated crowding"), level + (at?.let { tr(" à $it", " at $it") } ?: ""))
         }
-        Crowd.placement(leg)?.let { InfoRow("Où monter", it) }
+        Crowd.placement(leg)?.let { InfoRow(tr("Où monter", "Where to board"), it) }
         if (leg.stations.size >= 2 && leg.times.size == leg.stations.size) {
-            InfoRow("Arrêts", if (stopsOpen) "Masquer" else "Voir les ${leg.stations.size}", stopsOpen) { stopsOpen = !stopsOpen }
+            InfoRow(tr("Arrêts", "Stops"), if (stopsOpen) tr("Masquer", "Hide") else tr("Voir les ${leg.stations.size}", "Show all ${leg.stations.size}"), stopsOpen) { stopsOpen = !stopsOpen }
             if (stopsOpen) StopsList(leg, s, vm, line?.let { lineColor(it) } ?: Forest)
         }
-        line?.let(::terRoute)?.let { InfoRow("Ligne", it) }
-        line?.let(::networkLabel)?.let { InfoRow("Réseau", it.removePrefix("Réseau ")) }
-        if (leg.distanceM > 0u) InfoRow("Distance et CO₂", "${formatDistance(leg.distanceM.toDouble())} · ${formatCo2(leg.co2G.toInt())}")
+        line?.let(::terRoute)?.let { InfoRow(tr("Ligne", "Line"), it) }
+        line?.let(::networkLabel)?.let { InfoRow(tr("Réseau", "Network"), line.network) }
+        if (leg.distanceM > 0u) InfoRow(tr("Distance et CO₂", "Distance and CO₂"), "${formatDistance(leg.distanceM.toDouble())} · ${formatCo2(leg.co2G.toInt())}")
         HorizontalDivider(color = Hairline)
         line?.let { l ->
             TextButton(onClick = { vm.avoidLineAndReplan(l.idx) }, contentPadding = PaddingValues(0.dp)) {
-                Text(if (isTer(l) || l.mode == MODE_TGV) "Éviter cette ligne" else "Éviter ${badgeText(l)}", color = Forest, fontWeight = FontWeight.SemiBold)
+                Text(if (isTer(l) || l.mode == MODE_TGV) tr("Éviter cette ligne", "Avoid this line") else tr("Éviter ${badgeText(l)}", "Avoid ${badgeText(l)}"), color = Forest, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -503,8 +504,8 @@ private fun NextRides(list: List<NextRideInfo>, leg: LegInfo, s: PlannerState, v
                 Text(
                     listOfNotNull(
                         formatDuration((r.arrive - r.depart).toInt()),
-                        vm.station(r.direction)?.name?.let { "direction $it" },
-                        if (mine) "ce trajet" else if (now >= 0) (r.depart.toInt() - now).takeIf { it >= 0 }?.let { "dans $it min" } else null,
+                        vm.station(r.direction)?.name?.let { tr("direction $it", "towards $it") },
+                        if (mine) tr("ce trajet", "this trip") else if (now >= 0) (r.depart.toInt() - now).takeIf { it >= 0 }?.let { tr("dans $it min", "in $it min") } else null,
                     ).joinToString(" · "),
                     fontSize = 12.sp,
                     color = if (mine) Forest else Muted,
@@ -513,7 +514,7 @@ private fun NextRides(list: List<NextRideInfo>, leg: LegInfo, s: PlannerState, v
                 )
             }
         }
-        Hint("Horaires prévus ; le temps réel du prochain départ est affiché plus haut.")
+        Hint(tr("Horaires prévus ; le temps réel du prochain départ est affiché plus haut.", "Scheduled times; the live time of the next departure is shown above."))
     }
 }
 
@@ -527,7 +528,7 @@ private fun StopsList(leg: LegInfo, s: PlannerState, vm: PlannerViewModel, color
     val delay = legLive(leg, s, vm.station(leg.direction)?.name)?.match?.takeIf { !it.cancelled }?.delayMin?.coerceIn(-3, 120) ?: 0
     val now = vm.tripNow(s)
     Column(Modifier.padding(top = 2.dp, bottom = 4.dp)) {
-        if (delay >= 2) Hint("Heures recalées sur le temps réel : + $delay min", Modifier.padding(bottom = 4.dp))
+        if (delay >= 2) Hint(tr("Heures recalées sur le temps réel : + $delay min", "Times adjusted to real time: + $delay min"), Modifier.padding(bottom = 4.dp))
         // La ville seulement au premier arrêt et quand elle change : la liste reste lisible.
         val stops = leg.stations.map(vm::station)
         leg.stations.indices.forEach { k ->
@@ -582,22 +583,22 @@ private fun BikeStep(leg: io.github.chatcarbo.carbogo.core.LegInfo, index: Int, 
         Text(if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         if (toName != null) {
             // Sobre, trajet mixte : le vélo personnel jusqu'à la gare, puis les transports.
-            Hint("À vélo jusqu'à $toName : $details")
-            Tip("Compter 2 min pour garer et attacher le vélo.")
+            Hint(tr("À vélo jusqu'à $toName : $details", "Cycle to $toName: $details"))
+            Tip(tr("Compter 2 min pour garer et attacher le vélo.", "Allow 2 min to park and lock your bike."))
         } else {
-            Hint("À vélo : $details")
+            Hint(tr("À vélo : $details", "By bike: $details"))
         }
     } else {
-        Text("Station ${v.service.label} ${v.from.name}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text(tr("Station ${v.service.label} ${v.from.name}", "${v.service.label} station ${v.from.name}"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Hint(
             v.fromStatus?.let { st ->
-                "${st.mechanical} mécanique${if (st.mechanical > 1) "s" else ""} · ${st.ebike} électrique${if (st.ebike > 1) "s" else ""} disponibles"
-            } ?: "Disponibilités inconnues (pas de réseau)",
+                tr("${st.mechanical} mécanique${if (st.mechanical > 1) "s" else ""} · ${st.ebike} électrique${if (st.ebike > 1) "s" else ""} disponibles", "${st.mechanical} mechanical · ${st.ebike} electric available")
+            } ?: tr("Disponibilités inconnues (pas de réseau)", "Availability unknown (no connection)"),
         )
-        Hint(v.service.label + (if (v.electric) " électrique : " else " : ") + details + " (1 min pour prendre et 1 min pour rendre le vélo)")
-        Text("Rendre à ${v.to.name}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-        Hint(v.toStatus?.let { "${it.docks} place${if (it.docks > 1) "s" else ""} libre${if (it.docks > 1) "s" else ""}" } ?: "Places libres inconnues")
-        Hint("Disponibilités en direct, relues chaque minute. Source : ${v.service.operator} (${v.service.licence}).")
+        Hint(v.service.label + (if (v.electric) tr(" électrique : ", " electric: ") else tr(" : ", ": ")) + details + tr(" (1 min pour prendre et 1 min pour rendre le vélo)", " (1 min to pick up and 1 min to return the bike)"))
+        Text(tr("Rendre à ${v.to.name}", "Return at ${v.to.name}"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Hint(v.toStatus?.let { tr("${it.docks} place${if (it.docks > 1) "s" else ""} libre${if (it.docks > 1) "s" else ""}", "${it.docks} free dock${if (it.docks > 1) "s" else ""}") } ?: tr("Places libres inconnues", "Free docks unknown"))
+        Hint(tr("Disponibilités en direct, relues chaque minute. Source : ${v.service.operator} (${v.service.licence}).", "Live availability, refreshed every minute. Source: ${v.service.operator} (${v.service.licence})."))
     }
 }
 
@@ -644,8 +645,8 @@ private fun StepButton(text: String, onClick: () -> Unit) {
 @Composable
 private fun Booking(site: String, url: String) {
     val context = LocalContext.current
-    Hint("Pour réserver, connecte-toi à $site.")
-    StepButton("Ouvrir $site") {
+    Hint(tr("Pour réserver, connecte-toi à $site.", "To book, sign in at $site."))
+    StepButton(tr("Ouvrir $site", "Open $site")) {
         runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
     }
 }

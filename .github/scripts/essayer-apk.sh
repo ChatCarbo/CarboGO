@@ -3,11 +3,14 @@
 # (R8 peut retirer du code appelé par réflexion : JNA, UniFFI, MapLibre).
 # essayer-apk.sh <apk x86_64> <dossier de sortie> [sans-horaires]
 # « sans-horaires » : version F-Droid, on appuie d'abord sur « Télécharger les horaires ».
+# L'émulateur est en anglais : cet essai-là garde l'app en anglais, l'autre la met en français.
 # Puis la position passe d'une région à l'autre : chacune doit s'ajouter toute seule. La
 # mémoire est relevée à chaque fois, sur un émulateur de 2 Go : un ordre de grandeur, qui ne
 # remplace pas un vrai téléphone.
 set -euo pipefail
 apk=$1 out=$2 mode=${3:-}
+bouton='Télécharger les horaires' suite='Continuer' accueil='Activer la localisation'
+[ "$mode" != sans-horaires ] || { bouton='Download timetables'; suite='Continue'; accueil='Turn on location'; }
 classe=io.github.chatcarbo.carbogo.MainActivity
 pkg=${PAQUET:-io.github.chatcarbo.carbogo} # la préversion a le sien
 image="system-images;android-34;default;x86_64"
@@ -25,6 +28,7 @@ trap '"$adb" emu kill > /dev/null 2>&1 || kill "$emu" 2> /dev/null || true' EXIT
 timeout 300 "$adb" wait-for-device
 timeout 300 "$adb" shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
 "$adb" install "$apk"
+[ "$mode" = sans-horaires ] || "$adb" shell cmd locale set-app-locales "$pkg" --locales fr-FR
 "$adb" logcat -c
 "$adb" shell am start -n "$pkg/$classe"
 # Pendant que les horaires se préparent, l'app doit répondre : une touche sans effet, et Android
@@ -48,11 +52,11 @@ appuyer() {
   "$adb" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 if [ "$mode" = sans-horaires ]; then
-  appuyer "Télécharger les horaires" || { echo "::error title=Premier lancement::Le bouton « Télécharger les horaires » manque."; exit 1; }
+  appuyer "$bouton" || { echo "::error title=Premier lancement::Le bouton « $bouton » manque."; exit 1; }
   sleep 60
 fi
 # La carte hors ligne se présente au premier lancement, par-dessus l'accueil.
-appuyer "Continuer" || { echo "::error title=Premier lancement::La carte hors ligne ne s'est pas présentée."; exit 1; }
+appuyer "$suite" || { echo "::error title=Premier lancement::La carte hors ligne ne s'est pas présentée."; exit 1; }
 sleep 5
 "$adb" logcat -d > "$out/journal.txt"
 "$adb" exec-out screencap -p > "$out/ecran.png"
@@ -67,7 +71,7 @@ fi
 textes=$(grep -o 'text="[^"]\+"' "$out/ecran.xml" | cut -d'"' -f2 | paste -sd'|' | sed 's/%/%25/g')
 echo "::notice title=Textes à l'écran::$textes"
 grep -E "UnsatisfiedLink|ClassNotFound|NoSuchMethod|NoSuchField| E (AndroidRuntime|Mbgl)" "$out/journal.txt" | cut -c1-200 | head -20 || true
-if ! grep -q 'Activer la localisation' "$out/ecran.xml"; then
+if ! grep -q "$accueil" "$out/ecran.xml"; then
   echo "::error title=Accueil absent::L'app est ouverte mais l'écran d'accueil attendu ne s'affiche pas."
   exit 1
 fi

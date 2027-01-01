@@ -39,20 +39,21 @@ import io.github.chatcarbo.carbogo.Field
 import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.walkMinutes
+import io.github.chatcarbo.carbogo.tr
 
 @Composable
 fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
     val from = s.pickField == Field.FROM
     val chosen = if (from) s.fromStations else s.toStations
-    Text(if (from) "Stations de départ" else "Stations d'arrivée", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
+    Text(if (from) tr("Stations de départ", "Start stations") else tr("Stations d'arrivée", "Destination stations"), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Navy)
     Hint(
-        if (chosen.isEmpty()) "Touche une ou plusieurs stations, sur la carte ou dans la liste. Sans choix, toutes les stations à moins de 1 km comptent."
-        else "${chosen.size} station${if (chosen.size > 1) "s" else ""} choisie${if (chosen.size > 1) "s" else ""} : l'itinéraire ${if (from) "partira" else "arrivera"} de l'une d'elles.",
+        if (chosen.isEmpty()) tr("Touche une ou plusieurs stations, sur la carte ou dans la liste. Sans choix, toutes les stations à moins de 1 km comptent.", "Tap one or more stations, on the map or in the list. If you choose none, all stations within 1 km count.")
+        else tr("${chosen.size} station${if (chosen.size > 1) "s" else ""} choisie${if (chosen.size > 1) "s" else ""} : l'itinéraire ${if (from) "partira" else "arrivera"} de l'une d'elles.", "${chosen.size} station${if (chosen.size > 1) "s" else ""} chosen: the trip will ${if (from) "start from" else "end at"} ${if (chosen.size > 1) "one of them" else "it"}."),
     )
     Spacer(Modifier.height(8.dp))
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (s.pickNearby.isEmpty()) {
-            item { Hint("Aucune station à moins de 800 m.", Modifier.padding(vertical = 8.dp)) }
+            item { Hint(tr("Aucune station à moins de 800 m.", "No station within 800 m."), Modifier.padding(vertical = 8.dp)) }
         }
         items(s.pickNearby, key = { it.station.idx.toLong() }) { p ->
             val on = p.station.idx in chosen
@@ -77,13 +78,13 @@ fun ColumnScope.PickSheet(s: PlannerState, vm: PlannerViewModel) {
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = vm::clearPick, enabled = chosen.isNotEmpty(), modifier = Modifier.weight(1f)) {
-            Text("Toutes les stations", maxLines = 1)
+            Text(tr("Toutes les stations", "All stations"), maxLines = 1)
         }
         Button(
             onClick = vm::confirmPick,
             colors = ButtonDefaults.buttonColors(containerColor = Forest),
             modifier = Modifier.weight(1f),
-        ) { Text("Valider", maxLines = 1) }
+        ) { Text(tr("Valider", "Confirm"), maxLines = 1) }
     }
 }
 
@@ -99,12 +100,12 @@ private fun OptionRow(onClick: () -> Unit, highlight: Boolean = false, content: 
 @Composable
 fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle("À éviter", Modifier.weight(1f))
-        Button(onClick = vm::closeSettings, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text("Terminé") }
+        SectionTitle(tr("À éviter", "To avoid"), Modifier.weight(1f))
+        Button(onClick = vm::closeSettings, colors = ButtonDefaults.buttonColors(containerColor = Forest)) { Text(tr("Terminé", "Done")) }
     }
     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Hint("Modes de transport")
+            Hint(tr("Modes de transport", "Transport modes"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MODE_NAMES.forEachIndexed { i, name ->
                     val mode = i.toUInt()
@@ -117,7 +118,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
                 value = s.avoidQuery,
                 onValueChange = vm::searchAvoid,
                 singleLine = true,
-                label = { Text("Ajouter une ligne ou une gare") },
+                label = { Text(tr("Ajouter une ligne ou une gare", "Add a line or a station")) },
                 placeholder = { Text("13, RER B, Châtelet…") },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -137,7 +138,7 @@ fun ColumnScope.SettingsSheet(s: PlannerState, vm: PlannerViewModel) {
             }
         }
         if (s.avoidLines.isNotEmpty() || s.avoidStations.isNotEmpty()) {
-            item { Hint("Évités (touche pour retirer)", Modifier.padding(top = 6.dp)) }
+            item { Hint(tr("Évités (touche pour retirer)", "Avoided (tap to remove)"), Modifier.padding(top = 6.dp)) }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     s.avoidLines.mapNotNull { s.lines[it] }.forEach { l ->

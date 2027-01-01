@@ -231,22 +231,22 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         fun t(m: UInt) = io.github.chatcarbo.carbogo.ui.formatTime(m)
         val date = LocalDate.now(LOCAL_ZONE).plusDays(s.dayOffset.toLong())
         val head = "${endpointLabel(s.from, p.legs.firstOrNull()?.fromStation)} → ${endpointLabel(s.to, p.legs.lastOrNull()?.toStation)}"
-        val day = if (s.dayOffset == 0) "aujourd'hui" else "le %02d/%02d".format(date.dayOfMonth, date.monthValue)
-        val lines = mutableListOf("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)")
+        val day = if (s.dayOffset == 0) tr("aujourd'hui", "today") else tr("le ", "") + shortDate(date)
+        val lines = mutableListOf(tr("$head, $day : départ ${t(p.depart)}, arrivée ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)", "$head, $day: leave ${t(p.depart)}, arrive ${t(p.arrive)} (${(p.arrive - p.depart).toInt()} min)"))
         p.legs.forEach { leg ->
             when (leg.kind) {
                 LegType.RIDE -> {
-                    val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) + if (it.reservation) " (réservation obligatoire)" else "" } ?: "?"
-                    val dir = station(leg.direction)?.name?.let { " direction $it" } ?: ""
-                    lines += "• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}"
+                    val l = leg.line?.let { s.lines[it] }?.let { io.github.chatcarbo.carbogo.ui.lineLabel(it) + if (it.reservation) tr(" (réservation obligatoire)", " (booking required)") else "" } ?: "?"
+                    val dir = station(leg.direction)?.name?.let { tr(" direction $it", " towards $it") } ?: ""
+                    lines += tr("• ${t(leg.depart)} $l$dir, de ${station(leg.fromStation)?.label ?: "?"} à ${station(leg.toStation)?.label ?: "?"}", "• ${t(leg.depart)} $l$dir, from ${station(leg.fromStation)?.label ?: "?"} to ${station(leg.toStation)?.label ?: "?"}")
                 }
-                LegType.WALK -> lines += "• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min" + (station(leg.toStation)?.label?.let { " jusqu'à $it" } ?: "")
+                LegType.WALK -> lines += tr("• ${t(leg.depart)} à pied ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} walk ${(leg.arrive - leg.depart).toInt()} min") + (station(leg.toStation)?.label?.let { tr(" jusqu'à $it", " to $it") } ?: "")
                 LegType.TRANSFER -> {}
-                LegType.BIKE -> lines += "• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min"
+                LegType.BIKE -> lines += tr("• ${t(leg.depart)} à vélo ${(leg.arrive - leg.depart).toInt()} min", "• ${t(leg.depart)} cycle ${(leg.arrive - leg.depart).toInt()} min")
             }
         }
-        if (p.savedCo2G > 0u) lines += "CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}"
-        lines += "Calculé avec CarboGO, hors ligne et sans pistage."
+        if (p.savedCo2G > 0u) lines += tr("CO₂ évité par rapport à la voiture : ${formatCo2(p.savedCo2G.toInt())}", "CO₂ saved compared with driving: ${formatCo2(p.savedCo2G.toInt())}")
+        lines += tr("Calculé avec CarboGO, hors ligne et sans pistage.", "Planned with CarboGO, offline and without tracking.")
         return lines.joinToString("\n")
     }
 
@@ -380,8 +380,8 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     private fun cutLabel(line: String, i: Interruption): String {
-        val s = i.section ?: return "$line interrompu"
-        return "$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}"
+        val s = i.section ?: return tr("$line interrompu", "$line suspended")
+        return tr("$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}", "$line suspended between ${station(s.fromStation)?.name ?: "?"} and ${station(s.toStation)?.name ?: "?"}")
     }
 
     /** Suppressions prises en compte par la dernière recherche. */
@@ -405,7 +405,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 // Un favori touché depuis l'accueil : la recherche s'ouvre pour montrer pourquoi, et choisir une gare.
                 state.update {
                     it.copy(
-                        error = if (s.hasLocationPermission) "Position pas encore trouvée : attends un peu ou choisis une gare." else "Position inconnue : active la localisation ou choisis une gare.",
+                        error = if (s.hasLocationPermission) tr("Position pas encore trouvée : attends un peu ou choisis une gare.", "Location not found yet: wait a moment or choose a station.") else tr("Position inconnue : active la localisation ou choisis une gare.", "Location unknown: turn on location or choose a station."),
                         screen = if (it.screen == Screen.HOME) Screen.SEARCH else it.screen,
                         editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(),
                     )
@@ -449,12 +449,13 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             } catch (e: Exception) {
                 // InternalException : le cœur s'est arrêté net, sur des horaires abîmés par exemple.
                 if (e !is CarboException && e !is InternalException) throw e
-                val msg = if (e is CarboException) e.message.orEmpty() else "La recherche a échoué."
+                val msg = if (e is CarboException) e.message.orEmpty() else tr("La recherche a échoué.", "The search failed.")
                 val expired = "horaires couvrent" in msg
                 val text = if (expired) {
-                    "Horaires expirés pour cette date : les données couvrent 14 jours. Mets à jour les données ou choisis une date plus proche."
+                    tr("Horaires expirés pour cette date : les données couvrent 14 jours. Mets à jour les données ou choisis une date plus proche.", "Timetables expired for this date: the data covers 14 days. Update the data or choose an earlier date.")
                 } else {
-                    msg
+                    // Les erreurs du cœur Rust sont en français.
+                    tr(msg, "The search failed.")
                 }
                 state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), searching = false, searchingNext = false, error = text) }
                 if (!expired) data.checkIntact()

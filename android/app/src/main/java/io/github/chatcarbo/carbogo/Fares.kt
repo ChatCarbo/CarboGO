@@ -50,12 +50,12 @@ object Fares {
             .map { (name, used) -> Fare(name, used.distinctBy { it.idx }) }
 
     private fun name(leg: LegInfo, l: LineInfo, station: (UInt?) -> StationInfo?): String = when {
-        l.reservation -> "billet ${l.network}".trim()
+        l.reservation -> tr("billet ${l.network}", "${l.network} ticket").trim()
         // Exclu des forfaits Navigo par leurs conditions générales.
-        l.shortName.equals("ORLYVAL", ignoreCase = true) -> "billet Orlyval"
+        l.shortName.equals("ORLYVAL", ignoreCase = true) -> tr("billet Orlyval", "Orlyval ticket")
         isTrain(l) -> train(leg, l, station)
         l.network.isBlank() -> NAVIGO
-        l.network in COACHES && l.mode != BOAT -> "Cars ${l.network}"
+        l.network in COACHES && l.mode != BOAT -> tr("Cars ${l.network}", "${l.network} coaches")
         else -> l.network
     }
 
@@ -68,8 +68,8 @@ object Fares {
         // De Paris à Chartres, l'abonnement Rémi existe jusqu'à Paris : Navigo seul ne suffit pas.
         val beyond = (regions - IDF).ifEmpty { regions }
         // Tous les abonnements régionaux ne sont pas acceptés dans les Intercités.
-        if (l.mode == INTERCITES && beyond != listOf(IDF)) return "billet Intercités"
-        return beyond.mapNotNull(TRAINS::get).joinToString(" ou ").ifEmpty { "billet TER" }
+        if (l.mode == INTERCITES && beyond != listOf(IDF)) return tr("billet Intercités", "Intercités ticket")
+        return beyond.mapNotNull(TRAINS::get).joinToString(tr(" ou ", " or ")).ifEmpty { tr("billet TER", "TER ticket") }
     }
 
     private const val INTERCITES: UInt = 7u
