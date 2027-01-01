@@ -349,15 +349,8 @@ private fun NearbyTitle(s: PlannerState, vm: PlannerViewModel) {
         }
     }
     if (s.realtime && alerts.isNotEmpty()) {
-        val blocking = alerts.any { it.value == io.github.chatcarbo.carbogo.Severity.BLOCKING }
-        val lines = alerts.keys.mapNotNull { s.lines[it] }.sortedWith(compareBy({ it.mode }, { it.shortName })).take(6)
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = vm::openTraffic), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (blocking) tr("Trafic interrompu", "Service suspended") else tr("Trafic perturbé", "Service disrupted"),
-                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (blocking) AlertRed else WarnText,
-            )
-            Spacer(Modifier.width(10.dp))
-            AlertedLines(lines, alerts.size, Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = vm::openTraffic).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            AlertRows(alerts.mapNotNull { (i, level) -> s.lines[i]?.let { it to level } }.toMap(), Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Voir le trafic", "Show service status"), tint = Muted)
         }
     }

@@ -392,6 +392,7 @@ L'info trafic, les gares non desservies et le contournement n'existent qu'en Îl
   à 90 s près, destination). Ailleurs : par l'identifiant exact de la course, ou par le numéro et le
   jour pour un train SNCF.
 - **Info trafic** : pastilles « i » orange (perturbé) ou rouge (interrompu) sur les lignes,
+  à côté de leur nom ; sur l'accueil, une rangée « Interrompu » et une rangée « Perturbé »,
   écran « État du trafic » avec le message officiel IDFM (bus seulement s'ils figurent
   dans les trajets affichés). Une rangée par ligne (`LineStatus.kt`), en trois parties : lignes interrompues,
   lignes perturbées, informations. Chaque rangée donne l'état, la date de fin et un titre court ; le message

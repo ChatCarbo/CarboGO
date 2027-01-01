@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +43,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -79,6 +82,7 @@ import io.github.chatcarbo.carbogo.PlannerState
 import io.github.chatcarbo.carbogo.PlannerViewModel
 import io.github.chatcarbo.carbogo.R
 import io.github.chatcarbo.carbogo.RegionAdd
+import io.github.chatcarbo.carbogo.Severity
 import io.github.chatcarbo.carbogo.core.LegType
 import io.github.chatcarbo.carbogo.core.LineInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
@@ -108,7 +112,8 @@ fun LineBadge(l: LineInfo, large: Boolean = false) {
     val h = if (large) 28.dp else 22.dp
     val shape = if (urban && text.length <= 3) CircleShape else RoundedCornerShape(5.dp)
     val alert = LocalLineAlerts.current[l.idx]
-    Box {
+    // La pastille « i » déborde de 8 dp : place réservée, pour ne pas toucher la ligne suivante.
+    Box(Modifier.padding(end = if (alert != null) 8.dp else 0.dp)) {
     Box(
         Modifier
             .heightIn(min = h)
@@ -122,11 +127,13 @@ fun LineBadge(l: LineInfo, large: Boolean = false) {
             color = lineTextColor(l),
             fontWeight = FontWeight.Bold,
             fontSize = if (large) 14.sp else 12.sp,
+            // Hauteur de ligne serrée : le chiffre reste centré dans le rond, même en grande police.
+            lineHeight = if (large) 14.sp else 12.sp,
             maxLines = 1,
         )
     }
-    // Pastille « i » : perturbation (orange) ou interruption (rouge) en cours.
-    alert?.let { AlertDot(it, Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-5).dp)) }
+    // Pastille « i » : perturbation (orange) ou interruption (rouge) en cours, à côté du nom de la ligne.
+    alert?.let { AlertDot(it, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-7).dp)) }
     }
 }
 
@@ -253,8 +260,35 @@ fun Co2Icon(size: Dp, modifier: Modifier = Modifier) {
 }
 
 /**
+ * Lignes touchées de l'accueil : une rangée « Interrompu », une rangée « Perturbé ». Le mot dit
+ * l'état de toute la rangée, donc pas de pastille « i » sur chaque ligne (retour de testeur).
+ */
+@Composable
+fun AlertRows(alerts: Map<LineInfo, Severity>, modifier: Modifier = Modifier) {
+    val rows = listOf(Severity.BLOCKING, Severity.DISTURBED).mapNotNull { level ->
+        alerts.filterValues { it == level }.keys
+            .sortedWith(compareBy({ it.mode }, { it.shortName }))
+            .takeIf { it.isNotEmpty() }?.let { level to it }
+    }
+    CompositionLocalProvider(LocalLineAlerts provides emptyMap()) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { (level, lines) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AlertDot(level, Modifier.clearAndSetSemantics { })
+                    Spacer(Modifier.width(6.dp))
+                    Text(severityLabel(level), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, modifier = Modifier.widthIn(min = 76.dp))
+                    Spacer(Modifier.width(6.dp))
+                    AlertedLines(lines.take(6), lines.size, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
  * Lignes perturbées de l'accueil, sur une seule rangée : autant de pastilles que la largeur le
- * permet (6 au plus), puis « +8 » pour les autres, jamais coupé (retour du 24/12).
+ * permet (6 au plus), puis « +8 » pour les autres, jamais coupé (retour du 24/12). Sans place
+ * pour une seule pastille (grande police), le nombre seul.
  */
 @Composable
 fun AlertedLines(lines: List<LineInfo>, total: Int, modifier: Modifier = Modifier) {
@@ -266,7 +300,7 @@ fun AlertedLines(lines: List<LineInfo>, total: Int, modifier: Modifier = Modifie
         val badges = subcompose("lignes") { lines.forEach { LineBadge(it) } }.map { it.measure(free) }
         fun width(n: Int): Int =
             badges.take(n).sumOf { it.width + gap } + if (total > n) measurer.measure("+${total - n}", style).size.width else 0
-        val shown = (badges.size downTo 1).firstOrNull { width(it) <= constraints.maxWidth } ?: minOf(1, badges.size)
+        val shown = (badges.size downTo 1).firstOrNull { width(it) <= constraints.maxWidth } ?: 0
         val more = if (total > shown) {
             subcompose("autres") { Text("+${total - shown}", fontSize = 13.sp, color = Muted, maxLines = 1, softWrap = false) }.map { it.measure(free) }
         } else {

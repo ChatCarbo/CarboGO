@@ -1,5 +1,6 @@
 package io.github.chatcarbo.carbogo.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,7 +30,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -63,16 +68,25 @@ val AlertOrange = Color(0xFFE07B00)
 
 fun severityColor(s: Severity): Color = if (s == Severity.BLOCKING) AlertRed else AlertOrange
 
-/** Pastille « i » orange (perturbation) ou rouge (interruption). */
+/**
+ * Pastille « i » orange (perturbation) ou rouge (interruption). Le « i » est dessiné : écrit en
+ * texte, sa ligne dépassait la pastille et seul un point blanc restait visible.
+ */
 @Composable
 fun AlertDot(s: Severity, modifier: Modifier = Modifier) {
-    Box(
-        modifier.size(14.dp).background(severityColor(s), CircleShape).border(1.5.dp, Color.White, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("i", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    val label = severityLabel(s)
+    Canvas(modifier.size(14.dp).semantics { contentDescription = label }) {
+        val u = size.minDimension / 14f
+        drawCircle(Color.White)
+        drawCircle(severityColor(s), radius = 5.75f * u)
+        drawCircle(Color.White, radius = 0.95f * u, center = Offset(center.x, 4.3f * u))
+        drawLine(Color.White, Offset(center.x, 6.7f * u), Offset(center.x, 9.9f * u), strokeWidth = 1.6f * u, cap = StrokeCap.Round)
     }
 }
+
+/** Mot qui accompagne la pastille, à l'écran et pour le lecteur d'écran. */
+fun severityLabel(s: Severity): String =
+    if (s == Severity.BLOCKING) tr("Interrompu", "Suspended") else tr("Perturbé", "Disrupted")
 
 /** Temps réel d'une étape : le passage prévu (s'il est reconnu) et les suivants sur la même ligne. */
 data class LegLive(val match: Visit?, val next: List<Visit>)
