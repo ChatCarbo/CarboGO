@@ -1,7 +1,7 @@
 //! Affiche les trajets proposés entre deux points, comme l'app (`suggest`).
 //!
 //! ```text
-//! cargo run --release -p carbogo-core --example trajet -- network.sqlite timetable.bin LAT LON LAT LON [HH:MM] [mardi|samedi|dimanche] [sobre]
+//! cargo run --release -p carbogo-core --example trajet -- network.sqlite timetable.bin LAT LON LAT LON [HH:MM] [mardi|samedi|dimanche] [sobre|sans-escaliers]
 //! ```
 use carbogo_core::{Engine, Place, PlanOptions};
 use std::path::Path;
@@ -27,6 +27,7 @@ fn main() {
     let opts = PlanOptions {
         epoch_day: day,
         minutes,
+        step_free: a.get(8).is_some_and(|x| x == "sans-escaliers"),
         ..PlanOptions::default()
     };
     let sober = a.get(8).is_some_and(|x| x == "sobre");
@@ -69,8 +70,11 @@ fn main() {
                 } else {
                     line(l.line)
                 };
+                let exit = (l.exit.as_ref())
+                    .map(|e| format!(" [sortie {} {}]", e.code, e.name))
+                    .unwrap_or_default();
                 format!(
-                    "{} {}→{} ({}-{})",
+                    "{} {}→{} ({}-{}){exit}",
                     what,
                     name(l.from_station),
                     name(l.to_station),

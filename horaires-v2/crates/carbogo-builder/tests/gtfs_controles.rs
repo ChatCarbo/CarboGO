@@ -87,6 +87,7 @@ fn journey(tt: &Timetable, from: u32, to: u32) -> Option<u32> {
             day: 0,
             depart: 470,
             max_transfers: 3,
+            walk_pct: 100,
         },
         &Avoid::none(tt),
     )

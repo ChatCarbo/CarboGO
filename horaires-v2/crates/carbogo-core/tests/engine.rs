@@ -5,15 +5,20 @@ use carbogo_core::{
 };
 use chrono::NaiveDate;
 
+const MINI: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../carbogo-builder/tests/fixtures/mini"
+);
+
 fn engine() -> (tempfile::TempDir, Engine) {
+    engine_of(MINI.as_ref())
+}
+
+fn engine_of(gtfs: &std::path::Path) -> (tempfile::TempDir, Engine) {
     let dir = tempfile::tempdir().unwrap();
     let start = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
     carbogo_builder::run(&carbogo_builder::Options {
-        gtfs: concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../carbogo-builder/tests/fixtures/mini"
-        )
-        .into(),
+        gtfs: gtfs.into(),
         out: dir.path().to_path_buf(),
         start,
         days: 14,
@@ -606,6 +611,7 @@ fn placement_pour_la_correspondance() {
         stations: s,
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let transfer = JourneyLeg {
         kind: LegKind::Transfer,
@@ -621,6 +627,7 @@ fn placement_pour_la_correspondance() {
         times: Vec::new(),
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let plan = JourneyPlan {
         depart: 480,
@@ -752,6 +759,7 @@ fn trajets_domines_ecartes() {
         times: vec![depart, arrive],
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let plan = |legs: Vec<JourneyLeg>, transfers: u32| JourneyPlan {
         depart: legs[0].depart,
@@ -823,4 +831,273 @@ fn adresse_proche_a_pied_sans_detour_par_une_gare() {
         stations: vec![station(&e, "Châtelet")],
     };
     on_foot(&e.suggest(point(from), chosen, &opts).unwrap());
+}
+
+#[test]
+fn sortie_a_prendre_en_arrivant() {
+    let (dir, e) = engine();
+    let gdl = station(&e, "Gare de Lyon");
+    let metro = e.network.lines().iter().find(|l| l.id == "M1").unwrap().idx;
+    let rer = e
+        .network
+        .lines()
+        .iter()
+        .find(|l| l.id == "RERA")
+        .unwrap()
+        .idx;
+    let last = |to: Place| {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 7 * 60 + 55,
+            max_walk_m: 600.0,
+            ..Default::default()
+        };
+        let plans = e
+            .plan(Place::Station(station(&e, "Châtelet")), to, &opts)
+            .unwrap();
+        plans[0].legs.last().unwrap().clone()
+    };
+    // Près du boulevard Diderot : sortie 1, et le chemin part d'elle.
+    let leg = last(Place::Stations {
+        lat: 48.8455,
+        lon: 2.3718,
+        stations: vec![gdl],
+    });
+    assert_eq!(leg.kind, LegKind::Walk);
+    let exit = leg.exit.unwrap();
+    assert_eq!(
+        (exit.code.as_str(), exit.name.as_str()),
+        ("1", "boulevard Diderot")
+    );
+    assert_eq!(leg.path, [(exit.lat, exit.lon), (48.8455, 2.3718)]);
+    // Arrivée dans une gare : on n'en sort pas.
+    assert_eq!(last(Place::Station(gdl)).exit, None);
+
+    let code = |line: u32, lat: f64, lon: f64| {
+        (e.network.exit_towards(gdl, line, (lat, lon))).map(|x| x.code)
+    };
+    assert_eq!(code(metro, 48.8434, 2.3770).as_deref(), Some("2"));
+    assert_eq!(code(rer, 48.8434, 2.3770).as_deref(), Some("2"));
+    // La sortie 3 n'est qu'une entrée : jamais conseillée, même juste devant.
+    assert_ne!(code(metro, 48.8424, 2.3724).as_deref(), Some("3"));
+    // La meilleure n'a ni numéro ni nom : rien à dire. Le RER n'y accède pas.
+    assert_eq!(code(metro, 48.8466, 2.3768), None);
+    assert!(code(rer, 48.8466, 2.3768).is_some());
+    // Une gare sans sorties connues.
+    let nation = station(&e, "Nation");
+    assert_eq!(e.network.exit_towards(nation, metro, (48.85, 2.39)), None);
+
+    let reopen = |change: &str| {
+        let net = dir.path().join("network.sqlite");
+        let copy = dir.path().join("autre.sqlite");
+        std::fs::copy(&net, &copy).unwrap();
+        let db = rusqlite::Connection::open(&copy).unwrap();
+        db.execute_batch(change).unwrap();
+        drop(db);
+        Engine::open(&copy, &dir.path().join("timetable.bin")).unwrap()
+    };
+    let at = (48.8455, 2.3718);
+    // Ligne absente des sorties : celles du train voisin, jamais celles du métro.
+    let forget = format!("DELETE FROM exit_lines WHERE line_idx = {rer};");
+    let other = reopen(&forget);
+    assert_eq!(other.network.exit_towards(gdl, rer, at), None);
+    let other = reopen(&format!(
+        "{forget} UPDATE lines SET mode = 6 WHERE line_idx = {metro};"
+    ));
+    let found = other.network.exit_towards(gdl, rer, at);
+    assert_eq!(found.unwrap().code, "1");
+    // Paquet plus ancien, sans les tables.
+    let old = reopen("DROP TABLE station_exits; DROP TABLE exit_lines;");
+    assert_eq!(old.network.exit_towards(gdl, metro, at), None);
+}
+
+/// Le temps nécessaire pour changer, et le premier véhicule qui arrive ensuite.
+#[test]
+fn changement_et_vehicule_suivant() {
+    let (_d, e) = engine();
+    let [chat, gdl, nation] = ["Châtelet", "Gare de Lyon", "Nation"].map(|n| station(&e, n));
+    let line = |name: &str, mode: u32| {
+        let mut lines = e.network.lines().iter();
+        lines
+            .find(|l| l.short_name == name && l.mode == mode)
+            .unwrap()
+            .idx
+    };
+    let (metro, rer) = (line("1", 0), line("A", 1));
+    let leg = |kind, line, from, to, depart, arrive| JourneyLeg {
+        kind,
+        line,
+        from_station: Some(from),
+        to_station: Some(to),
+        direction: None,
+        depart,
+        arrive,
+        stops: 0,
+        path: Vec::new(),
+        stations: Vec::new(),
+        times: Vec::new(),
+        trip_id: None,
+        service_day: None,
+        exit: None,
+    };
+    let plan = |first: u32, walk: Option<u32>, depart: u32| {
+        let mut legs = vec![leg(LegKind::Ride, Some(first), chat, gdl, 480, 482)];
+        legs.extend(walk.map(|m| leg(LegKind::Transfer, None, gdl, gdl, 482, 482 + m)));
+        legs.push(leg(
+            LegKind::Ride,
+            Some(rer),
+            gdl,
+            nation,
+            depart,
+            depart + 3,
+        ));
+        JourneyPlan {
+            depart: 480,
+            arrive: depart + 3,
+            transfers: 1,
+            legs,
+        }
+    };
+    let mut opts = PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        ..Default::default()
+    };
+    let change = |p: &JourneyPlan, o: &PlanOptions| {
+        let c = e.changes(p, o);
+        assert_eq!(c.len(), p.legs.len());
+        assert!(c[..c.len() - 1].iter().all(Option::is_none), "{c:?}");
+        let c = c.last().unwrap().unwrap();
+        (c.needed, c.next.map(|n| (n.depart, n.arrive)))
+    };
+    // Le métro de 8 h 10 arrive avant le RER omnibus de 8 h 06.
+    let missed = plan(metro, None, 484);
+    assert_eq!(change(&missed, &opts), (2, Some((490, 495))));
+    assert_eq!(change(&plan(metro, Some(3), 485), &opts).0, 3);
+    // D'un RER à l'autre, 4 min au moins, même si la marche en demande moins.
+    assert_eq!(change(&plan(rer, Some(3), 484), &opts).0, 4);
+    // Le métro évité ne compte pas.
+    opts.avoid_modes = vec![0];
+    assert_eq!(change(&missed, &opts).1, Some((486, 500)));
+    opts.avoid_modes.clear();
+    // Plus rien ensuite.
+    assert_eq!(change(&plan(metro, None, 491), &opts).1, None);
+}
+
+/// « Sans escaliers » : on ne prend pas le métro là où il y en a, on peut y passer à bord, et une
+/// gare dont l'accès est inconnu ne compte pas.
+#[test]
+fn sans_escaliers() {
+    let (dir, e) = engine();
+    let line = |id: &str| e.network.lines().iter().find(|l| l.id == id).unwrap().idx;
+    let (metro, rer) = (line("M1"), line("RERA"));
+    let (chatelet, gdl, nation) = (
+        station(&e, "Châtelet"),
+        station(&e, "Gare de Lyon"),
+        station(&e, "Nation"),
+    );
+    let lines = |e: &Engine, from: u32, to: Place, step_free: bool| -> Vec<u32> {
+        let opts = PlanOptions {
+            epoch_day: epoch(2026, 12, 14),
+            minutes: 7 * 60 + 59,
+            max_walk_m: 600.0,
+            step_free,
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        for p in e.suggest(Place::Station(from), to, &opts).unwrap() {
+            assert!(!step_free || p.legs.iter().all(|l| l.exit.is_none()));
+            out.extend(p.legs.iter().filter_map(|l| l.line));
+        }
+        out
+    };
+    assert!(e.network.knows_steps());
+    let nation_at = Place::Station(nation);
+    assert!(lines(&e, chatelet, nation_at.clone(), false).contains(&metro));
+    let free = lines(&e, chatelet, nation_at.clone(), true);
+    assert!(free.contains(&rer) && !free.contains(&metro), "{free:?}");
+    assert!(lines(&e, gdl, nation_at.clone(), true).contains(&metro));
+
+    let reopen = |change: &str| {
+        let copy = dir.path().join("autre.sqlite");
+        std::fs::copy(dir.path().join("network.sqlite"), &copy).unwrap();
+        let db = rusqlite::Connection::open(&copy).unwrap();
+        db.execute_batch(change).unwrap();
+        drop(db);
+        Engine::open(&copy, &dir.path().join("timetable.bin")).unwrap()
+    };
+    // Gare de Lyon a des escaliers : le RER A la traverse, mais on n'y descend plus.
+    let stairs = reopen(&format!(
+        "UPDATE step_free SET ok = 0 WHERE station_idx = {gdl};"
+    ));
+    assert!(lines(&stairs, chatelet, nation_at.clone(), true).contains(&rer));
+    assert!(!lines(&stairs, chatelet, Place::Station(gdl), true).contains(&rer));
+    // Horaires d'avant la V2.5 : rien n'est connu, aucun métro ni train n'est proposé.
+    let old = reopen("DROP TABLE step_free;");
+    assert!(!old.network.knows_steps());
+    let rides = lines(&old, chatelet, nation_at.clone(), true);
+    assert!(
+        !rides.contains(&metro) && !rides.contains(&rer),
+        "{rides:?}"
+    );
+    assert!(lines(&old, chatelet, nation_at, false).contains(&metro));
+}
+
+/// Deux trains par heure et pas de métro : les deux sont proposés, même quand le second part
+/// après la fenêtre de 20 min (demande du 31/12). Un train une heure plus tard n'est pas ajouté.
+#[test]
+fn deux_trains_par_heure() {
+    use std::io::Write;
+    let gtfs = tempfile::tempdir().unwrap();
+    for f in std::fs::read_dir(MINI).unwrap() {
+        let f = f.unwrap();
+        std::fs::copy(f.path(), gtfs.path().join(f.file_name())).unwrap();
+    }
+    let add = |file: &str, rows: &str| {
+        let path = gtfs.path().join(file);
+        let mut f = std::fs::OpenOptions::new().append(true).open(path).unwrap();
+        f.write_all(rows.as_bytes()).unwrap();
+    };
+    add(
+        "trips.txt",
+        "TRP,SEM,p_2\nTRP,SEM,p_3\nTRP,SEM,a_1\nTRP,SEM,a_2\nTRP,SEM,a_3\n",
+    );
+    add("stops.txt", "AMONT,Amont,48.9000,2.6000,5,0,,,\n");
+    add(
+        "stop_times.txt",
+        "p_2,08:11:00,08:11:00,MEAUX,1\np_2,09:10:00,09:10:00,CHTH,2\n\
+         p_3,09:11:00,09:11:00,MEAUX,1\np_3,10:10:00,10:10:00,CHTH,2\n\
+         a_1,07:30:00,07:30:00,AMONT,1\na_1,07:35:00,07:35:00,MEAUX,2\n\
+         a_2,07:38:00,07:38:00,AMONT,1\na_2,07:43:00,07:43:00,MEAUX,2\n\
+         a_3,07:51:00,07:51:00,AMONT,1\na_3,07:56:00,07:56:00,MEAUX,2\n",
+    );
+    let (_d, e) = engine_of(gtfs.path());
+    let (meaux, chth) = (station(&e, "Meaux"), station(&e, "Château-Thierry"));
+    let at = |minutes: u32, avoid_modes: Vec<u32>| PlanOptions {
+        epoch_day: epoch(2026, 12, 14),
+        minutes,
+        avoid_modes,
+        ..Default::default()
+    };
+    let departs = |plans: Vec<JourneyPlan>| plans.iter().map(|p| p.depart).collect::<Vec<_>>();
+    let (from, to) = (Place::Station(meaux), Place::Station(chth));
+    let leave = |m, avoid| departs(e.suggest(from.clone(), to.clone(), &at(m, avoid)).unwrap());
+    assert_eq!(leave(7 * 60 + 35, vec![]), [7 * 60 + 41, 8 * 60 + 11]);
+    // Le train de 9 h 11 part une heure juste après celui de 8 h 11.
+    assert_eq!(leave(8 * 60, vec![]), [8 * 60 + 11]);
+    // Les modes évités le restent.
+    assert!(leave(7 * 60 + 35, vec![2]).is_empty());
+    // « Arriver à » : le plus tardif, puis celui d'avant.
+    let arrive = |m| {
+        departs(
+            e.suggest_arrive_by(from.clone(), to.clone(), &at(m, vec![]))
+                .unwrap(),
+        )
+    };
+    assert_eq!(arrive(9 * 60 + 15), [8 * 60 + 11, 7 * 60 + 41]);
+    // Avec un changement, le train suivant non plus ne fait pas attendre : 7 h 51 et pas 7 h 38.
+    let amont = Place::Station(station(&e, "Amont"));
+    let plans = e
+        .suggest(amont, to.clone(), &at(7 * 60 + 15, vec![]))
+        .unwrap();
+    assert_eq!(departs(plans), [7 * 60 + 30, 7 * 60 + 51]);
 }

@@ -1,10 +1,12 @@
 //! Calcul d'itinéraire : relie le réseau (`network.sqlite`) et le paquet
 //! horaires (`timetable.bin`, mappé en mémoire) à l'algorithme RAPTOR.
 
-use crate::network::Network;
+use crate::network::{Exit, Network};
 use crate::{Error, Result, walk_minutes};
 pub use carbogo_raptor::Section;
-use carbogo_raptor::{Avoid, Bound, Leg, Limits, Mode, Query, Raptor, ReverseTransfers, Timetable};
+use carbogo_raptor::{
+    Avoid, Bound, Leg, Limits, Mode, NORMAL_WALK, Query, Raptor, ReverseTransfers, Timetable,
+};
 use memmap2::Mmap;
 use std::fs::File;
 use std::path::Path;
@@ -49,6 +51,9 @@ pub struct PlanOptions {
     /// Modes à éviter (0 métro, 1 RER, 2 Transilien, 3 tram, 4 bus, 5 câble, 6 TER).
     pub avoid_modes: Vec<u32>,
     pub avoid_stations: Vec<u32>,
+    /// Ne monter, descendre et changer que là où l'accès est annoncé sans escalier
+    /// ([`Network::without_steps`]).
+    pub step_free: bool,
     /// Tronçons de ligne interrompus ou déviés, d'après l'info trafic.
     pub closed_sections: Vec<Section>,
     /// Courses que les réseaux annoncent supprimées : jamais proposées.
@@ -56,13 +61,16 @@ pub struct PlanOptions {
     /// Moment où ces suppressions ont été lues, en minutes locales depuis le 1er janvier
     /// 1970 : une suppression sans date vise le passage le plus proche.
     pub cancelled_at: u32,
-    /// Vitesse de marche en mètres par minute (75 = 4,5 km/h).
+    /// Vitesse de marche en mètres par minute (75 = 4,5 km/h), correspondances comprises.
     pub walk_speed: f64,
     /// Distance de marche maximale au départ et à l'arrivée.
     pub max_walk_m: f64,
     /// Nombre de départs successifs à proposer en plus du front de Pareto.
     pub departures: u32,
 }
+
+/// Allure normale (4,5 km/h), à laquelle le builder calcule les correspondances des paquets.
+const WALK_M_MIN: f64 = 75.0;
 
 /// Bornes des paramètres d'une recherche (C35) : au-delà, l'entrée est refusée
 /// plutôt que de donner un résultat vide ou un calcul démesuré.
@@ -85,6 +93,12 @@ pub fn valid_point(lat: f64, lon: f64) -> bool {
 }
 
 impl PlanOptions {
+    /// Durée des correspondances à pied, en % de celle du paquet ([`Query::walk_pct`]).
+    fn walk_pct(&self) -> u32 {
+        let pct = f64::from(NORMAL_WALK) * WALK_M_MIN / self.walk_speed;
+        pct.round().clamp(1.0, 10_000.0) as u32
+    }
+
     /// Vérifie les paramètres (vitesse, rayon, heures, bornes) ; voir `MAX_*`.
     pub fn validate(&self) -> Result<()> {
         let bad = |m: &str| Err(Error::Invalid(format!("paramètre invalide : {m}")));
@@ -119,10 +133,11 @@ impl Default for PlanOptions {
             avoid_lines: Vec::new(),
             avoid_modes: Vec::new(),
             avoid_stations: Vec::new(),
+            step_free: false,
             closed_sections: Vec::new(),
             cancelled: Vec::new(),
             cancelled_at: 0,
-            walk_speed: 75.0,
+            walk_speed: WALK_M_MIN,
             max_walk_m: 1000.0,
             departures: 3,
         }
@@ -179,6 +194,8 @@ pub struct JourneyLeg {
     /// correspond (C16). Sert à reconnaître la course dans le temps réel.
     pub trip_id: Option<String>,
     pub service_day: Option<u32>,
+    /// Dernière marche : sortie à prendre dans la gare où l'on descend. Le chemin part d'elle.
+    pub exit: Option<Exit>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -378,7 +395,7 @@ impl Engine {
         })
     }
 
-    fn timetable(&self) -> Timetable<'_> {
+    pub(crate) fn timetable(&self) -> Timetable<'_> {
         // Déjà vérifié à l'ouverture.
         Timetable::from_bytes(&self.mmap).expect("paquet horaires vérifié à l'ouverture")
     }
@@ -475,7 +492,17 @@ impl Engine {
         let mut a = Avoid::new(tt, &lines, &[], &opts.avoid_stations);
         a.avoid_trips(self.cancelled_trips(tt, opts)?);
         a.avoid_sections(tt, &opts.closed_sections);
+        self.avoid_steps(tt, opts, &mut a);
         Ok(a)
+    }
+
+    /// « Sans escaliers » : les gares à escaliers sont traversées à bord, sans y monter ni descendre.
+    fn avoid_steps(&self, tt: &Timetable, opts: &PlanOptions, a: &mut Avoid) {
+        if opts.step_free {
+            a.avoid_boarding(tt, |line, station| {
+                !self.network.without_steps(station, line)
+            });
+        }
     }
 
     /// Courses du paquet supprimées : (rang global, jour du paquet). Une course du paquet
@@ -520,8 +547,19 @@ impl Engine {
     /// Calcule les trajets : le plus rapide, ceux avec moins de correspondances,
     /// puis quelques départs suivants. Triés par heure d'arrivée.
     pub fn plan(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
+        self.plan_with(&from, &to, opts, false)
+    }
+
+    /// `shorten` : partir plus tard plutôt qu'attendre longtemps en route, comme `suggest`.
+    fn plan_with(
+        &self,
+        from: &Place,
+        to: &Place,
+        opts: &PlanOptions,
+        shorten: bool,
+    ) -> Result<Vec<JourneyPlan>> {
         let tt = self.timetable();
-        let day = self.check_request(&from, &to, opts)?;
+        let day = self.check_request(from, to, opts)?;
         let modes: Vec<Mode> = opts
             .avoid_modes
             .iter()
@@ -529,11 +567,12 @@ impl Engine {
             .collect();
         let avoid = self.avoid(&tt, opts, &opts.avoid_lines, &modes)?;
         let query = Query {
-            origins: self.endpoints(&from, opts),
-            targets: self.endpoints(&to, opts),
+            origins: self.endpoints(from, opts),
+            targets: self.endpoints(to, opts),
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
+            walk_pct: opts.walk_pct(),
         };
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(Vec::new());
@@ -543,10 +582,15 @@ impl Engine {
         if opts.departures > 0 {
             journeys.extend(raptor.successive(&query, &avoid, opts.departures as usize + 1));
         }
+        if shorten {
+            for j in &mut journeys {
+                carbogo_raptor::shorten_waits(&tt, &avoid, day, j);
+            }
+        }
         let kept = prune(journeys);
         Ok(kept
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed))
+            .map(|j| self.describe(&tt, day, j, from, to, opts))
             .collect())
     }
 
@@ -560,7 +604,118 @@ impl Engine {
     /// Tri : trajets sans bus d'abord, puis avec bus ; chacun par heure
     /// d'arrivée, puis correspondances, puis marche.
     pub fn suggest(&self, from: Place, to: Place, opts: &PlanOptions) -> Result<Vec<JourneyPlan>> {
-        self.suggest_by(from, to, opts, Bound::NONE)
+        let mut plans = self.suggest_by(from.clone(), to.clone(), opts, Bound::NONE)?;
+        let next = self.other_trains(&from, &to, opts, &plans, false)?;
+        if !next.is_empty() {
+            plans.extend(next);
+            plans.sort_by_key(|p| (self.has_bus(p), p.arrive));
+            plans = self.drop_dominated(plans);
+        }
+        Ok(plans)
+    }
+
+    /// Le train d'après, ou celui d'avant si `earlier` (« Arriver à »), des trajets en RER,
+    /// Transilien, TER ou Intercités sans métro (demande du 31/12) : avec deux trains par heure,
+    /// `suggest` n'en voyait souvent qu'un, l'autre partant après sa fenêtre de 20 min. Une
+    /// recherche par ensemble de modes, limitée à ces modes : le train suivant est souvent
+    /// d'une autre ligne (Paris - Chartres, puis Paris - Chartres - Le Mans). Rien si `plans`
+    /// l'a déjà, ou s'il part à une heure ou plus du premier.
+    fn other_trains(
+        &self,
+        from: &Place,
+        to: &Place,
+        opts: &PlanOptions,
+        plans: &[JourneyPlan],
+        earlier: bool,
+    ) -> Result<Vec<JourneyPlan>> {
+        const HOUR: u32 = 60;
+        const MAX_SETS: usize = 3;
+        // Du plus proche au plus loin de l'heure demandée : le premier de chaque ensemble sert de repère.
+        let mut firsts: Vec<(Vec<u32>, &JourneyPlan)> = Vec::new();
+        let mut ordered: Vec<&JourneyPlan> = plans.iter().collect();
+        ordered.sort_by_key(|p| {
+            let time = if earlier {
+                u32::MAX - p.depart
+            } else {
+                p.arrive
+            };
+            (time, p.transfers)
+        });
+        for p in ordered {
+            let modes = self.modes_of(p);
+            if trains_without_metro(&modes) && !firsts.iter().any(|(m, _)| *m == modes) {
+                firsts.push((modes, p));
+            }
+        }
+        firsts.truncate(MAX_SETS);
+        let mut out: Vec<JourneyPlan> = Vec::new();
+        for (modes, first) in firsts {
+            // Une correspondance de plus est admise, mais un train aussi simple passe avant.
+            let is_other = |p: &JourneyPlan| {
+                p.transfers <= first.transfers + 1
+                    && if earlier {
+                        p.arrive < first.arrive
+                            && p.depart < first.depart
+                            && p.depart + HOUR > first.depart
+                    } else {
+                        p.arrive > first.arrive
+                            && p.depart > first.depart
+                            && p.depart < first.depart + HOUR
+                    }
+            };
+            if plans
+                .iter()
+                .chain(&out)
+                .any(|p| is_other(p) && trains_without_metro(&self.modes_of(p)))
+            {
+                continue;
+            }
+            let mut only = opts.clone();
+            only.departures = 0;
+            only.avoid_modes.extend(
+                (0..)
+                    .map_while(Mode::from_u32)
+                    .map(|m| m as u32)
+                    .filter(|m| !modes.contains(m)),
+            );
+            let found = if earlier {
+                let Some(deadline) = first.arrive.checked_sub(1) else {
+                    continue;
+                };
+                let day = self.check_day(opts.epoch_day)?;
+                let latest = self.latest_journeys(from, to, &only, 0, deadline, 0)?;
+                prune(latest.map(|l| l.journeys).unwrap_or_default())
+                    .iter()
+                    .map(|j| self.describe(&self.timetable(), day, j, from, to, opts))
+                    .collect()
+            } else {
+                only.minutes = first.depart + 1;
+                if only.minutes > MAX_QUERY_MINUTES {
+                    continue;
+                }
+                self.plan_with(from, to, &only, true)?
+            };
+            out.extend(
+                found
+                    .into_iter()
+                    .filter(|p| is_other(p) && trains_without_metro(&self.modes_of(p)))
+                    .min_by_key(|p| (p.transfers > first.transfers, p.arrive, p.transfers)),
+            );
+        }
+        Ok(out)
+    }
+
+    /// Modes des véhicules d'un trajet, sans doublon et triés.
+    fn modes_of(&self, p: &JourneyPlan) -> Vec<u32> {
+        let mut modes: Vec<u32> = p
+            .legs
+            .iter()
+            .filter_map(|l| self.network.line(l.line?))
+            .map(|l| l.mode)
+            .collect();
+        modes.sort_unstable();
+        modes.dedup();
+        modes
     }
 
     /// Comme [`Engine::suggest`], limité aux trajets qui respectent `bound`.
@@ -575,6 +730,9 @@ impl Engine {
         const MAX_DISTINCT: usize = 10;
         const SLOWER_MAX: u32 = 30;
         const SLOWER_MIN: u32 = 10;
+        /// Un trajet avec moins de correspondances peut arriver plus tard : le temps du
+        /// trajet le plus rapide une fois encore, plus cette marge (minutes).
+        const SIMPLER_MAX: u32 = 60;
         /// Marche maximale (m) au départ et à l'arrivée pour les trajets « marche courte ».
         const SHORT_WALK_M: f64 = 400.0;
         let tt = self.timetable();
@@ -590,6 +748,7 @@ impl Engine {
             day,
             depart: opts.minutes,
             max_transfers: opts.max_transfers,
+            walk_pct: opts.walk_pct(),
         };
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(Vec::new());
@@ -604,6 +763,7 @@ impl Engine {
             let mut a = Avoid::new(&tt, &l, &[], &opts.avoid_stations);
             a.avoid_trips(cancelled.iter().copied());
             a.avoid_sections(&tt, &opts.closed_sections);
+            self.avoid_steps(&tt, opts, &mut a);
             a
         };
         let lines_of = |j: &carbogo_raptor::Journey| -> Vec<u32> {
@@ -702,6 +862,11 @@ impl Engine {
             i += 1;
         }
 
+        // Partir plus tard plutôt qu'attendre longtemps en route.
+        for j in &mut found {
+            carbogo_raptor::shorten_waits(&tt, &base, day, j);
+        }
+
         // Dédoublonnage : une même signature commerciale (ligne, gare de montée,
         // gare de descente de chaque étape) garde au plus deux départs ; deux
         // branches ou gares de montée différentes d'une même ligne restent (C04).
@@ -723,10 +888,11 @@ impl Engine {
             // Retard admis proportionnel au trajet (retour du 18/12 : pour un trajet de
             // 2 min en RER C, « 177 puis 166 » arrivant 27 min plus tard n'a pas d'intérêt) :
             // le temps jusqu'à l'arrivée la plus tôt, entre SLOWER_MIN et SLOWER_MAX.
-            let slack = fastest
-                .arrive
-                .saturating_sub(opts.minutes)
-                .clamp(SLOWER_MIN, SLOWER_MAX);
+            let wait = fastest.arrive.saturating_sub(opts.minutes);
+            let slack = wait.clamp(SLOWER_MIN, SLOWER_MAX);
+            // Sans cette limite, un bus de nuit direct était proposé le matin (retour du 28/12 :
+            // Montparnasse → Gare de Lyon à 8 h 40, N02 à 23 h 55).
+            let simpler = fastest.arrive + wait + SIMPLER_MAX;
             let on_time: std::collections::HashSet<Vec<u32>> = found
                 .iter()
                 .filter(|j| j.arrive <= fastest.arrive + slack)
@@ -735,14 +901,14 @@ impl Engine {
             // Les départs suivants d'une suite de lignes déjà retenue restent (« Aussi à »).
             found.retain(|j| {
                 j.arrive <= fastest.arrive + slack
-                    || j.transfers < fastest.transfers
+                    || (j.transfers < fastest.transfers && j.arrive <= simpler)
                     || on_time.contains(&lines_of(j))
             });
         }
         found.sort_by_key(|j| (j.arrive, j.transfers, walk_of(j)));
         let mut plans: Vec<JourneyPlan> = found
             .iter()
-            .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed))
+            .map(|j| self.describe(&tt, day, j, &from, &to, opts))
             .collect();
         // Tri après `describe`, qui avance l'arrivée d'un trajet tout à pied.
         plans.sort_by_key(|p| (self.has_bus(p), p.arrive));
@@ -834,6 +1000,10 @@ impl Engine {
         let mut out: Vec<(bool, JourneyPlan)> = Vec::new();
         for bike in [true, false] {
             let speed = if bike { BIKE_M_MIN } else { opts.walk_speed };
+            let access = PlanOptions {
+                walk_speed: speed,
+                ..opts.clone()
+            };
             let extra = if bike { PARK_MIN } else { 0 };
             let radius = (SOFT_MAX - extra) as f64 * speed / 1.3;
             let origins: Vec<(u32, u32)> = self
@@ -859,10 +1029,12 @@ impl Engine {
                 day,
                 depart: opts.minutes,
                 max_transfers: opts.max_transfers,
+                walk_pct: opts.walk_pct(),
             };
             for modes in [&no_bus, &base_modes] {
                 let avoid = self.avoid(&tt, opts, &opts.avoid_lines, modes)?;
-                for j in raptor.route(&query, &avoid) {
+                for mut j in raptor.route(&query, &avoid) {
+                    carbogo_raptor::shorten_waits(&tt, &avoid, day, &mut j);
                     let soft: u32 = j
                         .legs
                         .iter()
@@ -881,7 +1053,7 @@ impl Engine {
                         continue;
                     }
                     let mut plan =
-                        self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to, speed);
+                        self.describe(&tt, day, &j, &Place::Point { lat, lon }, &to, &access);
                     if bike {
                         // Le premier trajet à pied devient le vélo ; sans lui (gare au point de
                         // départ), ce n'est pas un trajet mixte.
@@ -961,6 +1133,7 @@ impl Engine {
             day,
             depart: earliest,
             max_transfers: opts.max_transfers,
+            walk_pct: opts.walk_pct(),
         };
         if query.origins.is_empty() || query.targets.is_empty() {
             return Ok(None);
@@ -1068,7 +1241,7 @@ impl Engine {
             found.extend(
                 prune(journeys.unwrap_or_default())
                     .iter()
-                    .map(|j| self.describe(&tt, day, j, &from, &to, opts.walk_speed)),
+                    .map(|j| self.describe(&tt, day, j, &from, &to, opts)),
             );
         }
         let bound = Bound {
@@ -1099,11 +1272,17 @@ impl Engine {
         found.sort_by_key(|p| (std::cmp::Reverse(p.depart), p.arrive, p.transfers));
         let mut seen = std::collections::HashSet::new();
         found.retain(|p| seen.insert(plan_signature(p)));
+        found.extend(self.other_trains(&from, &to, opts, &found, true)?);
         found.sort_by_key(|p| (self.has_bus(p), std::cmp::Reverse(p.depart), p.transfers));
         Ok(found)
     }
 
-    fn check_day(&self, epoch_day: u32) -> Result<u32> {
+    /// Arrêts du paquet horaires qui forment une gare.
+    pub(crate) fn stops_of(&self, station: u32) -> &[u32] {
+        (self.station_stops.get(station as usize)).map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn check_day(&self, epoch_day: u32) -> Result<u32> {
         let (first, last) = self.service_days();
         if epoch_day < first || epoch_day > last {
             return Err(Error::Invalid(format!(
@@ -1331,6 +1510,7 @@ impl Engine {
             // Le départ ne porte pas la date de la requête : pas d'identité GTFS ici.
             trip_id: None,
             service_day: None,
+            exit: None,
         })
     }
 
@@ -1348,7 +1528,7 @@ impl Engine {
         Ok(crate::shape::along(&shapes, &stops))
     }
 
-    /// Gares voisines joignables à pied depuis une gare, avec la durée de marche.
+    /// Gares voisines joignables à pied depuis une gare, avec la durée de marche à 4,5 km/h.
     pub fn walks_from(&self, station: u32) -> Vec<(u32, u32)> {
         let tt = self.timetable();
         let mut best: std::collections::BTreeMap<u32, u32> = Default::default();
@@ -1458,6 +1638,7 @@ impl Engine {
                 times: Vec::new(),
                 trip_id: None,
                 service_day: None,
+                exit: None,
             }],
         })
     }
@@ -1469,7 +1650,7 @@ impl Engine {
         j: &carbogo_raptor::Journey,
         from: &Place,
         to: &Place,
-        walk_speed: f64,
+        opts: &PlanOptions,
     ) -> JourneyPlan {
         let station = |stop: u32| tt.stop_station[stop as usize];
         let mut legs = Vec::new();
@@ -1495,6 +1676,7 @@ impl Engine {
                             times: Vec::new(),
                             trip_id: None,
                             service_day: None,
+                            exit: None,
                         });
                     }
                     t += minutes;
@@ -1549,6 +1731,7 @@ impl Engine {
                         times,
                         trip_id,
                         service_day: service.map(|d| tt.header.start_day + d),
+                        exit: None,
                     });
                     t = arrive;
                 }
@@ -1576,6 +1759,7 @@ impl Engine {
                         times: Vec::new(),
                         trip_id: None,
                         service_day: None,
+                        exit: None,
                     });
                     t += minutes;
                 }
@@ -1587,6 +1771,13 @@ impl Engine {
                         && let Some((lat, lon)) = to.point()
                     {
                         let s = station(stop);
+                        let line = legs.last().and_then(|l: &JourneyLeg| l.line);
+                        // Rien ne dit quelle sortie a l'ascenseur : on n'en conseille aucune.
+                        let exit = line
+                            .filter(|_| !opts.step_free)
+                            .and_then(|line| self.network.exit_towards(s, line, (lat, lon)));
+                        let start =
+                            (exit.as_ref()).map_or_else(|| self.station_pos(s), |e| (e.lat, e.lon));
                         legs.push(JourneyLeg {
                             kind: LegKind::Walk,
                             line: None,
@@ -1596,18 +1787,19 @@ impl Engine {
                             depart: t,
                             arrive: t + minutes,
                             stops: 0,
-                            path: vec![self.station_pos(s), (lat, lon)],
+                            path: vec![start, (lat, lon)],
                             stations: Vec::new(),
                             times: Vec::new(),
                             trip_id: None,
                             service_day: None,
+                            exit,
                         });
                     }
                     t += minutes;
                 }
             }
         }
-        if let Some(plan) = self.direct_walk(j, &legs, from, to, walk_speed) {
+        if let Some(plan) = self.direct_walk(j, &legs, from, to, opts.walk_speed) {
             return plan;
         }
         JourneyPlan {
@@ -1617,6 +1809,16 @@ impl Engine {
             legs,
         }
     }
+}
+
+/// Trajet en train de banlieue ou régional, sans métro ni train à réservation.
+fn trains_without_metro(modes: &[u32]) -> bool {
+    let has = |m: Mode| modes.contains(&(m as u32));
+    [Mode::Rer, Mode::Transilien, Mode::Ter, Mode::Intercites]
+        .into_iter()
+        .any(has)
+        && !has(Mode::Metro)
+        && !has(Mode::Tgv)
 }
 
 /// Nombre de suites de lignes différentes parmi les trajets trouvés.
@@ -1765,6 +1967,23 @@ mod tests {
             arrive: 490,
             transfers: 0,
         }
+    }
+
+    /// Vitesse de l'app → durée des correspondances du paquet, calculées à 4,5 km/h.
+    #[test]
+    fn allure_des_correspondances() {
+        let pct = |km_h: f64| {
+            PlanOptions {
+                walk_speed: km_h * 1000.0 / 60.0,
+                ..Default::default()
+            }
+            .walk_pct()
+        };
+        assert_eq!((pct(3.5), pct(4.5), pct(5.5)), (129, 100, 82));
+        assert_eq!(
+            (pct(0.001), PlanOptions::default().walk_pct()),
+            (10_000, 100)
+        );
     }
 
     /// C04 : deux trajets aux mêmes heures par des courses différentes restent ;

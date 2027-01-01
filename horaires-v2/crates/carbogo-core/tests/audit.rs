@@ -486,6 +486,7 @@ fn pas_de_conseil_sans_quai() {
         stations: s,
         trip_id: None,
         service_day: None,
+        exit: None,
     };
     let plan = JourneyPlan {
         depart: 480,
@@ -669,4 +670,55 @@ fn identite_gtfs_des_courses() {
         )
         .unwrap();
     assert!(p[0].legs.iter().all(|l| l.trip_id.is_none()));
+}
+
+/// Un trajet direct plus lent reste proposé, mais pas des heures plus tard (retour du 28/12 :
+/// Montparnasse → Gare de Lyon à 8 h 40 proposait le bus de nuit N02 de 23 h 55).
+#[test]
+fn trajet_direct_propose_seulement_s_il_part_bientot() {
+    let direct_kept = |depart: &str, arrive: &str| {
+        let dir = tempfile::tempdir().unwrap();
+        let w = |n: &str, s: &str| std::fs::write(dir.path().join(n), s).unwrap();
+        w("agency.txt", "agency_id,agency_name\nA,RATP\n");
+        w(
+            "calendar_dates.txt",
+            "service_id,date,exception_type\nL,20261214,1\n",
+        );
+        w(
+            "stops.txt",
+            "stop_id,stop_name,stop_lat,stop_lon\na,Alpha,48.80,2.20\nb,Bravo,48.90,2.40\nc,Charlie,48.85,2.30\n",
+        );
+        w(
+            "routes.txt",
+            "route_id,agency_id,route_short_name,route_type\nM4,A,4,1\nM14,A,14,1\nBUS,A,N02,3\n",
+        );
+        w(
+            "trips.txt",
+            "route_id,service_id,trip_id\nM4,L,m4\nM14,L,m14\nBUS,L,bus\n",
+        );
+        w(
+            "stop_times.txt",
+            &format!(
+                "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n\
+                 m4,08:00:00,08:00:00,a,1\nm4,08:10:00,08:10:00,c,2\n\
+                 m14,08:15:00,08:15:00,c,1\nm14,08:25:00,08:25:00,b,2\n\
+                 bus,{depart},{depart},a,1\nbus,{arrive},{arrive},b,2\n"
+            ),
+        );
+        let out = build(dir.path(), start(0), false);
+        let e = open(out.path()).unwrap();
+        let opts = PlanOptions {
+            epoch_day: day0(),
+            minutes: 7 * 60 + 55,
+            ..Default::default()
+        };
+        let (a, b) = (station(&e, "Alpha"), station(&e, "Bravo"));
+        let plans = e
+            .suggest(Place::Station(a), Place::Station(b), &opts)
+            .unwrap();
+        assert!(plans.iter().any(|p| p.transfers == 1), "{plans:?}");
+        plans.iter().any(|p| p.transfers == 0)
+    };
+    assert!(direct_kept("08:30:00", "09:20:00"));
+    assert!(!direct_kept("23:55:00", "24:13:00"));
 }

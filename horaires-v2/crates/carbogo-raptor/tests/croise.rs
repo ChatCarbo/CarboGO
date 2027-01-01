@@ -5,11 +5,21 @@
 use carbogo_raptor::format::AlignedBytes;
 use carbogo_raptor::synth::{Params, Rng, network};
 use carbogo_raptor::{
-    Avoid, Bound, Leg, Query, Raptor, ReverseTransfers, SAME_STOP_CHANGE, Section, Timetable,
-    latest_departure,
+    Avoid, Bound, Family, Leg, Query, Raptor, ReverseTransfers, SAME_STOP_CHANGE, Section,
+    Timetable, latest_departure, min_change,
 };
 
 const INF: u32 = u32::MAX;
+
+/// Allures essayées tour à tour : rapide, normale, lente.
+const PACES: [u32; 3] = [82, 100, 129];
+
+/// Minutes d'une correspondance à pied à l'allure de la requête.
+fn at_pace(minutes: u32, q: &Query) -> u32 {
+    (f64::from(minutes * q.walk_pct) / 100.0).ceil() as u32
+}
+
+const FAMILIES: [Family; 3] = [Family::Urban, Family::Suburban, Family::Train];
 
 /// Heure d'arrivée au plus tôt par relaxation jusqu'à stabilité (même modèle que
 /// RAPTOR : pas deux correspondances à pied d'affilée, et un temps minimum pour changer
@@ -27,26 +37,39 @@ fn brute_force_closed(tt: &Timetable, q: &Query, closed: &[ClosedSpan]) -> u32 {
     for &(s, w) in &q.origins {
         origin[s as usize] = origin[s as usize].min(q.depart + w);
     }
-    let mut veh = vec![INF; n];
+    // Arrivée en véhicule, par famille.
+    let mut veh = vec![[INF; 3]; n];
     loop {
-        // Arrivée à l'arrêt, et heure à laquelle on peut y monter.
-        let mut any: Vec<u32> = (0..n).map(|s| origin[s].min(veh[s])).collect();
-        let mut ready: Vec<u32> = (0..n)
-            .map(|s| origin[s].min(veh[s].saturating_add(SAME_STOP_CHANGE)))
-            .collect();
+        // Arrivée à l'arrêt, et heure à laquelle on peut y monter, par famille à prendre.
+        let mut any = origin.clone();
+        let mut ready: Vec<[u32; 3]> = origin.iter().map(|&t| [t; 3]).collect();
         for s in 0..n {
-            let from = origin[s].min(veh[s]);
-            if from != INF {
+            // Venir de l'origine : aucun temps de changement.
+            let from = std::iter::once((origin[s], None))
+                .chain(FAMILIES.map(|f| (veh[s][f as usize], Some(f))));
+            for (t0, family) in from.filter(|&(t, _)| t != INF) {
+                let change = |next| family.map_or(0, |f| min_change(f, next));
+                any[s] = any[s].min(t0);
+                for next in FAMILIES {
+                    let spot = family.map_or(0, |_| SAME_STOP_CHANGE);
+                    let r = &mut ready[s][next as usize];
+                    *r = (*r).min(t0 + change(next).max(spot));
+                }
                 for t in tt.transfers_from(s) {
                     let to = t.to as usize;
-                    any[to] = any[to].min(from + t.minutes);
-                    ready[to] = ready[to].min(from + t.minutes);
+                    let walk = at_pace(t.minutes, q);
+                    any[to] = any[to].min(t0 + walk);
+                    for next in FAMILIES {
+                        let r = &mut ready[to][next as usize];
+                        *r = (*r).min(t0 + walk.max(change(next)));
+                    }
                 }
             }
         }
         let mut changed = false;
         for r in 0..tt.n_routes() {
             let stops = tt.route_stops(r);
+            let f = Family::of(tt.route_mode(r)) as usize;
             for k in 0..tt.route_n_trips(r) {
                 for (off, day) in [
                     (-1440i64, q.day.wrapping_sub(1)),
@@ -72,14 +95,17 @@ fn brute_force_closed(tt: &Timetable, q: &Query, closed: &[ClosedSpan]) -> u32 {
                         }
                         if boarded && tt.can_alight(r, p) {
                             let a = tt.arrivals[tt.time_index(r, k, p)] as i64 + off;
-                            if a >= 0 && (a as u32) < veh[s] {
-                                veh[s] = a as u32;
+                            if a >= 0 && (a as u32) < veh[s][f] {
+                                veh[s][f] = a as u32;
                                 changed = true;
                             }
                         }
                         let d = tt.departures[tt.time_index(r, k, p)] as i64 + off;
                         let horizon = off <= 0 || d <= q.depart as i64 + 240;
-                        if tt.can_board(r, p) && horizon && ready[s] != INF && ready[s] as i64 <= d
+                        if tt.can_board(r, p)
+                            && horizon
+                            && ready[s][f] != INF
+                            && ready[s][f] as i64 <= d
                         {
                             boarded = true;
                         }
@@ -102,6 +128,8 @@ fn check_journey(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
     let mut t = q.depart;
     let mut last_stop = None;
     let mut after_ride = false;
+    // Dernier véhicule : heure de descente et famille.
+    let mut last_ride: Option<(u32, Family)> = None;
     for leg in &j.legs {
         let change = if after_ride { SAME_STOP_CHANGE } else { 0 };
         after_ride = matches!(leg, Leg::Ride { .. });
@@ -116,7 +144,7 @@ fn check_journey(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
                 assert!(
                     tt.transfers_from(from as usize)
                         .iter()
-                        .any(|x| x.to == to && x.minutes == minutes)
+                        .any(|x| x.to == to && at_pace(x.minutes, q) == minutes)
                 );
                 t += minutes;
                 last_stop = Some(to);
@@ -126,9 +154,18 @@ fn check_journey(tt: &Timetable, q: &Query, j: &carbogo_raptor::Journey) {
                 to,
                 depart,
                 arrive,
+                route,
                 ..
             } => {
                 assert_eq!(Some(from), last_stop);
+                let family = Family::of(tt.route_mode(route as usize));
+                if let Some((off, before)) = last_ride {
+                    assert!(
+                        depart >= off + min_change(before, family),
+                        "changement trop court : {j:?}"
+                    );
+                }
+                last_ride = Some((arrive, family));
                 assert!(depart >= t + change, "montée avant d'être prêt à l'arrêt");
                 assert!(arrive >= depart);
                 t = arrive;
@@ -173,6 +210,7 @@ fn raptor_egale_la_relaxation() {
                     rng.range(0, 700)
                 },
                 max_transfers: 20,
+                walk_pct: PACES[seed as usize % 3],
             };
             let expected = brute_force(&tt, &q);
             let res = raptor.route(&q, &Avoid::none(&tt));
@@ -258,6 +296,7 @@ fn reconstruction_chronologique_sur_reseaux_denses() {
                 day: rng.range(0, 3),
                 depart: rng.range(0, 1500),
                 max_transfers: 8,
+                walk_pct: PACES[seed as usize % 3],
             };
             for j in raptor.route(&q, &Avoid::none(&tt)) {
                 check_journey(&tt, &q, &j);
@@ -314,6 +353,7 @@ fn recherche_bornee_egale_la_recherche_filtree() {
                 day: rng.range(0, 3),
                 depart: rng.range(0, 1400),
                 max_transfers: 6,
+                walk_pct: PACES[seed as usize % 3],
             };
             let all = raptor.route(&q, &avoid);
             // Bornes autour de chaque arrivée, là où une erreur d'une minute se verrait.
@@ -387,6 +427,7 @@ fn recherche_inversee_egale_tous_les_departs_essayes() {
                 day: rng.range(0, 3),
                 depart: 0,
                 max_transfers: rng.range(0, 5) as u8,
+                walk_pct: PACES[seed as usize % 3],
             };
             let mut at = |t: u32, avoid: &Avoid, bound: Bound| {
                 let q = Query {
@@ -486,6 +527,7 @@ fn troncons_fermes_egalent_la_relaxation() {
                 day: rng.range(0, 3),
                 depart: rng.range(0, 700),
                 max_transfers: 20,
+                walk_pct: PACES[seed as usize % 3],
             };
             let expected = brute_force_closed(&tt, &q, &spans);
             let res = raptor.route(&q, &avoid);
