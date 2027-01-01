@@ -2,7 +2,7 @@
 
 [Version française](NOTICE.md)
 
-Version 1.0.7 for Android · 31 December 2026
+Version 1.0.8 for Android · 1 January 2027
 
 CarboGO plans your trips in the Paris region (Île-de-France) directly on your phone: metro, RER, Transilien, TER, tram, cable car, bus, walking, cycling and Vélib. The app is free, with no account and no ads. It is independent of Île-de-France Mobilités and the transport operators, and does not sell tickets.
 
@@ -84,7 +84,7 @@ If alerts do not arrive with the phone in your pocket, open Settings, then "Stop
 
 ## Following service status
 
-The "Status" line on the home screen opens the current disruptions. An orange "i" marks a disrupted line, a red "i" a suspended line. The app no longer offers the suspended line or section, says why above the trips and shows the official message, in French. Replacement buses announced without timetables are not offered. The app also avoids stations reported as not served for trips on the same day.
+The "Status" line on the home screen opens the current disruptions. It shows the affected lines in two rows, "Suspended" and "Disrupted". An orange "i" marks a disrupted line, a red "i" a suspended line. The app no longer offers the suspended line or section, says why above the trips and shows the official message, in French. Replacement buses announced without timetables are not offered. The app also avoids stations reported as not served for trips on the same day.
 
 ## Seeing the CO₂ you saved
 

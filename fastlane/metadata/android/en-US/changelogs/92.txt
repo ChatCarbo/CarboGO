@@ -1,0 +1,3 @@
+* Home screen: suspended lines and disrupted lines now each have their own named row.
+* Alert badges no longer overlap the neighbouring lines.
+* Line numbers stay centred, even with a large font.

@@ -2,7 +2,7 @@
 
 [English version](USER-GUIDE.md)
 
-Version 1.0.7 pour Android · 31 décembre 2026
+Version 1.0.8 pour Android · 1er janvier 2027
 
 CarboGO calcule vos trajets en Île-de-France directement sur le téléphone : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et Vélib. L'app est gratuite, sans compte ni publicité. Elle est indépendante d'Île-de-France Mobilités et des transporteurs, et ne vend pas de billets.
 
@@ -87,7 +87,7 @@ Si les alertes n'arrivent pas téléphone dans la poche, ouvrez Réglages, puis 
 
 ## Suivre le trafic
 
-La ligne « Trafic » de l'accueil ouvre les perturbations en cours. Un « i » orange signale une ligne perturbée, un « i » rouge une ligne interrompue. L'app ne propose plus la ligne ou le tronçon interrompu, dit pourquoi au-dessus des trajets et montre le message officiel. Les bus de remplacement annoncés sans horaires ne sont pas proposés. L'app évite aussi les gares signalées comme non desservies pour les trajets du jour.
+La ligne « Trafic » de l'accueil ouvre les perturbations en cours. Elle range les lignes touchées en deux rangées, « Interrompu » et « Perturbé ». Un « i » orange signale une ligne perturbée, un « i » rouge une ligne interrompue. L'app ne propose plus la ligne ou le tronçon interrompu, dit pourquoi au-dessus des trajets et montre le message officiel. Les bus de remplacement annoncés sans horaires ne sont pas proposés. L'app évite aussi les gares signalées comme non desservies pour les trajets du jour.
 
 ## Voir son CO₂ économisé
 

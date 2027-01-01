@@ -1,0 +1,3 @@
+* Accueil : les lignes interrompues et les lignes perturbées ont chacune leur rangée, avec son nom.
+* Les pastilles d'alerte ne débordent plus sur les lignes voisines.
+* Numéros de ligne bien centrés, même avec une grande police.
