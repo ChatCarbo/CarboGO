@@ -718,6 +718,11 @@ impl Engine {
             i += 1;
         }
 
+        // Partir plus tard plutôt qu'attendre longtemps en route.
+        for j in &mut found {
+            carbogo_raptor::shorten_waits(&tt, &base, day, j);
+        }
+
         // Dédoublonnage : une même signature commerciale (ligne, gare de montée,
         // gare de descente de chaque étape) garde au plus deux départs ; deux
         // branches ou gares de montée différentes d'une même ligne restent (C04).
@@ -880,7 +885,8 @@ impl Engine {
             };
             for modes in [&no_bus, &base_modes] {
                 let avoid = self.avoid(&tt, opts, &opts.avoid_lines, modes)?;
-                for j in raptor.route(&query, &avoid) {
+                for mut j in raptor.route(&query, &avoid) {
+                    carbogo_raptor::shorten_waits(&tt, &avoid, day, &mut j);
                     let soft: u32 = j
                         .legs
                         .iter()

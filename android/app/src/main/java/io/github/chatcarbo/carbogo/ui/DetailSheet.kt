@@ -74,6 +74,7 @@ import io.github.chatcarbo.carbogo.core.NextRideInfo
 import io.github.chatcarbo.carbogo.core.PlanInfo
 import io.github.chatcarbo.carbogo.formatCo2
 import io.github.chatcarbo.carbogo.formatPets
+import io.github.chatcarbo.carbogo.waitAfter
 import io.github.chatcarbo.carbogo.walkKey
 
 /** Haut du détail : durée et heures, ou heure d'arrivée pendant « Y aller ». Le reste est dans le menu. */
@@ -150,7 +151,7 @@ fun ColumnScope.DetailSheet(s: PlannerState, vm: PlannerViewModel, askLocation: 
         val notices = tripNotices(plan, s, vm::station, s.detours[s.selected]).filterNot { it.inStep }
         if (notices.isNotEmpty()) item { NoticeBox(notices) }
         if (rides) item { LiveOutage(s) }
-        itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm) }
+        itemsIndexed(plan.legs) { i, leg -> LegStep(leg, i, s, vm, waitAfter(plan, i)) }
         item { ArrivalStep(plan, vm) }
         if (plan.carCo2G > 0u) item { Co2Line(plan, s) }
         item { FaresBox(Fares.of(plan, s.lines, vm::station)) }
@@ -344,7 +345,7 @@ private fun ArrivalCard(grams: Int, s: PlannerState, vm: PlannerViewModel) {
 }
 
 @Composable
-private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewModel) {
+private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewModel, wait: Int?) {
     val line = leg.line?.let(s.lines::get)
     val from = vm.station(leg.fromStation)
     val to = vm.station(leg.toStation)
@@ -400,6 +401,8 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         line?.let { LineAlerts(it, s) }
                         RideDetails(leg, line, s, vm)
                     }
+                    // Changement sur place : pas d'étape à pied pour porter l'attente.
+                    wait?.let { Hint("Puis attente ${formatDuration(it)}") }
                 }
                 LegType.WALK -> {
                     Text(from?.label ?: if (index == 0) endpointName(s.from) else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -408,6 +411,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                         Spacer(Modifier.width(4.dp))
                         Hint("${formatDuration((leg.arrive - leg.depart).toInt())} à pied")
                     }
+                    wait?.let { Hint("Puis attente ${formatDuration(it)}") }
                     if (leg.distanceM >= 60u && !s.online && walkKey(leg)?.let { s.streetPaths[it] } == null) {
                         Hint("Sans réseau, le chemin est dessiné en ligne droite.")
                     }
@@ -415,6 +419,7 @@ private fun LegStep(leg: LegInfo, index: Int, s: PlannerState, vm: PlannerViewMo
                 LegType.TRANSFER -> {
                     Text(from?.label ?: "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Hint("Correspondance ${formatDuration((leg.arrive - leg.depart).toInt())}")
+                    wait?.let { Hint("Attente ${formatDuration(it)}") }
                 }
                 LegType.BIKE -> BikeStep(leg, index, s, to?.name)
             }

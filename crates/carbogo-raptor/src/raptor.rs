@@ -1139,6 +1139,89 @@ impl<'a> Raptor<'a> {
     }
 }
 
+/// Attente (min) à une correspondance, une fois le changement fait, au-delà de laquelle
+/// on part plus tard ([`shorten_waits`]).
+pub const LONG_WAIT: u32 = 20;
+/// Marge (min) gardée à cette correspondance : le train attendu peut être rare.
+pub const KEPT_WAIT: u32 = 10;
+
+/// Part plus tard quand une correspondance fait attendre longtemps : la recherche prend
+/// le premier véhicule qui passe, même si le suivant n'est que 1 h 25 après (retour du
+/// 31/12 : métro 14 à 7 h 55, puis TER à 9 h 22). Mêmes lignes, mêmes arrêts, même arrivée.
+/// `avoid` : ce que la recherche évitait ; `day` : jour de la requête.
+pub fn shorten_waits(tt: &Timetable, avoid: &Avoid, day: u32, journey: &mut Journey) {
+    let family = |r: u32| Family::of(tt.route_mode(r as usize));
+    let rides: Vec<usize> = (0..journey.legs.len())
+        .filter(|&i| matches!(journey.legs[i], Leg::Ride { .. }))
+        .collect();
+    let mut first_shift = 0;
+    // Depuis la fin : avancer vers un véhicule retardé peut allonger l'attente d'avant.
+    for pair in rides.windows(2).rev() {
+        let walk = journey.legs[pair[0] + 1..pair[1]]
+            .iter()
+            .map(|l| match l {
+                Leg::Walk { minutes, .. } => Some(*minutes),
+                _ => None,
+            })
+            .sum::<Option<u32>>();
+        let on_foot = pair[1] - pair[0] > 1;
+        let Leg::Ride {
+            route: next,
+            depart: leave,
+            ..
+        } = journey.legs[pair[1]]
+        else {
+            continue;
+        };
+        first_shift = 0;
+        let Leg::Ride {
+            route,
+            trip,
+            day_offset,
+            board_pos,
+            alight_pos,
+            depart,
+            arrive,
+            ..
+        } = &mut journey.legs[pair[0]]
+        else {
+            continue;
+        };
+        let change = if on_foot {
+            walk.unwrap_or(0)
+                .max(min_change(family(*route), family(next)))
+        } else {
+            same_stop_change(family(*route), family(next))
+        };
+        if leave.saturating_sub(*arrive + change) <= LONG_WAIT {
+            continue;
+        }
+        let latest = leave - change - KEPT_WAIT;
+        let Some(service) = day.checked_add_signed(*day_offset as i32) else {
+            continue;
+        };
+        let r = *route as usize;
+        let at = |v: u16| (v as i64 + *day_offset as i64 * 1440).max(0) as u32;
+        // Arrivées croissantes d'une course à la suivante (pas de dépassement).
+        let later = (*trip as usize + 1..tt.route_n_trips(r))
+            .map(|k| {
+                (
+                    k,
+                    at(tt.arrivals[tt.time_index(r, k, *alight_pos as usize)]),
+                )
+            })
+            .take_while(|&(_, a)| a <= latest)
+            .filter(|&(k, _)| avoid.trip_runs(tt, r, k, service))
+            .last();
+        if let Some((k, a)) = later {
+            let d = at(tt.departures[tt.time_index(r, k, *board_pos as usize)]);
+            first_shift = d - *depart;
+            (*trip, *depart, *arrive) = (k as u32, d, a);
+        }
+    }
+    journey.depart += first_shift;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1941,5 +2024,53 @@ mod tests {
             }
         }
         assert_eq!(t, j.arrive);
+    }
+
+    /// Une correspondance qui fait attendre 1 h 25 : partir plus tard, avec 10 min de marge.
+    #[test]
+    fn longue_attente_partir_plus_tard() {
+        let buf = network();
+        let tt = Timetable::from_bytes_checked(buf.as_bytes()).unwrap();
+        let ride =
+            |route: u32, trip: u32, from: u32, to: u32, depart: u32, arrive: u32| Leg::Ride {
+                route,
+                trip,
+                day_offset: 0,
+                from,
+                to,
+                board_pos: 0,
+                alight_pos: 1,
+                depart,
+                arrive,
+            };
+        let journey = |leave: u32| Journey {
+            legs: vec![
+                Leg::Access { to: 0, minutes: 3 },
+                ride(0, 0, 0, 1, 480, 484),
+                ride(1, 0, 1, 3, leave, leave + 10),
+                Leg::Egress {
+                    from: 3,
+                    minutes: 0,
+                },
+            ],
+            depart: 477,
+            arrive: leave + 10,
+            transfers: 1,
+        };
+        let none = Avoid::none(&tt);
+        let mut j = journey(590);
+        shorten_waits(&tt, &none, 0, &mut j);
+        assert_eq!(j.legs[1], ride(0, 1, 0, 1, 490, 494));
+        assert_eq!((j.depart, j.arrive), (487, 600));
+        // Attente courte : rien ne change (20 min après les 2 min pour changer).
+        let mut j = journey(506);
+        shorten_waits(&tt, &none, 0, &mut j);
+        assert_eq!(j, journey(506));
+        // La course suivante supprimée : on garde la première.
+        let mut avoid = Avoid::none(&tt);
+        avoid.avoid_trips([(1, 0)]);
+        let mut j = journey(590);
+        shorten_waits(&tt, &avoid, 0, &mut j);
+        assert_eq!(j, journey(590));
     }
 }
