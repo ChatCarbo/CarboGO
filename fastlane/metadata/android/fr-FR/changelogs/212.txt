@@ -1,0 +1,9 @@
+* L'app existe aussi en anglais.
+* Sortie de gare à prendre en arrivant, en Île-de-France.
+* Alerte quand une correspondance est serrée.
+* Rappel avant de partir.
+* Choix pour éviter les escaliers des gares.
+* Info trafic d'Île-de-France ligne par ligne, avec des alertes plus lisibles.
+* « Rapide » ne te fait plus partir trop tôt pour attendre en route.
+
+Tes favoris, tes réglages et ton bilan CO₂ sont gardés.
