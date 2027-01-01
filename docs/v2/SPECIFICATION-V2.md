@@ -261,7 +261,7 @@ Un réseau est marqué dans `regions.toml` (`verified`, `verified_lines`, `compa
 La 2.0.0-beta.1 est publiée sur GitHub depuis le 26/12/2026, sous le nom « CarboGO beta », à côté de la
 V1. La 2.0.0-beta.2 l'a remplacée le 28/12/2026. La version finale, 2.0.0, est signée le 31/12/2026 :
 même app que la V1, qu'elle met à jour. Elle est en test interne sur Google Play. La 2.1.0, préparée le
-01/01/2027, y ajoute les fonctions appelées « V2.5 » pendant leur développement.
+01/01/2027, y ajoute les fonctions marquées « dans la 2.1.0 » ci-dessous.
 
 | Fonction | État |
 |---|---|
@@ -280,6 +280,7 @@ même app que la V1, qu'elle met à jour. Elle est en test interne sur Google Pl
 | Correspondance serrée, risquée ou sans doute ratée | dans la 2.1.0 |
 | Rappel de départ | dans la 2.1.0 |
 | Éviter les escaliers des gares, d'après les réseaux qui le disent | dans la 2.1.0 |
+| Sans métro, le train d'après proposé avec le premier | dans la 2.1.0 |
 | App en anglais, info trafic d'Île-de-France rangée ligne par ligne | dans la 2.1.0 |
 | Horaires publiés chaque semaine | en place depuis le 28/12/2026 |
 
