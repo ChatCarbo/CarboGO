@@ -251,6 +251,11 @@ class PlannerTest {
             vm.startSearch(Field.FROM)
             choose(Field.FROM, "Chartres")
             choose(Field.TO, "Montparnasse")
+            if (BuildConfig.ESSAI) {
+                // La région de Chartres s'ajoute d'abord : son arrivée relance la recherche.
+                vm.setWhen(tuesday, 8 * 60 + 30)
+                waitFor("région de Chartres") { "Centre-Val de Loire" in s.regions && s.regionAdd == null && !s.searching }
+            }
             // Fichier du réseau pas encore demandé : la première recherche ignore la suppression.
             val c = CarboData.open(app)!!
             val day = LocalDate.now(PARIS)

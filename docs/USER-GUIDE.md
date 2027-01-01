@@ -2,7 +2,7 @@
 
 [Version française](NOTICE.md)
 
-Version 2.0.0 for Android · 1 January 2027
+Version 2.1.0 for Android · 1 January 2027
 
 CarboGO plans your trips across the whole of France directly on your phone: trains, TGV and OUIGO, metro, RER, tram, cable car, bus, coach, boat, walking, cycling, Vélib and Vélo'v. The app is free, with no account and no ads. It is independent of the transport operators and does not sell tickets.
 

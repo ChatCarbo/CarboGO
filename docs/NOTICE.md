@@ -2,7 +2,7 @@
 
 [English version](USER-GUIDE.md)
 
-Version 2.0.0 pour Android · 30 décembre 2026
+Version 2.1.0 pour Android · 1er janvier 2027
 
 CarboGO calcule tes trajets dans toute la France directement sur le téléphone : trains, TGV et OUIGO, métro, RER, tram, câble, bus, cars, bateaux, marche, vélo, Vélib et Vélo'v. L'app est gratuite, sans compte ni publicité. Elle est indépendante des transporteurs et ne vend pas de billets.
 

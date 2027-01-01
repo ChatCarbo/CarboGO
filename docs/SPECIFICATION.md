@@ -2,8 +2,8 @@
 
 **Tes trajets dans toute la France, CO₂ économisé.**
 
-État au 30/12/2026. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
-branche `v2`, dont vient la version 2.0.0. Deux pages le complètent :
+État au 01/01/2027. Ce document décrit ce que fait l'app **aujourd'hui**, d'après le code de la
+branche `v2`, dont vient la version 2.1.0. Deux pages le complètent :
 
 - [Spécification V2 : données, régions et moteur](v2/SPECIFICATION-V2.md) ;
 - [Temps réel hors Île-de-France](v2/temps-reel-regions.md).
