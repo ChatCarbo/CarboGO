@@ -71,6 +71,9 @@ ne sont plus annoncées couvertes par le forfait Navigo.
 
 À partir de la 1.0.7 : l'app existe aussi en anglais, au choix dans Réglages ou selon la langue du téléphone.
 
+À partir de la 1.0.8 : l'accueil range à part les lignes interrompues et les lignes perturbées, chaque rangée avec
+son nom.
+
 ## Téléphone
 
 À partir de la 1.0.3 :

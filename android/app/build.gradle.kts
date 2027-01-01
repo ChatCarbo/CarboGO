@@ -35,8 +35,8 @@ android {
         // À augmenter tous les deux à chaque version publiée, avec version dans Cargo.toml
         // (et Cargo.lock). Le code réel de chaque APK
         // est versionCode × 10 + rang de l'ABI (voir androidComponents plus bas).
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         // Adresses publiques du relais temps réel (relay/README.md), données par
         // la CI ou par -Pcarbogo.relayUrl=… ; vides = horaires théoriques seulement.
         fun conf(env: String, prop: String): String =
