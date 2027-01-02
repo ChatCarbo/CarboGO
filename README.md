@@ -224,9 +224,9 @@ L'app a été testée en conditions réelles par 3 testeurs.
 | Vélib, affluence, carte hors ligne, export / import, abonnements du trajet | fait |
 | Recherche plus rapide, relais plus économe | fait |
 | Version signée sur GitHub | [publiée](https://github.com/ChatCarbo/CarboGO/releases/latest) |
-| Google Play | test fermé en préparation ([dossier](docs/google-play/README.md)) |
+| Google Play | V1 en test fermé, V2 en test interne ([dossier](docs/google-play/README.md)) |
 | F-Droid | prêt, demande prévue en juin 2027 |
-| [V2, toute la France](docs/v2/SPECIFICATION-V2.md) : outre-mer compris, TGV et OUIGO, « Arriver à » plus rapide, choix des cartes au premier lancement, Vélo'v | en test, [préversions 2.0.0](https://github.com/ChatCarbo/CarboGO/releases) |
+| [V2, toute la France](docs/v2/SPECIFICATION-V2.md) : outre-mer compris, TGV et OUIGO, « Arriver à » plus rapide, choix des cartes au premier lancement, Vélo'v, sorties de gare, rappel de départ | en test, [préversions 2.0.0](https://github.com/ChatCarbo/CarboGO/releases) |
 
 En savoir plus : [notice d'utilisation](docs/NOTICE.md) ·
 [spécification](docs/SPECIFICATION.md) ·
