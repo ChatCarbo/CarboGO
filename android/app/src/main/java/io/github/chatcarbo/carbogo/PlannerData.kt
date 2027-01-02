@@ -93,22 +93,25 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
 
     /**
      * Horaires de la semaine : au plus une vérification par 20 h (ou sur demande).
-     * Téléchargement en Wi-Fi seulement, sauf réglage contraire, appui sur
-     * « Vérifier maintenant » ou horaires qui expirent dans moins de 3 jours.
+     * Téléchargement sur tout réseau ; si le voyageur a coupé le réseau mobile, en Wi-Fi seulement,
+     * sauf appui sur « Vérifier maintenant » ou horaires qui expirent dans moins de 3 jours.
      */
     fun checkData(force: Boolean) {
-        if (dataJob?.isActive == true || core == null) return
+        if (dataJob?.isActive == true || core == null || state.value.dataInstalling) return
         val now = System.currentTimeMillis()
-        if (!force && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
+        // Ce qui attendait le Wi-Fi part dès qu'il est là, ou que le réseau mobile est permis.
+        val canResume = prefs.dataWaiting && (prefs.dataMobile || !dataUpdater.metered())
+        if (!force && !canResume && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
             scope.launch { if (withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) onDataReady() }
             return
         }
         dataJob = scope.launch {
-            state.update { it.copy(dataBusy = true, dataNote = if (force) tr("Vérification…", "Checking…") else it.dataNote) }
+            state.update { it.copy(dataBusy = true, dataProgress = null, dataNote = if (force) null else it.dataNote) }
             val last = state.value.dataLast
             val expiring = last == null || !last.isAfter(LocalDate.now(LOCAL_ZONE).plusDays(2))
-            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
+            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring, ::onProgress) }
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
+            prefs.dataWaiting = outcome is DataUpdater.Outcome.WaitingWifi
             val note = when (outcome) {
                 DataUpdater.Outcome.UpToDate -> tr("Horaires à jour", "Timetables up to date")
                 DataUpdater.Outcome.Ready -> tr("Nouveaux horaires téléchargés", "New timetables downloaded")
@@ -116,10 +119,12 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
                     tr("Nouveaux horaires disponibles (${outcome.size / 1_000_000} Mo) : téléchargement au prochain Wi-Fi", "New timetables available (${outcome.size / 1_000_000} MB): download on next Wi-Fi")
                 is DataUpdater.Outcome.Failed -> tr("Vérification impossible : ${outcome.reason}", "Check failed: ${outcome.reason}")
             }
-            state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
+            state.update { it.copy(dataBusy = false, dataProgress = null, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
             if (outcome is DataUpdater.Outcome.Ready) onDataReady()
         }
     }
+
+    private fun onProgress(pct: Int) = state.update { it.copy(dataProgress = pct) }
 
     /**
      * Premier lancement d'une version sans paquet horaires (F-Droid) : télécharge celui
@@ -128,18 +133,19 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     fun downloadFirstData() {
         if (dataJob?.isActive == true || core != null) return
         dataJob = scope.launch {
-            state.update { it.copy(dataBusy = true, dataNote = null) }
-            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true) }
+            state.update { it.copy(dataBusy = true, dataProgress = null, dataNote = null) }
+            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true, ::onProgress) }
             val ready = outcome is DataUpdater.Outcome.Ready
             // Les trains viennent en premier : si une région a manqué, l'app sert déjà, et le
             // reste se télécharge au lancement suivant (la vérification n'est pas notée faite).
             if (ready || withContext(Dispatchers.IO) { CarboData.hasUpdate(app) }) {
                 if (ready) prefs.dataCheckedAt = System.currentTimeMillis()
+                state.update { it.copy(dataProgress = null, dataInstalling = true) }
                 load(null)
-                state.update { it.copy(dataBusy = false, dataNote = if (core == null) tr("Horaires illisibles : réessaie", "Unreadable timetables: please try again") else null) }
+                state.update { it.copy(dataBusy = false, dataInstalling = false, dataNote = if (core == null) tr("Horaires illisibles : réessaie", "Unreadable timetables: please try again") else null) }
             } else {
                 val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: tr("aucun paquet pour cette version", "no package for this version")
-                state.update { it.copy(dataBusy = false, dataNote = tr("Téléchargement impossible : $why", "Download failed: $why")) }
+                state.update { it.copy(dataBusy = false, dataProgress = null, dataNote = tr("Téléchargement impossible : $why", "Download failed: $why")) }
             }
         }
     }
@@ -178,7 +184,14 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     fun applyDataUpdate() {
-        scope.launch { installNow() }
+        state.update { it.copy(dataInstalling = true) }
+        scope.launch {
+            try {
+                installNow()
+            } finally {
+                state.update { it.copy(dataInstalling = false) }
+            }
+        }
     }
 
     /** Un changement de réseau à la fois : horaires de la semaine et région peuvent arriver ensemble. */

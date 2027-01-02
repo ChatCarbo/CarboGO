@@ -36,22 +36,22 @@ class DataUpdater(private val context: Context) {
     fun metered(): Boolean =
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
-    /** Vérifie la release et télécharge les paquets plus récents. Bloquant. */
-    fun check(allowMetered: Boolean): Outcome {
+    /** Vérifie la release et télécharge les paquets plus récents ; [progress] suit le téléchargement (0 à 100). Bloquant. */
+    fun check(allowMetered: Boolean, progress: (Int) -> Unit = {}): Outcome {
         val upToDate = { if (CarboData.hasUpdate(context)) Outcome.Ready else Outcome.UpToDate }
         if (dataUrl.isBlank()) return upToDate()
         val regions = Prefs(context).regions
-        return update(allowMetered, upToDate) { !it.onDemand || it.id in regions }
+        return update(allowMetered, upToDate, progress) { !it.onDemand || it.id in regions }
     }
 
     /** Télécharge les régions [ids], sans toucher aux autres horaires : quelques Mo. Bloquant. */
     fun fetchRegions(ids: Set<String>, allowMetered: Boolean): Outcome {
         val ready = { CarboData.usable(context, ids, LocalDate.now(LOCAL_ZONE)) }
         if (dataUrl.isBlank()) return if (ready()) Outcome.Ready else Outcome.Failed(tr("aucun paquet publié", "no package published"))
-        return update(allowMetered, { if (ready()) Outcome.Ready else Outcome.Failed(tr("région absente cette semaine", "region missing this week")) }) { it.id in ids }
+        return update(allowMetered, { if (ready()) Outcome.Ready else Outcome.Failed(tr("région absente cette semaine", "region missing this week")) }, {}) { it.id in ids }
     }
 
-    private fun update(allowMetered: Boolean, upToDate: () -> Outcome, wanted: (PackInfo) -> Boolean): Outcome = synchronized(LOCK) {
+    private fun update(allowMetered: Boolean, upToDate: () -> Outcome, progress: (Int) -> Unit, wanted: (PackInfo) -> Boolean): Outcome = synchronized(LOCK) {
         val remote = try {
             DataManifest.parse(fetch("$base/manifest.json").toString(Charsets.UTF_8))
                 ?: return Outcome.Failed(tr("paquet illisible", "unreadable package"))
@@ -66,7 +66,19 @@ class DataUpdater(private val context: Context) {
                 .filter { p -> wanted(p) && p.newerThan(here.firstOrNull { it.id == p.id }) }
             if (missing.isEmpty()) return upToDate()
             if (!allowMetered && metered()) return Outcome.WaitingWifi(missing.sumOf { it.downloadSize })
-            missing.forEach(::download)
+            val size = missing.sumOf { it.downloadSize }.coerceAtLeast(1)
+            var done = 0L
+            var shown = -1
+            val count = { n: Int ->
+                done += n
+                val pct = (done * 100 / size).toInt().coerceIn(0, 100)
+                if (pct != shown) {
+                    shown = pct
+                    progress(pct)
+                }
+            }
+            count(0)
+            missing.forEach { download(it, count) }
             Outcome.Ready
         } catch (e: Exception) {
             Outcome.Failed(if (e is IOException && e.message?.startsWith("empreinte") == true) tr("fichier abîmé", "damaged file") else tr("téléchargement interrompu", "download interrupted"))
@@ -80,7 +92,7 @@ class DataUpdater(private val context: Context) {
     private fun newTmpDir() = tmpDir().apply { deleteRecursively(); mkdirs() }
 
     /** Télécharge [f] dans [dir], taille et empreinte vérifiées. */
-    private fun fetchFile(f: DataFile, dir: File): File {
+    private fun fetchFile(f: DataFile, dir: File, count: (Int) -> Unit = {}): File {
         val zst = File(dir, f.compressedName)
         val digest = MessageDigest.getInstance("SHA-256")
         val conn = open("$base/${f.compressedName}")
@@ -97,6 +109,7 @@ class DataUpdater(private val context: Context) {
                         if (total > f.compressedSize) throw IOException("empreinte de ${f.compressedName} : trop long")
                         digest.update(buf, 0, n)
                         out.write(buf, 0, n)
+                        count(n)
                     }
                 }
             }
@@ -107,9 +120,9 @@ class DataUpdater(private val context: Context) {
         return zst
     }
 
-    private fun download(p: PackInfo) {
+    private fun download(p: PackInfo, count: (Int) -> Unit) {
         val dir = newTmpDir()
-        for (f in p.files) fetchFile(f, dir)
+        for (f in p.files) fetchFile(f, dir, count)
         // La description en dernier : sa présence signale un paquet complet.
         CarboData.writeText(File(dir, "pack.json"), p.raw)
         val to = File(CarboData.packsDir(context).apply { mkdirs() }, p.id)
