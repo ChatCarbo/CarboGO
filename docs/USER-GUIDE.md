@@ -27,7 +27,7 @@ The app is in French if your phone is in French, otherwise in English. To choose
 
 The app also installs on Android 8 and 9, but it has not been tested there.
 
-**Timetables:** those of the trains and of Île-de-France are already in the app, for about two weeks. Those of another region are downloaded when you need them (5 MB at most). The app then fetches the new ones every week, on Wi-Fi unless you choose otherwise.
+**Timetables:** those of the trains and of Île-de-France are already in the app, for about two weeks. Those of another region are downloaded when you need them (5 MB at most). The app then fetches the new ones every week, on Wi-Fi or mobile data. To save your data plan, turn off “Also download on mobile data” in Settings → Timetables.
 
 ## Travelling across France
 
@@ -170,7 +170,7 @@ Open the settings with the icon to the right of the search bar.
 | Real time | Turn off real time outside Île-de-France, for a small data plan. Enter your own PRIM key for Île-de-France; optional, the app works without it |
 | Weather | Show or hide likely rain |
 | Vélib and Vélo'v | Choose mechanical or electric bikes |
-| Timetables | See their dates, the regions added and the networks checked; allow mobile data |
+| Timetables | See their dates, the regions added and the networks checked; turn off mobile data |
 | Offline map | Keep the map around you, add or remove a whole region |
 | Guidance | Receive alerts with the phone in your pocket |
 | CO₂ | Choose the fun unit |

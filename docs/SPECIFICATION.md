@@ -593,8 +593,8 @@ paquets par région. Leur contenu, leur fabrication et leur fusion sont décrits
 - C'est le téléphone qui reconnaît la région, avec une liste d'arrêts qu'il a déjà. Rien n'est demandé
   en ligne avant le téléchargement. GitHub voit alors quelle région est téléchargée, pas le trajet.
 - Un trajet, un favori ou un import télécharge aussi sur réseau mobile (5 Mo au plus par paquet,
-  14 Mo pour l'Île-de-France). La position seule, ou une carte choisie, attend le Wi-Fi, sauf réglage
-  contraire.
+  14 Mo pour l'Île-de-France). La position seule, ou une carte choisie, aussi, sauf si le réglage
+  « Télécharger aussi sur réseau mobile » (activé par défaut) est coupé : elle attend alors le Wi-Fi.
 - Un bandeau suit l'ajout, qui prend quelques secondes ; la recherche affichée est ensuite relancée.
 
 L'APK publié embarque les horaires de l'Île-de-France et des trains, et les listes d'arrêts. La
@@ -602,10 +602,11 @@ version F-Droid les télécharge au premier lancement. La préversion « CarboGO
 France, 28 jours d'horaires.
 
 **Mise à jour** : de nouveaux horaires, pour 14 jours, sont publiés chaque lundi sur la release
-`donnees-v3` depuis le 28/12/2026, avec un rattrapage chaque jour s'il en manque. L'app vérifie au plus une fois par 20 h et
-ne reprend que les paquets installés, en Wi-Fi par défaut (réseau mobile en option, sur demande, ou
-quand les horaires expirent dans moins de 3 jours). Empreintes vérifiées, installation atomique, sans
-nouvelle version de l'APK. Réglages → Horaires : dates couvertes,
+`donnees-v3` depuis le 28/12/2026, avec un rattrapage chaque jour s'il en manque. L'app vérifie au plus une fois par
+20 h et ne reprend que les paquets installés, sur tout réseau par défaut. Réseau mobile coupé dans les
+réglages, elle attend le Wi-Fi, sauf sur demande ou quand les horaires expirent dans moins de 3 jours,
+et reprend dès qu'il revient. Les réglages suivent l'avancée : vérification, téléchargement, installation.
+Empreintes vérifiées, installation atomique, sans nouvelle version de l'APK. Réglages → Horaires : dates couvertes,
 régions ajoutées, réseaux vérifiés ou comparés, « Vérifier maintenant ».
 
 **Favoris et évitements** suivent chaque changement d'horaires ou de région. Ils sont notés par zone d'arrêt et
@@ -630,7 +631,7 @@ entier, une fois par lancement, et reconstruits au besoin.
   téléchargé avant ce choix.
   L'app garde la carte autour de la position (3 km), des favoris et du trajet ouvert
   (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
-  manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
+  manque en Wi-Fi, et en réseau mobile sauf si le réglage des horaires le coupe, et revérifie
   la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
 - **Régions entières** : au premier lancement ou dans les réglages, on peut aussi
   cocher des régions (de 12 Mo pour la Corse à 205 Mo pour Auvergne-Rhône-Alpes). Leur carte se télécharge en Wi-Fi seulement, hors du plafond de 150 Mo,

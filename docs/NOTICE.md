@@ -30,7 +30,7 @@ Cette notice décrit la V2. Pour la V1, limitée à l'Île-de-France, lis la [no
 
 L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 
-**Horaires :** ceux des trains et de l'Île-de-France sont déjà dans l'app, pour environ deux semaines. Ceux d'une autre région se téléchargent quand tu en as besoin (5 Mo au plus). L'app prend ensuite les nouveaux chaque semaine, en Wi-Fi sauf réglage contraire.
+**Horaires :** ceux des trains et de l'Île-de-France sont déjà dans l'app, pour environ deux semaines. Ceux d'une autre région se téléchargent quand tu en as besoin (5 Mo au plus). L'app prend ensuite les nouveaux chaque semaine, en Wi-Fi ou sur réseau mobile. Pour ménager ton forfait, coupe « Télécharger aussi sur réseau mobile » dans Réglages → Horaires.
 
 ## Voyager dans toute la France
 
@@ -172,7 +172,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Marche | Choisir ton allure : lente, normale ou rapide. Les correspondances en tiennent compte |
 | Temps réel | Couper le temps réel hors Île-de-France, pour un petit forfait. Saisir ta propre clé PRIM pour l'Île-de-France ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |
-| Horaires | Voir leurs dates, les régions ajoutées et les réseaux vérifiés ; autoriser le réseau mobile |
+| Horaires | Voir leurs dates, les régions ajoutées et les réseaux vérifiés ; couper le réseau mobile |
 | Carte hors ligne | Garder la carte autour de toi, ajouter ou retirer une région entière |
 | Sauvegarde | Exporter ou importer favoris, réglages, bilan et gares visitées |
 | CO₂ | Choisir l'unité ludique |

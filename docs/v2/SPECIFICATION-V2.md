@@ -216,8 +216,8 @@ détail des règles est dans [ce que fait l'app](../SPECIFICATION.md#moteur).
 - Une région, Île-de-France comprise, s'ajoute seule dès qu'un trajet, un favori ou la position mène à
   moins de **2 km** d'un de ses arrêts, ou si l'on garde sa carte entière. Elle n'est pas retirée.
 - La reconnaissance se fait sur le téléphone, avec les listes d'arrêts de toutes les régions.
-- Un trajet ou un favori peut télécharger sur réseau mobile. La position seule attend le Wi-Fi, sauf
-  réglage contraire. Un échec est réessayé après 10 min.
+- Un trajet ou un favori peut télécharger sur réseau mobile. La position seule aussi, sauf si
+  le voyageur a coupé le réseau mobile (permis par défaut). Un échec est réessayé après 10 min.
 - Outre-mer, les horaires sont à l'heure locale (`Territory.kt`), sans carte hors ligne ni temps réel.
 
 | Version | Horaires dans l'APK |

@@ -18,7 +18,7 @@
 
 **À savoir avant d'installer**
 - L'app s'appelle « CarboGO beta » et s'installe à côté de la V1, sans toucher à ses données. Elle remplace la beta.1 en gardant ses favoris et ses réglages.
-- **Horaires mis à jour chaque semaine**, téléchargés par l'app en Wi-Fi. Ceux de l'APK vont jusqu'au @FIN@.
+- **Horaires mis à jour chaque semaine**, téléchargés par l'app. Ceux de l'APK vont jusqu'au @FIN@.
 - Certains réseaux n'ont pas encore publié leurs horaires de janvier : l'app le dit au lieu d'afficher « Aucun trajet ».
 - La plupart des réseaux sont annoncés « au mieux » : ils n'ont pas encore été vérifiés sur le terrain. Le bouton « Signaler une erreur » ouvre un ticket.
 

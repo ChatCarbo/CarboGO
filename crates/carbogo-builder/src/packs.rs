@@ -295,7 +295,13 @@ fn load_current(feed: &Feed, opts: &PackOptions, alerts: &mut Vec<String>) -> Re
         let p = archive::fetch_url(&feed.url, &opts.cache)?;
         return read_feed(feed, &p, "fichier du producteur".into(), opts, false);
     }
-    let versions = archive::list(&feed.dataset, feed.resource, &opts.cache)?;
+    let versions = match archive::list(&feed.dataset, feed.resource, &opts.cache)? {
+        archive::Source::Archive(v) => v,
+        archive::Source::Stable(url) => {
+            let p = archive::fetch_url(&url, &opts.cache)?;
+            return read_feed(feed, &p, "fichier du producteur".into(), opts, false);
+        }
+    };
     let mut last = None;
     for (i, v) in versions.iter().take(MAX_VERSIONS).enumerate() {
         let r = archive::fetch(v, &opts.cache)
