@@ -14,6 +14,9 @@ const API: &str = "https://transport.data.gouv.fr/api/datasets/";
 const ARCHIVE: &str =
     "https://transport-data-gouv-fr-resource-history-prod.cellar-c2.services.clever-cloud.com/";
 
+/// Début de l'adresse stable d'un fichier sur data.gouv.fr, seule admise en secours.
+const STABLE: &str = "https://www.data.gouv.fr/api/1/datasets/r/";
+
 /// Une version archivée d'un flux.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Version {
@@ -41,6 +44,27 @@ pub fn versions(dataset: &Value, resource: u64) -> Vec<Version> {
     v
 }
 
+/// Adresse stable d'une ressource GTFS toujours présente dans le jeu de données.
+///
+/// L'API ne montre que les derniers dépôts du jeu, toutes ressources confondues : un GTFS
+/// qui ne change pas en sort quand un autre fichier du jeu est redéposé chaque jour.
+pub fn stable_url(dataset: &Value, resource: u64) -> Option<String> {
+    dataset["resources"]
+        .as_array()?
+        .iter()
+        .find(|r| r["id"].as_u64() == Some(resource) && r["format"] == "GTFS")?["url"]
+        .as_str()
+        .filter(|u| u.starts_with(STABLE))
+        .map(str::to_string)
+}
+
+/// Où prendre un flux.
+pub enum Source {
+    Archive(Vec<Version>),
+    /// Plus rien dans l'archive, mais le producteur publie toujours le fichier.
+    Stable(String),
+}
+
 fn curl(url: &str, out: &Path) -> Result<()> {
     let status = Command::new("curl")
         .args(["-fsSL", "--proto", "=https", "--proto-redir", "=https"])
@@ -64,8 +88,8 @@ fn curl(url: &str, out: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Demande à l'API les versions archivées d'un flux.
-pub fn list(dataset: &str, resource: u64, cache: &Path) -> Result<Vec<Version>> {
+/// Demande à l'API les versions archivées d'un flux, à défaut son adresse stable.
+pub fn list(dataset: &str, resource: u64, cache: &Path) -> Result<Source> {
     ensure!(
         dataset.bytes().all(|b| b.is_ascii_alphanumeric()),
         "identifiant de jeu de données invalide : {dataset}"
@@ -77,11 +101,14 @@ pub fn list(dataset: &str, resource: u64, cache: &Path) -> Result<Vec<Version>> 
         .with_context(|| format!("réponse illisible pour le jeu {dataset}"))?;
     let v = versions(&d, resource);
     if v.is_empty() {
+        if let Some(url) = stable_url(&d, resource) {
+            return Ok(Source::Stable(url));
+        }
         bail!(
             "ressource {resource} absente de l'archive du jeu {dataset} : le producteur l'a sans doute remplacée, mettre regions.toml à jour"
         );
     }
-    Ok(v)
+    Ok(Source::Archive(v))
 }
 
 /// Télécharge une version, ou la reprend du cache.
@@ -143,5 +170,20 @@ mod tests {
         let urls: Vec<String> = versions(&d, 7).into_iter().map(|v| v.url).collect();
         assert_eq!(urls, [u("b"), u("a")]);
         assert!(versions(&serde_json::json!({}), 7).is_empty());
+    }
+
+    #[test]
+    fn adresse_stable_si_le_gtfs_est_toujours_publie() {
+        let r = |id: u64, format: &str, url: &str| serde_json::json!({"id": id, "format": format, "url": url});
+        let d = serde_json::json!({"resources": [
+            r(1, "NeTEx", &format!("{STABLE}a")),
+            r(2, "GTFS", &format!("{STABLE}b")),
+            r(3, "GTFS", "https://ailleurs.example/c.zip"),
+        ]});
+        assert_eq!(stable_url(&d, 2), Some(format!("{STABLE}b")));
+        assert_eq!(stable_url(&d, 1), None);
+        assert_eq!(stable_url(&d, 3), None);
+        // Ressource remplacée par le producteur : il faut toujours corriger regions.toml.
+        assert_eq!(stable_url(&d, 4), None);
     }
 }
