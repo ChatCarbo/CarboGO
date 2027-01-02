@@ -92,4 +92,6 @@ déclarer ce qui part à l'IGN. Ces réponses sont volontairement prudentes.
 | Tout le reste (contacts, identifiants, diagnostics, activité…) | Non |
 
 La fiche affichera donc que l'app peut partager la position. Ne pas écrire « aucune donnée
-collectée » dans les textes : dire « ni compte, ni pistage, ni services Google ».
+collectée » dans les textes : dire « ni compte, ni pistage ». Ne plus écrire « sans services Google » sur la fiche
+Google Play à partir de la version qui a l'écran de mise à jour de Google (composant `app-update`, dans cette version
+seulement) ; c'est toujours vrai pour GitHub et F-Droid.

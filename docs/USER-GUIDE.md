@@ -15,7 +15,7 @@ The app is in French if your phone is in French, otherwise in English. To choose
 ## Getting started
 
 1. Install CarboGO from Google Play or [GitHub](https://github.com/ChatCarbo/CarboGO/releases/latest). On GitHub, take the `arm64-v8a` file; `armeabi-v7a` is for old 32-bit phones. Android may ask you to allow installation from your browser. If you already have V1 from the same source, V2 updates it and keeps your favourites, settings and CO₂ summary. To move from GitHub to Google Play, or the other way round, export your data (Settings > Backup), uninstall, install, then import.
-2. At first launch, the app asks which maps to keep ("Maps and real time"). "Keep the map around me" is already on and usually takes 10 to 25 MB. You can also keep a whole region. With a small data plan, turn off "Real time outside the Paris region": in the other regions it often downloads less than 1 MB for 15 minutes of a trip, but up to 15 MB in a few cities. Nothing is downloaded before you choose, and you can change this later in Settings.
+2. At first launch, the app downloads the latest timetables if they are newer than its own (about 15 MB at most). "Continue without waiting" opens the home screen at once, and without a connection the app does without. It then asks which maps to keep ("Maps and real time"). "Keep the map around me" is already on and usually takes 10 to 25 MB. You can also keep a whole region. With a small data plan, turn off "Real time outside the Paris region": in the other regions it often downloads less than 1 MB for 15 minutes of a trip, but up to 15 MB in a few cities. No map or regional real time is downloaded before you choose, and you can change this later in Settings.
 3. Tap "Turn on location" to see nearby departures and start from your location. You can also do without it and type your starting point.
 4. At your first "Go", accept notifications: they carry the guidance alerts.
 
@@ -28,6 +28,8 @@ The app is in French if your phone is in French, otherwise in English. To choose
 The app also installs on Android 8 and 9, but it has not been tested there.
 
 **Timetables:** those of the trains and of Île-de-France are already in the app, for about two weeks. Those of another region are downloaded when you need them (5 MB at most). The app then fetches the new ones every week, on Wi-Fi or mobile data. To save your data plan, turn off “Also download on mobile data” in Settings → Timetables.
+
+**New version of the app:** when you open CarboGO, it offers you the new version, on the Google Play screen or in a message that leads to GitHub, depending on where your app came from. You can decline: the offer comes back at a later opening, not before the next day. If the app came from F-Droid, F-Droid takes care of it.
 
 ## Travelling across France
 

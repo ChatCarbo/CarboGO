@@ -114,6 +114,8 @@ data class PlannerState(
     val dataProgress: Int? = null,
     /** Les horaires téléchargés s'installent. */
     val dataInstalling: Boolean = false,
+    /** Premier lancement : les horaires se mettent à jour avant l'accueil, sauf si le voyageur passe. */
+    val firstUpdate: Boolean = false,
     /** Résultat de la dernière vérification (« À jour », « En attente du Wi-Fi »…). */
     val dataNote: String? = null,
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */

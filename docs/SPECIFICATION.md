@@ -43,7 +43,7 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 ## Principes
 
 - **Gratuite, sans publicité, sans statistiques, sans services Google.** Versions sur GitHub et Google
-  Play ; F-Droid ensuite.
+  Play ; F-Droid ensuite. Seule exception : l'écran de mise à jour de Google, dans la version Google Play.
 - **Hors ligne d'abord.** Les itinéraires sont calculés sur le téléphone, sans réseau.
   Le réseau ne sert qu'au temps réel, aux adresses, au chemin piéton dans les rues, au
   Vélib, au fond de carte en ligne et à la mise à jour hebdomadaire des horaires.
@@ -608,6 +608,18 @@ réglages, elle attend le Wi-Fi, sauf sur demande ou quand les horaires expirent
 et reprend dès qu'il revient. Les réglages suivent l'avancée : vérification, téléchargement, installation.
 Empreintes vérifiées, installation atomique, sans nouvelle version de l'APK. Réglages → Horaires : dates couvertes,
 régions ajoutées, réseaux vérifiés ou comparés, « Vérifier maintenant ».
+
+**Premier lancement** : tant qu'aucune vérification n'a réussi, elle passe avant l'accueil, avec son avancée et
+« Continuer sans attendre ». Sans réseau, l'accueil s'ouvre aussitôt et l'app réessaie à l'ouverture suivante.
+
+**Nouvelle version de l'app**, proposée à l'accueil, jamais pendant un trajet guidé, et au plus une fois par 20 h.
+La refuser n'empêche pas de se servir de l'app. Le même code donne trois variantes (`AppUpdatePrompt`) :
+
+| Version | Construction | Comportement |
+|---|---|---|
+| Google Play | `-Pcarbogo.play` | écran « Mettre à jour » de Google, si Google Play propose une version plus récente à ce compte |
+| GitHub | `-Pcarbogo.maj=github` | message vers la page de la version, d'après les tags `v<version>` du dépôt ; l'installation reste à faire à la main |
+| F-Droid, essais et préversions | par défaut | rien, et aucun code pour cela |
 
 **Favoris et évitements** suivent chaque changement d'horaires ou de région. Ils sont notés par zone d'arrêt et
 identifiant de ligne avant de toucher au réseau : une coupure se termine au lancement suivant. Ce que le nouveau

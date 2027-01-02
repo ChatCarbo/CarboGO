@@ -18,7 +18,7 @@ Cette notice décrit la V2. Pour la V1, limitée à l'Île-de-France, lis la [no
 ## Bien démarrer
 
 1. Installe CarboGO depuis Google Play ou [GitHub](https://github.com/ChatCarbo/CarboGO/releases/latest). Sur GitHub, prends le fichier `arm64-v8a` ; `armeabi-v7a` est pour les anciens téléphones 32 bits. Android peut te demander d'autoriser l'installation depuis ton navigateur. Si tu as déjà la V1 venue du même endroit, la V2 la met à jour en gardant favoris, réglages et bilan CO₂. Pour passer de GitHub à Google Play, ou l'inverse, exporte tes données (Réglages > Sauvegarde), désinstalle, installe, puis importe.
-2. Au premier démarrage, l'app demande quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Tu peux aussi garder une région entière. Avec un petit forfait, désactive « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Rien n'est téléchargé avant ton choix, modifiable ensuite dans Réglages.
+2. Au premier démarrage, l'app télécharge les derniers horaires s'ils sont plus récents que les siens (une quinzaine de Mo au plus). « Continuer sans attendre » ouvre l'accueil tout de suite, et sans réseau l'app s'en passe. Elle demande ensuite quelles cartes garder (« Cartes et temps réel »). « Garder la carte autour de moi » est déjà activé et prend en général de 10 à 25 Mo. Tu peux aussi garder une région entière. Avec un petit forfait, désactive « Temps réel hors Île-de-France » : dans les autres régions, il télécharge souvent moins de 1 Mo pour 15 minutes sur un trajet, mais jusqu'à 15 Mo dans quelques villes. Ni carte ni temps réel des régions ne sont téléchargés avant ton choix, modifiable ensuite dans Réglages.
 3. Touche « Activer la localisation » pour voir les départs proches et partir de ta position. Tu peux aussi t'en passer et saisir ton départ.
 4. Au premier « Y aller », accepte les notifications : elles portent les alertes du guidage.
 
@@ -31,6 +31,8 @@ Cette notice décrit la V2. Pour la V1, limitée à l'Île-de-France, lis la [no
 L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 
 **Horaires :** ceux des trains et de l'Île-de-France sont déjà dans l'app, pour environ deux semaines. Ceux d'une autre région se téléchargent quand tu en as besoin (5 Mo au plus). L'app prend ensuite les nouveaux chaque semaine, en Wi-Fi ou sur réseau mobile. Pour ménager ton forfait, coupe « Télécharger aussi sur réseau mobile » dans Réglages → Horaires.
+
+**Nouvelle version de l'app :** à l'ouverture, CarboGO te la propose, sur l'écran de Google Play ou par un message qui mène à GitHub, selon l'endroit d'où vient ton app. Tu peux refuser : la proposition revient à une ouverture suivante, pas avant le lendemain. Si l'app vient de F-Droid, c'est F-Droid qui s'en occupe.
 
 ## Voyager dans toute la France
 

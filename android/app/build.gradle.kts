@@ -10,6 +10,11 @@ val abis = (findProperty("carbogo.abis") as String).split(",").map { it.trim() }
 val dataDir = File(rootProject.projectDir, findProperty("carbogo.dataDir") as String)
 // Google Play : ./gradlew bundlePlay -Pcarbogo.play → un seul AAB, que Google découpe par ABI.
 val play = hasProperty("carbogo.play")
+// Nouvelle version de l'app, proposée à l'ouverture. Trois variantes de AppUpdatePrompt, une seule compilée :
+// - -Pcarbogo.play : l'écran de Google Play (src/play), seule variante avec un composant non libre ;
+// - -Pcarbogo.maj=github : un message vers la page GitHub de la version (src/majGithub) ;
+// - sinon, F-Droid et les essais : rien (src/majAucune). F-Droid met l'app à jour lui-même.
+val majGithub = !play && findProperty("carbogo.maj") == "github"
 val jniLibsDir = layout.buildDirectory.dir("rust/jniLibs")
 val uniffiDir = layout.buildDirectory.dir("generated/uniffi/kotlin")
 val dataAssetsDir = layout.buildDirectory.dir("generated/carbogoData")
@@ -103,7 +108,9 @@ android {
         jniLibs.srcDir(jniLibsDir.get().asFile)
         kotlin.directories += uniffiDir.get().asFile.path
         assets.srcDir(dataAssetsDir.get().asFile)
+        if (!play) kotlin.directories += if (majGithub) "src/majGithub/java" else "src/majAucune/java"
     }
+    if (majGithub) sourceSets.named("test") { kotlin.directories += "src/majGithubTest/java" }
 
     androidResources {
         // Les paquets sont déjà compressés en zstd.
@@ -247,4 +254,6 @@ dependencies {
     // UniFFI passe par JNA (format aar pour embarquer libjnidispatch.so).
     implementation("net.java.dev.jna:jna:5.19.1@aar")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // Non libre : jamais dans les versions de GitHub et de F-Droid.
+    if (play) "playImplementation"("com.google.android.play:app-update:2.1.0")
 }
