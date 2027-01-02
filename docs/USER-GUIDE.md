@@ -102,7 +102,7 @@ Open the settings with the icon to the right of the search bar.
 | Lines, stations and modes to avoid | Change what the app leaves out of all trips |
 | Real time | Enter your own PRIM key; optional, the app works without it |
 | Guidance | Receive alerts with the phone in your pocket |
-| Timetables | See their dates, check them, allow mobile data |
+| Timetables | See their dates, check them, turn off mobile data |
 | Offline map | Download the map (about 105 MB); turning it off deletes it from the phone |
 | Backup | Export or import favourites, settings and summary |
 | CO₂ | Choose the fun unit |
@@ -119,7 +119,7 @@ Searching between stations and stops, scheduled times and guidance on public tra
 | Walking route along streets | Only if it was loaded before, otherwise a straight line |
 | Real time, up-to-date traffic info, Vélib availability | No |
 
-New timetables are published every week. The app downloads them on Wi-Fi (about 10 MB), or on mobile data if you allow it or if the timetables expire soon.
+New timetables are published every week. The app downloads them (about 10 MB) on Wi-Fi or mobile data. To save your data plan, turn off “Also download on mobile data” in Settings → Timetables.
 
 ## Changing phones
 

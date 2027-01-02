@@ -1386,7 +1386,7 @@ private fun OfflineMapPrefs(s: PlannerState, vm: PlannerViewModel) {
     SwitchRow(tr("Télécharger la carte de l'Île-de-France (environ 105 Mo à télécharger, 135 Mo sur le téléphone)", "Download the Paris region map (about 105 MB to download, 135 MB on the phone)"), s.offlineMap, vm::setOfflineMap)
     Hint(
         tr("La carte s'affiche alors sans réseau, et plus aucune tuile n'est demandée en ligne. ", "The map then works without a connection, and no more tiles are requested online. ") +
-            tr("Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi sauf si le réseau mobile est autorisé pour les horaires). ", "It is updated once a month (checked every week, on Wi-Fi unless mobile data is allowed for timetables). ") +
+            tr("Elle est mise à jour une fois par mois (vérifiée chaque semaine, en Wi-Fi seulement). ", "It is updated once a month (checked every week, on Wi-Fi only). ") +
             tr("Elle couvre l'Île-de-France et les gares desservies au-delà (Épernon, Creil, Château-Thierry…), avec une marge d'environ 5 km. Désactiver supprime la carte du téléphone.", "It covers the Paris region and the stations served beyond it (Épernon, Creil, Château-Thierry…), with a margin of about 5 km. Turning this off deletes the map from the phone."),
     )
     s.offlineProgress?.let { pct ->
@@ -1468,12 +1468,16 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     SwitchRow(tr("Télécharger aussi sur réseau mobile", "Also download on mobile data"), s.dataMobile, vm::setDataMobile)
     if (!s.dataMobile) Hint(tr("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.", "Otherwise on Wi-Fi only, unless the timetables expire in less than 3 days."))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = { vm.checkData(force = true) }, enabled = !s.dataBusy) {
-            Text(if (s.dataBusy) tr("Vérification…", "Checking…") else tr("Vérifier maintenant", "Check now"), color = Navy)
+        val step = dataStep(s)
+        OutlinedButton(onClick = { vm.checkData(force = true) }, enabled = step == null) {
+            Text(step ?: tr("Vérifier maintenant", "Check now"), color = Navy)
         }
-        if (s.dataPending) {
+        if (s.dataPending && step == null) {
             OutlinedButton(onClick = vm::applyDataUpdate) { Text(tr("Installer", "Install"), color = Forest) }
         }
+    }
+    s.dataProgress?.let { pct ->
+        androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
     }
     val checked = if (s.dataCheckedAt > 0) {
         val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(io.github.chatcarbo.carbogo.PARIS)
@@ -1481,7 +1485,15 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     } else {
         null
     }
-    listOfNotNull(s.dataNote, checked).forEach { Hint(it) }
+    listOfNotNull(s.dataNote.takeIf { dataStep(s) == null }, checked).forEach { Hint(it) }
+}
+
+/** Où en est la mise à jour des horaires ; null si rien n'est en cours. */
+internal fun dataStep(s: PlannerState): String? = when {
+    s.dataInstalling -> tr("Installation…", "Installing…")
+    s.dataProgress != null -> tr("Téléchargement : ${s.dataProgress} %", "Download: ${s.dataProgress}%")
+    s.dataBusy -> tr("Vérification…", "Checking…")
+    else -> null
 }
 
 /** Écran « Réglages », avec un onglet « À propos » à part (retour du 17/12). */
