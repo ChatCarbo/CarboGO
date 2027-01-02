@@ -24,6 +24,12 @@ internal const val REFINE_MS = 20_000L
 /** Assez précis pour ne plus chercher. */
 internal const val GOOD_M = 20f
 
+/** Une position reste meilleure qu'une plus vague arrivée dans ce délai et qui ne la contredit pas. */
+internal const val PRECISE_MS = 2 * 60_000L
+
+/** Écart entre la position utilisée et la position relue qui fait refaire la recherche. */
+internal const val MOVED_M = 100.0
+
 /**
  * Écoute des positions. Avant Android 11, les autres méthodes n'ont pas de corps par défaut :
  * une simple lambda planterait quand Android les appelle (GPS coupé ou perdu).
