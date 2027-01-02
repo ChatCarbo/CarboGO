@@ -1,9 +1,11 @@
-* The app is now available in English.
+* Now available in English.
 * Which station exit to take on arrival, in the Paris region.
 * Warning when a connection is tight.
 * Reminder before you leave.
 * Option to avoid stairs in stations.
-* Paris region traffic info line by line, with clearer alerts.
+* Paris region traffic info line by line.
+* Timetables also download on mobile data (optional), with progress shown.
+* Location refreshed for every search.
 * "Fast" no longer makes you leave too early just to wait on the way.
 
-Your favourites, settings and CO₂ record are kept.
+Favourites, settings and CO₂ record are kept.
