@@ -5,6 +5,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,11 +32,24 @@ internal class DataPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val dataUpdater = DataUpdater(app)
     private var dataJob: Job? = null
 
-    /** Au lancement : moteur, puis vérifications de la semaine. */
+    /**
+     * Au lancement : moteur, puis vérifications de la semaine. Tant qu'aucune n'a réussi, elle passe
+     * avant l'accueil ([PlannerState.firstUpdate]) ; sans réseau, l'accueil s'ouvre aussitôt.
+     */
     suspend fun start() {
+        val first = prefs.dataCheckedAt == 0L
+        if (first) state.update { it.copy(firstUpdate = true) }
         load(null)
         checkData(force = false)
+        if (first) {
+            dataJob?.join()
+            state.first { !it.dataInstalling }
+            skipFirstUpdate()
+        }
     }
+
+    /** L'accueil tout de suite : le téléchargement continue. */
+    fun skipFirstUpdate() = state.update { it.copy(firstUpdate = false) }
 
     /**
      * Ouvre le paquet horaires (le plus récent : installé, embarqué ou téléchargé).

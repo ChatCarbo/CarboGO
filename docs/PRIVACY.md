@@ -3,7 +3,7 @@
 [Version française](CONFIDENTIALITE.md)
 
 Android app `io.github.chatcarbo.carbogo`, developed by ChatCarbo.
-Last updated: 1 January 2027.
+Last updated: 2 January 2027.
 
 This page describes version 2. Version 1, limited to the Paris region (Île-de-France), sends less data: no weather,
 no networks from other regions, no error reports.
@@ -41,6 +41,11 @@ mapping agency) as the starting point. Your location is never sent to the develo
 | Timetables of a region, including Île-de-France | GitHub | name of the region downloaded |
 | "Report an error", if you tap "Open GitHub" | GitHub | the text shown in the window: see below |
 | Offline map | GitHub | the pieces of map downloaded, squares of about 6 km or more: see below |
+| New version of the app, if you got it from GitHub | GitHub, at most once a day | no data about you |
+| New version of the app, if you got it from Google Play | the Play Store on your phone | the name of the app and its version |
+
+The F-Droid version does not look for new versions of the app: F-Droid does it. The Google Play version
+contains a Google component for this, which the others do not have.
 
 The timetables of a region are downloaded automatically as soon as a trip, a favourite or your location
 leads there, then every week. Through these timetables, GitHub therefore sees, with your IP address, which

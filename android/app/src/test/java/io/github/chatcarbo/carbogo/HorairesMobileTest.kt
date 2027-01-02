@@ -98,10 +98,11 @@ class HorairesMobileTest {
         rule.waitForIdle()
     }
 
-    private fun open(): PlannerViewModel {
+    private fun open(online: Boolean = true): PlannerViewModel {
         assumeTrue("paquets absents de out/", CarboData.available(app).any { it.id == CarboData.BASE })
         Prefs(app).offlineMap = false
         publish()
+        if (!online) server.stop(0)
         val vm = PlannerViewModel(app)
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) { CarboGoTheme { CarboApp(vm) } }
@@ -126,6 +127,49 @@ class HorairesMobileTest {
         rule.onNodeWithText("Vérifier maintenant").assertExists()
         assertNull(s().dataProgress)
         assertFalse(CarboData.hasUpdate(app))
+    }
+
+    @Test
+    fun `premier lancement, les horaires se mettent à jour avant l'accueil`() {
+        val vm = open()
+        val s = { vm.state.value }
+        waitFor("téléchargement à moitié") { (s().dataProgress ?: 0) >= 50 }
+        rule.onNodeWithText("Mise à jour des horaires").assertExists()
+        rule.onNodeWithText("Téléchargement : ${s().dataProgress} %").assertExists()
+        rule.onNodeWithText("Où vas-tu ?").assertDoesNotExist()
+        System.getProperty("carbogo.captures")?.let { rule.onRoot().captureRoboImage(File(it, "premier-lancement.png").path) }
+        gate.countDown()
+        waitFor("accueil") { !s().firstUpdate }
+        rule.onNodeWithText("Où vas-tu ?").assertExists()
+        assertFalse(CarboData.hasUpdate(app))
+    }
+
+    @Test
+    fun `premier lancement, le voyageur peut passer et le téléchargement continue`() {
+        val vm = open()
+        val s = { vm.state.value }
+        waitFor("téléchargement à moitié") { (s().dataProgress ?: 0) >= 50 }
+        rule.onNodeWithText("Continuer sans attendre").performClick()
+        rule.onNodeWithText("Où vas-tu ?").assertExists()
+        gate.countDown()
+        waitFor("installation") { dataStep(s()) == null && s().dataNote == "Nouveaux horaires installés" }
+    }
+
+    @Test
+    fun `premier lancement sans réseau, l'accueil s'ouvre et la mise à jour repassera devant`() {
+        val vm = open(online = false)
+        waitFor("accueil") { !vm.state.value.loading && !vm.state.value.firstUpdate }
+        rule.onNodeWithText("Où vas-tu ?").assertExists()
+        assertEquals(0L, Prefs(app).dataCheckedAt)
+    }
+
+    @Test
+    fun `horaires déjà vérifiés, l'accueil s'ouvre sans attendre`() {
+        Prefs(app).dataCheckedAt = System.currentTimeMillis()
+        val vm = open()
+        waitFor("accueil") { !vm.state.value.loading }
+        assertFalse(vm.state.value.firstUpdate)
+        rule.onNodeWithText("Où vas-tu ?").assertExists()
     }
 
     @Test

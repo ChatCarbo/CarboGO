@@ -47,6 +47,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -78,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.chatcarbo.carbogo.AppUpdatePrompt
 import io.github.chatcarbo.carbogo.Endpoint
 import io.github.chatcarbo.carbogo.FavPlace
 import io.github.chatcarbo.carbogo.FavTrip
@@ -157,9 +159,11 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
         )
     }
     // Carte hors ligne : ce que GitHub en voit est dit avant le premier téléchargement.
-    if (s.offlineAsk && !s.loading && !s.noData && s.screen == Screen.HOME && !explainLocation) {
+    if (s.offlineAsk && !s.loading && !s.noData && !s.firstUpdate && s.screen == Screen.HOME && !explainLocation) {
         MapChoiceDialog(s.mapRegions, onDismiss = vm::postponeOfflineMap, onChoose = vm::chooseMaps)
     }
+    // Nouvelle version de l'app : chaque magasin a sa façon de faire, et F-Droid n'en a pas besoin (build.gradle.kts).
+    AppUpdatePrompt(ready = s.screen == Screen.HOME && !s.loading && !s.noData && !s.firstUpdate && !s.offlineAsk && !s.following && !explainLocation)
     LaunchedEffect(Unit) {
         // Aucune demande au lancement : on utilise la position seulement si elle a déjà été accordée.
         if (LOCATION_PERMISSIONS.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) {
@@ -203,6 +207,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
                 Text(it, fontSize = 14.sp, color = AlertRed, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp))
             }
         }
+        s.firstUpdate && s.screen == Screen.HOME -> Splash { FirstUpdate(s, vm::skipFirstUpdate) }
         else -> androidx.compose.runtime.CompositionLocalProvider(LocalLineAlerts provides s.lineAlerts) { BoxWithConstraints(Modifier.fillMaxSize()) {
             // Pendant le suivi, le panneau du détail se réduit pour laisser voir la carte centrée.
             val fraction = when {
@@ -355,6 +360,26 @@ private fun NearbyTitle(s: PlannerState, vm: PlannerViewModel) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Voir le trafic", "Show service status"), tint = Muted)
         }
     }
+}
+
+/** Premier lancement : les derniers horaires arrivent, sans jamais retenir le voyageur. */
+@Composable
+private fun FirstUpdate(s: PlannerState, skip: () -> Unit) {
+    Text(
+        tr("Mise à jour des horaires", "Updating timetables"),
+        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink,
+    )
+    Spacer(Modifier.height(12.dp))
+    val bar = Modifier.fillMaxWidth().padding(horizontal = 48.dp)
+    val pct = s.dataProgress
+    if (pct != null && !s.dataInstalling) {
+        LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = bar)
+    } else {
+        LinearProgressIndicator(color = Forest, modifier = bar)
+    }
+    Text(dataStep(s) ?: tr("Vérification…", "Checking…"), fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
+    Spacer(Modifier.height(16.dp))
+    TextButton(onClick = skip) { Text(tr("Continuer sans attendre", "Continue without waiting"), color = Forest) }
 }
 
 @Composable

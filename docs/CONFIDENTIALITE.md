@@ -3,7 +3,7 @@
 [English version](PRIVACY.md)
 
 Application Android `io.github.chatcarbo.carbogo`, développée par ChatCarbo.
-Dernière mise à jour : 1er janvier 2027.
+Dernière mise à jour : 2 janvier 2027.
 
 Cette page décrit la version 2. La version 1, limitée à l'Île-de-France, envoie moins de données : ni météo,
 ni réseaux des autres régions, ni signalement d'erreur.
@@ -41,6 +41,11 @@ comme point de départ. Ta position n'est jamais envoyée aux développeurs de C
 | Horaires d'une région, Île-de-France comprise | GitHub | nom de la région téléchargée |
 | « Signaler une erreur », si tu touches « Ouvrir GitHub » | GitHub | le texte affiché dans la fenêtre : voir ci-dessous |
 | Carte hors ligne | GitHub | les morceaux de carte téléchargés, des carrés d'environ 6 km ou plus : voir ci-dessous |
+| Nouvelle version de l'app, si tu l'as prise sur GitHub | GitHub, une fois par jour au plus | aucune donnée sur toi |
+| Nouvelle version de l'app, si tu l'as prise sur Google Play | le Play Store de ton téléphone | le nom de l'app et sa version |
+
+La version F-Droid ne cherche pas de nouvelle version de l'app : F-Droid s'en charge. La version Google Play
+contient pour cela un composant de Google, absent des autres.
 
 Les horaires d'une région se téléchargent tout seuls dès qu'un trajet, un favori ou ta
 position y mène, puis chaque semaine. Par ces horaires, GitHub voit donc, avec ton adresse IP, quelle région

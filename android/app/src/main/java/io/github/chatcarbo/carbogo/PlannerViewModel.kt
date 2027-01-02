@@ -240,6 +240,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun applyDataUpdate() = data.applyDataUpdate()
     fun checkData(force: Boolean) = data.checkData(force)
     fun downloadFirstData() = data.downloadFirstData()
+    fun skipFirstUpdate() = data.skipFirstUpdate()
     fun setDataMobile(on: Boolean) = data.setDataMobile(on)
     fun setOfflineMap(on: Boolean) = map.setOfflineMap(on)
     fun chooseMaps(auto: Boolean, regions: Set<String>, regionalLive: Boolean) {
