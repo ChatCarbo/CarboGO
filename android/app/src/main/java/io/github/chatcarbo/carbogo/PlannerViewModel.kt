@@ -755,6 +755,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), pickField = null)
         }
         if (target == Screen.HOME && s.dataPending) onDataReady()
+        if (target == Screen.RESULTS && movedSince) plan()
         return true
     }
 
@@ -770,10 +771,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                 suggestions = emptyList(),
             )
         }
+        renewLocation()
     }
 
     /** Revenir à la recherche sans rien effacer (départ et destination gardés). */
-    fun reopenSearch() = _state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList()) }
+    fun reopenSearch() {
+        _state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList()) }
+        renewLocation()
+    }
 
     // ---------------------------------------------------------------- position
 
@@ -795,6 +800,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     /** Recherche en cours, et ce qui l'arrêtera. */
     private var locatingListener: LocationListener? = null
     private var locatingTimeout: Job? = null
+
+    /** Dernière position reçue ici, avec son heure et sa précision. */
+    private var lastLocated: Location? = null
+
+    /** Nouvelle recherche de trajet : la position est relue, sauf si elle l'est déjà ou si le guidage la suit. */
+    private fun renewLocation() {
+        if (locatingListener == null && !_state.value.following) refreshLocation()
+    }
 
     @SuppressLint("MissingPermission")
     fun refreshLocation() {
@@ -819,6 +832,8 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(locating = true, locationIssue = if (gpsOnly) LocationIssue.GPS_ONLY else null) }
         var best: Location? = null
         val l = FixListener { loc ->
+            // Le guidage a sa propre écoute, plus exigeante.
+            if (_state.value.following) return@FixListener stopLocating()
             if (best.let { it == null || loc.accuracy <= it.accuracy }) {
                 // Encore quelques secondes pour affiner, puis le GPS se repose.
                 if (best == null) stopAfter(REFINE_MS)
@@ -850,7 +865,11 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onLocation(loc: Location) {
-        val p = GeoPoint(loc.latitude, loc.longitude)
+        // Le réseau répond avant le GPS, parfois à 1 km près : il ne déplace pas une position précise et récente.
+        val known = _state.value.location
+        val vague = lastLocated?.let { loc.time - it.time < PRECISE_MS && it.accuracy < loc.accuracy && it.distanceTo(loc) < loc.accuracy } == true
+        if (!vague) lastLocated = loc
+        val p = if (vague && known != null) known else GeoPoint(loc.latitude, loc.longitude)
         _state.update {
             // « Ma position » par défaut, sauf si le départ est en cours de saisie ou vient d'être effacé.
             val untouched = it.from == null && it.fromText.isEmpty() && it.editing != Field.FROM
@@ -861,6 +880,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         refreshNearby(p)
+        if (!vague) onMoved(p, loc.accuracy)
     }
 
     private fun refreshNearby(p: GeoPoint) {
@@ -1151,7 +1171,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         val changed = (now - knownCuts.toSet() + (knownCuts - now.toSet())).map { it.line }.toSet()
         val used = (s.plans + s.soberPlans).flatMap { p -> p.legs.mapNotNull { it.line } } + s.avoidedCuts.map { it.line }
         // Une recherche en cours peut encore ignorer l'interruption : elle repart.
-        if (s.searching || s.plans.isEmpty() || used.any { it in changed }) plan() else knownCuts = now
+        if (s.searching || s.plans.isEmpty() || used.any { it in changed }) plan(renew = false) else knownCuts = now
     }
 
     /**
@@ -1177,9 +1197,34 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         return tr("$line interrompu entre ${station(s.fromStation)?.name ?: "?"} et ${station(s.toStation)?.name ?: "?"}", "$line suspended between ${station(s.fromStation)?.name ?: "?"} and ${station(s.toStation)?.name ?: "?"}")
     }
 
-    fun plan() {
+    /** « Ma position » telle que la dernière recherche l'a utilisée ; null si elle part et arrive ailleurs. */
+    private var plannedHere: GeoPoint? = null
+
+    /** La position a changé pendant qu'un autre écran cachait les résultats : ils sont refaits en y revenant. */
+    var movedSince = false
+        private set
+
+    /** Position relue depuis la recherche : si elle a vraiment changé, les trajets sont refaits d'ici. */
+    fun onMoved(p: GeoPoint, accuracyM: Float) {
+        val d = distanceM(plannedHere ?: return, p)
+        if (d < MOVED_M || d < accuracyM) return
+        if (_state.value.screen != Screen.RESULTS) {
+            movedSince = true
+            return
+        }
+        // Les anciens trajets disparaissent : on n'en ouvre pas un qui part d'ailleurs.
+        _state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), tiles = null) }
+        plan(renew = false)
+    }
+
+    /** Calcule les trajets ; [renew] à false quand l'app refait seule une recherche. */
+    fun plan(renew: Boolean = true) {
+        val c = core ?: return whenOpen { plan() }
+        // « Ma position » est relue à chaque recherche : la dernière connue sert tout de suite, [onMoved] corrige.
+        plannedHere = null
+        movedSince = false
+        if (renew && _state.value.let { it.from == Endpoint.Here || it.to == Endpoint.Here }) renewLocation()
         val s = _state.value
-        val c = core ?: return whenOpen(::plan)
         val from = s.from?.let { place(it, s.fromStations) }
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
@@ -1195,6 +1240,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
+        plannedHere = s.location.takeIf { s.from == Endpoint.Here || s.to == Endpoint.Here }
         knownCuts = cuts(s.minutes ?: nowMinutes())
         _state.update { it.copy(searching = true, avoidedCuts = emptyList(), nextTrip = null, searchingNext = false, error = null, screen = Screen.RESULTS, editing = null, streetPaths = emptyMap(), streetSteps = emptyMap()) }
         // Une seule recherche à la fois (C43) : la précédente est annulée, et son

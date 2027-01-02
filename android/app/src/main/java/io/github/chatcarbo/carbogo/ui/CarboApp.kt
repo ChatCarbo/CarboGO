@@ -627,7 +627,7 @@ private fun SearchScreen(s: PlannerState, vm: PlannerViewModel, askLocation: () 
             }
             if (canSearch(fieldStatus(s.fromText, s.from?.let(::endpointName)), fieldStatus(s.toText, s.to?.let(::endpointName)))) {
                 Button(
-                    onClick = vm::plan,
+                    onClick = { vm.plan() },
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Forest),
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp),
                 ) { Text(tr("Voir les itinéraires", "Find trips"), fontSize = 16.sp) }

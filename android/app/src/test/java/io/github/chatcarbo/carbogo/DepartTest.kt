@@ -86,14 +86,17 @@ class DepartTest {
         lm.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
     }
 
-    private fun fix(p: GeoPoint) {
+    /** Écoutes de position en cours. */
+    private fun listening() = lm.getLocationUpdateListeners(LocationManager.GPS_PROVIDER).size
+
+    private fun fix(p: GeoPoint, accuracy: Float = 8f) {
         // Android n'envoie une position que 2 s au moins après la précédente.
         ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS)
         lm.simulateLocation(
             Location(LocationManager.GPS_PROVIDER).apply {
                 latitude = p.lat
                 longitude = p.lon
-                accuracy = 8f
+                this.accuracy = accuracy
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = android.os.SystemClock.elapsedRealtimeNanos()
             },
@@ -235,6 +238,64 @@ class DepartTest {
         fix(fromEnd(5.0))
         assertFalse("arrivé", s.following)
         assertEquals(1, s.today!!.trips.size)
+    }
+
+    @Test
+    fun `la position est relue à chaque recherche, et le trajet refait si elle a changé`() {
+        gps()
+        vm.onLocationPermission(true)
+        val start = GeoPoint(address.lat, address.lon)
+        fix(start)
+        waitFor("position") { s.location != null }
+        assertEquals("trouvée, le GPS se repose", 0, listening())
+        vm.startSearch()
+        assertEquals("relue en ouvrant la recherche", 1, listening())
+        fix(start)
+        assertEquals(0, listening())
+        vm.chooseHere(Field.FROM)
+        choose(Field.TO, "La Défense")
+        vm.setWhen(tuesday, 8 * 60 + 30)
+        assertEquals("relue en cherchant", 1, listening())
+        val first = plans()
+        assertEquals("une seule écoute à la fois", 1, listening())
+
+        // Le réseau, à 2 km près, ne contredit pas le GPS : rien ne bouge.
+        fix(GeoPoint(start.lat + 0.01, start.lon), accuracy = 2_000f)
+        assertEquals(start.lat, s.location!!.lat, 1e-6)
+        assertFalse(s.searching)
+        // Quelques mètres : même trajet.
+        fix(GeoPoint(start.lat + 0.0003, start.lon))
+        assertFalse(s.searching)
+        assertEquals(first, s.plans)
+
+        // Une nouvelle recherche, loin de la précédente : elle repart de la position relue.
+        vm.shiftTime(0)
+        plans()
+        fix(far)
+        assertTrue("trajets refaits", s.searching)
+        val moved = plans()
+        assertEquals(far.lat, moved.first().legs.first().path.first().lat, 0.01)
+
+        // Trajet ouvert : il ne change pas sous les yeux, la liste est refaite en y revenant.
+        vm.shiftTime(0)
+        plans()
+        vm.select(0)
+        val open = s.selectedPlan
+        fix(start)
+        assertFalse(s.searching)
+        assertEquals(open, s.selectedPlan)
+        assertTrue(vm.back())
+        assertTrue("trajets refaits au retour", s.searching)
+        assertEquals(start.lat, plans().first().legs.first().path.first().lat, 0.01)
+
+        // Un départ choisi reste choisi, et la position ne le concerne pas.
+        vm.startSearch(Field.FROM)
+        vm.chooseAddress(address)
+        vm.plan()
+        plans()
+        fix(far)
+        assertFalse(s.searching)
+        assertEquals(Endpoint.Place(address), s.from)
     }
 
     @Test
