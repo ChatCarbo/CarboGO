@@ -2,7 +2,7 @@
 
 **Vos trajets en Île-de-France, CO₂ économisé.**
 
-État au 01/01/2027, version **1.0.8**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
+État au 02/01/2027, version **1.0.9**. Ce document décrit ce que fait l'app **aujourd'hui**, d'après
 le code de la branche `main`. La V1 couvre l'Île-de-France et ne reçoit plus que des corrections,
 jusqu'à son acceptation par Google Play. Le développement continue dans la V2, toute la France :
 voir sa [spécification](https://github.com/ChatCarbo/CarboGO/blob/v2/docs/v2/SPECIFICATION-V2.md).
@@ -598,7 +598,7 @@ conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue d
 | 8. Finitions : recherche plus rapide | fait |
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
-| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 signée le 28/12/2026 ; 1.0.6 signée le 29/12/2026 ; 1.0.7 (anglais) signée le 01/01/2027 ; 1.0.8 (rangées du trafic) à signer |
+| 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 signée le 28/12/2026 ; 1.0.6 signée le 29/12/2026 ; 1.0.7 (anglais) signée le 01/01/2027 ; 1.0.8 (rangées du trafic) signée le 02/01/2027 ; 1.0.9 (horaires sur réseau mobile, position relue) à signer |
 | 10. Google Play | en test fermé : 1.0.3 acceptée par Google le 30/12/2026, puis 1.0.6 et 1.0.7 ; il faut 12 testeurs pendant 14 jours avant de demander la production |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
 

@@ -2,7 +2,7 @@
 
 [English version](USER-GUIDE.md)
 
-Version 1.0.8 pour Android · 1er janvier 2027
+Version 1.0.9 pour Android · 2 janvier 2027
 
 CarboGO calcule vos trajets en Île-de-France directement sur le téléphone : métro, RER, Transilien, TER, tram, câble, bus, marche, vélo et Vélib. L'app est gratuite, sans compte ni publicité. Elle est indépendante d'Île-de-France Mobilités et des transporteurs, et ne vend pas de billets.
 
@@ -32,7 +32,7 @@ L'app s'installe aussi sur Android 8 et 9, mais elle n'y a pas été essayée.
 
 1. À l'accueil, touchez « Où allez-vous ? ».
 2. Écrivez une gare, une station ou une adresse, puis choisissez-la dans la liste. Le champ devient vert quand le lieu est reconnu.
-3. Vérifiez le départ. « Ma position » est proposée si la localisation est active.
+3. Vérifiez le départ. « Ma position » est proposée si la localisation est active, et relue à chaque recherche.
 4. Touchez « Voir les itinéraires ».
 
 Vous pouvez aussi rester appuyé sur la carte de l'accueil : ce point devient l'arrivée. Pour partir d'une station précise ou y arriver, touchez « Stations de départ » ou « Stations d'arrivée » sous les champs.

@@ -1,0 +1,3 @@
+* « Ma position » est relue à chaque recherche : le départ suit vos déplacements.
+* Les horaires se téléchargent aussi sur réseau mobile. Pour l'éviter : Réglages → Horaires.
+* L'avancée du téléchargement des horaires s'affiche.

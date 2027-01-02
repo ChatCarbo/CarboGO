@@ -1,0 +1,3 @@
+* "My location" is updated at each search, so your starting point follows you.
+* Timetables now also download on mobile data. To avoid this: Settings → Timetables.
+* The progress of the timetable download is now shown.
