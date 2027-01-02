@@ -40,6 +40,9 @@ private const val REFINE_MS = 20_000L
 /** Assez précis pour ne plus chercher. */
 private const val GOOD_M = 20f
 
+/** Une position reste meilleure qu'une plus vague arrivée dans ce délai et qui ne la contredit pas. */
+private const val PRECISE_MS = 2 * 60_000L
+
 /** « Autour de toi » : arrêts à moins de cette distance, tous regardés (200 est le plafond du cœur). */
 private const val NEARBY_M = 800.0
 private const val NEARBY_STATIONS = 200u
@@ -111,6 +114,14 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private var listener: LocationListener? = null
     private var timeout: Job? = null
 
+    /** Dernière position reçue ici, avec son heure et sa précision. */
+    private var lastFix: Location? = null
+
+    /** Nouvelle recherche de trajet : la position est relue, sauf si elle l'est déjà ou si le guidage la suit. */
+    fun renew() {
+        if (listener == null && !state.value.following) refreshLocation()
+    }
+
     @SuppressLint("MissingPermission")
     fun refreshLocation() {
         if (!state.value.hasLocationPermission) return
@@ -134,6 +145,8 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
         state.update { it.copy(locating = true, locationIssue = if (gpsOnly) LocationIssue.GPS_ONLY else null) }
         var best: Location? = null
         val l = FixListener { loc ->
+            // Le guidage a sa propre écoute, plus exigeante.
+            if (state.value.following) return@FixListener stopSearch()
             if (best.let { it == null || loc.accuracy <= it.accuracy }) {
                 // Encore quelques secondes pour affiner, puis le GPS se repose.
                 if (best == null) stopAfter(REFINE_MS)
@@ -170,7 +183,11 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
     }
 
     private fun onLocation(loc: Location) {
-        val p = GeoPoint(loc.latitude, loc.longitude)
+        // Le réseau répond avant le GPS, parfois à 1 km près : il ne déplace pas une position précise et récente.
+        val known = state.value.location
+        val vague = lastFix?.let { loc.time - it.time < PRECISE_MS && it.accuracy < loc.accuracy && it.distanceTo(loc) < loc.accuracy } == true
+        if (!vague) lastFix = loc
+        val p = if (vague && known != null) known else GeoPoint(loc.latitude, loc.longitude)
         state.update {
             // « Ma position » par défaut, sauf si le départ est en cours de saisie ou vient d'être effacé.
             val untouched = it.from == null && it.fromText.isEmpty() && it.editing != Field.FROM
@@ -183,6 +200,7 @@ internal class PositionPart(ctx: PlannerContext) : PlannerPart(ctx) {
         if (state.value.from.let { it == null || it == Endpoint.Here }) departFrom(p)
         refreshNearby(p)
         regions.onPosition(p)
+        if (!vague) search.onMoved(p, loc.accuracy)
     }
 
     fun refreshNearby(p: GeoPoint) {

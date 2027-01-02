@@ -127,7 +127,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(screen = target, editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList(), pickField = null)
         }
         if (target == Screen.HOME && s.dataPending) data.onDataReady()
-        if (target == Screen.RESULTS && search.paceChanged()) search.plan()
+        if (target == Screen.RESULTS && (search.paceChanged() || search.movedSince)) search.plan()
         return true
     }
 

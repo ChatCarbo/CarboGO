@@ -37,6 +37,9 @@ internal const val NEXT_TRIP_DAYS = 3
 /** Trajets sans réservation ajoutés quand tous les autres en demandent une. */
 private const val FREE_MAX = 3
 
+/** Écart entre la position utilisée et la position relue qui fait refaire la recherche. */
+private const val MOVED_M = 100.0
+
 /** Recherche d'un trajet : départ, arrivée, heure, calcul, et les modes sans transport (marche, vélo, Vélib). */
 internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
     private val bikeClients = BikeShare.entries.associateWith { VelibClient(app, it) }
@@ -56,10 +59,14 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
                 suggestions = emptyList(),
             )
         }
+        position.renew()
     }
 
     /** Revenir à la recherche sans rien effacer (départ et destination gardés). */
-    fun reopenSearch() = state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList()) }
+    fun reopenSearch() {
+        state.update { it.copy(screen = Screen.SEARCH, editing = null, suggestions = emptyList(), addresses = emptyList(), regionStops = emptyList()) }
+        position.renew()
+    }
 
     fun edit(field: Field, typed: String) {
         // Écrire dans « Ma position » la remplace, au lieu de chercher « Ma positionLille ».
@@ -359,7 +366,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val changed = (now - knownCuts.toSet() + (knownCuts - now.toSet())).map { it.line }.toSet()
         val used = (s.plans + s.soberPlans).flatMap { p -> p.legs.mapNotNull { it.line } } + s.avoidedCuts.map { it.line }
         // Une recherche en cours peut encore ignorer l'interruption : elle repart.
-        if (s.searching || s.plans.isEmpty() || used.any { it in changed }) plan() else knownCuts = now
+        if (s.searching || s.plans.isEmpty() || used.any { it in changed }) plan(renew = false) else knownCuts = now
     }
 
     /**
@@ -393,12 +400,37 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
         val s = state.value
         if (s.screen != Screen.RESULTS || s.searching || s.dayOffset != 0) return
         val fresh = s.cancelled - avoided
-        if ((s.plans + s.soberPlans).any { RegionalLive.usesCancelled(it, fresh, nowMinutes()) }) plan(cancelledAvoided = true)
+        if ((s.plans + s.soberPlans).any { RegionalLive.usesCancelled(it, fresh, nowMinutes()) }) plan(cancelledAvoided = true, renew = false)
     }
 
-    fun plan(cancelledAvoided: Boolean = false) {
-        val s = state.value
+    /** « Ma position » telle que la dernière recherche l'a utilisée ; null si elle part et arrive ailleurs. */
+    private var plannedHere: GeoPoint? = null
+
+    /** La position a changé pendant qu'un autre écran cachait les résultats : ils sont refaits en y revenant. */
+    var movedSince = false
+        private set
+
+    /** Position relue depuis la recherche : si elle a vraiment changé, les trajets sont refaits d'ici. */
+    fun onMoved(p: GeoPoint, accuracyM: Float) {
+        val d = distanceM(plannedHere ?: return, p)
+        if (d < MOVED_M || d < accuracyM) return
+        if (state.value.screen != Screen.RESULTS) {
+            movedSince = true
+            return
+        }
+        // Les anciens trajets disparaissent : on n'en ouvre pas un qui part d'ailleurs.
+        state.update { it.copy(plans = emptyList(), soberPlans = emptyList(), tiles = null) }
+        plan(renew = false)
+    }
+
+    /** Calcule les trajets ; [renew] à false quand l'app refait seule une recherche. */
+    fun plan(cancelledAvoided: Boolean = false, renew: Boolean = true) {
         val c = core ?: return whenOpen { plan() }
+        // « Ma position » est relue à chaque recherche : la dernière connue sert tout de suite, [onMoved] corrige.
+        plannedHere = null
+        movedSince = false
+        if (renew && state.value.let { it.from == Endpoint.Here || it.to == Endpoint.Here }) position.renew()
+        val s = state.value
         val from = s.from?.let { place(it, s.fromStations) }
         val to = s.to?.let { place(it, s.toStations) }
         if (from == null || to == null) {
@@ -414,6 +446,7 @@ internal class SearchPart(ctx: PlannerContext) : PlannerPart(ctx) {
             }
             return
         }
+        plannedHere = s.location.takeIf { s.from == Endpoint.Here || s.to == Endpoint.Here }
         coords(from)?.let(::departFrom)
         avoided = s.cancelled
         knownCuts = cuts(s.minutes ?: nowMinutes())
