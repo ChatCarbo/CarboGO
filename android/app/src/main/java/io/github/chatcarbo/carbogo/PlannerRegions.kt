@@ -82,7 +82,7 @@ internal class RegionsPart(ctx: PlannerContext) : PlannerPart(ctx) {
         scope.launch { add(near(favouritePoints()), byUser = true) }
     }
 
-    /** Une nouvelle position : la région autour s'installe en Wi-Fi, ou sur réseau mobile si c'est permis. */
+    /** Une nouvelle position : la région autour s'installe, sur réseau mobile aussi sauf si c'est coupé. */
     fun onPosition(p: GeoPoint) {
         scope.launch { add(near(listOf(p)), byUser = false) }
     }

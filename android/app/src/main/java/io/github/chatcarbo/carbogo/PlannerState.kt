@@ -110,11 +110,15 @@ data class PlannerState(
     val dataLast: LocalDate? = null,
     val dataCheckedAt: Long = 0L,
     val dataBusy: Boolean = false,
+    /** Part des horaires déjà téléchargée (0 à 100) ; null avant et après le téléchargement. */
+    val dataProgress: Int? = null,
+    /** Les horaires téléchargés s'installent. */
+    val dataInstalling: Boolean = false,
     /** Résultat de la dernière vérification (« À jour », « En attente du Wi-Fi »…). */
     val dataNote: String? = null,
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
-    val dataMobile: Boolean = false,
+    val dataMobile: Boolean = true,
     /** Temps réel hors Île-de-France, que le voyageur peut couper pour ménager son forfait. */
     val regionalLive: Boolean = true,
     /** Pluie probable signalée sur les trajets, que le voyageur peut couper. */

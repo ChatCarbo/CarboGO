@@ -68,7 +68,7 @@ internal fun MapChoice(regions: List<MapRegion>, onChoose: (Boolean, Set<String>
                 Spacer(Modifier.height(4.dp))
                 ChoiceCard {
                     SwitchRow(tr("Garder la carte autour de moi", "Keep the map around me"), auto) { auto = it }
-                    Hint(tr("Pour la voir sans réseau : quartier, favoris et trajets. En général 10 à 25 Mo.", "To see it without a connection: neighbourhood, favourites and trips. Usually 10 to 25 MB."))
+                    Hint(tr("Pour la voir sans réseau : quartier, favoris et trajets. En général 10 à 25 Mo, en Wi-Fi ou sur réseau mobile.", "To see it without a connection: neighbourhood, favourites and trips. Usually 10 to 25 MB, on Wi-Fi or mobile data."))
                 }
                 ChoiceCard { RegionalLiveSwitch(live) { live = it } }
                 // Fermé : un choix rare ne doit pas remplir l'écran.
