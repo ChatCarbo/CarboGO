@@ -243,11 +243,15 @@ data class PlannerState(
     val dataLast: LocalDate? = null,
     val dataCheckedAt: Long = 0L,
     val dataBusy: Boolean = false,
+    /** Part des horaires déjà téléchargée (0 à 100) ; null avant et après le téléchargement. */
+    val dataProgress: Int? = null,
+    /** Les horaires téléchargés s'installent. */
+    val dataInstalling: Boolean = false,
     /** Résultat de la dernière vérification (« À jour », « En attente du Wi-Fi »…). */
     val dataNote: String? = null,
     /** Nouveau paquet téléchargé, installé au prochain retour à l'accueil. */
     val dataPending: Boolean = false,
-    val dataMobile: Boolean = false,
+    val dataMobile: Boolean = true,
     /** Carte hors ligne : option activée, style local (null = carte en ligne), version, état. */
     val offlineMap: Boolean = false,
     val offlineStyle: String? = null,
@@ -544,22 +548,25 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Horaires de la semaine : au plus une vérification par 20 h (ou sur demande).
-     * Téléchargement en Wi-Fi seulement, sauf réglage contraire, appui sur
-     * « Vérifier maintenant » ou horaires qui expirent dans moins de 3 jours.
+     * Téléchargement sur tout réseau ; si le voyageur a coupé le réseau mobile, en Wi-Fi seulement,
+     * sauf appui sur « Vérifier maintenant » ou horaires qui expirent dans moins de 3 jours.
      */
     fun checkData(force: Boolean) {
-        if (dataJob?.isActive == true || core == null) return
+        if (dataJob?.isActive == true || core == null || _state.value.dataInstalling) return
         val now = System.currentTimeMillis()
-        if (!force && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
+        // Ce qui attendait le Wi-Fi part dès qu'il est là, ou que le réseau mobile est permis.
+        val canResume = prefs.dataWaiting && (prefs.dataMobile || !dataUpdater.metered())
+        if (!force && !canResume && now - prefs.dataCheckedAt < 20 * 3_600_000L) {
             viewModelScope.launch { if (withContext(Dispatchers.IO) { CarboData.hasUpdate(getApplication()) }) onDataReady() }
             return
         }
         dataJob = viewModelScope.launch {
-            _state.update { it.copy(dataBusy = true, dataNote = if (force) tr("Vérification…", "Checking…") else it.dataNote) }
+            _state.update { it.copy(dataBusy = true, dataProgress = null, dataNote = if (force) null else it.dataNote) }
             val last = _state.value.dataLast
             val expiring = last == null || !last.isAfter(LocalDate.now(PARIS).plusDays(2))
-            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring) }
+            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(force || prefs.dataMobile || expiring, ::onDataProgress) }
             if (outcome !is DataUpdater.Outcome.Failed) prefs.dataCheckedAt = System.currentTimeMillis()
+            prefs.dataWaiting = outcome is DataUpdater.Outcome.WaitingWifi
             val note = when (outcome) {
                 DataUpdater.Outcome.UpToDate -> tr("Horaires à jour", "Timetables up to date")
                 is DataUpdater.Outcome.Ready -> tr("Nouveaux horaires téléchargés", "New timetables downloaded")
@@ -567,10 +574,12 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
                     tr("Nouveaux horaires disponibles (${outcome.manifest.downloadSize / 1_000_000} Mo) : téléchargement au prochain Wi-Fi", "New timetables available (${outcome.manifest.downloadSize / 1_000_000} MB): download on next Wi-Fi")
                 is DataUpdater.Outcome.Failed -> tr("Vérification impossible : ${outcome.reason}", "Check failed: ${outcome.reason}")
             }
-            _state.update { it.copy(dataBusy = false, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
+            _state.update { it.copy(dataBusy = false, dataProgress = null, dataNote = note, dataCheckedAt = prefs.dataCheckedAt) }
             if (outcome is DataUpdater.Outcome.Ready) onDataReady()
         }
     }
+
+    private fun onDataProgress(pct: Int) = _state.update { it.copy(dataProgress = pct) }
 
     /**
      * Premier lancement d'une version sans paquet horaires (F-Droid) : télécharge celui
@@ -579,15 +588,16 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadFirstData() {
         if (dataJob?.isActive == true || core != null) return
         dataJob = viewModelScope.launch {
-            _state.update { it.copy(dataBusy = true, dataNote = null) }
-            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true) }
+            _state.update { it.copy(dataBusy = true, dataProgress = null, dataNote = null) }
+            val outcome = withContext(Dispatchers.IO) { dataUpdater.check(allowMetered = true, ::onDataProgress) }
             if (outcome is DataUpdater.Outcome.Ready) {
                 prefs.dataCheckedAt = System.currentTimeMillis()
+                _state.update { it.copy(dataProgress = null, dataInstalling = true) }
                 load(null)
-                _state.update { it.copy(dataBusy = false, dataNote = if (core == null) tr("Horaires illisibles : réessayez", "Unreadable timetables: please try again") else null) }
+                _state.update { it.copy(dataBusy = false, dataInstalling = false, dataNote = if (core == null) tr("Horaires illisibles : réessayez", "Unreadable timetables: please try again") else null) }
             } else {
                 val why = (outcome as? DataUpdater.Outcome.Failed)?.reason ?: tr("aucun paquet pour cette version", "no package for this version")
-                _state.update { it.copy(dataBusy = false, dataNote = tr("Téléchargement impossible : $why", "Download failed: $why")) }
+                _state.update { it.copy(dataBusy = false, dataProgress = null, dataNote = tr("Téléchargement impossible : $why", "Download failed: $why")) }
             }
         }
     }
@@ -637,7 +647,14 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun applyDataUpdate() {
-        viewModelScope.launch { installNow() }
+        _state.update { it.copy(dataInstalling = true) }
+        viewModelScope.launch {
+            try {
+                installNow()
+            } finally {
+                _state.update { it.copy(dataInstalling = false) }
+            }
+        }
     }
 
     private suspend fun installNow() {
@@ -686,7 +703,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Met la carte hors ligne à jour : à la demande ([force], tout réseau), sinon une
-     * fois tous les 7 jours, en Wi-Fi ou si le réseau mobile est autorisé pour les horaires.
+     * fois tous les 7 jours, en Wi-Fi seulement : une centaine de Mo, trop pour un forfait mobile.
      */
     fun checkOfflineMap(force: Boolean) {
         if (!prefs.offlineMap || mapJob?.isActive == true) return
@@ -694,7 +711,7 @@ class PlannerViewModel(app: Application) : AndroidViewModel(app) {
         mapJob = viewModelScope.launch {
             _state.update { it.copy(offlineBusy = true, offlineNote = if (force) tr("Téléchargement de la carte…", "Downloading the map…") else it.offlineNote) }
             val outcome = withContext(Dispatchers.IO) {
-                offlineMap.update(force || prefs.dataMobile, { prefs.offlineMap }) { pct -> _state.update { it.copy(offlineProgress = pct) } }
+                offlineMap.update(force, { prefs.offlineMap }) { pct -> _state.update { it.copy(offlineProgress = pct) } }
             }
             if (outcome !is OfflineMap.Outcome.Failed) prefs.offlineMapCheckedAt = System.currentTimeMillis()
             // Option désactivée pendant le téléchargement : on ne garde rien.

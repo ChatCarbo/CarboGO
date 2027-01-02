@@ -105,7 +105,7 @@ Les réglages s'ouvrent avec l'icône à droite de la barre de recherche.
 | Lignes, gares et modes à éviter | Modifier ce que l'app écarte de tous les trajets |
 | Temps réel | Saisir votre propre clé PRIM ; facultatif, l'app fonctionne sans |
 | Guidage | Recevoir les alertes téléphone dans la poche |
-| Horaires | Voir leurs dates, les vérifier, autoriser le réseau mobile |
+| Horaires | Voir leurs dates, les vérifier, couper le réseau mobile |
 | Carte hors ligne | Télécharger la carte (environ 105 Mo) ; la désactiver l'efface du téléphone |
 | Sauvegarde | Exporter ou importer favoris, réglages et bilan |
 | CO₂ | Choisir l'unité ludique |
@@ -122,7 +122,7 @@ La recherche entre gares et stations, les horaires prévus et le guidage en tran
 | Chemin à pied dans les rues | Seulement s'il a déjà été chargé, sinon en ligne droite |
 | Temps réel, info trafic à jour, disponibilité des Vélib | Non |
 
-De nouveaux horaires sont publiés chaque semaine. L'app les télécharge en Wi-Fi (environ 10 Mo), ou sur le réseau mobile si vous l'autorisez ou si les horaires expirent bientôt.
+De nouveaux horaires sont publiés chaque semaine. L'app les télécharge (environ 10 Mo), en Wi-Fi ou sur réseau mobile. Pour ménager votre forfait, coupez « Télécharger aussi sur réseau mobile » dans Réglages → Horaires.
 
 ## Changer de téléphone
 

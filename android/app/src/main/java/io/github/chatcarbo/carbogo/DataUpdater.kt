@@ -30,14 +30,14 @@ class DataUpdater(private val context: Context) {
         data class Failed(val reason: String) : Outcome
     }
 
-    private val base = BuildConfig.DATA_URL.trimEnd('/') + "/donnees-v${CarboData.FORMAT}"
+    private val base get() = dataUrl.trimEnd('/') + "/donnees-v${CarboData.FORMAT}"
 
     fun metered(): Boolean =
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
-    /** Vérifie la release et télécharge le paquet s'il est plus récent. Bloquant. */
-    fun check(allowMetered: Boolean): Outcome {
-        if (BuildConfig.DATA_URL.isBlank()) return Outcome.UpToDate
+    /** Vérifie la release et télécharge le paquet s'il est plus récent ; [progress] suit le téléchargement (0 à 100). Bloquant. */
+    fun check(allowMetered: Boolean, progress: (Int) -> Unit = {}): Outcome {
+        if (dataUrl.isBlank()) return Outcome.UpToDate
         val remote = try {
             DataManifest.parse(fetch("$base/manifest.json").toString(Charsets.UTF_8))
                 ?: return Outcome.Failed(tr("paquet illisible", "unreadable package"))
@@ -53,7 +53,7 @@ class DataUpdater(private val context: Context) {
         if (!remote.newerThan(CarboData.installed(context))) return Outcome.UpToDate
         if (!allowMetered && metered()) return Outcome.WaitingWifi(remote)
         return try {
-            download(remote)
+            download(remote, progress)
             Outcome.Ready(remote)
         } catch (e: Exception) {
             CarboData.stagingDir(context).deleteRecursively()
@@ -61,7 +61,11 @@ class DataUpdater(private val context: Context) {
         }
     }
 
-    private fun download(m: DataManifest) {
+    private fun download(m: DataManifest, progress: (Int) -> Unit) {
+        val size = m.downloadSize.coerceAtLeast(1)
+        var done = 0L
+        var shown = 0
+        progress(0)
         val dir = CarboData.stagingDir(context)
         dir.deleteRecursively()
         dir.mkdirs()
@@ -82,6 +86,12 @@ class DataUpdater(private val context: Context) {
                             if (total > f.compressedSize) throw IOException("empreinte de ${f.compressedName} : trop long")
                             digest.update(buf, 0, n)
                             out.write(buf, 0, n)
+                            done += n
+                            val pct = (done * 100 / size).toInt().coerceIn(0, 100)
+                            if (pct != shown) {
+                                shown = pct
+                                progress(pct)
+                            }
                         }
                     }
                 }
@@ -103,6 +113,12 @@ class DataUpdater(private val context: Context) {
         val tmp = File(dir, "manifest.json.tmp")
         tmp.writeText(m.raw)
         if (!tmp.renameTo(File(dir, "manifest.json"))) throw IOException("écriture du manifeste")
+    }
+
+    companion object {
+        /** Adresse des releases ; les tests la remplacent par un serveur local. */
+        @androidx.annotation.VisibleForTesting
+        internal var dataUrl: String = BuildConfig.DATA_URL
     }
 
     private class HttpStatus(val code: Int) : IOException("HTTP $code")

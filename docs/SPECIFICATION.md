@@ -452,8 +452,9 @@ s'arrête aussitôt si les horaires de la semaine sont en ligne.
   plus lire le paquet. Les anciennes versions gardent `donnees-v1`, qui n'est plus mise
   à jour.
 
-**Mise à jour dans l'app** : au plus une vérification par 20 h, en Wi-Fi par défaut
-(réseau mobile en option, ou forcé quand les horaires expirent dans moins de 3 jours),
+**Mise à jour dans l'app** : au plus une vérification par 20 h, sur tout réseau par défaut
+(réseau mobile coupé dans les réglages : en Wi-Fi, sauf si les horaires expirent dans moins de
+3 jours, avec reprise dès que le Wi-Fi revient),
 environ 14 Mo, empreintes vérifiées, installation atomique sans nouvelle version de
 l'APK. Favoris et évitements suivent le changement de paquet. Réglages → Horaires : dates
 couvertes, « Vérifier maintenant », réseau mobile autorisé ou non. L'accueil prévient
@@ -483,7 +484,7 @@ précédent n'est pas publié.
   et réunit les bâtiments en blocs à plat, sans hauteur ; les rues gardent leur tracé. L'app télécharge tous les morceaux de la zone (105 Mo le 24/12/2026, contre 276 Mo avant),
   vérifie chaque empreinte, décompresse une fois et range les tuiles en gzip dans une base
   MBTiles que MapLibre lit directement. Un téléchargement interrompu reprend où il en était.
-  La mise à jour, vérifiée chaque semaine (Wi-Fi sauf réseau mobile autorisé), ne reprend que ce
+  La mise à jour, vérifiée chaque semaine (Wi-Fi seulement), ne reprend que ce
   qui a changé. Désactiver l'option supprime la carte.
   La release `carte-v1` reste en ligne et à jour pour les versions 1.0.0 à 1.0.2.
 - Tracés, gares et trajet sont dessinés par l'app depuis `network.sqlite`.

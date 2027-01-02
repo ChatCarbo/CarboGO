@@ -82,9 +82,14 @@ class Prefs(context: Context) {
         get() = sp.getLong("offline_map_checked_at", 0L)
         set(v) = sp.edit().putLong("offline_map_checked_at", v).apply()
 
-    /** Télécharger les nouveaux horaires aussi sur réseau mobile (sinon Wi-Fi seulement). */
+    /** De nouveaux horaires attendent le Wi-Fi : inutile d'attendre la vérification suivante quand il revient. */
+    var dataWaiting: Boolean
+        get() = sp.getBoolean("data_waiting", false)
+        set(v) = sp.edit().putBoolean("data_waiting", v).apply()
+
+    /** Télécharger les nouveaux horaires aussi sur réseau mobile, sauf si le voyageur le coupe. */
     var dataMobile: Boolean
-        get() = sp.getBoolean("data_mobile", false)
+        get() = sp.getBoolean("data_mobile", true)
         set(v) = sp.edit().putBoolean("data_mobile", v).apply()
 
     var places: List<FavPlace>

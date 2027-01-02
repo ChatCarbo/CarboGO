@@ -188,6 +188,7 @@ fun CarboApp(vm: PlannerViewModel = viewModel()) {
             Spacer(Modifier.height(16.dp))
             if (s.dataBusy) {
                 CircularProgressIndicator(color = Forest)
+                Text(dataStep(s).orEmpty(), fontSize = 14.sp, color = Muted, modifier = Modifier.padding(top = 8.dp))
             } else {
                 Button(onClick = vm::downloadFirstData) { Text(tr("Télécharger les horaires", "Download timetables")) }
             }
@@ -297,7 +298,7 @@ private fun DataWarning(s: PlannerState, vm: PlannerViewModel) {
             )
             Text(
                 when {
-                    s.dataBusy -> tr("Téléchargement des nouveaux horaires…", "Downloading new timetables…")
+                    dataStep(s) != null -> dataStep(s)!!
                     s.dataNote != null && s.dataNote.startsWith(tr("Vérification impossible", "Check failed")) -> s.dataNote + tr(". Touchez pour réessayer.", ". Tap to try again.")
                     else -> tr("Touchez pour télécharger les horaires de la semaine (environ 10 Mo).", "Tap to download this week's timetables (about 10 MB).")
                 },
