@@ -21,23 +21,24 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 4. [Recherche d'itinéraires](#recherche-ditinéraires)
 5. [Écran de résultats et onglets](#écran-de-résultats-et-onglets)
 6. [Détail d'un trajet](#détail-dun-trajet)
-7. [Marche, vélo et Vélib](#marche-vélo-et-vélib)
-8. [Rappel de départ](#rappel-de-départ)
-9. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
-10. [Temps réel et perturbations](#temps-réel-et-perturbations)
-11. [CO₂ économisé](#co₂-économisé)
-12. [Litres de prout et succès](#litres-de-prout-et-succès)
-13. [Affluence et placement dans la rame](#affluence-et-placement-dans-la-rame)
-14. [Favoris, évitements, export et import](#favoris-évitements-export-et-import)
-15. [Données hors ligne](#données-hors-ligne)
-16. [Carte](#carte)
-17. [Relais temps réel](#relais-temps-réel)
-18. [Vie privée et permissions](#vie-privée-et-permissions)
-19. [Performances mesurées](#performances-mesurées)
-20. [Build et intégration continue](#build-et-intégration-continue)
-21. [Identité visuelle](#identité-visuelle)
-22. [Feuille de route](#feuille-de-route)
-23. [Sources](#sources)
+7. [Horaires d'une gare](#horaires-dune-gare)
+8. [Marche, vélo et Vélib](#marche-vélo-et-vélib)
+9. [Rappel de départ](#rappel-de-départ)
+10. [« Y aller » : guidage et notifications](#-y-aller---guidage-et-notifications)
+11. [Temps réel et perturbations](#temps-réel-et-perturbations)
+12. [CO₂ économisé](#co₂-économisé)
+13. [Litres de prout et succès](#litres-de-prout-et-succès)
+14. [Affluence et placement dans la rame](#affluence-et-placement-dans-la-rame)
+15. [Favoris, évitements, export et import](#favoris-évitements-export-et-import)
+16. [Données hors ligne](#données-hors-ligne)
+17. [Carte](#carte)
+18. [Relais temps réel](#relais-temps-réel)
+19. [Vie privée et permissions](#vie-privée-et-permissions)
+20. [Performances mesurées](#performances-mesurées)
+21. [Build et intégration continue](#build-et-intégration-continue)
+22. [Identité visuelle](#identité-visuelle)
+23. [Feuille de route](#feuille-de-route)
+24. [Sources](#sources)
 
 ## Principes
 
@@ -55,8 +56,8 @@ Développeur : ChatCarbo, sur GitHub. Code sous licence AGPL-3.0-or-later.
 
 ## Périmètre
 
-Les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion et
-Mayotte. La liste des paquets et des réseaux est dans la
+Les treize régions de France métropolitaine, la Guadeloupe, la Martinique, la Guyane, La Réunion,
+Mayotte et le Grand Nouméa. La liste des paquets et des réseaux est dans la
 [spécification V2](v2/SPECIFICATION-V2.md#2-périmètre).
 
 | Mode | Contenu |
@@ -160,6 +161,9 @@ Puis :
 - doublons retirés ;
 - un trajet plus lent que le plus rapide de **10 à 30 min** selon la durée du trajet,
   sans moins de correspondances, est écarté ;
+- un trajet avec moins de correspondances peut arriver plus tard, mais pas des heures après : au plus **1 h**
+  après le plus rapide, plus une fois le temps qui sépare l'heure demandée de l'arrivée de celui-ci. Sans cette
+  limite, un bus de nuit direct était proposé le matin ;
 - un trajet **battu sur tous les plans** (départ, arrivée, correspondances, marche,
   CO₂) par un autre n'est pas proposé ;
 - quand une correspondance fait attendre plus de **20 min**, le départ est retardé (mêmes lignes, même
@@ -238,6 +242,7 @@ le premier s'il part 10 à 59 min plus tard.
 - Les lignes et tronçons interrompus ne sont pas proposés (voir [Temps réel et perturbations](#temps-réel-et-perturbations)).
   Un trajet dont PRIM ne précise pas le tronçon coupé est placé à la fin.
 - Évitements actifs rappelés au-dessus de la liste, retirables d'un geste.
+- La carte, derrière la liste, montre le premier trajet de l'onglet ouvert.
 
 ## Détail d'un trajet
 
@@ -276,6 +281,18 @@ le premier s'il part 10 à 59 min plus tard.
 - Menu « ⋮ » : partager le trajet en texte, l'ajouter aux favoris, signaler une erreur.
 - Pendant **« Y aller »**, une seule consigne en grand en haut de la carte (« Descends dans 3 arrêts »), et en
   bas l'heure d'arrivée et les deux étapes suivantes. « Tout le trajet » montre toutes les étapes.
+
+## Horaires d'une gare
+
+L'horloge à droite d'une gare, d'un arrêt ou d'un lieu favori, dans la recherche, ouvre ses prochains départs,
+calculés sur le téléphone avec les horaires installés, sans localisation ni réseau.
+
+- Trois départs par ligne et par direction, sur 24 h ; trains, métros et trams d'abord, bus et cars à la fin.
+- Une ligne dont le premier départ est dans plus de 2 h est rangée sous « Voir les départs plus tard ».
+- Ce sont les horaires prévus, sans le temps réel, et l'écran le dit. Il signale aussi une gare non desservie et un
+  réseau dont les horaires sont arrêtés.
+- L'heure est celle de la gare, outre-mer compris. La liste suit l'heure tant que l'écran est ouvert.
+- « Aller à cette gare » lance la recherche d'un trajet.
 
 ## Marche, vélo et Vélib
 
@@ -579,8 +596,8 @@ paquets par région. Leur contenu, leur fabrication et leur fusion sont décrits
 - C'est le téléphone qui reconnaît la région, avec une liste d'arrêts qu'il a déjà. Rien n'est demandé
   en ligne avant le téléchargement. GitHub voit alors quelle région est téléchargée, pas le trajet.
 - Un trajet, un favori ou un import télécharge aussi sur réseau mobile (5 Mo au plus par paquet,
-  11 Mo pour l'Île-de-France). La position seule, ou une carte choisie, attend le Wi-Fi, sauf réglage
-  contraire.
+  14 Mo pour l'Île-de-France). La position seule, ou une carte choisie, aussi, sauf si le réglage
+  « Télécharger aussi sur réseau mobile » (activé par défaut) est coupé : elle attend alors le Wi-Fi.
 - Un bandeau suit l'ajout, qui prend quelques secondes ; la recherche affichée est ensuite relancée.
 
 L'APK publié embarque les horaires de l'Île-de-France et des trains, et les listes d'arrêts. La
@@ -588,11 +605,21 @@ version F-Droid les télécharge au premier lancement. La préversion « CarboGO
 France, 28 jours d'horaires.
 
 **Mise à jour** : de nouveaux horaires, pour 14 jours, sont publiés chaque lundi sur la release
-`donnees-v3` depuis le 28/12/2026. L'app vérifie au plus une fois par 20 h et
-ne reprend que les paquets installés, en Wi-Fi par défaut (réseau mobile en option, sur demande, ou
-quand les horaires expirent dans moins de 3 jours). Empreintes vérifiées, installation atomique, sans
-nouvelle version de l'APK. Favoris et évitements suivent. Réglages → Horaires : dates couvertes,
+`donnees-v3` depuis le 28/12/2026, avec un rattrapage chaque jour s'il en manque. L'app vérifie au plus une fois par
+20 h et ne reprend que les paquets installés, sur tout réseau par défaut. Réseau mobile coupé dans les
+réglages, elle attend le Wi-Fi, sauf sur demande ou quand les horaires expirent dans moins de 3 jours,
+et reprend dès qu'il revient. Les réglages suivent l'avancée : vérification, téléchargement, installation.
+Empreintes vérifiées, installation atomique, sans nouvelle version de l'APK. Réglages → Horaires : dates couvertes,
 régions ajoutées, réseaux vérifiés ou comparés, « Vérifier maintenant ».
+
+**Favoris et évitements** suivent chaque changement d'horaires ou de région. Ils sont notés par zone d'arrêt et
+identifiant de ligne avant de toucher au réseau : une coupure se termine au lancement suivant. Ce que le nouveau
+réseau n'a pas est gardé, et revient avec le premier réseau qui l'a. Sans la place de préparer le nouveau réseau,
+l'ancien reste en service.
+
+**Réseau sans suite publiée** : après son dernier jour, l'app affiche « TIG : horaires non disponibles après le
+31/12/2026 », au-dessus des trajets qui existent encore. Voir la
+[spécification V2](v2/SPECIFICATION-V2.md#4-fabrication-et-publication).
 
 **Fichiers abîmés** : les horaires installés sont vérifiés en entier une seule fois, puis ouverts
 directement aux lancements suivants. Si une recherche échoue ou ne trouve rien, ils sont relus en
@@ -601,12 +628,13 @@ entier, une fois par lancement, et reconstruits au besoin.
 ## Carte
 
 - **En ligne** : fond OpenFreeMap (style Liberty, gratuit, sans clé), cache de MapLibre.
+- **Noms en français** (`name:fr`), sinon le nom local, sur la carte en ligne comme sur celle du téléphone.
 - **Hors ligne** (Réglages → Carte hors ligne), en métropole seulement : aucune zone à choisir. Le
   premier lancement la présente, avec ce que GitHub en voit et l'interrupteur ; rien n'est
   téléchargé avant ce choix.
   L'app garde la carte autour de la position (3 km), des favoris et du trajet ouvert
   (1 km autour des gares et des marches, et le long du parcours). Elle télécharge ce qui
-  manque en Wi-Fi, ou en réseau mobile si le réglage des horaires l'autorise, et revérifie
+  manque en Wi-Fi, et en réseau mobile sauf si le réglage des horaires le coupe, et revérifie
   la carte chaque semaine. Au-delà de 150 Mo, ce qui n'a pas servi depuis longtemps part.
 - **Régions entières** : au premier lancement ou dans les réglages, on peut aussi
   cocher des régions (de 12 Mo pour la Corse à 205 Mo pour Auvergne-Rhône-Alpes). Leur carte se télécharge en Wi-Fi seulement, hors du plafond de 150 Mo,
@@ -619,7 +647,7 @@ entier, une fois par lancement, et reconstruits au besoin.
   d'environ 50 km (zooms 9 à 12) et d'environ 6 km (zoom 13). `ReunirZooms.java` met dans le
   zoom 13 tout le contenu du zoom 14, que MapLibre agrandit, et réunit les bâtiments en blocs
   à plat, sans hauteur ; les rues gardent leur tracé. Release `carte-auto-v2`, en plusieurs
-  fichiers car GitHub les limite à 2 Gio (1,17 Go en deux fichiers le 25/12/2026) ; la publication part
+  fichiers car GitHub les limite à 2 Gio (1,17 Go en deux fichiers le 1er/01/2027) ; la publication part
   de `main`. La construction échoue si une des villes de contrôle manque.
 - **Sur le téléphone** : chaque morceau, demandé par plage d'octets, est vérifié (SHA-256),
   décompressé une fois, et ses tuiles sont rangées en gzip dans une base MBTiles que
@@ -715,8 +743,9 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `reseaux.yml` | contrôle de chaque réseau auprès de sa source officielle, chaque mardi depuis `main` |
 | `co2.yml` | facteurs CO₂ comparés à ceux de l'ADEME, chaque mois depuis `main` |
 | `relais.yml` | tests du relais |
-| `donnees.yml` | paquet horaires de la V1 chaque lundi (release `donnees-v2`) |
-| `paquets.yml` | paquets régionaux de la V2 : vérifiés ici sur les pull requests, publiés chaque lundi par `main` (release `donnees-v3`) |
+| `donnees.yml` | paquet horaires de la V1 chaque lundi, depuis `main` (release `donnees-v2`) |
+| `paquets.yml` | paquets régionaux de la V2 : vérifiés ici sur les pull requests, publiés chaque lundi par `main`, avec un rattrapage chaque jour (release `donnees-v3`) |
+| `traces.yml` | tracés des trains et des bateaux, cherchés dans OpenStreetMap |
 | `carte.yml` | cartes hors ligne chaque mois (releases `carte-v1` pour la V1, `carte-auto-v2` pour la V2) |
 | `mesures.yml` | mesures de temps de calcul, à la demande |
 

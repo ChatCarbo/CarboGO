@@ -161,12 +161,16 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     SwitchRow(tr("Télécharger aussi sur réseau mobile", "Also download on mobile data"), s.dataMobile, vm::setDataMobile)
     if (!s.dataMobile) Hint(tr("Sinon en Wi-Fi seulement, sauf si les horaires expirent dans moins de 3 jours.", "Otherwise on Wi-Fi only, unless the timetables expire in less than 3 days."))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = { vm.checkData(force = true) }, enabled = !s.dataBusy) {
-            Text(if (s.dataBusy) tr("Vérification…", "Checking…") else tr("Vérifier maintenant", "Check now"), color = Navy)
+        val step = dataStep(s)
+        OutlinedButton(onClick = { vm.checkData(force = true) }, enabled = step == null) {
+            Text(step ?: tr("Vérifier maintenant", "Check now"), color = Navy)
         }
-        if (s.dataPending) {
+        if (s.dataPending && step == null) {
             OutlinedButton(onClick = vm::applyDataUpdate) { Text(tr("Installer", "Install"), color = Forest) }
         }
+    }
+    s.dataProgress?.let { pct ->
+        androidx.compose.material3.LinearProgressIndicator(progress = { pct / 100f }, color = Forest, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
     }
     val checked = if (s.dataCheckedAt > 0) {
         val t = java.time.Instant.ofEpochMilli(s.dataCheckedAt).atZone(LOCAL_ZONE)
@@ -174,7 +178,7 @@ private fun DataPrefs(s: PlannerState, vm: PlannerViewModel) {
     } else {
         null
     }
-    listOfNotNull(s.dataNote, checked).forEach { Hint(it) }
+    listOfNotNull(s.dataNote.takeIf { dataStep(s) == null }, checked).forEach { Hint(it) }
     HorizontalDivider(color = Hairline, modifier = Modifier.padding(vertical = 4.dp))
     Text(tr("Régions", "Regions"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
     if (s.regions.isNotEmpty()) Text(s.regions.joinToString(", "), fontSize = 14.sp, color = Ink)
@@ -319,6 +323,14 @@ internal fun liveSummary(s: PlannerState): String {
         s.regionalLive -> tr("Hors Île-de-France seulement", "Outside the Paris region only")
         else -> tr("Coupé", "Off")
     } + if (s.personalKey) tr(", avec ta clé PRIM", ", with your PRIM key") else ""
+}
+
+/** Où en est la mise à jour des horaires ; null si rien n'est en cours. */
+internal fun dataStep(s: PlannerState): String? = when {
+    s.dataInstalling -> tr("Installation…", "Installing…")
+    s.dataProgress != null -> tr("Téléchargement : ${s.dataProgress} %", "Download: ${s.dataProgress}%")
+    s.dataBusy -> tr("Vérification…", "Checking…")
+    else -> null
 }
 
 internal fun dataSummary(s: PlannerState): String = when {
