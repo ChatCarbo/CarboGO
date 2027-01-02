@@ -116,6 +116,9 @@ relay/                     Worker Cloudflare + bucket R2 privé : relais PRIM
   recherches, sauf si le nom la dit déjà (« Versailles Rive Droite »). Elle se cherche aussi : taper
   une ville donne d'abord ses gares.
 - Un départ choisi n'est jamais remplacé par « Ma position » quand la localisation arrive après.
+- « Ma position » est **relue à chaque recherche** : en ouvrant l'écran de recherche, puis en lançant le
+  calcul. Les trajets s'affichent tout de suite depuis la dernière position connue ; si la position relue en
+  est à 100 m ou plus, ils sont refaits. Un trajet déjà ouvert ne change pas : la liste est refaite au retour.
 - Un lieu se trouve aussi par la grande ville voisine, à moins de 20 km : « aéroport de Bordeaux »
   donne l'arrêt Aéroport de Mérignac.
 - Les arrêts des régions pas encore installées sont proposés sous « Dans d'autres régions ». En
