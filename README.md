@@ -74,6 +74,9 @@ ne sont plus annoncées couvertes par le forfait Navigo.
 À partir de la 1.0.8 : l'accueil range à part les lignes interrompues et les lignes perturbées, chaque rangée avec
 son nom.
 
+À partir de la 1.0.9 : « Ma position » est relue à chaque recherche, et les horaires se téléchargent aussi sur réseau
+mobile, sauf s'il est coupé dans Réglages.
+
 ## Téléphone
 
 À partir de la 1.0.3 :

@@ -2,7 +2,7 @@
 
 [Version française](NOTICE.md)
 
-Version 1.0.8 for Android · 1 January 2027
+Version 1.0.9 for Android · 2 January 2027
 
 CarboGO plans your trips in the Paris region (Île-de-France) directly on your phone: metro, RER, Transilien, TER, tram, cable car, bus, walking, cycling and Vélib. The app is free, with no account and no ads. It is independent of Île-de-France Mobilités and the transport operators, and does not sell tickets.
 
@@ -29,7 +29,7 @@ The app also installs on Android 8 and 9, but it has not been tested there.
 
 1. On the home screen, tap "Where are you going?".
 2. Type a station, a stop or an address, then choose it from the list. The field turns green when the place is recognised.
-3. Check the starting point. "My location" is offered if location is on.
+3. Check the starting point. "My location" is offered if location is on, and is updated at each search.
 4. Tap "Find trips".
 
 You can also press and hold on the home screen map: that point becomes the destination. To start from or arrive at a specific station, tap "Start stations" or "Destination stations" below the fields.
