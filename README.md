@@ -75,7 +75,7 @@ ne sont plus annoncées couvertes par le forfait Navigo.
 son nom.
 
 À partir de la 1.0.9 : « Ma position » est relue à chaque recherche, et les horaires se téléchargent aussi sur réseau
-mobile, sauf si vous le coupez dans Réglages.
+mobile, sauf s'il est coupé dans Réglages.
 
 ## Téléphone
 
