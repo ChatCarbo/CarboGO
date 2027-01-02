@@ -92,7 +92,9 @@ release `donnees-v2` n'en dépend pas.
 
 - Le lundi à partir de 4 h 23 UTC, tous les paquets : trains, Île-de-France et régions, 14 jours.
 - Toutes les 3 heures le lundi, puis une fois par jour, seulement ceux qui n'ont pas encore été
-  renouvelés cette semaine ; rien sinon.
+  renouvelés cette semaine.
+- Chaque jour aussi, les régions où un réseau n'a plus d'horaires : elles sont refaites, et publiées
+  seulement si l'un de ces réseaux a mis la suite en ligne.
 - Un paquet qui échoue, ou trop petit par rapport au précédent (`min_size_ratio`), garde sa version
   publiée tant qu'elle est valable. S'il en manque encore le mardi ou le vendredi, la tâche échoue
   après avoir publié les autres : GitHub envoie alors un e-mail.

@@ -2,7 +2,10 @@
 # Paquets régionaux de la V2, sur la release « donnees-v<format> » (paquets.yml).
 #
 #   publier-paquets.sh precedent <fichier>  écrit le manifeste déjà publié, s'il y en a un
-#   publier-paquets.sh manquants <fichier>  écrit les paquets que ce manifeste n'a pas renouvelés cette semaine
+#   publier-paquets.sh manquants <fichier>  écrit les paquets que ce manifeste n'a pas renouvelés cette semaine,
+#                                           ou dont un réseau n'a plus d'horaires (champ « ended »)
+#   publier-paquets.sh trier <out> <fichier>  reprend de ce manifeste les paquets de la semaine où aucun réseau
+#                                           arrêté n'est revenu ; écrit « oui » s'il reste quelque chose à publier
 #   publier-paquets.sh notes <out>          écrit le texte de la release sur la sortie standard
 #   publier-paquets.sh publier <out>        publie out/*.zst puis out/manifest.json
 #
@@ -12,7 +15,7 @@
 # - Les fichiers du manifeste précédent restent, pour les téléphones qui viennent de le lire.
 # - Le garde-fou sur la taille est dans carbogo-builder, paquet par paquet (min_size_ratio).
 set -euo pipefail
-cmd=${1:?precedent, manquants, notes ou publier}
+cmd=${1:?precedent, manquants, trier, notes ou publier}
 arg=${2:?fichier ou dossier}
 repo=${GITHUB_REPOSITORY:-ChatCarbo/CarboGO}
 here=$(cd "$(dirname "$0")/../.." && pwd)
@@ -44,16 +47,38 @@ precedent() {
   fi
 }
 
-# Identifiants séparés par des virgules ; rien si tout date de ce lundi ou d'après. Sans
-# manifeste publié, tous les paquets.
+lundi=$(date -d "-$(($(date +%u) - 1)) days" +%F)
+
+# Identifiants séparés par des virgules ; rien si tout date de ce lundi ou d'après et qu'aucun
+# réseau ne s'arrête d'ici trois jours. Sans manifeste publié, tous les paquets.
 manquants() {
-  local lundi
-  lundi=$(date -d "-$(($(date +%u) - 1)) days" +%F)
+  local bientot
+  bientot=$(date -d "+3 days" +%F)
   [ -f "$arg" ] || echo '{"packs":[]}' > "$arg"
   sed -n 's/^id = "\(fr-[a-z]*\)"$/\1/p' "$here/$builder/regions.toml" |
-    jq -rRn --arg lundi "$lundi" --slurpfile m "$arg" '
-      [$m[0].packs[] | select(.valid_from >= $lundi) | .id] as $faits
+    jq -rRn --arg lundi "$lundi" --arg bientot "$bientot" --slurpfile m "$arg" '
+      [$m[0].packs[] | select(.valid_from >= $lundi and all(.ended // {} | .[]; . >= $bientot)) | .id] as $faits
       | [inputs | select(IN($faits[]) | not)] | join(",")'
+}
+
+# Un paquet déjà renouvelé cette semaine n'est refait que pour ses réseaux arrêtés. Si aucun n'a
+# publié la suite, on garde celui en ligne : les téléphones n'ont rien à télécharger de nouveau.
+trier() {
+  local old=${1:?manifeste déjà publié} m="$arg/manifest.json" tmp n
+  [ -f "$old" ] || { echo oui; return; }
+  tmp=$(mktemp)
+  jq --arg lundi "$lundi" --slurpfile old "$old" '
+    ($old[0].packs | map({key: .id, value: .}) | from_entries) as $avant
+    | .packs |= map(
+        $avant[.id] as $o | (.ended // {}) as $e
+        | if $o != null and $o.format == .format and $o.valid_from >= $lundi
+            and all($o.ended // {} | to_entries[]; $e[.key] != null and $e[.key] <= .value)
+          then $o else . end)' "$m" > "$tmp"
+  mv "$tmp" "$m"
+  for n in $(comm -13 <(files "$m" | sort -u) <(cd "$arg" && find . -name '*.zst' -printf '%f\n' | sort)); do
+    rm "$arg/$n"
+  done
+  if [ "$(jq -S .packs "$m")" = "$(jq -S .packs "$old")" ]; then echo non; else echo oui; fi
 }
 
 # Les sources viennent du manifeste : elles suivent regions.toml sans rien recopier ici.
@@ -134,5 +159,6 @@ publier() {
 
 case "$cmd" in
   precedent | manquants | notes | publier) "$cmd" ;;
+  trier) trier "${3:-}" ;;
   *) echo "commande inconnue : $cmd" >&2; exit 2 ;;
 esac

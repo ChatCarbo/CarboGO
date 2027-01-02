@@ -3,7 +3,9 @@
 #
 # - GitHub lance les tâches planifiées avec des heures de retard, ou en saute : plusieurs
 #   passages sont donc prévus. Chacun ne construit que les paquets pas encore renouvelés cette
-#   semaine, soit tous au premier passage du lundi, et rien quand tout est en ligne.
+#   semaine, soit tous au premier passage du lundi.
+# - Chaque jour, les régions dont un réseau n'a plus d'horaires sont aussi refaites. Elles ne sont
+#   publiées que si l'un de ces réseaux est revenu ; sinon les téléphones n'ont rien à télécharger.
 # - Un paquet qui échoue, ou qui est anormalement petit, garde sa version précédente tant qu'elle
 #   est valable. S'il en manque encore le mardi ou le vendredi, la tâche échoue et GitHub envoie
 #   un e-mail.
@@ -61,7 +63,7 @@ jobs:
             bash .github/scripts/publier-paquets.sh precedent precedent.json
             seulement=$(bash .github/scripts/publier-paquets.sh manquants precedent.json)
             [ -n "$seulement" ] || faire=non
-            echo "Pas renouvelés cette semaine : ${seulement:-aucun}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Pas renouvelés cette semaine, ou avec un réseau sans horaires : ${seulement:-aucun}" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           echo "faire=$faire" >> "$GITHUB_OUTPUT"
           echo "seulement=$seulement" >> "$GITHUB_OUTPUT"
@@ -113,6 +115,8 @@ jobs:
     # Même si Lyon n'a pas pu être téléchargé.
     if: ${{ !cancelled() && needs.choisir.outputs.faire == 'oui' }}
     runs-on: ubuntu-latest
+    outputs:
+      publier: ${{ steps.tri.outputs.publier }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -150,6 +154,15 @@ jobs:
           out="$PWD/out"
           cd horaires-v2
           cargo run --release -p carbogo-builder -- packs --out "$out" --days "$DAYS" "${opt[@]}"
+      - name: Garder ce qui n'a pas changé
+        id: tri
+        run: |
+          publier=oui
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            publier=$(bash .github/scripts/publier-paquets.sh trier out precedent.json)
+          fi
+          echo "À publier : $publier" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "publier=$publier" >> "$GITHUB_OUTPUT"
       - name: Rapport
         if: always()
         run: |
@@ -187,6 +200,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: paquets-v2, path: out }
       - name: Publier pour les téléphones
+        if: needs.packs.outputs.publier == 'oui'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/publier-paquets.sh publier out
