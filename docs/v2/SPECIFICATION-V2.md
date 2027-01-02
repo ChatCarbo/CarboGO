@@ -170,7 +170,8 @@ Le `manifest.json` de la release donne la liste des paquets. Extrait, pour un se
 
 **Publication.** Le workflow `paquets.yml`, dans `main`, publie 14 jours d'horaires sur la release
 `donnees-v3` chaque lundi à partir de 4 h 23 UTC. GitHub retarde ou saute parfois ces tâches : sept passages
-sont prévus le lundi, puis un par jour, et chacun ne refait que les paquets qui manquent. Un e-mail part s'il en
+sont prévus le lundi, puis un par jour, et chacun ne refait que les paquets qui manquent. Chaque jour, les régions
+dont un réseau n'a plus d'horaires sont refaites aussi, et publiées seulement si la suite est parue. Un e-mail part s'il en
 manque encore le mardi ou le vendredi. Les horaires de Lyon sont demandés jusqu'à quatre fois, chaque fois depuis
 une autre machine. Première publication le 28/12/2026. Comme rien en production ne dépend de `v2`, `main` garde une copie du
 programme dans `horaires-v2/`, reportée par `.github/scripts/reprendre-horaires-v2.sh` : une
