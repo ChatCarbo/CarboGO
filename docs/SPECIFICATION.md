@@ -54,14 +54,14 @@ Mobilités :
 | Mode | Contenu |
 |---|---|
 | Métro | lignes 1 à 14, 3bis, 7bis |
-| Ferré | RER A à E, Transilien H, J, K, L, N, P, R, U, TER dans le GTFS IDFM |
+| Ferré | RER A à E, Transilien H, J, K, L, N, P, R, U, V, TER dans le GTFS IDFM |
 | Tramway et tram-train | toutes les lignes de tram et de tram-train |
 | Câble | C1, funiculaire de Montmartre |
 | Bus | tous les bus (RATP, Optile, Noctilien) |
 
 Les gares Transilien hors Île-de-France restent desservies et portent la mention
-« hors forfait Navigo ». Le paquet horaires complet, bus compris, pèse environ 12 Mo
-compressé.
+« hors forfait Navigo ». Le paquet horaires complet, bus compris, pèse environ 14 Mo
+compressé (28/12/2026).
 
 Pas de trottinettes, de véhicules en libre-service sans station, de VTC ni de taxis
 (choix du projet). Pas de prix des billets.
@@ -198,8 +198,11 @@ marche, le CO₂ économisé et l'affluence estimée.
 
 - Durée, horaires, correspondances, CO₂ du trajet comparé à la voiture (deux barres).
 - Badge **« Couvert par le forfait Navigo »**, ou badge orange qui nomme la première
-  gare hors forfait (montée, gares desservies ou descente), d'après les zones tarifaires
-  du GTFS. Ce n'est pas la grille tarifaire officielle.
+  gare hors forfait (montée, gares desservies ou descente). Le forfait s'arrête à la dernière gare
+  d'Île-de-France ; au-delà, seule Malesherbes l'accepte. Seuls les trains, et les bus qui les remplacent,
+  en font sortir : un bus d'Île-de-France Mobilités reste couvert, même devant la gare de Dreux. D'après les
+  zones tarifaires du GTFS, corrigées par une liste de gares (`classify.rs`). Ce n'est pas la grille
+  tarifaire officielle.
 - Pour chaque étape en véhicule : ligne, direction, nombre d'arrêts, durée, distance,
   CO₂ ; voie ou quai et train long ou court quand PRIM les donne ; affluence ; conseil de
   placement dans la rame avant une correspondance.
@@ -427,9 +430,11 @@ conseil pour la dernière descente.
 ## Données hors ligne
 
 Le réseau n'est pas figé dans l'APK : la routine **Données** (GitHub Actions, chaque
-lundi à 3 h 30 UTC) compile le GTFS IDFM en un paquet publié sur la release
+lundi à partir de 3 h 23 UTC) compile le GTFS IDFM en un paquet publié sur la release
 `donnees-v<format>`. L'APK de GitHub et la version Google Play embarquent un paquet pour fonctionner
 dès l'installation ; la version F-Droid le télécharge au premier lancement.
+GitHub retarde ou saute parfois ces tâches : sept passages sont prévus le lundi, puis un par jour. Chacun
+s'arrête aussitôt si les horaires de la semaine sont en ligne.
 
 | Fichier | Contenu |
 |---|---|
@@ -449,7 +454,7 @@ dès l'installation ; la version F-Droid le télécharge au premier lancement.
 
 **Mise à jour dans l'app** : au plus une vérification par 20 h, en Wi-Fi par défaut
 (réseau mobile en option, ou forcé quand les horaires expirent dans moins de 3 jours),
-environ 12 Mo, empreintes vérifiées, installation atomique sans nouvelle version de
+environ 14 Mo, empreintes vérifiées, installation atomique sans nouvelle version de
 l'APK. Favoris et évitements suivent le changement de paquet. Réglages → Horaires : dates
 couvertes, « Vérifier maintenant », réseau mobile autorisé ou non. L'accueil prévient
 quand les horaires expirent.
@@ -552,8 +557,8 @@ JDK 17, SDK Android avec le NDK r30. Détail des commandes dans le
 | `android.yml` | tests unitaires Kotlin et APK de debug à chaque push |
 | `version.yml` | APK signés en brouillon de release et AAB signé pour Google Play, à la demande |
 | `relais.yml` | tests du relais |
-| `donnees.yml` | paquet horaires chaque lundi (release `donnees-v2`) |
-| `paquets.yml` | horaires de la V2 chaque lundi, reprise le mardi (release `donnees-v3`) |
+| `donnees.yml` | paquet horaires chaque lundi, avec un rattrapage chaque jour (release `donnees-v2`) |
+| `paquets.yml` | horaires de la V2 chaque lundi, avec un rattrapage chaque jour (release `donnees-v3`) |
 | `reseaux.yml` | contrôle de chaque réseau de la V2 auprès de sa source officielle, chaque mardi |
 | `co2.yml` | facteurs CO₂ de la V2 comparés à ceux de l'ADEME, chaque mois |
 | `carte.yml` | carte hors ligne chaque mois (releases `carte-auto-v2`, et `carte-v1` pour les versions 1.0.0 à 1.0.2) |
@@ -590,7 +595,7 @@ conditions réelles, puis la diffusion. Aucune nouvelle fonction n'est prévue d
 | 8. Finitions : écritures du relais | fait |
 | 9. Essais en conditions réelles (3 testeurs) | fait |
 | 10. Version signée sur GitHub Releases | fait (1.0.0 le 23/12/2026, 1.0.3 le 26/12/2026) ; 1.0.4 signée le 27/12/2026 ; 1.0.5 signée le 28/12/2026 ; 1.0.6 signée le 29/12/2026 ; 1.0.7 (anglais) signée le 01/01/2027 ; 1.0.8 (rangées du trafic) à signer |
-| 10. Google Play | 1.0.3 installée en test interne ; test fermé en cours d'examen par Google (26/12/2026), puis 12 testeurs pendant 14 jours |
+| 10. Google Play | en test fermé : 1.0.3 acceptée par Google le 30/12/2026, puis 1.0.6 et 1.0.7 ; il faut 12 testeurs pendant 14 jours avant de demander la production |
 | 10. F-Droid | prêt, demande prévue en juin 2027 (6 mois de développement public exigés) |
 
 ## Sources
